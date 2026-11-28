@@ -335,7 +335,7 @@ async function route(req, env, ctx, info = {}) {
   const noteAt = path.match(/^envelopes\/([\w-]{1,40})\/note\/(\d{1,3})$/);
   if (m === 'PUT' && noteAt) return noteEdit(req, env.DB, side, noteAt[1], Number(noteAt[2]));
   if (m === 'DELETE' && noteAt) return noteDrop(env.DB, side, env.FILES, noteAt[1], Number(noteAt[2]));
-  const envEvent = path.match(/^envelopes\/([\w-]{1,40})\/(empty|opened)$/);
+  const envEvent = path.match(/^envelopes\/([\w-]{1,40})\/(empty|opened|last)$/);
   if (m === 'POST' && envEvent) return envelopeEvent(env.DB, side, envEvent[1], envEvent[2], notify);
   if (path === 'letters' || path.startsWith('letters/')) return lettersRoute(req, env.DB, side, path.slice(8), notify, env.FILES, env.FILES_HARD_BYTES);
 
@@ -1202,8 +1202,9 @@ async function dayLetter(db, side) {
 // бо «прочитано» рахується позицією)
 // Події конверта — другому push. empty: відкрила, а читати нічого (що прочитано — знає лише її телефон), — дописати;
 // opened: відкрила конверт-сигнал («тяжёлый день», «скучаешь») — написати їй. Не частіше: порожній — раз на добу,
-// сигнал — раз на 6 год на конверт
-const ENV_EVENT_GAP = { empty: 24 * 3600 * 1000, opened: 6 * 3600 * 1000 };
+// сигнал — раз на 6 год на конверт. last: прочитала останній лист — конверт опустів, дописати; сервер сам перевіряє,
+// що непрочитаного не лишилось, і на добу глушить «пустой» — щоб не прийшло вдруге про той самий конверт
+const ENV_EVENT_GAP = { empty: 24 * 3600 * 1000, opened: 6 * 3600 * 1000, last: 3600 * 1000 };
 
 const hasPush = async (db, side) => !!(await db.prepare('SELECT 1 FROM push WHERE side = ? LIMIT 1').bind(side).first());
 
@@ -1214,11 +1215,17 @@ async function envelopeEvent(db, side, id, what, notify) {
   const reaches = await hasPush(db, other(side));
   // Нема підписки — і лік не заводимо: щойно підпишеться, наступне відкриття дійде
   if (!reaches) return json({ ok: true, sent: false, reaches });
+  if (what === 'last') {
+    // Прочитано все, що лежить, — і заготовки, і його листи (він міг якраз докласти новий)
+    const notes = (await theirTemplates(db, other(side), true)).find((x) => x.id === id)?.notes || [];
+    if (!notes.length || notes.some((n) => !n.read)) return json({ ok: true, sent: false, reaches });
+  }
   const key = `env${what}:${side}:${id}`;
   const last = await getDoc(db, key);
   if (last && Date.now() - last < ENV_EVENT_GAP[what]) return json({ ok: true, sent: false, reaches });
   await putDoc(db, key, Date.now());
-  notify.send(other(side), what === 'empty' ? envEmptyNote(side, e) : envOpenedNote(side, e));
+  if (what === 'last') await putDoc(db, `envempty:${side}:${id}`, Date.now());
+  notify.send(other(side), what === 'empty' ? envEmptyNote(side, e) : what === 'last' ? envLastNote(side, e) : envOpenedNote(side, e));
   return json({ ok: true, sent: true, reaches });
 }
 
@@ -3107,6 +3114,15 @@ function voiceNote(from) {
   return { title: '🎤 Голосовое', body: sender(from, 'Он прислал голосовое — послушай', 'Она прислала голосовое — послушай'), tag: 'meme' };
 }
 // go — куди відкрити застосунок за тапом
+// Тап — «Написать» одразу в цей конверт. Свій tag: не підміняє «открыла» конверта-сигналу, що прийшло тієї ж миті
+function envLastNote(from, e) {
+  return {
+    title: `Конверт «${e.label}» опустел ${e.emoji || '✉'}`,
+    body: sender(from, 'Он прочитал последнее письмо — допиши новое', 'Она прочитала последнее письмо — допиши новое'),
+    tag: `env-last-${e.id}`,
+    go: `env:${e.id}`,
+  };
+}
 // Тап — «Написать» одразу в цей конверт
 function envEmptyNote(from, e) {
   return {

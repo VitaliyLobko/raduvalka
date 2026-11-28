@@ -140,8 +140,10 @@ function openCard(screen, env) {
   // Прочитано — лише коли лист справді показали: з вкладенням — після того, як воно завантажилось
   const commit = () => {
     seen()[env.id] = read + 1;
-    save('mine', { seen: seen() });
-    if (note.id) save(`letters/${note.id}`, { opened: true });
+    const saved = [save('mine', { seen: seen() })];
+    if (note.id) saved.push(save(`letters/${note.id}`, { opened: true }));
+    // Останній лист — другому push «конверт опустел»; лише коли прочитане вже на сервері (він сам перевіряє, що пусто)
+    if (read + 1 >= env.notes.length) Promise.all(saved).then(() => send(`envelopes/${env.id}/last`, 'POST')).catch(() => {});
     // Конверт-сигнал: другому push «відкрила»; тост — лише коли йому справді є куди його надіслати
     if (env.signal) {
       send(`envelopes/${env.id}/opened`, 'POST')
