@@ -3334,6 +3334,8 @@ body.is-plus .screen.is-chat { padding-bottom: calc(var(--tabs-h, 84px) + var(--
 .cbar-emoji { display: flex; flex-direction: column; bottom: 0; height: min(280px, 36dvh); padding: 4px 6px env(safe-area-inset-bottom); }
 body.is-emoji .tabs { display: none; }
 body.is-emoji .screen.is-chat { padding-bottom: calc(var(--plus-h, 0px) + 8px); }
+/* Панель смайлів забирає місце клавіатури — на 360×640 переписці лишається трохи менше, ніж її звичайний мінімум */
+body.is-emoji .screen.is-chat .feed-box { min-height: 140px; }
 .emo-grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 2px; }
 .emo-sec-title { margin: 8px 6px 2px; font-size: .75rem; color: var(--ink-soft); }
 .emo-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); }
