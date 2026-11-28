@@ -920,15 +920,17 @@ html.is-winter[data-side="vona"] .env-slot .env-meta { width: fit-content; max-w
   top: 6%;
   left: 7%;
   display: grid;
-  max-width: 50%;
+  max-width: 64%;
 }
 
 .countdown-label { font-size: .875rem; color: #a9c3c9; }
 
+/* «65 дней» — в один рядок: розмір від ширини листівки, інакше «дней» падає на пунктир із сердечком */
 .countdown-days {
   font-family: var(--hand);
   font-weight: 700;
-  font-size: 2.6rem;
+  font-size: clamp(1.7rem, 11cqi, 2.6rem);
+  white-space: nowrap;
   line-height: 1;
   color: var(--star);
 }
@@ -937,7 +939,7 @@ html.is-winter[data-side="vona"] .env-slot .env-meta { width: fit-content; max-w
 .phrase {
   position: absolute;
   right: 6%;
-  top: 44%;
+  top: 48%; /* нижче підпису «он» біля Юпітера */
   width: 52%;
   margin: 0;
   font-weight: 700;
