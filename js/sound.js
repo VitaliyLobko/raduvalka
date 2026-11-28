@@ -422,7 +422,7 @@ const SOUNDS = {
 };
 export const SOUND_NAMES = Object.keys(SOUNDS);
 // З чого звук (для пульта «Отладки»): inst — є ноти інструмента (функція бере I), rec — є запис-шум
-const RECORDED = new Set(['turn', 'flip', 'place', 'drop', 'note', 'open',
+const RECORDED = new Set(['turn', 'flip', 'place', 'drop', 'dice', 'note', 'open',
   'spin', 'cookie', 'gold', 'like', 'pass']);
 export const soundParts = (n) => ({ inst: SOUNDS[n].length > 1, rec: RECORDED.has(n) });
 
