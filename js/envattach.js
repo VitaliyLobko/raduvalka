@@ -391,9 +391,9 @@ async function renderOne(id, a, opts) {
   if (a.k === 'photo') {
     const url = URL.createObjectURL(blob);
     return {
-      // Полароїд по формі фото: нахил і скотч — свої в кожного листа; вузьке фото — з розмитими полями з самого себе
+      // Полароїд по формі фото (ширина рамки — з пропорції знімка, --ar): нахил — свій у кожного листа; вузьке фото — з розмитими полями з самого себе
       el: h('figure', { class: `ea-photo is-t${[...`${id}${a.f || 0}`].reduce((n, c) => n + c.charCodeAt(0), 0) % 5}` },
-        h('span', { class: 'ea-pic' }, h('img', { class: 'ea-pic-blur', src: url, alt: '', 'aria-hidden': 'true' }), h('img', { class: 'ea-pic-main', src: url, alt: 'Фото в письме' })),
+        h('span', { class: 'ea-pic' }, h('img', { class: 'ea-pic-blur', src: url, alt: '', 'aria-hidden': 'true' }), h('img', { class: 'ea-pic-main', src: url, alt: 'Фото в письме', onload: (e) => { const i = e.currentTarget; i.closest('.ea-photo')?.style.setProperty('--ar', String(i.naturalWidth / i.naturalHeight || 1)); } })),
         a.cap ? h('figcaption', { class: 'ea-cap' }, a.cap) : null),
       stop: () => URL.revokeObjectURL(url),
     };
