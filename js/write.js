@@ -187,41 +187,60 @@ export function openWrite(preset = {}) {
     whereRow.querySelector('[data-v="time"]').textContent = timeLabel();
     paintNote();
   });
-  // Конверт — карточкою над полем: який, скільки в ньому лежить і скільки ще не відкрито. Тап — усі конверти сіткою,
-  // «Что внутри» — його листи в цьому конверті (поправити, докласти). Що лежить — питаємо, коли вікно «В конверт»
+  // Конверти — стрічкою над полем: тап обирає, під назвою — скільки ще не відкрито. Під стрічкою — «Что внутри»
+  // обраного (його листи в цьому конверті: поправити, докласти). У правці конверт сталий — одна карточка
   let theirs = null;
   const envOf = () => envs.find((x) => x.id === envId);
-  const cardPick = h('button', {
-    type: 'button', class: 'write-envpick',
-    onclick: async () => {
-      if (edit) return;
-      const v = await (await import('./envtpl.js')).pickEnvelope(envs, theirs, envId);
-      if (v) { envId = v; paintCard(); }
-    },
-  });
+  const cardPick = edit ? h('div', { class: 'write-envpick' }) : null;
+  const strip = where === 'env' && !edit ? h('div', { class: 'write-envstrip', role: 'radiogroup', 'aria-label': 'В какой конверт' }) : null;
+  const paintStrip = () => {
+    strip.replaceChildren(...envs.map((e) => {
+      const notes = theirs?.find((x) => x.id === e.id)?.notes;
+      const left = notes ? notes.filter((n) => !n.read).length : 0;
+      const sub = !notes ? null : !notes.length ? 'пусто' : left ? `не открыто ${left}` : 'все открыты';
+      return h('button', {
+        type: 'button', role: 'radio', class: 'write-envchip', 'aria-checked': String(e.id === envId),
+        onclick: () => { if (e.id !== envId) { envId = e.id; paintCard(); } },
+      },
+      h('span', { class: 'write-envemo', 'aria-hidden': 'true' }, e.emoji),
+      h('span', { class: 'write-envname' }, h('b', {}, e.label), sub ? h('small', {}, sub) : null));
+    }));
+  };
   // Другий рядок карточки: скільки лежить; є що — тап відкриває «Что внутри»
   const cardLook = h('button', {
     type: 'button', class: 'write-envlook', hidden: true,
     onclick: async () => { const e = envOf(); if (e && !cardLook.disabled) (await import('./envtpl.js')).openTemplates(e, loadTheirs); },
   });
-  const envCard = where === 'env' ? h('div', { class: `write-envcard${edit ? ' is-fixed' : ''}` }, cardPick, cardLook) : null;
+  const envCard = where === 'env' ? h('div', { class: `write-envcard${edit ? ' is-fixed' : ' is-strip'}` }, cardPick || strip, cardLook) : null;
   const paintCard = () => {
     const e = envOf();
     if (!envCard || !e) return;
     const notes = theirs?.find((x) => x.id === envId)?.notes;
-    cardPick.setAttribute('aria-label', edit ? `Конверт «${e.label}»` : `Конверт «${e.label}» — выбрать другой`);
-    cardPick.replaceChildren(...[
-      h('span', { class: 'write-envemo', 'aria-hidden': 'true' }, e.emoji),
-      h('span', { class: 'write-envname' }, h('b', {}, e.label)),
-      edit ? null : h('span', { class: 'write-envmore' }, 'сменить ▾')].filter(Boolean));
+    if (strip) {
+      [...strip.children].forEach((b, i) => b.setAttribute('aria-checked', String(envs[i].id === envId)));
+    } else {
+      cardPick.setAttribute('aria-label', `Конверт «${e.label}»`);
+      cardPick.replaceChildren(
+        h('span', { class: 'write-envemo', 'aria-hidden': 'true' }, e.emoji),
+        h('span', { class: 'write-envname' }, h('b', {}, e.label)));
+    }
     cardLook.hidden = !!edit || !notes;
     cardLook.disabled = !notes?.length;
     cardLook.replaceChildren(...[h('span', {}, notes?.length ? envSub(notes) : 'Пока пусто — это письмо будет первым'),
       notes?.length ? h('span', { class: 'write-envgo' }, 'Что внутри ›') : null].filter(Boolean));
   };
   const loadTheirs = () => import('./api.js').then(({ send }) => send('envelopes/theirs?own=1', 'GET'))
-    .then((l) => { theirs = l; paintCard(); })
+    .then((l) => { theirs = l; if (strip) paintStrip(); paintCard(); })
     .catch(() => { /* без звʼязку — без лічильників */ });
+  if (strip) {
+    paintStrip();
+    ribbon(strip);
+    // Обраний конверт — посередині стрічки, навіть якщо він далеко
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const on = strip.querySelector('[aria-checked="true"]');
+      if (on) strip.scrollLeft = on.offsetLeft - strip.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2;
+    }));
+  }
   if (envCard) { paintCard(); if (!edit) loadTheirs(); }
   whereRow.classList.add('write-when');
   ribbon(whereRow);

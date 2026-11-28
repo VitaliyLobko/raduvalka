@@ -1,6 +1,6 @@
 // «Что внутри»: його листи в її конверті — заготовки й написані в застосунку, по черзі, як вона їх відкриватиме.
 // Ще не відкрите — тап, і воно відкривається у великому вікні правки (текст, вкладення, «Убрать»); відкриті — згорнуті.
-// І вибір конверта сіткою з лічильниками. Вантажиться лише з тапу
+// Вантажиться лише з тапу
 import { send } from './api.js';
 import { h, signLine } from './ui.js';
 import { DATA, SIDES, who } from './data.js';
@@ -67,28 +67,6 @@ function sheetOf(cls, label, title) {
   document.body.append(backdrop, sheet);
   document.addEventListener('keydown', onKey, true);
   return { sheet, close };
-}
-
-// Усі конверти сіткою: емодзі, назва, скільки лежить і скільки ще не відкрито. Повертає id обраного чи null
-export function pickEnvelope(envs, theirs, current) {
-  return new Promise((done) => {
-    let picked = null;
-    const { sheet, close } = sheetOf('env-grid-sheet', 'Выбрать конверт', 'Какой конверт?');
-    sheet.onclose = () => done(picked);
-    const notesOf = (id) => theirs?.find((x) => x.id === id)?.notes;
-    sheet.append(h('div', { class: 'env-grid', role: 'radiogroup', 'aria-label': 'Конверты' }, ...envs.map((e) => {
-      const notes = notesOf(e.id);
-      const left = notes ? notes.filter((n) => !n.read).length : 0;
-      const sub = !notes ? '' : !notes.length ? 'пусто' : `${notes.length} ${plural(notes.length, 'письмо', 'письма', 'писем')} · ${left ? `не открыто ${left}` : 'все открыты'}`;
-      return h('button', {
-        type: 'button', role: 'radio', class: `env-cell${left ? '' : ' is-low'}`, 'aria-checked': String(e.id === current),
-        onclick: () => { picked = e.id; close(); },
-      },
-      h('span', { class: 'env-cell-emo', 'aria-hidden': 'true' }, e.emoji),
-      h('b', { class: 'env-cell-name' }, e.label),
-      sub ? h('small', { class: 'env-cell-sub' }, sub) : null);
-    })));
-  });
 }
 
 // env — { id, emoji, label } з DATA.partnerEnvelopes; changed() — щось поправили, доклали чи прибрали
