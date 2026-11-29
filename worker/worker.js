@@ -7,6 +7,7 @@ const ORIGINS = new Set([
 
 const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS docs (k TEXT PRIMARY KEY, v TEXT NOT NULL, updated INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS gif_cache (k TEXT PRIMARY KEY, v TEXT NOT NULL, at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS imgs (name TEXT PRIMARY KEY, type TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS memes (id TEXT PRIMARY KEY, src TEXT NOT NULL, dst TEXT NOT NULL, '
     + 'img TEXT NOT NULL, caption TEXT, created INTEGER NOT NULL, reaction TEXT)',
@@ -209,6 +210,7 @@ export default {
       if (!all) return;
       await wishReminders(env);
       await sosCleanup(env.DB);
+      await env.DB.prepare('DELETE FROM gif_cache WHERE at < ?').bind(at - GIF_CACHE_MS).run().catch(() => {});
       // Місце рахується підсумовуванням усієї бази (усі рядки — у ліміт прочитаних), тож щогодини, не щодесять хвилин:
       // за годину переповнитись не встигне (запас — 30 % бази й 2 ГБ R2, файлів за добу — до 1 ГБ на половину)
       const d = new Date(at);
@@ -2338,14 +2340,15 @@ async function gifSearch(url, env) {
   const limit = Math.max(4, Math.min(12, Number(url.searchParams.get('limit')) || 12));
   if (!q && !trending) return json([]);
   const ask = { q, trending };
-  const one = env.GIPHY_KEY ? giphyPage : klipyPage;
-  if (!env.GIPHY_KEY || !env.KLIPY_KEY) return json(await one(env, { ...ask, limit, offset }));
+  const G = (a) => cachedPage(env, 'g', giphyPage, a);
+  const K = (a) => cachedPage(env, 'k', klipyPage, a);
+  if (!env.GIPHY_KEY || !env.KLIPY_KEY) return json(await (env.GIPHY_KEY ? G : K)({ ...ask, limit, offset }));
   const half = Math.ceil(limit / 2);
   const part = { ...ask, offset: Math.floor(offset / 2) };
-  const [g, k] = await Promise.allSettled([giphyPage(env, { ...part, limit: half }), klipyPage(env, { ...part, limit: limit - half })]);
+  const [g, k] = await Promise.allSettled([G({ ...part, limit: half }), K({ ...part, limit: limit - half })]);
   if (g.status === 'rejected' && k.status === 'rejected') throw g.reason;
-  if (g.status === 'rejected') return json(await klipyPage(env, { ...ask, limit, offset }));
-  if (k.status === 'rejected') return json(await giphyPage(env, { ...ask, limit, offset }));
+  if (g.status === 'rejected') return json(await K({ ...ask, limit, offset }));
+  if (k.status === 'rejected') return json(await G({ ...ask, limit, offset }));
   const out = [];
   for (let i = 0; i < Math.max(g.value.length, k.value.length); i += 1) out.push(...[g.value[i], k.value[i]].filter(Boolean));
   return json(out);
@@ -2371,6 +2374,21 @@ async function gifFavs(req, db, side) {
   }, ...rest].slice(0, FAVS_MAX) : rest;
   await putDoc(db, k, next);
   return json(next);
+}
+// Кеш відповідей GIPHY / KLIPY на 12 год: плитки настроїв — ті самі запити, тож повторний тап (у будь-кого з двох) не
+// витрачає ліміт GIPHY (бета-ключ — 100 запитів на годину). Caches API на workers.dev не працює — тому D1.
+// Порожнє й помилки не кладемо; старе прибирає cron
+const GIF_CACHE_MS = 12 * 3600e3;
+async function cachedPage(env, tag, fn, a) {
+  const k = `${tag}|${a.trending ? 'trending' : a.q.toLowerCase()}|${a.offset}|${a.limit}`;
+  const hit = await env.DB.prepare('SELECT v, at FROM gif_cache WHERE k = ?').bind(k).first().catch(() => null);
+  if (hit && Date.now() - hit.at < GIF_CACHE_MS) return JSON.parse(hit.v);
+  const list = await fn(env, a);
+  if (list.length) {
+    await env.DB.prepare('INSERT INTO gif_cache (k, v, at) VALUES (?, ?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v, at = excluded.at')
+      .bind(k, JSON.stringify(list), Date.now()).run().catch(() => {});
+  }
+  return list;
 }
 const cyr = (q) => /[а-яёіїєґ]/i.test(q);
 async function giphyPage(env, { q, trending, limit, offset }) {
