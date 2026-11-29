@@ -77,18 +77,25 @@ function m4a(u) {
   return title || artist ? { title, artist } : null;
 }
 
+// Хвіст сайту, звідки качали: «Desert Rose (Sefon.me)» → «Desert Rose»
+const site = (s) => String(s || '').replace(/\s*[([][^)\]]*\.[a-z]{2,}[)\]]/gi, '').trim();
 // Підпис для програвача або '' — тоді лишається «Песня для тебя»
 export async function songTitle(blob) {
+  const t = await songTag(blob);
+  if (!t) return '';
+  return t.title && t.artist ? `${t.artist} — ${t.title}` : t.title;
+}
+// { title, artist } з тегів файла (порожні — ''), або null
+export async function songTag(blob) {
   try {
     const head = new Uint8Array(await blob.slice(0, HEAD).arrayBuffer());
     let tag = id3v2(head);
     if (!tag && blob.size > 128) tag = id3v1(new Uint8Array(await blob.slice(blob.size - 128).arrayBuffer()));
     // У M4A moov часто в кінці файла — тоді читаємо весь (пісні до 25 МБ, раз на відкриття)
     if (!tag && head[4] === 0x66 && head[5] === 0x74 && head[6] === 0x79 && head[7] === 0x70) tag = m4a(new Uint8Array(await blob.arrayBuffer()));
-    if (!tag) return '';
-    const title = junk(tag.title) ? '' : tag.title;
-    const artist = junk(tag.artist) ? '' : tag.artist;
-    if (title && artist) return `${artist} — ${title}`;
-    return title || '';
-  } catch { return ''; }
+    if (!tag) return null;
+    const title = junk(site(tag.title)) ? '' : site(tag.title);
+    const artist = junk(site(tag.artist)) ? '' : site(tag.artist);
+    return title || artist ? { title, artist } : null;
+  } catch { return null; }
 }

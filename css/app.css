@@ -6480,7 +6480,11 @@ button.dice-die.is-big:active { transform: scale(.94); }
 html.is-still .bat { display: none; }
 @media (prefers-reduced-motion: reduce) { .bat { display: none; } }
 /* Пісня в листі — платівка: чорний вініл з доріжками й етикеткою кольору листа; крутиться, поки грає. Блок — частина аркуша, без підкладки */
-.ea-player.is-disc { gap: 14px; padding: 6px 2px; background: none; }
+/* Вкладиш: платівка на окремій картці з бумаги трохи іншого відтінку, з тінню й легким нахилом — ніби вклали в лист; підпис від руки */
+.ea-player.is-disc { position: relative; gap: 14px; margin: 18px 4px 4px; padding: 22px 14px 12px; border-radius: 6px;
+  background: color-mix(in srgb, var(--plum) 7%, var(--paper)); transform: rotate(-.8deg);
+  box-shadow: 0 1px 2px rgba(60, 30, 60, .14), 0 12px 22px -14px rgba(60, 30, 60, .5); }
+.ea-player.is-disc::before { content: 'послушай, пока читаешь'; position: absolute; top: 5px; right: 12px; font: 1.1rem/1 var(--hand); color: var(--plum); opacity: .6; }
 .ea-disc { width: 76px; height: 76px; color: #fff; font-size: 1.05rem;
   background: radial-gradient(circle, var(--plum) 0 21%, #f3e6f6 21.5% 24%, transparent 24.5%),
     repeating-radial-gradient(circle, #1c1420 0 2px, #2a2030 2px 3.2px),
