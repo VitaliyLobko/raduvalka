@@ -664,7 +664,25 @@ function starLoop() {
 const SHOWERS = [['01-03', 'Квадрантиды'], ['04-22', 'Лириды'], ['05-05', 'Эта-Аквариды'], ['08-12', 'Персеиды'],
   ['10-21', 'Ориониды'], ['11-17', 'Леониды'], ['12-13', 'Геминиды']];
 const monthDay = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+let showerPreview = 0;
+let showerTimer = 0;
+// Отладка: зорепад на 30 с у тому небі, що зараз на екрані; her — її нічне небо (як у неї в ніч зорепаду). Тост — той самий,
+// але без позначки «вже показано»
+export function previewShower(her = false) {
+  const root = document.documentElement;
+  const was = { side: root.dataset.side, dark: root.hasAttribute('data-dark'), cls: root.className };
+  if (her) { root.dataset.side = 'vona'; root.setAttribute('data-dark', ''); root.classList.remove('is-aurora', 'is-milky'); }
+  showerPreview = Date.now() + 30000;
+  toast('🌠 Сегодня ночью Геминиды — настоящий звездопад. Загляни на наше небо и загадай желание');
+  clearTimeout(showerTimer);
+  showerLoop();
+  setTimeout(() => {
+    showerPreview = 0;
+    if (her) { root.dataset.side = was.side; root.toggleAttribute('data-dark', was.dark); root.className = was.cls; }
+  }, 30000);
+}
 export function showerNow(d = new Date()) {
+  if (showerPreview > Date.now()) return 'Геминиды';
   try { const t = localStorage.getItem('radovalka:shower-test'); if (t) return t; } catch { /* без сховища — за датою */ }
   const hh = d.getHours();
   const eve = hh >= 18 ? d : hh < 7 ? new Date(d.getTime() - 864e5) : null;
@@ -678,14 +696,14 @@ function tellShower(name) {
 function showerLoop() {
   const name = showerNow();
   if (name && !calm() && !document.body.classList.contains('is-booting')) {
-    tellShower(name);
+    if (!showerPreview) tellShower(name);
     // Радіант на всю ніч: напрям і кут — від назви потоку
     const dir = name.length % 2 ? 1 : -1;
     const ang = -(24 + (name.length % 4) * 5);
     const n = Math.random() < 0.25 ? 2 + Math.floor(Math.random() * 2) : 1;
     for (let i = 0, t = 0; i < n; i++, t += 200 + Math.random() * 400) setTimeout(() => fallingStar({ dir, ang: ang + (Math.random() - 0.5) * 8, shower: true }), t);
   }
-  setTimeout(showerLoop, name ? 1000 + Math.random() * 3000 : 60000);
+  showerTimer = setTimeout(showerLoop, name ? 1000 + Math.random() * 3000 : 60000);
 }
 
 // Сяйво й Чумацький Шлях малюються раз на canvas (js/sky.js) і лише коли це небо вибране; перемальовка — на зміну ширини
