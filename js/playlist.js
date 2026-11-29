@@ -4,6 +4,20 @@ import { send } from './api.js';
 import { h } from './ui.js';
 import { DATA } from './data.js';
 
+// Назва з тегу пісні — запамʼятовуємо після першого прослуховування, щоб наступного разу рядок одразу був з назвою
+const TAGS = 'radovalka:songtags';
+const tagKey = (s) => `${s.id}:${s.media?.f || 0}`;
+const tags = () => { try { return JSON.parse(localStorage.getItem(TAGS)) || {}; } catch { return {}; } };
+function rememberTag(key, name) {
+  try {
+    const all = tags();
+    all[key] = name;
+    const keys = Object.keys(all);
+    for (const k of keys.slice(0, Math.max(0, keys.length - 200))) delete all[k];
+    localStorage.setItem(TAGS, JSON.stringify(all));
+  } catch { /* приватне вікно — просто без памʼяті */ }
+}
+
 const day = (t) => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '');
 
 export async function openPlaylist() {
@@ -72,6 +86,11 @@ export async function openPlaylist() {
       mine.p = p;
       row.player.replaceChildren(p.el);
       p.play?.();
+      p.tagged?.then((name) => {
+        if (!name) return;
+        row.title.textContent = name;
+        rememberTag(tagKey(s), name);
+      });
       row.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } catch {
       if (current !== mine) return;
@@ -83,10 +102,11 @@ export async function openPlaylist() {
   const playBtn = (s) => h('button', { type: 'button', class: 'mk-chip pl-play', 'aria-label': 'Слушать', onclick: () => play(s) }, '▶');
   const playFrom = (i) => { if (i < files.length) play(files[i], () => playFrom(i + 1)); };
 
+  const known = tags();
   list.replaceChildren(...songs.map((s) => {
     const a = s.media || {};
     const link = a.k === 'link' ? ea.songLink(a.url) : null;
-    const title = a.k === 'link' ? `Песня в ${link ? ea.service(link) : 'ссылке'}` : (s.mine && a.n) || 'Песня'; // ім'я файла — лише у своїх
+    const title = a.k === 'link' ? `Песня в ${link ? ea.service(link) : 'ссылке'}` : known[tagKey(s)] || (s.mine && a.n) || 'Песня'; // ім'я файла — лише у своїх
     const meta = [s.mine ? 'от тебя' : them, day(s.at), s.mine && !s.opened ? 'ещё не открыли' : '', s.liked ? '❤️' : '']
       .filter(Boolean).join(' · ');
     const slot = h('div', { class: 'pl-slot' },
@@ -95,12 +115,13 @@ export async function openPlaylist() {
           ? (link ? h('a', { class: 'mk-chip pl-play', href: link, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Слушать по ссылке' }, '▶') : null)
           : playBtn(s));
     const player = h('div', { class: 'pl-player' });
+    const titleEl = h('b', { class: 'pl-title' }, title);
     const el = h('div', { class: `pl-row${s.mine ? ' is-mine' : ''}` },
       h('span', { class: 'pl-icon', 'aria-hidden': 'true' }, a.k === 'link' ? '🔗' : '🎵'),
-      h('div', { class: 'pl-main' }, h('b', { class: 'pl-title' }, title), h('small', { class: 'pl-meta' }, meta)),
+      h('div', { class: 'pl-main' }, titleEl, h('small', { class: 'pl-meta' }, meta)),
       slot,
       player);
-    rows.set(s.id, { el, slot, player });
+    rows.set(s.id, { el, slot, player, title: titleEl });
     return el;
   }));
   if (files.length > 1) {

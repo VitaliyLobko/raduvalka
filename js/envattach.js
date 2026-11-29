@@ -414,5 +414,12 @@ async function renderOne(id, a, opts) {
       stop: () => URL.revokeObjectURL(url),
     };
   }
-  return player(blob, a.k === 'voice' ? '🎤 Голосовое письмо' : '🎵 Песня для тебя', a.d || 0, opts);
+  if (a.k === 'voice') return player(blob, '🎤 Голосовое письмо', a.d || 0, opts);
+  // Песня: спершу «Песня для тебя», а коли прочитали тег — «Исполнитель — Название» з самого файла
+  const p = player(blob, '🎵 Песня для тебя', a.d || 0, opts);
+  p.tagged = import('./songtag.js').then((m) => m.songTitle(blob)).then((name) => {
+    if (name) p.el.querySelector('.ea-player-title').textContent = `🎵 ${name}`;
+    return name;
+  }).catch(() => '');
+  return p;
 }
