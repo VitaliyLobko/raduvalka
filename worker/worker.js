@@ -135,6 +135,8 @@ const MIGRATIONS = [
   'ALTER TABLE memes ADD COLUMN stick TEXT',
   // Хто з улюбленців несе фото, гифку, файл чи наклейку (ключ із mascots), як у листа
   'ALTER TABLE memes ADD COLUMN mascot TEXT',
+  // «🤫 Тихо» (утримання «Отправить»): push без звуку й вібрації — і зараз, і коли лист прийде на свій час
+  'ALTER TABLE letters ADD COLUMN quiet INTEGER',
   // Індекси. Безкоштовний D1 рахує прочитані рядки (5 млн на добу), а без індексу кожен запит читає всю таблицю:
   // cron щохвилини, стрічка, конверти — з роками переписки це впирається в ліміт. Під кожен частий запит — свій
   // push «На утро» / «Ко времени» (cron щохвилини)
@@ -1583,11 +1585,12 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
     const later = (kind === 'morning' || (kind === 'date' && !soon)) && notify.on;
     const quote = quoteOf(b);
     await db.prepare(
-      'INSERT INTO letters (id, src, dst, kind, env, mascot, text, quote, at, created, pushed, stocked, media) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).bind(id, side, other(side), kind, envId, mascot, text, quote, at, now, later ? null : 0, stocked, media ? JSON.stringify(media) : null).run();
-    if (kind === 'now' && quote) notify.send(other(side), replyNote(side, quoteOn(b)));
-    else if (kind === 'now') notify.send(other(side), letterNote(kind, mascots[mascot]));
-    else if (soon) notify.send(other(side), letterNote(kind, mascots[mascot]));
+      'INSERT INTO letters (id, src, dst, kind, env, mascot, text, quote, at, created, pushed, stocked, media, quiet) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(id, side, other(side), kind, envId, mascot, text, quote, at, now, later ? null : 0, stocked, media ? JSON.stringify(media) : null, b.quiet ? 1 : null).run();
+    const hushed = (n) => hush(n, b.quiet);
+    if (kind === 'now' && quote) notify.send(other(side), hushed(replyNote(side, quoteOn(b))));
+    else if (kind === 'now') notify.send(other(side), hushed(letterNote(kind, mascots[mascot])));
+    else if (soon) notify.send(other(side), hushed(letterNote(kind, mascots[mascot])));
     return json({ id, kind, env: envId, text, quote, at, created: now, opened: false, liked: false, reply: null, media }, 201);
   }
 
@@ -1632,7 +1635,7 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
       const soon = at <= now + 60000;
       const later = !soon && notify.on;
       await db.prepare('UPDATE letters SET at = ?, pushed = ? WHERE id = ?').bind(soon ? now : at, later ? null : 0, row.id).run();
-      if (soon) notify.send(other(side), letterNote('date', ((await getDoc(db, 'mascots')) || {})[row.mascot]));
+      if (soon) notify.send(other(side), hush(letterNote('date', ((await getDoc(db, 'mascots')) || {})[row.mascot]), row.quiet));
       return json({ ok: true, at: soon ? now : at });
     }
     return json({ ok: true });
@@ -1760,9 +1763,9 @@ async function attachLetter(req, db, side, files, hard, notify) {
   }
   const media = packMedia(add);
   await db.prepare(
-    'INSERT INTO letters (id, src, dst, kind, env, mascot, text, quote, at, created, pushed, stocked, media) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-  ).bind(id, side, other(side), kind, envId, mascot, text, null, at, now, later ? null : 0, null, JSON.stringify(media)).run();
-  if (soon) notify.send(other(side), letterNote(kind, mascots[mascot]));
+    'INSERT INTO letters (id, src, dst, kind, env, mascot, text, quote, at, created, pushed, stocked, media, quiet) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  ).bind(id, side, other(side), kind, envId, mascot, text, null, at, now, later ? null : 0, null, JSON.stringify(media), b.quiet ? 1 : null).run();
+  if (soon) notify.send(other(side), hush(letterNote(kind, mascots[mascot]), b.quiet));
   return json({ id, kind, env: envId, text, quote: null, at, created: now, opened: false, liked: false, reply: null, media }, 201);
 }
 
@@ -3066,7 +3069,7 @@ function quietAt(tz) {
 // Одна підписка: 404/410 — телефон відписався, прибираємо
 async function pushOne(env, sub, note) {
   // «Нужна помощь» — і вночі зі звуком, і з високим пріоритетом (Android не відкладає до пробудження)
-  const body = await encryptPush(sub, JSON.stringify({ ...note, silent: !note.urgent && quietAt(sub.tz) }));
+  const body = await encryptPush(sub, JSON.stringify({ ...note, silent: !note.urgent && (!!note.silent || quietAt(sub.tz)) }));
   const res = await fetch(sub.endpoint, {
     method: 'POST',
     headers: {
@@ -5063,6 +5066,8 @@ function replyNote(from, on, as) {
 }
 // Відповідь новим повідомленням: цитата (до 300 знаків) і на що — для push
 const quoteOf = (b) => clip(b.quote, 300) || null;
+// «🤫 Тихо»: те саме сповіщення, але без звуку й вібрації
+const hush = (note, quiet) => (quiet ? { ...note, silent: true } : note);
 const quoteOn = (b) => (['gif', 'photo', 'file', 'sticker', 'voice'].includes(b.on) ? b.on : 'letter');
 
 async function pushRoute(req, env, side, path) {
@@ -5229,13 +5234,13 @@ async function cronPush(env) {
   await ensureSchema(env.DB);
   const now = Date.now();
   const { results } = await env.DB.prepare(
-    "SELECT id, dst, kind, mascot FROM letters WHERE kind IN ('morning', 'date') AND pushed IS NULL AND at <= ? AND at > ?",
+    "SELECT id, dst, kind, mascot, quiet FROM letters WHERE kind IN ('morning', 'date') AND pushed IS NULL AND at <= ? AND at > ?",
   ).bind(now, now - 6 * 3600 * 1000).all();
   if (!results.length) return;
   const mascots = (await getDoc(env.DB, 'mascots')) || {};
   for (const r of results) {
     // Спершу позначка — щоб два накладені запуски cron не надіслали двічі
     const res = await env.DB.prepare('UPDATE letters SET pushed = ? WHERE id = ? AND pushed IS NULL').bind(now, r.id).run();
-    if (res.meta?.changes) await pushSide(env, r.dst, letterNote(r.kind, mascots[r.mascot]));
+    if (res.meta?.changes) await pushSide(env, r.dst, hush(letterNote(r.kind, mascots[r.mascot]), r.quiet));
   }
 }

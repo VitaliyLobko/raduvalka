@@ -159,6 +159,8 @@ function build() {
     else if (canDictate) listen(area, act, () => paint());
     else toast('Удерживай 🎤 — запишется голосовое');
   });
+  // Утримання стрілки (у полі текст) — «🤫 Отправить тихо»
+  import('./quiet.js').then(({ quietHold }) => quietHold(act, { ok: () => act.dataset.mode !== 'mic' && !!area.value.trim(), send: () => sendText(true) }));
   // Утримання 🎤 — голосове; поки йде диктовка чи в полі текст — ні
   holdToRecord(act, {
     busy: () => act.dataset.mode !== 'mic' || act.classList.contains('is-listening') || !DATA.files,
@@ -269,7 +271,8 @@ function paint() {
   el.classList.toggle('is-active', !opts.hidden || !!emo);
 }
 
-async function sendText() {
+// quiet — «🤫 Тихо»: у неї без звуку й вібрації
+async function sendText(quiet = false) {
   const { area, act } = ui;
   const text = area.value.trim();
   if (!text) { area.focus(); return; }
@@ -285,6 +288,7 @@ async function sendText() {
       at,
       quote: r0?.quote,
       on: r0?.on,
+      ...(quiet ? { quiet: true } : {}),
     });
     area.value = '';
     draft.set('');
@@ -297,7 +301,7 @@ async function sendText() {
     if (r.queued) { toast(QUEUED); return; }
     document.dispatchEvent(new CustomEvent('radovalka:sent'));
     sfx('sent');
-    toast(sentToast(p));
+    toast(quiet ? '🤫 Ушло тихо — без звука и вибрации' : sentToast(p));
   } catch {
     toast('Не отправилось. Текст сохранён — попробуй ещё раз.');
   } finally {

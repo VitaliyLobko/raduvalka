@@ -360,14 +360,14 @@ export function openWrite(preset = {}) {
   area.addEventListener('input', grow);
 
   // Лист у конверт із байтами (фото, голос, пісня) — одним запитом, без черги; поступ — на кнопці
-  const sendAttached = async (text) => {
+  const sendAttached = async (text, quiet = false) => {
     const ea = await lazyAttach();
     const label = go.innerHTML;
     try {
       // id — один на вкладення: повтор після обірваної відповіді сервер упізнає й не покладе листа вдруге
       attCid ||= newCid();
       const to = where === 'env' ? { kind: 'env', env: envId } : { kind: 'date', at: sendAt() };
-      await ea.sendAttached({ ...to, text, mascot: pet, cid: attCid }, atts,
+      await ea.sendAttached({ ...to, text, mascot: pet, cid: attCid, ...(quiet ? { quiet: true } : {}) }, atts,
         (p) => { go.textContent = `${Math.round(p * 100)}%`; });
     } catch (e) {
       go.innerHTML = label;
@@ -380,7 +380,7 @@ export function openWrite(preset = {}) {
     close();
     document.dispatchEvent(new CustomEvent('radovalka:sent'));
     sfx('sent');
-    toast(sentToast(pet));
+    toast(quiet ? '🤫 Ушло тихо — без звука и вибрации' : sentToast(pet));
   };
 
   // Правка: текст, прибрані й нові вкладення — по черзі; 409 — вона вже відкрила, правити пізно
@@ -442,15 +442,17 @@ export function openWrite(preset = {}) {
     edit.done?.();
   };
 
-  go.addEventListener('click', async () => {
+  // quiet — «🤫 Тихо» (утримання «Отправить»): у неї без звуку й вібрації, і коли лист прийде на свій час
+  const submit = async (quiet = false) => {
     if (edit) { saveEdit(); return; }
     const text = area.value.trim();
     const withAtt = attOk() && atts.length > 0;
     if (!text && !withAtt) { area.focus(); return; }
     go.disabled = true;
-    if (withAtt && (await lazyAttach()).hasBytes(atts)) { sendAttached(text); return; }
+    if (withAtt && (await lazyAttach()).hasBytes(atts)) { sendAttached(text, quiet); return; }
     try {
       const r = await deliver('letter', 'letters', {
+        ...(quiet ? { quiet: true } : {}),
         ...(withAtt ? { media: atts.map((await lazyAttach()).mediaBody) } : {}),
         // Свій час на сервері — kind 'morning' з at
         kind: where === 'env' ? 'env' : festive ? 'date' : where === 'now' ? 'now' : 'morning',
@@ -473,12 +475,15 @@ export function openWrite(preset = {}) {
       }
       document.dispatchEvent(new CustomEvent('radovalka:sent'));
       sfx('sent');
-      toast(sentToast(pet));
+      toast(quiet ? '🤫 Ушло тихо — без звука и вибрации' : sentToast(pet));
     } catch {
       go.disabled = false;
       toast('Не отправилось. Текст сохранён — попробуй ещё раз.');
     }
-  });
+  };
+  go.addEventListener('click', () => submit());
+  // У конверт push нема — там і «тихо» ні до чого; правка — не відправка
+  if (!edit) import('./quiet.js').then(({ quietHold }) => quietHold(go, { ok: () => where !== 'env' && !go.disabled, send: () => submit(true) }));
 
   // На весь екран, як у месенджері: заголовок, переписка (або цитата), інструменти, поле, знизу — «Когда», хто понесе, «Отправить»
   const title = preset.help ? '✨ Помочь написать' : reply ? 'Ответ' : fixFest ? '🎉 Правка письма' : edit ? 'Правка письма' : festive ? '🎉 Праздничное письмо' : where === 'env' ? 'Письмо в конверт' : `Письмо ${me.toWhom}`;

@@ -6395,3 +6395,13 @@ button.dice-die.is-big:active { transform: scale(.94); }
   .sheet-write.is-env .write-envchip .write-envname b { font-size: 1.1rem; }
   .sheet-write.is-env .write-envchip .write-envname small { display: none; }
 }
+
+/* «🤫 Тихо»: утримання «Отправить» — кнопка над нею; сливова з білим — читається і вдень, і вночі */
+.quiet-shade { position: fixed; inset: 0; z-index: 1100; }
+.quiet-pop { position: fixed; z-index: 1101; animation: rise .16s ease-out; }
+.quiet-go {
+  display: grid; gap: 2px; min-height: 48px; padding: 10px 16px; border: 1px solid rgba(var(--star-rgb), .55); border-radius: 16px;
+  background: var(--plum); color: var(--on-plum); text-align: left; box-shadow: 0 8px 24px rgba(42, 23, 48, .3); font: inherit;
+}
+.quiet-go b { font-size: 1rem; }
+.quiet-go small { font-size: .8125rem; opacity: .85; }
