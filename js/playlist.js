@@ -1,5 +1,5 @@
 // «Наш плейлист»: пісні з листів обох — файлом і посиланням. Свої — усі, отримані — лише вже відкриті (так віддає сервер).
-// Файл качається й розшифровується лише з тапу; «Слушать подряд» — файли один за одним. Вантажиться лише з тапу
+// Файл качається й розшифровується лише з тапу; «Слушать подряд» — файли один за одним, «Вперемешку» — у випадковому порядку. Вантажиться лише з тапу
 import { send } from './api.js';
 import { h } from './ui.js';
 import { DATA } from './data.js';
@@ -24,6 +24,7 @@ export async function openPlaylist() {
   const ea = await import('./envattach.js');
   const list = h('div', { class: 'pl-list', 'aria-live': 'polite' }, h('p', { class: 'ea-wait' }, 'Собираю песни…'));
   const allBtn = h('button', { type: 'button', class: 'btn btn-primary pl-all', hidden: true }, '▶ Слушать подряд');
+  const mixBtn = h('button', { type: 'button', class: 'btn pl-shuffle', hidden: true }, '🔀 Вперемешку');
   // Грає одна пісня: програвач — під її рядком на всю ширину, ▶ рядка тим часом схована
   let current = null;
   const stopCurrent = () => {
@@ -49,7 +50,7 @@ export async function openPlaylist() {
     h('div', { class: 'write-head' },
       h('h2', {}, '🎵 Наш плейлист'),
       h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕')),
-    allBtn,
+    h('div', { class: 'pl-btns' }, allBtn, mixBtn),
     list);
   document.body.append(backdrop, sheet);
   document.addEventListener('keydown', onKey, true);
@@ -100,7 +101,9 @@ export async function openPlaylist() {
     }
   };
   const playBtn = (s) => h('button', { type: 'button', class: 'mk-chip pl-play', 'aria-label': 'Слушать', onclick: () => play(s) }, '▶');
-  const playFrom = (i) => { if (i < files.length) play(files[i], () => playFrom(i + 1)); };
+  // Черга: файли по черзі; кінець пісні вмикає наступну
+  const playQueue = (q, i = 0) => { if (i < q.length) play(q[i], () => playQueue(q, i + 1)); };
+  const mixed = () => { const q = [...files]; for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; } return q; };
 
   const known = tags();
   list.replaceChildren(...songs.map((s) => {
@@ -126,6 +129,8 @@ export async function openPlaylist() {
   }));
   if (files.length > 1) {
     allBtn.hidden = false;
-    allBtn.onclick = () => playFrom(0);
+    allBtn.onclick = () => playQueue(files);
+    mixBtn.hidden = false;
+    mixBtn.onclick = () => playQueue(mixed());
   }
 }

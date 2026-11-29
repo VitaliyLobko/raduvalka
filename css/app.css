@@ -5498,7 +5498,9 @@ input.is-picker::-webkit-calendar-picker-indicator { opacity: .55; cursor: point
 .tpl-edit-btns { display: flex; justify-content: flex-end; gap: 8px; }
 .pl-sheet { display: flex; flex-direction: column; gap: 10px; max-height: 88dvh; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
 .pl-all { align-self: start; }
-.pl-all[hidden] { display: none; }
+.pl-all[hidden], .pl-shuffle[hidden] { display: none; }
+.pl-btns { display: flex; gap: 8px; }
+.pl-btns > .btn { flex: 1 1 0; min-width: 0; padding-inline: 10px; }
 .pl-list { display: grid; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .pl-empty { margin: 8px 0; color: var(--ink-soft); font-size: .9375rem; line-height: 1.4; }
 .pl-row {
@@ -6481,10 +6483,12 @@ html.is-still .bat { display: none; }
 @media (prefers-reduced-motion: reduce) { .bat { display: none; } }
 /* Пісня в листі — платівка: чорний вініл з доріжками й етикеткою кольору листа; крутиться, поки грає. Блок — частина аркуша, без підкладки */
 /* Вкладиш: платівка на окремій картці з бумаги трохи іншого відтінку, з тінню й легким нахилом — ніби вклали в лист; підпис від руки */
-.ea-player.is-disc { position: relative; gap: 14px; margin: 18px 4px 4px; padding: 22px 14px 12px; border-radius: 6px;
+.ea-player.is-disc { gap: 14px; padding: 6px 2px; background: none; }
+/* У листі — вкладишем (у «Нашем плейлисте» — просто платівка) */
+:is(.ea-below, .letter-att) .ea-player.is-disc { position: relative; margin: 18px 4px 4px; padding: 22px 14px 12px; border-radius: 6px;
   background: color-mix(in srgb, var(--plum) 7%, var(--paper)); transform: rotate(-.8deg);
   box-shadow: 0 1px 2px rgba(60, 30, 60, .14), 0 12px 22px -14px rgba(60, 30, 60, .5); }
-.ea-player.is-disc::before { content: 'послушай, пока читаешь'; position: absolute; top: 5px; right: 12px; font: 1.1rem/1 var(--hand); color: var(--plum); opacity: .6; }
+:is(.ea-below, .letter-att) .ea-player.is-disc::before { content: 'послушай, пока читаешь'; position: absolute; top: 5px; right: 12px; font: 1.1rem/1 var(--hand); color: var(--plum); opacity: .6; }
 .ea-disc { width: 76px; height: 76px; color: #fff; font-size: 1.05rem;
   background: radial-gradient(circle, var(--plum) 0 21%, #f3e6f6 21.5% 24%, transparent 24.5%),
     repeating-radial-gradient(circle, #1c1420 0 2px, #2a2030 2px 3.2px),
