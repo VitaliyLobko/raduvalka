@@ -50,7 +50,7 @@ export function attachLine(a) {
   if (a.k === 'photo') return '📷 фото';
   if (a.k === 'gif') return '🎞 гифка';
   if (a.k === 'voice') return `🎤 голос · ${mmss(a.d || 0)}`;
-  if (a.k === 'song') return `🎵 ${a.n || 'песня'}`;
+  if (a.k === 'song') return `🎵 ${a.n || 'песня'}`; // лише плитка в «Написать» — у неї ім'я файла не видно
   if (a.k === 'link') return `🔗 песня · ${service(a.url)}`;
   return '📎 вложение';
 }
@@ -414,5 +414,5 @@ async function renderOne(id, a, opts) {
       stop: () => URL.revokeObjectURL(url),
     };
   }
-  return player(blob, a.k === 'voice' ? '🎤 Голосовое письмо' : `🎵 ${a.n || 'Песня для тебя'}`, a.d || 0, opts);
+  return player(blob, a.k === 'voice' ? '🎤 Голосовое письмо' : '🎵 Песня для тебя', a.d || 0, opts);
 }

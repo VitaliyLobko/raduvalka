@@ -86,7 +86,7 @@ export async function openPlaylist() {
   list.replaceChildren(...songs.map((s) => {
     const a = s.media || {};
     const link = a.k === 'link' ? ea.songLink(a.url) : null;
-    const title = a.k === 'link' ? `Песня в ${link ? ea.service(link) : 'ссылке'}` : a.n || 'Песня';
+    const title = a.k === 'link' ? `Песня в ${link ? ea.service(link) : 'ссылке'}` : (s.mine && a.n) || 'Песня'; // ім'я файла — лише у своїх
     const meta = [s.mine ? 'от тебя' : them, day(s.at), s.mine && !s.opened ? 'ещё не открыли' : '', s.liked ? '❤️' : '']
       .filter(Boolean).join(' · ');
     const slot = h('div', { class: 'pl-slot' },
