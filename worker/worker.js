@@ -1995,7 +1995,7 @@ async function memeIdeas(req, env, side) {
   } else if (b.kind === 'gif') {
     system = 'You pick GIPHY search queries for a loving couple who live apart for a while and send each other GIFs. '
       + 'GIPHY works best with short, concrete, visual English queries: an emotion or action plus a subject '
-      + '(e.g. "sleepy cat hug", "dog waiting door", "happy dance minions", "forehead kiss"). '
+      + '(e.g. "couple cuddle", "forehead kiss", "happy dance minions", "long distance love"). '
       + 'Reply ONLY with JSON {"queries": [{"label": "...", "q": "..."}, …6 items]}: '
       + '"q" — the English query, 2-4 words; "label" — the same idea in natural Russian, 1-3 words, for a button. '
       + 'Make the six different from each other: different emotions, subjects and angles of the situation. '
@@ -2004,7 +2004,7 @@ async function memeIdeas(req, env, side) {
       + (level(b.passion) >= 70
         ? 'Passion: every query is romantic desire — kisses, "come here", longing to be together; people and cartoons are fine. '
         : level(b.passion) >= 10 ? 'Flirt: every query is playful flirting — winks, blown kisses, seductive looks. ' : '')
-      + 'Subjects: mostly animals — cats, dogs, cute creatures; one or two may be people or cartoon reactions if they fit better.';
+      + 'Subjects: mostly people — couples, movie and TV moments, cartoons and reaction memes; at most one may be an animal.';
   } else {
     // Фото — бачить модель із зором; її опис іде разом зі словами людини
     const img = String(b.image || '');
@@ -2326,9 +2326,8 @@ function draftOk(t, src) {
     && !(has(BANNED_WORD, t) && !has(BANNED_WORD, src));
 }
 
-// Пошук GIF: GIPHY і (є ключ) KLIPY навпіл, через одну; ключі лише тут, у Worker. Звичайно — без 18+;
-// adult=1 («Флирт», «Страсть») — GIPHY «r» (порно там нема взагалі), KLIPY — мʼякий фільтр
-// Один не відповів — уся сторінка з другого
+// Пошук GIF: GIPHY і (є ключ) KLIPY навпіл, через одну; ключі лише тут, у Worker. Фільтр для всіх однаковий, мʼякий
+// (просив він): GIPHY «r» (порно там нема взагалі), KLIPY «low». Один не відповів — уся сторінка з другого
 async function gifSearch(url, env) {
   if (!env.GIPHY_KEY && !env.KLIPY_KEY) throw fail(503, 'nokey');
   const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
@@ -2337,7 +2336,7 @@ async function gifSearch(url, env) {
   // Суміш настрою просить по 4 з кількох пошуків; звичайна сторінка — 12
   const limit = Math.max(4, Math.min(12, Number(url.searchParams.get('limit')) || 12));
   if (!q && !trending) return json([]);
-  const ask = { q, trending, adult: url.searchParams.get('adult') === '1' };
+  const ask = { q, trending };
   const one = env.GIPHY_KEY ? giphyPage : klipyPage;
   if (!env.GIPHY_KEY || !env.KLIPY_KEY) return json(await one(env, { ...ask, limit, offset }));
   const half = Math.ceil(limit / 2);
@@ -2351,11 +2350,11 @@ async function gifSearch(url, env) {
   return json(out);
 }
 const cyr = (q) => /[а-яёіїєґ]/i.test(q);
-async function giphyPage(env, { q, trending, adult, limit, offset }) {
-  // Запит кирилицею GIPHY шукає російською, якщо сказати мову; «pg» — без 18+
+async function giphyPage(env, { q, trending, limit, offset }) {
+  // Запит кирилицею GIPHY шукає російською, якщо сказати мову
   const api = new URL(`https://api.giphy.com/v1/gifs/${trending ? 'trending' : 'search'}`);
   api.search = new URLSearchParams({
-    api_key: env.GIPHY_KEY, limit: String(limit), offset: String(offset), rating: adult ? 'r' : 'pg',
+    api_key: env.GIPHY_KEY, limit: String(limit), offset: String(offset), rating: 'r',
     ...(trending ? {} : { q, lang: cyr(q) ? 'ru' : 'en' }),
   });
   const res = await fetch(api);
@@ -2376,11 +2375,11 @@ async function giphyPage(env, { q, trending, adult, limit, offset }) {
     };
   }).filter((g) => g.url && GIF_URL.test(g.url));
 }
-// KLIPY: сторінки замість зсуву; content_filter high — найсуворіший; рекламні картки (type ≠ gif) не беремо
-async function klipyPage(env, { q, trending, adult, limit, offset }) {
+// KLIPY: сторінки замість зсуву; рекламні картки (type ≠ gif) не беремо
+async function klipyPage(env, { q, trending, limit, offset }) {
   const api = new URL(`https://api.klipy.com/api/v1/${env.KLIPY_KEY}/gifs/${trending ? 'trending' : 'search'}`);
   api.search = new URLSearchParams({
-    per_page: String(limit), page: String(Math.floor(offset / limit) + 1), customer_id: 'radovalka', content_filter: adult ? 'low' : 'high',
+    per_page: String(limit), page: String(Math.floor(offset / limit) + 1), customer_id: 'radovalka', content_filter: 'low',
     ...(trending ? {} : { q, locale: cyr(q) ? 'ru' : 'en' }),
   });
   const res = await fetch(api);

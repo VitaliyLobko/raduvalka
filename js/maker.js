@@ -19,26 +19,26 @@ export function rememberGif(g) {
 // Настрій підпису: повод і тон разом — тап по плитці, і одразу варіанти. Утро / Привет / Ночь — одна плитка за часом доби
 const timeMood = () => {
   const hr = new Date().getHours();
-  if (hr >= 5 && hr < 12) return { ic: '☀️', label: 'Утро', situation: 'доброе утро', funny: 45, bold: 15, qs: ['good morning', 'sleepy cat wake up', 'coffee morning cute'] };
-  if (hr >= 20 || hr < 5) return { ic: '🌙', label: 'Ночь', situation: 'спокойной ночи', funny: 20, bold: 5, qs: ['good night', 'sleepy puppy', 'cat sleeping cute'] };
-  return { ic: '👋', label: 'Привет', situation: 'просто привет посреди дня', funny: 45, bold: 20, qs: ['hello wave cute', 'cat waving hi', 'happy dog hello'] };
+  if (hr >= 5 && hr < 12) return { ic: '☀️', label: 'Утро', situation: 'доброе утро', funny: 45, bold: 15, qs: ['good morning', 'morning coffee', 'wake up sunshine'] };
+  if (hr >= 20 || hr < 5) return { ic: '🌙', label: 'Ночь', situation: 'спокойной ночи', funny: 20, bold: 5, qs: ['good night', 'sweet dreams', 'goodnight kiss'] };
+  return { ic: '👋', label: 'Привет', situation: 'просто привет посреди дня', funny: 45, bold: 20, qs: ['hello wave', 'hey you', 'thinking of you'] };
 };
 const captionMoods = () => [
-  { ic: '🥰', label: 'Нежно', situation: 'сказать что-то нежное, просто порадовать', funny: 25, bold: 10, qs: ['cute cat cuddle', 'puppy love', 'forehead kiss'] },
-  { ic: '😂', label: 'Смешно', situation: 'рассмешить', funny: 90, bold: 40, qs: ['funny cat fail', 'dog funny face', 'animal lol reaction'] },
-  { ic: '😜', label: 'Дразнить', situation: 'подразнить', funny: 70, bold: 80, qs: ['sassy cat', 'cheeky wink', 'dog side eye'] },
-  { ic: '🥺', label: 'Скучаю', situation: 'скучаю', funny: 25, bold: 10, qs: ['miss you', 'dog waiting door', 'sad cat window'] },
-  { ic: '😏', label: 'Флирт', situation: 'пофлиртовать', funny: 55, bold: 70, passion: 60, qs: ['flirty wink', 'blowing kiss', 'seductive cat'] },
-  { ic: '🔥', label: 'Страсть', situation: 'сказать, как хочется к тебе', funny: 15, bold: 60, passion: 90, qs: ['passionate kiss', 'come here i want you', 'kiss me'] },
-  { ic: '💪', label: 'Держись', situation: 'у получателя тяжёлый день — поддержать', funny: 35, bold: 15, qs: ['you got this', 'cheer up', 'dog high five'] },
+  { ic: '🥰', label: 'Нежно', situation: 'сказать что-то нежное, просто порадовать', funny: 25, bold: 10, qs: ['couple cuddle', 'forehead kiss', 'i love you so much'] },
+  { ic: '😂', label: 'Смешно', situation: 'рассмешить', funny: 90, bold: 40, qs: ['funny reaction', 'laughing so hard', 'epic fail'] },
+  { ic: '😜', label: 'Дразнить', situation: 'подразнить', funny: 70, bold: 80, qs: ['sassy wink', 'teasing you', 'smirk side eye'] },
+  { ic: '🥺', label: 'Скучаю', situation: 'скучаю', funny: 25, bold: 10, qs: ['miss you', 'long distance love', 'waiting for you'] },
+  { ic: '😏', label: 'Флирт', situation: 'пофлиртовать', funny: 55, bold: 70, passion: 60, qs: ['flirty wink', 'blowing kiss', 'biting lip'] },
+  { ic: '🔥', label: 'Страсть', situation: 'сказать, как хочется к тебе', funny: 15, bold: 60, passion: 90, qs: ['passionate kiss', 'i want you', 'make out'] },
+  { ic: '💪', label: 'Держись', situation: 'у получателя тяжёлый день — поддержать', funny: 35, bold: 15, qs: ['you got this', 'i believe in you', 'sending love'] },
   timeMood(),
-  { ic: '🙏', label: 'Мириться', situation: 'помириться после ссоры: мягко, с теплом и лёгким юмором, без упрёков', funny: 35, bold: 5, qs: ['sorry puppy eyes', 'im sorry cute', 'make up hug'] },
-  { ic: '🎉', label: 'Поздравить', situation: 'поздравить, порадоваться успеху получателя, сказать, что гордишься', funny: 50, bold: 25, qs: ['congratulations', 'happy dance', 'celebration confetti'] },
+  { ic: '🙏', label: 'Мириться', situation: 'помириться после ссоры: мягко, с теплом и лёгким юмором, без упрёков', funny: 35, bold: 5, qs: ['im sorry', 'forgive me', 'kiss and make up'] },
+  { ic: '🎉', label: 'Поздравить', situation: 'поздравить, порадоваться успеху получателя, сказать, что гордишься', funny: 50, bold: 25, qs: ['congratulations', 'proud of you', 'happy dance'] },
 ];
 // У гифок ще «Обнимаю» — обійми там найчастіші; разом зі «Своё» — рівно 12 плиток
 const gifMoods = () => {
   const list = captionMoods();
-  list.splice(8, 0, { ic: '🤗', label: 'Обнимаю', situation: 'обнять на расстоянии', funny: 30, bold: 10, qs: ['hug', 'cat hug', 'bear hug cute'] });
+  list.splice(8, 0, { ic: '🤗', label: 'Обнимаю', situation: 'обнять на расстоянии', funny: 30, bold: 10, qs: ['big hug', 'virtual hug', 'couple hug'] });
   return list;
 };
 
@@ -173,7 +173,7 @@ async function gifPage(params) {
   if (!gifCache.has(key)) gifCache.set(key, get(`gifs?${key}`).catch((e) => { gifCache.delete(key); throw e; }));
   return gifCache.get(key);
 }
-// Почергово з кількох списків, без повторів: кіт, собака, реакція, кіт…
+// Почергово з кількох списків, без повторів: перший, другий, третій, знову перший…
 function mix(lists) {
   const seen = new Set();
   const out = [];
@@ -195,9 +195,6 @@ function gifPanel(done) {
   let ask = 0;
   let offset = 0;
   let ai = [];
-  // 18+ (GIPHY «r», KLIPY мʼякий фільтр) — лише «Флирт» і «Страсть» та ідеї ШІ під них
-  let aiAdult = false;
-  const adultOf = (s) => ((s.mood?.passion || 0) >= 50 || s.adult ? { adult: 1 } : {});
   const grid = h('div', { class: 'mk-gifs' });
   const more = h('button', { type: 'button', class: 'btn mk-more', hidden: true }, 'Ещё гифки');
   const moods = h('div', { class: 'cap-grid mk-gif-moods', role: 'radiogroup', 'aria-label': 'Настроение' });
@@ -228,7 +225,7 @@ function gifPanel(done) {
     }, label);
     aiRow.replaceChildren(
       aiGo,
-      ...ai.map((x) => chip(x.label, { q: x.q, fromChip: true, ai: true, adult: aiAdult }, 'mk-chip mk-ai-idea')),
+      ...ai.map((x) => chip(x.label, { q: x.q, fromChip: true, ai: true }, 'mk-chip mk-ai-idea')),
       ...(recentGifs().length ? [chip('🕘 Недавние', { recent: true })] : []),
       chip('🔥 Популярное', { trending: true }),
     );
@@ -271,8 +268,7 @@ function gifPanel(done) {
       if (!queries?.length) throw new Error('empty');
       if (my === ask) {
         ai = queries.slice(0, 6);
-        aiAdult = (m?.passion || 0) >= 50;
-        pick({ q: ai[0].q, fromChip: true, ai: true, adult: aiAdult });
+        pick({ q: ai[0].q, fromChip: true, ai: true });
         aiRow.scrollLeft = 0;
       }
     } catch {
@@ -294,13 +290,13 @@ function gifPanel(done) {
       if (source.recent) { list = offset ? [] : recentGifs(); full = false; }
       else if (source.mood || source.qs) {
         // Один пошук не відповів — беремо інші; не відповів жоден — помилка, як і для звичайного пошуку
-        const got = await Promise.allSettled((source.qs || source.mood.qs).map((q) => gifPage({ q, offset: offset / 3, limit: PER, ...adultOf(source) })));
+        const got = await Promise.allSettled((source.qs || source.mood.qs).map((q) => gifPage({ q, offset: offset / 3, limit: PER })));
         if (got.every((r) => r.status === 'rejected')) throw got[0].reason;
         const pages = got.map((r) => (r.status === 'fulfilled' ? r.value : []));
         list = mix(pages);
         full = pages.some((p) => p.length >= PER);
       } else {
-        list = await gifPage(source.trending ? { trending: 1, offset } : { q: source.q, offset, ...adultOf(source) });
+        list = await gifPage(source.trending ? { trending: 1, offset } : { q: source.q, offset });
         full = list.length === 12;
       }
     } catch (e) {
