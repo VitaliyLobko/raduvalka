@@ -359,6 +359,7 @@ async function route(req, env, ctx, info = {}) {
   if (m === 'POST' && path === 'wish-from-url') return wishFromUrl(req, env);
   if (m === 'POST' && path === 'wish-image') return wishImage(req);
   if (m === 'GET' && path === 'gifs') return gifSearch(url, env);
+  if (path === 'gif-favs') return gifFavs(req, env.DB, side);
   if (m === 'GET' && path === 'feed') return json(await feedPage(env.DB, side, url));
 
   // «Вместе» окремо — щоб відкритий застосунок дотягував дату зустрічі без повного boot
@@ -2348,6 +2349,28 @@ async function gifSearch(url, env) {
   const out = [];
   for (let i = 0; i < Math.max(g.value.length, k.value.length); i += 1) out.push(...[g.value[i], k.value[i]].filter(Boolean));
   return json(out);
+}
+// ⭐ Улюблені гифки: свої в кожного, на сервері (не губляться разом із телефоном); нові — першими, до 60.
+// PUT { gif, on } — поставити чи зняти зірочку; лише посилання GIPHY / KLIPY, як і в мемчиках
+const FAVS_MAX = 60;
+async function gifFavs(req, db, side) {
+  const k = `gif-favs:${side}`;
+  const list = (await getDoc(db, k)) || [];
+  if (req.method === 'GET') return json(list);
+  if (req.method !== 'PUT') throw fail(405, 'method');
+  const b = await readJson(req);
+  const g = b.gif || {};
+  const url = String(g.url || '');
+  if (!GIF_URL.test(url)) throw fail(400, 'url');
+  const rest = list.filter((x) => x.url !== url);
+  const size = (v) => Math.max(0, Math.min(4000, Number(v) || 0));
+  const next = b.on ? [{
+    id: String(g.id || '').replace(/[^\w-]/g, '').slice(0, 40),
+    preview: GIF_URL.test(String(g.preview || '')) ? String(g.preview) : url,
+    url, title: String(g.title || '').slice(0, 80), w: size(g.w), h: size(g.h),
+  }, ...rest].slice(0, FAVS_MAX) : rest;
+  await putDoc(db, k, next);
+  return json(next);
 }
 const cyr = (q) => /[а-яёіїєґ]/i.test(q);
 async function giphyPage(env, { q, trending, limit, offset }) {

@@ -166,6 +166,10 @@ export function openGifs(onGif) {
   panel.start();
 }
 
+// ⭐ Улюблені гифки — на сервері, свої в кожного; null — ще не тягнули (тягнемо раз, коли вперше відкрили шторку)
+let favs = null;
+const isFav = (g) => !!favs?.some((x) => x.url === g.url);
+
 const PER = 4; // з кожного пошуку суміші — по 4, разом 12
 const gifCache = new Map();
 async function gifPage(params) {
@@ -205,7 +209,7 @@ function gifPanel(done) {
   const form = h('form', { class: 'mk-gif-search', role: 'search' }, input, h('button', { type: 'submit', class: 'btn', 'aria-label': 'Искать' }, '🔎'));
   const aiGo = h('button', { type: 'button', class: 'mk-chip mk-ai-go' }, '✨ Придумать');
 
-  const keyOf = (s) => (s.mood ? `m:${s.mood.label}` : s.recent ? 'recent' : s.trending ? 'trending' : `q:${s.q}`);
+  const keyOf = (s) => (s.mood ? `m:${s.mood.label}` : s.favs ? 'favs' : s.recent ? 'recent' : s.trending ? 'trending' : `q:${s.q}`);
   const pick = (src) => {
     source = src;
     offset = 0;
@@ -226,6 +230,7 @@ function gifPanel(done) {
     aiRow.replaceChildren(
       aiGo,
       ...ai.map((x) => chip(x.label, { q: x.q, fromChip: true, ai: true }, 'mk-chip mk-ai-idea')),
+      ...(favs?.length ? [chip('⭐ Избранное', { favs: true })] : []),
       ...(recentGifs().length ? [chip('🕘 Недавние', { recent: true })] : []),
       chip('🔥 Популярное', { trending: true }),
     );
@@ -287,7 +292,8 @@ function gifPanel(done) {
     let list;
     let full;
     try {
-      if (source.recent) { list = offset ? [] : recentGifs(); full = false; }
+      if (source.favs) { list = offset ? [] : (favs || []); full = false; }
+      else if (source.recent) { list = offset ? [] : recentGifs(); full = false; }
       else if (source.mood || source.qs) {
         // Один пошук не відповів — беремо інші; не відповів жоден — помилка, як і для звичайного пошуку
         const got = await Promise.allSettled((source.qs || source.mood.qs).map((q) => gifPage({ q, offset: offset / 3, limit: PER })));
@@ -314,9 +320,15 @@ function gifPanel(done) {
       return;
     }
     if (my !== seq) return;
-    const tiles = list.map((g) => h('button', {
-      type: 'button', class: 'mk-gif', 'aria-label': g.title ? `Гифка: ${g.title}` : 'Выбрать эту гифку', onclick: () => done(g),
-    }, h('img', { src: g.preview, alt: '', loading: 'lazy', decoding: 'async' })));
+    // Гифка й зірочка — сусіди в комірці: кнопка в кнопці не можна
+    const tiles = list.map((g) => {
+      const star = h('button', { type: 'button', class: 'mk-gif-star', onclick: () => toggleFav(g, star) });
+      paintStar(star, isFav(g));
+      star.gif = g;
+      return h('span', { class: 'mk-gif-cell' }, h('button', {
+        type: 'button', class: 'mk-gif', 'aria-label': g.title ? `Гифка: ${g.title}` : 'Выбрать эту гифку', onclick: () => done(g),
+      }, h('img', { src: g.preview, alt: '', loading: 'lazy', decoding: 'async' })), star);
+    });
     if (append) grid.append(...tiles);
     else grid.replaceChildren(...tiles);
     more.hidden = !full;
@@ -324,8 +336,38 @@ function gifPanel(done) {
   };
   more.addEventListener('click', () => { offset += 12; load(true); });
 
+  // Зірочка: одразу на екрані, сервер наздоганяє; не вийшло — повертаємо як було
+  const paintStar = (star, on) => {
+    star.textContent = on ? '★' : '☆';
+    star.setAttribute('aria-pressed', String(on));
+    star.setAttribute('aria-label', on ? 'Убрать из избранного' : 'В избранное');
+  };
+  const toggleFav = async (g, star) => {
+    const on = !isFav(g);
+    const before = favs || [];
+    const item = { id: g.id, preview: g.preview, url: g.url, title: g.title, w: g.w, h: g.h };
+    favs = on ? [item, ...before.filter((x) => x.url !== g.url)].slice(0, 60) : before.filter((x) => x.url !== g.url);
+    paintStar(star, on);
+    draw();
+    try {
+      const got = await send('gif-favs', 'PUT', { gif: item, on });
+      if (Array.isArray(got)) favs = got;
+    } catch {
+      favs = before;
+      paintStar(star, !on);
+      draw();
+      toast('Не сохранилось — нет связи');
+    }
+  };
+  // Список тягнемо раз за сесію; прийшов — чип «⭐ Избранное» і зірочки на вже показаних гифках
+  const loadFavs = () => get('gif-favs').then((l) => {
+    favs = Array.isArray(l) ? l : [];
+    draw();
+    grid.querySelectorAll('.mk-gif-star').forEach((s) => paintStar(s, isFav(s.gif)));
+  }, () => {});
+
   return {
     el: h('div', { class: 'mk-gif-panel' }, moods, aiRow, form, grid, more, h('p', { class: 'mk-giphy' }, 'Powered by GIPHY и KLIPY')),
-    start() { draw(); load(false); },
+    start() { draw(); load(false); if (!favs) loadFavs(); },
   };
 }
