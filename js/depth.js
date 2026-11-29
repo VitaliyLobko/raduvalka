@@ -272,11 +272,11 @@ const ARROW = '<svg viewBox="0 0 44 12" aria-hidden="true"><path class="sa-tail"
 const STAR4 = '<svg viewBox="-5 -5 10 10" aria-hidden="true"><path d="M0-5L1.1-1.1 5 0 1.1 1.1 0 5-1.1 1.1-5 0-1.1-1.1Z"/></svg>';
 const HEART_SVG = `<svg viewBox="-3.4 -4.4 6.8 6.2" aria-hidden="true"><path d="${HEART}"/></svg>`;
 let shooting = false;
-// Стріла долітає до другого: не частіше, ніж раз на 3 хв із цього телефона (сервер ще й сам не приймає частіше хвилини);
-// між ними — як і раніше, застрягає в нашому небі
-const ARROW_SENT = 'radovalka:arrow-sent';
+// Стріла долітає до другого: не частіше, ніж раз на хвилину (як приймає сервер); між ними — застрягає в нашому небі.
+// Мітки — свої в кожної половини: на одному телефоні її постріл не гасить його
+const ARROW_SENT = () => `radovalka:arrow-sent:${DATA.side}`;
 const ARROW_SEEN = 'radovalka:arrow-seen';
-const ARROW_GAP = 3 * 60e3;
+const ARROW_GAP = 60e3;
 const lsNum = (k) => { try { return Number(localStorage.getItem(k)) || 0; } catch { return 0; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* приватне вікно */ } };
 
@@ -368,7 +368,7 @@ function flight({ x0, y0, x2, y2, lift = 45, delay = 0, stuck = true, her = docu
   setTimeout(() => { box.remove(); done(); }, Math.max(delay + T, hit + 1700) + 150);
 }
 
-// Тап по сузірʼю: Стрілець натягує лук і стріляє з «носика» чайника. Раз на 3 хв стріла вилітає за край екрана й
+// Тап по сузірʼю: Стрілець натягує лук і стріляє з «носика» чайника. Раз на хвилину стріла вилітає за край екрана й
 // долітає до другого (у його небі — коли відкриє Радовалку); між ними — застрягає тут, тремтячи, і в цілі вибух
 export function shootConstellation() {
   const el = document.querySelector('[data-side="vona"] .depth-vona .sgr, [data-side="vin"] .depth-vin .sgr');
@@ -384,18 +384,20 @@ export function shootConstellation() {
   el.animate([{ transform: 'none' }, { transform: 'translateX(-7px) scaleX(.94)', offset: 0.75 }, { transform: 'translateX(3px)', offset: 0.88 }, { transform: 'none' }],
     { duration: DRAW / 0.75, easing: 'ease-in-out' });
   const done = () => { shooting = false; };
-  const away = DATA.side && Date.now() - lsNum(ARROW_SENT) >= ARROW_GAP;
-  if (away) {
-    lsSet(ARROW_SENT, Date.now());
+  const wait = ARROW_GAP - (Date.now() - lsNum(ARROW_SENT()));
+  if (DATA.side && wait <= 0) {
+    lsSet(ARROW_SENT(), Date.now());
     // За правий край, вище — до другого
     flight({ x0, y0, x2: W + 70, y2: Math.max(30, y0 - innerHeight * 0.42), lift: 70, delay: DRAW, stuck: false, done });
     import('./api.js').then(({ send }) => send('arrow', 'POST', {}))
       .then(() => setTimeout(() => toast(`🏹 Стрела полетела к ${DATA.side === 'vin' ? 'ней' : 'нему'}`), DRAW + 500))
-      .catch(() => { lsSet(ARROW_SENT, 0); setTimeout(() => toast('🏹 Стрела не долетела — нет связи'), DRAW + 500); });
+      .catch(() => { lsSet(ARROW_SENT(), 0); setTimeout(() => toast('🏹 Стрела не долетела — нет связи'), DRAW + 500); });
     return;
   }
   // Ціль — праворуч угорі (Стрілець цілиться в Антарес, на карті він праворуч); дуга — вище прямої
   flight({ x0, y0, x2: Math.min(W - 90, x0 + Math.max(150, W * 0.5)), y2: Math.max(150, y0 - innerHeight * 0.3), delay: DRAW, done });
+  // Щоб було видно, чому не полетіла
+  setTimeout(() => toast(`🏹 Следующая полетит к ${DATA.side === 'vin' ? 'ней' : 'нему'} через ${Math.max(1, Math.ceil(wait / 1000))} с`), DRAW + 900);
 }
 
 // Стріла від другого: мітка з boot чи pulse новіша за побачену — прилітає з-за лівого краю й застрягає посеред неба.

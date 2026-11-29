@@ -332,7 +332,7 @@ function draw(force = false, older = false) {
   if (!box || (!force && !box.isConnected)) return;
   const wasStuck = box.isConnected ? gap(box) < 40 : stuck;
   const restore = keepPlace(older);
-  // «Очистить чат» ховає старіше за мітку лише в мене; нерозкриті конверти й «Ещё в пути» лишаються
+  // «Очистить чат» ховає все, написане до мітки, лише в мене — і нерозкриті конверти, і «Ещё в пути»
   const all = items();
   const c = cleared();
   const shown = c ? all.filter((it) => keptAfterClear(it, c)) : all;
@@ -421,7 +421,8 @@ function draw(force = false, older = false) {
 }
 
 const cleared = () => DATA.mine?.chatCleared || 0;
-const keptAfterClear = (it, c) => it.at > c || (it.type === 'in' && !it.l.tpl && !it.l.opened) || (it.type === 'out' && it.later);
+// Лишається лише написане після очистки: свій лист «ко времени» (at — у майбутньому) — за часом, коли написано
+const keptAfterClear = (it, c) => (it.type === 'out' && it.l.created ? it.l.created : it.at) > c;
 export function clearChat(on) {
   DATA.mine.chatCleared = on ? Date.now() : null;
   save('mine', { chatCleared: DATA.mine.chatCleared });
