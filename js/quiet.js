@@ -4,22 +4,31 @@ import { h } from './ui.js';
 
 const HOLD = 450;
 
+// Фокус лишається в полі тексту: інакше на телефоні ховається клавіатура й увесь екран стрибає
+const keep = (e) => e.preventDefault();
+
 function pop(btn, send) {
-  const close = () => { shade.remove(); box.remove(); removeEventListener('resize', close); };
-  const shade = h('div', { class: 'quiet-shade', onpointerdown: (e) => { e.preventDefault(); close(); } });
+  const w0 = innerWidth;
+  const place = () => {
+    // Над кнопкою, правим краєм до неї; не за край екрана. Клавіатура виїхала чи сховалась — їдемо за кнопкою
+    const r = btn.getBoundingClientRect();
+    const w = box.offsetWidth;
+    box.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
+    box.style.top = `${Math.max(8, r.top - box.offsetHeight - 8)}px`;
+  };
+  // Поворот екрана — закриваємо; зміна лише висоти (клавіатура) — переставляємо
+  const onResize = () => { if (innerWidth !== w0) close(); else place(); };
+  const close = () => { shade.remove(); box.remove(); removeEventListener('resize', onResize); visualViewport?.removeEventListener('resize', onResize); };
+  const shade = h('div', { class: 'quiet-shade', onpointerdown: (e) => { e.preventDefault(); close(); }, onmousedown: keep });
   const box = h('div', { class: 'quiet-pop', role: 'menu' },
     h('button', {
-      type: 'button', class: 'quiet-go', role: 'menuitem',
+      type: 'button', class: 'quiet-go', role: 'menuitem', onmousedown: keep,
       onclick: () => { close(); send(); },
     }, h('b', {}, '🤫 Отправить тихо'), h('small', {}, 'без уведомления — не разбудит')));
   document.body.append(shade, box);
-  // Над кнопкою, правим краєм до неї; не за край екрана
-  const r = btn.getBoundingClientRect();
-  const w = box.offsetWidth;
-  box.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
-  box.style.top = `${Math.max(8, r.top - box.offsetHeight - 8)}px`;
-  addEventListener('resize', close);
-  box.querySelector('button').focus({ preventScroll: true });
+  place();
+  addEventListener('resize', onResize);
+  visualViewport?.addEventListener('resize', onResize);
 }
 
 export function quietHold(btn, { ok = () => true, send }) {
