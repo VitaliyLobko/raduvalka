@@ -3128,6 +3128,9 @@ body.is-chat-page { height: 100dvh; overflow-y: auto; }
 .screen.is-chat .feed-row.is-mine .feed-bubble > .feed-meta { grid-column: 1; }
 .screen.is-chat .feed-row.is-mine .feed-bubble > .feed-acts { grid-column: 2; padding-top: 4px; }
 .screen.is-chat .feed-acts { padding-top: 4px; }
+.screen.is-chat .feed-row.is-mine .feed-bubble.has-wide-acts { width: 84%; }
+.screen.is-chat .feed-row.is-mine .feed-bubble > .feed-acts.is-wide { grid-column: 1 / -1; flex-wrap: nowrap; padding: 6px 0 0; }
+.feed-acts.is-wide .sent-take { padding: 0 10px; white-space: nowrap; }
 .screen.is-chat .feed-act { min-height: 34px; }
 /* Лише смайли чи наклейка — без пузиря, просто на тлі чату; час і кнопки — дрібно під ними */
 .screen .feed-row .feed-bubble.feed-bubble.is-bare {

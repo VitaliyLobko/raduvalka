@@ -1,5 +1,5 @@
 // Старт: ключ → дані з сервера → екрани; без ключа — замок
-import { DATA, who } from './data.js';
+import { DATA, SIDES, who } from './data.js';
 import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey } from './api.js';
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
@@ -74,6 +74,8 @@ function welcomeLetter() {
 
 // t — { id, tpl }: який лист міняємо. Справжній тримає стан на сервері — так відправник бачить «открыла», ❤️ і відповідь
 function patchLetter(t, patch) {
+  // «Посмотреть» свій святковий — лише в шторці, на сервер нічого
+  if (t.view) { Object.assign(t.view, patch); return; }
   if (t.tpl) setWelcome(patch);
   else {
     const l = findLetter(t.id);
@@ -168,6 +170,8 @@ function readCourier(letter) {
 // Лист відкривається з чату шторкою на весь екран: конверт із печаттю, потім сам лист
 const FEED_OPS = {
   open: (l) => openLetter(l),
+  // Свій святковий — так, як його відкриє вона: конверт, печатка, конфеті; не позначається прочитаним
+  peek: (l) => openLetter(l, true),
   welcome: () => welcomeLetter(),
   like: () => { setWelcome({ liked: !welcomeState().liked }); redrawFeed(); markLetter(); },
   reply: () => openReply({ id: null, tpl: true }),
@@ -187,18 +191,18 @@ function renderLetter() {
   } else screen.replaceChildren(...parts, bar);
 }
 
-// Шторка тримає лише { id, tpl }: фонове оновлення підміняє об'єкти листів у кеші
+// Шторка тримає лише { id, tpl }: фонове оновлення підміняє об'єкти листів у кеші. view — свій лист «Посмотреть»: копія
 let sheet = null;
-const sheetLetter = () => (sheet.tpl ? welcomeLetter() : findLetter(sheet.id));
+const sheetLetter = () => sheet.view || (sheet.tpl ? welcomeLetter() : findLetter(sheet.id));
 
-function openLetter(l) {
+function openLetter(l, peek = false) {
   if (sheet) return;
   const box = h('div', { class: 'day-body' });
   const backdrop = h('div', { class: 'backdrop', onclick: closeLetter });
   const el = h('div', { class: 'sheet sheet-full day-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Письмо' },
     h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: closeLetter }, '✕'),
     h('div', { class: 'sheet-inner' }, box));
-  sheet = { id: l.id, tpl: !!l.tpl, el, box, backdrop };
+  sheet = { id: l.id, tpl: !!l.tpl, el, box, backdrop, view: peek ? { ...l, opened: false } : null };
   document.body.append(backdrop, el);
   fillLetter();
 }
@@ -241,9 +245,10 @@ function fillLetter() {
   if (!l) { if (feedLoaded()) closeLetter(); return; }
   prepLetter(l);
   const head = [
+    sheet.view ? h('p', { class: 'day peek-label' }, `👁 Так письмо откроется у ${who().partner === 'она' ? 'неё' : 'него'}`) : null,
     h('p', { class: 'day' }, letterWhen(l)),
     h('h2', { class: 'title' }, festive(l) ? 'Праздничное письмо 🎉' : l.opened ? 'Письмо для тебя' : 'Тебе письмо 💌'),
-  ];
+  ].filter(Boolean);
 
   if (!l.opened) {
     const env = h('button', {
@@ -271,8 +276,9 @@ function fillLetter() {
     ...head,
     h('article', { class: `letter${festive(l) ? ' is-special' : ''}` },
       ...[...(() => { const [top, under] = letterAttach(l); return [top, l.text ? h('p', { class: 'letter-text' }, l.text) : null, under]; })(),
-        signLine(DATA.partnerSign, who().from)].filter(Boolean)),
-    h('div', { class: 'actions' },
+        sheet.view ? signLine(DATA.mySign, SIDES[DATA.side === 'vin' ? 'vona' : 'vin'].from) : signLine(DATA.partnerSign, who().from)].filter(Boolean)),
+    sheet.view ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn btn-primary', onclick: closeLetter }, 'Закрыть')) : null,
+    sheet.view ? null : h('div', { class: 'actions' },
       h('button', {
         type: 'button',
         class: 'btn btn-heart',
@@ -281,7 +287,7 @@ function fillLetter() {
         onclick: toggleHeart,
       }, h('span', { class: 'heart', 'aria-hidden': 'true' }, l.liked ? '❤️' : '🤍'), l.liked ? 'Нравится' : 'Сердечко'),
       l.reply ? null : h('button', { type: 'button', class: 'btn btn-primary', onclick: () => openReply(sheet) }, 'Ответить')),
-    l.reply ? h('div', { class: 'reply-sent' }, h('span', {}, 'Твой ответ'), l.reply) : null,
+    l.reply && !sheet.view ? h('div', { class: 'reply-sent' }, h('span', {}, 'Твой ответ'), l.reply) : null,
     festive(l) ? null : readCourier(l),
   ].filter(Boolean));
 }
@@ -453,7 +459,7 @@ navigator.serviceWorker?.addEventListener('message', (e) => {
 document.addEventListener('radovalka:fresh', () => {
   markLetter();
   // Лист, відкритий у шторці, відправник забрав — закриваємо
-  if (sheet && !sheet.tpl && feedLoaded() && !findLetter(sheet.id)) closeLetter();
+  if (sheet && !sheet.tpl && !sheet.view && feedLoaded() && !findLetter(sheet.id)) closeLetter();
 });
 
 // «Поделиться → Радовалка»: service worker поклав картинку в кеш і відкрив ?go=shared.

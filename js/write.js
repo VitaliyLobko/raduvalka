@@ -82,13 +82,15 @@ export function prewarmWrite() {
 // З рядка під чатом: where ('time' + at | 'morning' | 'env'), pet — хто понесе, text — уже набране (для відповіді),
 // help — одразу розгорнути «✨ Помочь», onClose(sent, text) — вікно закрилось: надіслано чи ні і що лишилось у полі.
 // edit — { env, note, done } — правка листа, що вже лежить у її конверті (note — з envelopes/theirs): той самий екран,
-// але без чернетки й без «хто понесе», «Сохранить» замість «Отправить»; done() — після збереження чи прибирання
+// але без чернетки й без «хто понесе», «Сохранить» замість «Отправить»; done() — після збереження чи прибирання.
+// Святковий (preset.festive, edit без env, note.own) — те саме, але без конверта й без «Когда»: час лишається свій
 export function openWrite(preset = {}) {
   const reply = preset.reply || null;
   const edit = preset.edit || null;
+  const fixFest = !!(edit && !edit.env);
   const me = who();
   const envs = DATA.partnerEnvelopes || [];
-  const presetEnv = edit ? edit.env.id : envs.some((e) => e.id === preset.envId) ? preset.envId : null;
+  const presetEnv = edit?.env ? edit.env.id : envs.some((e) => e.id === preset.envId) ? preset.envId : null;
   // 'time' — свій час (atTime), як «Ко времени» в рядку; «на утро» — той самий свій час о 8:00
   let atTime = preset.where === 'morning' ? nextMorning().getTime() : preset.at > Date.now() ? preset.at : 0;
   let where = presetEnv || (preset.where === 'env' && envs.length) ? 'env' : atTime ? 'time' : 'now';
@@ -317,13 +319,13 @@ export function openWrite(preset = {}) {
     }, '🎞️ Гифка'),
     musicBtn,
     reply || festive || where === 'env' ? null : h('button', { type: 'button', class: 'mk-chip', onclick: () => { close(true); openGames(); } }, '🎲 Игры'),
-    // У конверт — глянути, як лист відкриється в неї (нічого не надсилає)
-    where === 'env' ? h('button', {
+    // У конверт чи правка святкового — глянути, як лист відкриється в неї (нічого не надсилає)
+    where === 'env' || fixFest ? h('button', {
       type: 'button', class: 'mk-chip write-preview',
       onclick: async () => {
-        const e = envOf();
-        if (!e) return;
-        (await import('./envtpl.js')).previewLetter({ env: e, text: area.value.trim(), list: [...olds, ...atts], row: editRow });
+        const e = fixFest ? null : envOf();
+        if (!e && !fixFest) return;
+        (await import('./envtpl.js')).previewLetter({ env: e, festive: fixFest, text: area.value.trim(), list: [...olds, ...atts], row: editRow });
       },
     }, `👁 Как увидит ${me.partner}`) : null,
     helper);
@@ -336,7 +338,7 @@ export function openWrite(preset = {}) {
     h('span', { class: 'write-ctx-label' }, 'Отвечаешь на'),
     h('span', { class: 'write-ctx-text' }, reply.quote)) : null;
   // У конверт — без шматка переписки: такий лист читатимуть пізніше, не у відповідь
-  const recent = reply || preset.help || where === 'env' ? [] : recentThread();
+  const recent = reply || preset.help || where === 'env' || fixFest ? [] : recentThread();
   const thread = recent.length ? h('div', { class: 'write-thread', role: 'log', 'aria-label': 'Последние сообщения' },
     ...recent.map((m) => h('div', { class: `write-msg ${m.mine ? 'is-mine' : 'is-theirs'}` },
       h('span', { class: 'write-msg-text' }, m.text),
@@ -398,7 +400,8 @@ export function openWrite(preset = {}) {
       const hold = n.own && !text && !olds.length && atts.length ? order.pop() : undefined;
       for (const k of order) await dropOne(k);
       if (atts.length) {
-        const body = { kind: 'env', env: edit.env.id, text: '', cid: newCid(), ...(n.own ? { to: n.id } : { tpl: n.i }) };
+        const body = fixFest ? { kind: 'date', text: '', cid: newCid(), to: n.id }
+          : { kind: 'env', env: edit.env.id, text: '', cid: newCid(), ...(n.own ? { to: n.id } : { tpl: n.i }) };
         if (ea.hasBytes(atts)) await ea.sendAttached(body, atts, (p) => { go.textContent = `${Math.round(p * 100)}%`; });
         else await send('letters', 'POST', { ...body, media: atts.map(ea.mediaBody) });
         atts = [];
@@ -419,14 +422,14 @@ export function openWrite(preset = {}) {
   const dropEdit = async () => {
     const n = edit.note;
     const { ask } = await import('./ask.js');
-    if (!await ask({ title: 'Убрать письмо из конверта?', text: String(n.text || '').slice(0, 120), yes: 'Убрать' })) return;
+    if (!await ask({ title: fixFest ? 'Забрать праздничное письмо?' : 'Убрать письмо из конверта?', text: String(n.text || '').slice(0, 120), yes: fixFest ? 'Забрать' : 'Убрать' })) return;
     const { send } = await import('./api.js');
     try {
       await send(n.own ? `letters/${n.id}` : `envelopes/${edit.env.id}/note/${n.i}`, 'DELETE');
     } catch (e) { editFail(e); return; }
     sentOk = true;
     close();
-    toast('Письмо убрано из конверта');
+    toast(fixFest ? 'Праздничное письмо забрано' : 'Письмо убрано из конверта');
     edit.done?.();
   };
 
@@ -469,7 +472,7 @@ export function openWrite(preset = {}) {
   });
 
   // На весь екран, як у месенджері: заголовок, переписка (або цитата), інструменти, поле, знизу — «Когда», хто понесе, «Отправить»
-  const title = preset.help ? '✨ Помочь написать' : reply ? 'Ответ' : edit ? 'Правка письма' : festive ? '🎉 Праздничное письмо' : where === 'env' ? 'Письмо в конверт' : `Письмо ${me.toWhom}`;
+  const title = preset.help ? '✨ Помочь написать' : reply ? 'Ответ' : fixFest ? '🎉 Правка письма' : edit ? 'Правка письма' : festive ? '🎉 Праздничное письмо' : where === 'env' ? 'Письмо в конверт' : `Письмо ${me.toWhom}`;
   const backdrop = h('div', { class: 'backdrop', onclick: () => close() });
   const sheet = h('div', { class: `sheet sheet-full sheet-maker sheet-write${reply ? ' is-reply' : ''}${thread ? ' has-thread' : ''}${preset.help ? ' is-help-solo' : ''}${where === 'env' ? ' is-env' : ''}${edit ? ' is-edit' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     writeDecor(),
@@ -485,7 +488,7 @@ export function openWrite(preset = {}) {
       area,
       attBox,
       h('div', { class: 'write-dock' }, ...[
-        where === 'env' ? null : whereRow, note,
+        where === 'env' || fixFest ? null : whereRow, note,
         h('div', { class: 'write-send' }, ...(edit ? [dropBtn, go] : [pets.length ? petRow : null, go]).filter(Boolean)),
       ].filter(Boolean)),
     ].filter(Boolean)));

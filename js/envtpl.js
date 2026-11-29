@@ -6,8 +6,9 @@ import { h, signLine } from './ui.js';
 import { DATA, SIDES, who } from './data.js';
 
 // «👁 Как увидит»: лист так, як його відкриє друга половина з конверта — картинки над текстом, звук під ним, підпис.
-// Нічого не надсилає. row — id рядка на сервері для вже покладених вкладень; нові (a.blob) — ще в телефоні
-export async function previewLetter({ env, text, list = [], row = null }) {
+// Нічого не надсилає. row — id рядка на сервері для вже покладених вкладень; нові (a.blob) — ще в телефоні.
+// festive — правка святкового: без конверта, золотий лист
+export async function previewLetter({ env, festive = false, text, list = [], row = null }) {
   const partner = SIDES[DATA.side === 'vin' ? 'vona' : 'vin'];
   const slot = list.length ? h('div', { class: 'ea-slot' }, h('p', { class: 'ea-wait' }, 'Достаю вложения…')) : null;
   const below = list.length ? h('div', { class: 'ea-slot ea-below' }) : null;
@@ -24,8 +25,8 @@ export async function previewLetter({ env, text, list = [], row = null }) {
     onclick: (e) => { if (!e.target.closest('.letter, .btn')) close(); },
   }, h('div', { class: 'reader-inner' },
     h('p', { class: 'preview-label' }, `👁 Так письмо откроется у ${who().partner === 'она' ? 'неё' : 'него'}`),
-    h('article', { class: 'letter' },
-      h('p', { class: 'letter-kind' }, `${env.emoji} Открой, когда ${env.label}`),
+    h('article', { class: `letter${festive ? ' is-special' : ''}` },
+      h('p', { class: 'letter-kind' }, festive ? '🎉 Праздничное письмо' : `${env.emoji} Открой, когда ${env.label}`),
       slot,
       text ? h('p', { class: 'letter-text' }, text) : null,
       below,

@@ -1288,10 +1288,11 @@ async function ownEnvRead(db, side, r) {
   return tpl + (before?.n || 0) < read;
 }
 // Його ще не прочитаний лист у її конверті — поправити текст, докласти чи прибрати вкладення
+// Свій лист, який ще можна правити: у конверті (поки не прочитала) чи святковий (поки не відкрила)
 async function ownTarget(db, side, id) {
-  const row = await db.prepare("SELECT * FROM letters WHERE id = ? AND kind = 'env' AND src = ?").bind(String(id || ''), side).first();
+  const row = await db.prepare("SELECT * FROM letters WHERE id = ? AND kind IN ('env', 'date') AND src = ?").bind(String(id || ''), side).first();
   if (!row) throw fail(404, 'not found');
-  if (await ownEnvRead(db, side, row)) throw fail(409, 'opened');
+  if (row.kind === 'date' ? row.opened : await ownEnvRead(db, side, row)) throw fail(409, 'opened');
   return { row };
 }
 // Докласти вкладення до вже наявного рядка (заготовка з вкладенням чи його лист у конверті)
@@ -1306,7 +1307,7 @@ async function appendMedia(db, row, add) {
 }
 // Прибрати одне вкладення: з його листа в конверті чи із заготовки; останнє із заготовки — записка знову просто текст
 async function dropItem(db, side, files, r, k) {
-  if (r.src !== side || !['env', 'tpl'].includes(r.kind)) throw fail(403, 'forbidden');
+  if (r.src !== side || !['env', 'tpl', 'date'].includes(r.kind)) throw fail(403, 'forbidden');
   const items = mediaItems(mediaOf(r));
   if (!Number.isInteger(k) || !items[k]) throw fail(404, 'not found');
   if (r.kind === 'tpl') {
@@ -1568,12 +1569,12 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
       const out = await tplAttach(db, side, t, Number(b.tpl), id, links, mascot, now);
       return json({ id: out.id, kind: 'tpl', env: envId, media: out.media }, 201);
     }
-    if (kind === 'env' && b.to != null) {
+    if ((kind === 'env' || kind === 'date') && b.to != null) {
       if (!media) throw fail(400, 'letter');
       const { row } = await ownTarget(db, side, b.to);
-      if (row.env !== envId) throw fail(400, 'env');
+      if (row.kind !== kind || (kind === 'env' && row.env !== envId)) throw fail(400, 'env');
       const out = await appendMedia(db, row, links);
-      return json({ id: out.id, kind: 'env', env: envId, media: out.media }, 201);
+      return json({ id: out.id, kind, env: row.env, media: out.media }, 201);
     }
     const stocked = kind === 'stock' ? now : null;
     // «Сейчас» — сповіщаємо одразу; «На утро» і святковий на свій час — cron, коли настане час; записки в конверт — ні.
@@ -1610,7 +1611,7 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
   if (m === 'DELETE' && sub === 'media') return dropItem(db, side, files, r, Number(arg));
   if (sub) throw fail(404, 'not found');
 
-  // Відправник править текст свого листа в конверті, поки його не відкрили; вкладення й місце лишаються
+  // Відправник править текст свого листа в конверті чи святкового, поки його не відкрили; вкладення й місце лишаються
   if (m === 'PUT' && r.src === side) {
     const { row } = await ownTarget(db, side, r.id);
     const text = clip((await readJson(req)).text, MAX_LETTER);
@@ -1705,8 +1706,8 @@ async function attachLetter(req, db, side, files, hard, notify) {
   }
   // До заготовленої записки в її конверті: ще не прочитана й без вкладення — перевіряємо до квоти й R2
   const tpl = !festive && b.tpl != null ? await tplTarget(db, side, envId, Number(b.tpl)) : null;
-  const own = !festive && !tpl && b.to != null ? await ownTarget(db, side, b.to) : null;
-  if (own && own.row.env !== envId) throw fail(400, 'env');
+  const own = !tpl && b.to != null ? await ownTarget(db, side, b.to) : null;
+  if (own && (own.row.kind !== (festive ? 'date' : 'env') || (!festive && own.row.env !== envId))) throw fail(400, 'env');
   const target = tpl || own;
   // Більше MAX_ITEMS — відмова ще до R2, щоб не лишити файлів без листа
   if (target?.row && mediaItems(mediaOf(target.row)).length + add.length > MAX_ITEMS) throw fail(400, 'media');
@@ -1737,7 +1738,7 @@ async function attachLetter(req, db, side, files, hard, notify) {
   }
   if (own) {
     const out = await appendMedia(db, own.row, add);
-    return json({ id: out.id, kind: 'env', env: envId, media: out.media }, 201);
+    return json({ id: out.id, kind: own.row.kind, env: own.row.env, media: out.media }, 201);
   }
   const media = packMedia(add);
   await db.prepare(

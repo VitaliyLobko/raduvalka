@@ -1027,21 +1027,32 @@ function outBubble(l, later) {
       }
     },
   }, 'Забрать');
-  // Лист у конверті, поки не відкрили, — правка у великому вікні (текст, вкладення)
-  const fix = l.kind !== 'env' || l.opened ? null : h('button', {
+  const refresh = () => document.dispatchEvent(new CustomEvent('radovalka:sent'));
+  // Лист у конверті чи святковий, поки не відкрили, — правка у великому вікні (текст, вкладення)
+  const fix = !['env', 'date'].includes(l.kind) || l.opened ? null : h('button', {
     type: 'button', class: 'sent-take sent-fix',
     onclick: async (ev) => {
       ev.stopPropagation();
+      if (l.kind === 'date') {
+        (await import('./write.js')).openWrite({ festive: true, edit: { note: { id: l.id, own: true, text: l.text, media: l.media }, done: refresh } });
+        return;
+      }
       try {
         const env = (DATA.partnerEnvelopes || []).find((x) => x.id === l.env);
         const note = (await send('envelopes/theirs?own=1', 'GET')).find((x) => x.id === l.env)?.notes.find((n) => n.id === l.id);
         if (!env || !note) { toast('Письма уже нет в конверте'); return; }
         if (note.read) { toast(`Поздно — ${me.partner} уже ${me.partnerOpened}`); return; }
-        (await import('./write.js')).openWrite({ where: 'env', edit: { env, note, done: () => document.dispatchEvent(new CustomEvent('radovalka:sent')) } });
+        (await import('./write.js')).openWrite({ where: 'env', edit: { env, note, done: refresh } });
       } catch { toast('Не получилось — нет связи'); }
     },
   }, 'Поправить');
+  // Свій святковий — глянути, як його відкриє вона (конверт, печатка, конфеті); прочитаним не стає
+  const peek = l.kind !== 'date' || l.opened ? null : h('button', {
+    type: 'button', class: 'sent-take sent-peek',
+    onclick: (ev) => { ev.stopPropagation(); ops.peek?.(l); },
+  }, 'Посмотреть');
   const isNew = (l.replied || 0) > seenAt.replies;
+  const acts = [peek, fix, take, l.reply ? againBtn(l.reply) : null].filter(Boolean);
   bubble.append(...[
     quoteLine(l.quote, l.created || l.at),
     l.text ? h('p', { class: textClass(l.text), onclick: () => bubble.classList.toggle('is-open') }, l.text) : null,
@@ -1049,7 +1060,9 @@ function outBubble(l, later) {
     h('p', { class: 'feed-meta' }, h('span', {}, `${where} · ${state}`)),
     l.reply ? h('p', { class: `sent-reply${isNew ? ' is-fresh' : ''}`, 'data-replied': l.replied || 0 },
       h('b', {}, `${cap(me.partner)} ответил${me.partner === 'она' ? 'а' : ''}: `), l.reply, newMark(isNew)) : null,
-    h('div', { class: 'feed-acts' }, fix, take, l.reply ? againBtn(l.reply) : null)].filter(Boolean));
+    h('div', { class: `feed-acts${acts.length > 2 ? ' is-wide' : ''}` }, ...acts)].filter(Boolean));
+  // Три кнопки (святковий) — окремим рядком під «коли · стан», пузир на всю ширину
+  if (acts.length > 2) bubble.classList.add('has-wide-acts');
   return bubble;
 }
 
