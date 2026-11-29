@@ -45,9 +45,27 @@ export function quietHold(btn, { ok = () => true, send }) {
     cancel();
     timer = setTimeout(() => { fired = true; navigator.vibrate?.(15); pop(btn, send); }, HOLD);
   });
-  btn.addEventListener('pointermove', (e) => { if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 10) cancel(); });
+  let moved = false;
+  btn.addEventListener('pointermove', (e) => { if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 10) { moved = true; cancel(); } });
   btn.addEventListener('pointerup', cancel);
   btn.addEventListener('pointercancel', cancel);
+  // Пальцем: дотик забираємо собі — Android не вмикає свої жести довгого натискання (виділення, меню), які знімають
+  // фокус із поля, ховають клавіатуру й зсувають екран. Тоді click сам не прийде — звичайний тап відправляємо тут
+  let owned = false;
+  btn.addEventListener('touchstart', (e) => {
+    owned = e.touches.length === 1 && ok();
+    moved = false;
+    if (owned) e.preventDefault();
+  }, { passive: false });
+  btn.addEventListener('touchend', (e) => {
+    if (!owned) return;
+    owned = false;
+    e.preventDefault();
+    cancel();
+    if (fired) { fired = false; return; }
+    if (!moved) btn.click();
+  }, { passive: false });
+  btn.addEventListener('touchcancel', () => { owned = false; cancel(); });
   // Після утримання відпущений палець — не звичайна відправка
   btn.addEventListener('click', (e) => { if (fired) { fired = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   btn.addEventListener('contextmenu', (e) => { if (ok()) e.preventDefault(); });
