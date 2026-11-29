@@ -242,7 +242,8 @@ html.is-covered :is(.sgr-stars circle, .sgr-stars path) { animation-play-state: 
   animation: meteor 28s linear infinite 6s;
 }
 .meteor::before {
-  content: ''; position: absolute; inset: 0; background: var(--tail);
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, 0) 42%) center / 100% 1.3px no-repeat, var(--tail);
   clip-path: polygon(0 0, 100% 42%, 100% 58%, 0 100%);
   /* Кінець хвоста не обрізаний, а розмитий і тане */
   filter: blur(.8px);
@@ -254,6 +255,7 @@ html.is-covered :is(.sgr-stars circle, .sgr-stars path) { animation-play-state: 
   content: ''; position: absolute; left: -13px; top: 50%; width: 28px; height: 28px; margin-top: -14px;
   background:
     radial-gradient(circle, #fff 0 3.5px, var(--ray) 5px, transparent 8px),
+    radial-gradient(circle, rgba(255, 255, 255, .3), transparent 66%),
     linear-gradient(var(--ray), var(--ray)) center / 2.5px 100% no-repeat,
     linear-gradient(90deg, var(--ray), var(--ray)) center / 100% 2.5px no-repeat;
   -webkit-mask: radial-gradient(circle, #000 30%, transparent 72%);
@@ -270,6 +272,16 @@ html.is-covered :is(.sgr-stars circle, .sgr-stars path) { animation-play-state: 
 /* Його зірки летять з JS: місце, кут і напрям щоразу свої; промені голови — назад на кут польоту */
 .meteor-fly { animation: none; }
 .meteor-fly::after { transform: rotate(calc(var(--a, -28deg) * -1)); }
+/* Болід: довший, товщий, голова більша */
+.meteor.is-big { height: 6px; }
+.meteor.is-big::after { left: -18px; width: 38px; height: 38px; margin-top: -19px; }
+/* Іскри за головою: гаснуть і ледь осідають (лише transform/opacity) */
+.meteor-spark { position: absolute; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; opacity: 0; pointer-events: none;
+  --ray: #FFF3C4; background: radial-gradient(circle, #fff 0 35%, var(--ray) 55%, transparent 72%); box-shadow: 0 0 6px 1px var(--ray); }
+.depth-vona .meteor-spark { --ray: #F08DBA; }
+html.is-summer[data-side="vona"] .meteor-spark { --ray: #F6C86A; }
+html.is-autumn[data-side="vona"] .meteor-spark { --ray: #F2A46E; }
+html.is-still .meteor-spark { display: none; }
 /* Луна в шапці, праворуч від відмітки; ореол повільно дихає (лише прозорість) */
 .ds-moon { --k: 3px; }
 .ds-moon-box { position: absolute; top: 92px; left: calc(50% + 50px); width: 64px; height: 64px; }

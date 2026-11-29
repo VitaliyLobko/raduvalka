@@ -600,25 +600,52 @@ function peekPet(box) {
 
 // Його падаючі зірки: щоразу в новому місці, під своїм кутом, вліво чи вправо, з довшим чи коротшим слідом;
 // раз на кілька разів — зорепад із 3–5 поспіль. Між ними 20–60 с; під вікном, без «Движения фона» і у фоні — пауза
+// У зорепад (showerLoop) — і в неї (рожеві, як її метеор), усі одним кутом від радіанта
 let starLayer = null;
+let herStars = null;
 const calm = () => document.hidden || document.documentElement.classList.contains('is-still')
   || document.documentElement.classList.contains('is-covered');
-export function fallingStar() {
-  if (!starLayer || document.documentElement.dataset.side !== 'vin' || calm()) return;
-  const dir = Math.random() < 0.5 ? 1 : -1;
-  const ang = -(16 + Math.random() * 30);
-  const len = 100 + Math.round(Math.random() * 90);
-  const m = h('span', { class: 'meteor meteor-fly' });
-  m.style.cssText = 'top:' + (8 + Math.random() * 48).toFixed(1) + '%;left:' + (dir > 0 ? 40 + Math.random() * 55 : 5 + Math.random() * 50).toFixed(1)
-    + '%;width:' + len + 'px';
+export function fallingStar({ dir: d, ang: a0, shower = false } = {}) {
+  const vin = document.documentElement.dataset.side === 'vin';
+  const layer = vin ? starLayer : herStars;
+  if (!layer || calm() || (!vin && !shower)) return;
+  const dir = d ?? (Math.random() < 0.5 ? 1 : -1);
+  const ang = a0 ?? -(16 + Math.random() * 30);
+  // Зрідка — болід: довший, товстіший і яскравіший
+  const big = Math.random() < (shower ? 0.12 : 0.2);
+  const len = Math.round((100 + Math.random() * 90) * (big ? 1.5 : 1));
+  const m = h('span', { class: `meteor meteor-fly${vin ? '' : ' meteor-vona'}${big ? ' is-big' : ''}` });
+  const W = layer.clientWidth || innerWidth;
+  const H = layer.clientHeight || innerHeight;
+  const top = (shower ? 2 + Math.random() * 30 : 8 + Math.random() * 48) / 100 * H;
+  const left = (dir > 0 ? 40 + Math.random() * 55 : 5 + Math.random() * 50) / 100 * W;
+  m.style.cssText = `top:${top.toFixed(1)}px;left:${left.toFixed(1)}px;width:${len}px`;
   m.style.setProperty('--a', ang + 'deg');
-  starLayer.append(m);
+  layer.append(m);
   const go = 'scaleX(' + dir + ') rotate(' + ang + 'deg) translateX(';
+  const dist = 220 + Math.random() * 160;
+  const dur = 1500 + Math.random() * 900;
   const a = m.animate([
-    { opacity: 0, transform: go + '0)' }, { opacity: 1, offset: 0.2 }, { opacity: 0, transform: go + (-220 - Math.random() * 160).toFixed(0) + 'px)' },
-  ], { duration: 1500 + Math.random() * 900, easing: 'linear' });
+    { opacity: 0, transform: go + '0)' }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.6 }, { opacity: 0, transform: go + (-dist).toFixed(0) + 'px)' },
+  ], { duration: dur, easing: 'linear' });
   a.onfinish = () => m.remove();
   a.oncancel = () => m.remove();
+  // Іскри, що лишаються за головою й тануть, ледь осідаючи. Голова — лівий край смужки; поворот — навколо її центру
+  const k = ang * Math.PI / 180;
+  const head = (t) => [left + len / 2 + dir * (t - len / 2) * Math.cos(k), top + 2 + (t - len / 2) * Math.sin(k)];
+  for (let i = 1; i <= 6; i += 1) {
+    const f = i / 7.5;
+    const [x, y] = head(-dist * f);
+    const s = h('span', { class: 'meteor-spark' });
+    s.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px`;
+    layer.append(s);
+    const sc = (0.6 + Math.random() * 0.7) * (big ? 1.4 : 1);
+    const sp = s.animate([{ opacity: 0, transform: `scale(${sc})` }, { opacity: 0.95, offset: 0.12 },
+      { opacity: 0, transform: `translate(${((Math.random() - 0.5) * 8).toFixed(1)}px, ${(5 + Math.random() * 8).toFixed(1)}px) scale(${(sc * 0.3).toFixed(2)})` }],
+    { duration: 650 + Math.random() * 400, delay: dur * f * (f > 0.6 ? 0.9 : 1), easing: 'ease-out', fill: 'backwards' });
+    sp.onfinish = () => s.remove();
+    sp.oncancel = () => s.remove();
+  }
 }
 function starLoop() {
   setTimeout(() => {
@@ -630,6 +657,35 @@ function starLoop() {
     }
     starLoop();
   }, 20000 + Math.random() * 40000);
+}
+
+// Справжні зорепади: у ніч піку (з 18:00 до 7:00 за часом телефона) в обох на фоні падають зорі кожні 1–4 с, усі під
+// одним кутом — від радіанта, і раз за ніч тост. Піки щороку ті самі (±день). radovalka:shower-test — назва, щоб глянути
+const SHOWERS = [['01-03', 'Квадрантиды'], ['04-22', 'Лириды'], ['05-05', 'Эта-Аквариды'], ['08-12', 'Персеиды'],
+  ['10-21', 'Ориониды'], ['11-17', 'Леониды'], ['12-13', 'Геминиды']];
+const monthDay = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function showerNow(d = new Date()) {
+  try { const t = localStorage.getItem('radovalka:shower-test'); if (t) return t; } catch { /* без сховища — за датою */ }
+  const hh = d.getHours();
+  const eve = hh >= 18 ? d : hh < 7 ? new Date(d.getTime() - 864e5) : null;
+  return (eve && SHOWERS.find(([k]) => k === monthDay(eve))?.[1]) || '';
+}
+function tellShower(name) {
+  const key = `${name}-${new Date().getFullYear()}`;
+  try { if (localStorage.getItem('radovalka:shower-told') === key) return; localStorage.setItem('radovalka:shower-told', key); } catch { return; }
+  toast(`🌠 Сегодня ночью ${name} — настоящий звездопад. Загляни на наше небо и загадай желание`);
+}
+function showerLoop() {
+  const name = showerNow();
+  if (name && !calm() && !document.body.classList.contains('is-booting')) {
+    tellShower(name);
+    // Радіант на всю ніч: напрям і кут — від назви потоку
+    const dir = name.length % 2 ? 1 : -1;
+    const ang = -(24 + (name.length % 4) * 5);
+    const n = Math.random() < 0.25 ? 2 + Math.floor(Math.random() * 2) : 1;
+    for (let i = 0, t = 0; i < n; i++, t += 200 + Math.random() * 400) setTimeout(() => fallingStar({ dir, ang: ang + (Math.random() - 0.5) * 8, shower: true }), t);
+  }
+  setTimeout(showerLoop, name ? 1000 + Math.random() * 3000 : 60000);
 }
 
 // Сяйво й Чумацький Шлях малюються раз на canvas (js/sky.js) і лише коли це небо вибране; перемальовка — на зміну ширини
@@ -706,7 +762,9 @@ export function startDepth() {
   rainLoop();
   gustLoop();
   starLayer = near;
+  herStars = vona.querySelector('.dv-front');
   starLoop();
+  showerLoop();
 
   // Без покадрового циклу: поки на сторінці крутиться requestAnimationFrame, браузер щокадру перераховує в головному
   // потоці всі CSS-анімації фону (на телефоні датчик нахилу тримав би його завжди). Тому рідко (≤ 5 разів на секунду
