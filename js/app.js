@@ -16,7 +16,7 @@ import { renderTogether, chipLabel, chipFestive } from './together.js';
 import { loadPlans, markPlans, refreshPlans, renderPlans, showOurs, showWheel, showDeck } from './plans.js';
 import { composeMeme, reactFace } from './memes.js';
 import { maybeWelcome } from './welcome.js';
-import { startTour, watchSecrets, openSecrets, secretsNote } from './tour.js';
+import { startTour, watchSecrets, openSecrets, secretsNote, firstDayLook } from './tour.js';
 import { showLock } from './lock.js';
 import { pushAsk, pushPanel, syncPush, disablePush } from './push.js';
 import { startLive, check as checkLive } from './live.js';
@@ -1028,6 +1028,7 @@ async function start() {
     import('./tour.js').then((t) => t.forgetFirstDay()).finally(() => location.replace(location.pathname));
     return;
   }
+  firstDayLook();
   maybeWelcome();
   watchSecrets();
   takeShared();

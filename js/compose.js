@@ -301,7 +301,7 @@ async function sendText(quiet = false) {
     if (r.queued) { toast(QUEUED); return; }
     document.dispatchEvent(new CustomEvent('radovalka:sent'));
     sfx('sent');
-    toast(quiet ? '🤫 Ушло тихо — без звука и вибрации' : sentToast(p));
+    toast(quiet ? '🤫 Ушло тихо — без уведомления' : sentToast(p));
   } catch {
     toast('Не отправилось. Текст сохранён — попробуй ещё раз.');
   } finally {

@@ -380,7 +380,7 @@ export function openWrite(preset = {}) {
     close();
     document.dispatchEvent(new CustomEvent('radovalka:sent'));
     sfx('sent');
-    toast(quiet ? '🤫 Ушло тихо — без звука и вибрации' : sentToast(pet));
+    toast(quiet ? '🤫 Ушло тихо — без уведомления' : sentToast(pet));
   };
 
   // Правка: текст, прибрані й нові вкладення — по черзі; 409 — вона вже відкрила, правити пізно
@@ -475,7 +475,7 @@ export function openWrite(preset = {}) {
       }
       document.dispatchEvent(new CustomEvent('radovalka:sent'));
       sfx('sent');
-      toast(quiet ? '🤫 Ушло тихо — без звука и вибрации' : sentToast(pet));
+      toast(quiet ? '🤫 Ушло тихо — без уведомления' : sentToast(pet));
     } catch {
       go.disabled = false;
       toast('Не отправилось. Текст сохранён — попробуй ещё раз.');
