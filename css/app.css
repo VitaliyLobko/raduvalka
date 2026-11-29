@@ -6479,3 +6479,23 @@ button.dice-die.is-big:active { transform: scale(.94); }
 .bat-flock { position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
 html.is-still .bat { display: none; }
 @media (prefers-reduced-motion: reduce) { .bat { display: none; } }
+/* Пісня в листі — платівка: чорний вініл з доріжками й етикеткою кольору листа; крутиться, поки грає. Блок — частина аркуша, без підкладки */
+.ea-player.is-disc { gap: 14px; padding: 6px 2px; background: none; }
+.ea-disc { width: 76px; height: 76px; color: #fff; font-size: 1.05rem;
+  background: radial-gradient(circle, var(--plum) 0 21%, #f3e6f6 21.5% 24%, transparent 24.5%),
+    repeating-radial-gradient(circle, #1c1420 0 2px, #2a2030 2px 3.2px),
+    #1c1420;
+  box-shadow: 0 6px 14px -6px rgba(30, 10, 40, .55), inset 0 0 0 2px rgba(255, 255, 255, .06); }
+.ea-disc::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 30deg, transparent 0 12%, rgba(255, 255, 255, .14) 16%, transparent 22% 62%, rgba(255, 255, 255, .1) 66%, transparent 72%); }
+.ea-disc { position: relative; }
+.ea-disc-icon { position: relative; z-index: 1; }
+.ea-player.is-playing .ea-disc { animation: ea-spin 2.4s linear infinite; }
+.ea-player.is-playing .ea-disc-icon { animation: ea-spin 2.4s linear infinite reverse; }
+@keyframes ea-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ea-player.is-playing :is(.ea-disc, .ea-disc-icon) { animation: none; } }
+.ea-player.is-disc .ea-player-title { font-size: 1.5rem; }
+.ea-player-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 .85rem/1.2 var(--ui); color: var(--plum); opacity: .8; }
+.ea-player-sub:empty { display: none; }
+.ea-player.is-disc .ea-time { font-size: .85rem; font-weight: 600; color: var(--plum); opacity: .85; }
+.ea-sound-wait .ea-wait { padding: 10px 0; }

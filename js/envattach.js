@@ -228,12 +228,13 @@ function recorder(body, done, back, takeLabel = LABEL, max = VOICE_MAX) {
 
 // ── Програвач: ▶/⏸, смуга перемотки, час. d — тривалість, якщо файл її не каже (запис із телефона) ──
 // onEnd — дограла до кінця (плейлист вмикає наступну)
-export function player(blob, title, d = 0, { onEnd } = {}) {
+export function player(blob, title, d = 0, { onEnd, disc = false } = {}) {
   const url = URL.createObjectURL(blob);
   const audio = new Audio();
   audio.preload = 'metadata';
   audio.src = url;
-  const btn = h('button', { type: 'button', class: 'ea-play', 'aria-label': 'Слушать' }, '▶');
+  const icon = h('span', { class: 'ea-disc-icon', 'aria-hidden': 'true' }, '▶');
+  const btn = disc ? h('button', { type: 'button', class: 'ea-play ea-disc', 'aria-label': 'Слушать' }, icon) : h('button', { type: 'button', class: 'ea-play', 'aria-label': 'Слушать' }, '▶');
   const seek = h('input', { type: 'range', class: 'ea-seek', min: '0', max: '1000', value: '0', step: '1', 'aria-label': 'Перемотка' });
   const time = h('span', { class: 'ea-time' }, d ? mmss(d) : '');
   const total = () => (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : d);
@@ -244,14 +245,15 @@ export function player(blob, title, d = 0, { onEnd } = {}) {
     time.textContent = all ? `${mmss(audio.currentTime)} / ${mmss(all)}` : mmss(audio.currentTime);
   };
   btn.addEventListener('click', () => { if (audio.paused) audio.play().catch(() => toast('Не играет — попробуй ещё раз')); else audio.pause(); });
-  audio.addEventListener('play', () => { btn.textContent = '⏸'; btn.setAttribute('aria-label', 'Пауза'); });
-  audio.addEventListener('pause', () => { btn.textContent = '▶'; btn.setAttribute('aria-label', 'Слушать'); });
+  const face = (on) => { (disc ? icon : btn).textContent = on ? '⏸' : '▶'; btn.setAttribute('aria-label', on ? 'Пауза' : 'Слушать'); el.classList.toggle('is-playing', on); };
+  audio.addEventListener('play', () => face(true));
+  audio.addEventListener('pause', () => face(false));
   audio.addEventListener('ended', () => { audio.currentTime = 0; paint(); onEnd?.(); });
   audio.addEventListener('timeupdate', paint);
   audio.addEventListener('loadedmetadata', paint);
   seek.addEventListener('input', () => { const all = total(); if (all) audio.currentTime = (seek.value / 1000) * all; paint(); });
-  const el = h('div', { class: 'ea-player' }, btn,
-    h('div', { class: 'ea-player-main' }, h('b', { class: 'ea-player-title' }, title), seek, time));
+  const el = h('div', { class: `ea-player${disc ? ' is-disc' : ''}` }, btn,
+    h('div', { class: 'ea-player-main' }, h('b', { class: 'ea-player-title' }, title), disc ? h('small', { class: 'ea-player-sub' }) : null, seek, time));
   let ramp = 0;
   return {
     el,
@@ -367,18 +369,40 @@ export async function renderAttach(note, opts = {}) {
 }
 // Список вкладень: уже покладені (байти з сервера за id рядка) і щойно прикладені (a.blob — ще в телефоні)
 export async function renderList(id, list, opts = {}) {
+  if (opts.split) return renderSplit(id, list, opts);
   const parts = await Promise.all(list.map((x) => renderOne(id, x, opts)));
   const stop = () => parts.forEach((x) => x.stop());
   // Перша пісня-файл — сама, плавно (посилання YouTube/Spotify так не вміють — там ▶ у застосунку)
   const autoplay = () => parts[list.findIndex((x) => x?.k === 'song')]?.fadeIn?.();
-  // split — як у листі: картинки (фото, гифки) над текстом, звук (голос, пісні) під ним; el — картинки, sound — звук
-  if (opts.split) {
-    const pick = (snd) => parts.filter((x, i) => SOUND.includes(list[i].k) === snd).map((x) => x.el);
-    const pack = (els) => (!els.length ? null : els.length === 1 ? els[0] : h('div', { class: 'ea-multi' }, ...els));
-    return { el: pack(pick(false)), sound: pack(pick(true)), stop, autoplay };
-  }
   if (parts.length === 1) return parts[0];
-  return { el: h('div', { class: 'ea-multi' }, ...parts.map((x) => x.el)), stop };
+  return { el: h('div', { class: 'ea-multi' }, ...parts.map((x) => x.el)), stop, autoplay };
+}
+const pack = (els) => (!els.length ? null : els.length === 1 ? els[0] : h('div', { class: 'ea-multi' }, ...els));
+// Як у листі (split): картинки (фото, гифки) — над текстом і одразу, щойно скачались; звук (голос, пісні) — під ним,
+// догружається окремо: на його місці «догружается», потім програвач. Не догрузився — пише про це, картинки лишаються
+async function renderSplit(id, list, opts) {
+  const isSnd = (x) => SOUND.includes(x?.k);
+  const pics = await Promise.all(list.filter((x) => !isSnd(x)).map((x) => renderOne(id, x, opts)));
+  const sounds = list.filter(isSnd);
+  let snd = [];
+  let stopped = false;
+  const holder = sounds.length ? h('div', { class: 'ea-sound-wait' }, h('p', { class: 'ea-wait' }, sounds.some((x) => x.k === 'song') ? '🎵 Песня догружается…' : '🎤 Догружается…')) : null;
+  const ready = !sounds.length ? Promise.resolve([]) : Promise.all(sounds.map((x) => renderOne(id, x, opts))).then((p) => {
+    snd = p;
+    if (stopped) p.forEach((x) => x.stop());
+    else holder.replaceChildren(pack(p.map((x) => x.el)));
+    return p;
+  }).catch(() => {
+    holder.replaceChildren(h('p', { class: 'ea-gone' }, '🎵 Не догрузилось — нет связи. Открой письмо ещё раз позже'));
+    return [];
+  });
+  return {
+    el: pack(pics.map((x) => x.el)),
+    sound: holder,
+    stop: () => { stopped = true; pics.forEach((x) => x.stop()); snd.forEach((x) => x.stop()); },
+    // Перша пісня-файл — сама, плавно, коли догрузилась і лист ще відкритий
+    autoplay: () => ready.then((p) => { if (!stopped) p[sounds.findIndex((x) => x.k === 'song')]?.fadeIn?.(); }),
+  };
 }
 const SOUND = ['voice', 'song', 'link'];
 async function renderOne(id, a, opts) {
@@ -416,9 +440,9 @@ async function renderOne(id, a, opts) {
   }
   if (a.k === 'voice') return player(blob, '🎤 Голосовое письмо', a.d || 0, opts);
   // Песня: спершу «Песня для тебя», а коли прочитали тег — «Исполнитель — Название» з самого файла
-  const p = player(blob, '🎵 Песня для тебя', a.d || 0, opts);
+  const p = player(blob, 'Песня для тебя', a.d || 0, { ...opts, disc: true });
   p.tagged = import('./songtag.js').then((m) => m.songTitle(blob)).then((name) => {
-    if (name) p.el.querySelector('.ea-player-title').textContent = `🎵 ${name}`;
+    if (name) p.el.querySelector('.ea-player-sub').textContent = name;
     return name;
   }).catch(() => '');
   return p;
