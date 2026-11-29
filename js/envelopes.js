@@ -1,5 +1,5 @@
 // «Відкрий, коли…»: полиця конвертів на різні випадки
-import { sfx } from './sound.js';
+import { sfx, soundOn } from './sound.js';
 import { DATA, who } from './data.js';
 import { save, send } from './api.js';
 import { mascotImg, petName, petFor, petLine } from './icons.js';
@@ -211,6 +211,8 @@ function openCard(screen, env) {
     slot.replaceChildren(...[m.el].filter(Boolean));
     below.replaceChildren(...[m.sound].filter(Boolean));
     commit();
+    // Пісня в листі — сама, коли конверт розкрився (анімація ~1,1 с); вимкнені «Звуки» — чекає ▶
+    if (soundOn()) setTimeout(() => { if (reader.isConnected) m.autoplay?.(); }, 1200);
   }).catch(() => {
     if (!reader.isConnected) return;
     toast('Вложение не загрузилось — нет связи. Письмо осталось в конверте');
@@ -267,6 +269,7 @@ function readAgain(screen, env, note) {
     stop = m.stop;
     slot.replaceChildren(...[m.el].filter(Boolean));
     below.replaceChildren(...[m.sound].filter(Boolean));
+    if (soundOn()) m.autoplay?.();
   }).catch(() => { if (reader.isConnected) slot.replaceChildren(h('p', { class: 'ea-wait' }, 'Вложение не загрузилось — нет связи')); });
 }
 

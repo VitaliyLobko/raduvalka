@@ -252,10 +252,24 @@ export function player(blob, title, d = 0, { onEnd } = {}) {
   seek.addEventListener('input', () => { const all = total(); if (all) audio.currentTime = (seek.value / 1000) * all; paint(); });
   const el = h('div', { class: 'ea-player' }, btn,
     h('div', { class: 'ea-player-main' }, h('b', { class: 'ea-player-title' }, title), seek, time));
+  let ramp = 0;
   return {
     el,
     play: () => audio.play().catch(() => toast('Не играет — попробуй ещё раз')),
-    stop: () => { audio.pause(); audio.removeAttribute('src'); audio.load(); URL.revokeObjectURL(url); },
+    // Сама, коли відкрила лист: гучність з нуля за ~1,5 с. Браузер не дав грати — тиша, лишається ▶
+    fadeIn: () => {
+      audio.volume = 0;
+      audio.play().then(() => {
+        const t0 = performance.now();
+        const step = (now) => {
+          audio.volume = Math.min(1, (now - t0) / 1500);
+          if (audio.volume < 1 && !audio.paused) ramp = requestAnimationFrame(step);
+        };
+        ramp = requestAnimationFrame(step);
+      }).catch(() => { audio.volume = 1; });
+      audio.addEventListener('pause', () => { cancelAnimationFrame(ramp); audio.volume = 1; }, { once: true });
+    },
+    stop: () => { cancelAnimationFrame(ramp); audio.pause(); audio.removeAttribute('src'); audio.load(); URL.revokeObjectURL(url); },
   };
 }
 
@@ -355,11 +369,13 @@ export async function renderAttach(note, opts = {}) {
 export async function renderList(id, list, opts = {}) {
   const parts = await Promise.all(list.map((x) => renderOne(id, x, opts)));
   const stop = () => parts.forEach((x) => x.stop());
+  // Перша пісня-файл — сама, плавно (посилання YouTube/Spotify так не вміють — там ▶ у застосунку)
+  const autoplay = () => parts[list.findIndex((x) => x?.k === 'song')]?.fadeIn?.();
   // split — як у листі: картинки (фото, гифки) над текстом, звук (голос, пісні) під ним; el — картинки, sound — звук
   if (opts.split) {
     const pick = (snd) => parts.filter((x, i) => SOUND.includes(list[i].k) === snd).map((x) => x.el);
     const pack = (els) => (!els.length ? null : els.length === 1 ? els[0] : h('div', { class: 'ea-multi' }, ...els));
-    return { el: pack(pick(false)), sound: pack(pick(true)), stop };
+    return { el: pack(pick(false)), sound: pack(pick(true)), stop, autoplay };
   }
   if (parts.length === 1) return parts[0];
   return { el: h('div', { class: 'ea-multi' }, ...parts.map((x) => x.el)), stop };

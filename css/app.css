@@ -6351,8 +6351,9 @@ button.dice-die.is-big:active { transform: scale(.94); }
 .reader.is-preview { z-index: 30; }
 .preview-label { margin: 0 0 10px; text-align: center; color: #fff; font: 600 .875rem/1.3 var(--ui); text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
 /* Відкрита клавіатура в «Письмо в конверт»: конверт — одним рядком без лічильника, інструменти — однією стрічкою вбік,
-   плитки менші; поле й «Отправить» лишаються на екрані */
-@media (max-height: 600px) {
+   плитки менші; поле й «Отправить» лишаються на екрані. Лише сенсорний екран: на компʼютері низьке вікно —
+   не клавіатура, і рядок «Что внутри ›» (вхід у правку) має лишатись */
+@media (max-height: 600px) and (pointer: coarse) {
   .sheet-write.is-env .write-envcard { margin-bottom: 0; padding: 2px; }
   .sheet-write.is-env .write-envlook { display: none; }
   .sheet-write.is-env .write-envpick { min-height: 38px; padding: 2px 8px; }
@@ -6383,7 +6384,7 @@ button.dice-die.is-big:active { transform: scale(.94); }
 .write-envchip .write-envname b { font-size: 1.2rem; }
 .write-envchip .write-envname small { font-size: .75rem; }
 .write-envcard.is-strip .write-envlook { margin-top: 4px; }
-@media (max-height: 600px) {
+@media (max-height: 600px) and (pointer: coarse) {
   .sheet-write.is-env .write-envchip { min-height: 38px; padding: 2px 10px 2px 4px; }
   .sheet-write.is-env .write-envchip .write-envemo { width: 28px; height: 28px; font-size: 1rem; }
   .sheet-write.is-env .write-envchip .write-envname b { font-size: 1.1rem; }
