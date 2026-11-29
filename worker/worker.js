@@ -243,7 +243,7 @@ async function route(req, env, ctx, info = {}) {
   info.path = path;
 
   if (m === 'GET' && path === 'pulse') {
-    const [v, partnerPush, sos, bell, swap, bellAns] = await Promise.all([
+    const [v, partnerPush, sos, bell, swap, bellAns, arrow] = await Promise.all([
       getDoc(env.DB, `pulse:${side}`),
       hasPush(env.DB, other(side)),
       // «Нужна помощь» — окрема мітка: телефон малює її одразу, навіть коли решта оновлення чекає
@@ -252,8 +252,10 @@ async function route(req, env, ctx, info = {}) {
       getDoc(env.DB, 'swap'),
       // Відповідь на мій дзвінок: { at, a: 'go' | 'later' }
       getDoc(env.DB, `bellans:${side}`),
+      // Стріла Стрільця від другого: мітка часу
+      getDoc(env.DB, `arrow:${side}`),
     ]);
-    return json({ v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null });
+    return json({ v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0 });
   }
 
   if (path === 'push-key' || path === 'push' || path === 'push-test') return pushRoute(req, env, side, path);
@@ -291,6 +293,8 @@ async function route(req, env, ctx, info = {}) {
       partnerPush: await hasPush(env.DB, other(side)),
       // Розіграш «Поменяться темами»: { at, by } або null
       swap: liveSwap(await getDoc(env.DB, 'swap')),
+      // Стріла Стрільця від другого (мітка часу) — телефон зіграє її, якщо ще не бачив
+      arrow: (await getDoc(env.DB, `arrow:${side}`))?.at || 0,
       // Сховище файлів підключене — телефон показує «📎 Файл»
       files: !!env.FILES,
       // Набір питань «🔥 Совпадёт?» є в секретах — телефон показує плитку
@@ -326,6 +330,7 @@ async function route(req, env, ctx, info = {}) {
   if (path === 'seal/todo' || path === 'seal' || path === 'seal-img') return sealRoute(req, env.DB, side, path);
   if (m === 'POST' && path === 'checkin') return checkin(req, env.DB, side, notify);
   if (m === 'POST' && path === 'swap') return swapThemes(req, env.DB, side);
+  if (m === 'POST' && path === 'arrow') return sendArrow(env.DB, side);
   if (m === 'POST' && path === 'checkin/seen') return checkinSeen(req, env.DB, side);
   if (m === 'POST' && path === 'checkin/ask') return checkinAsk(req, env.DB, side, notify);
   if (path === 'sos' || path.startsWith('sos/')) return sosRoute(req, env.DB, side, path, notify);
@@ -4605,6 +4610,18 @@ async function swapThemes(req, db, side) {
   const doc = b.on ? { at: Date.now(), by: side } : { at: 0, by: side, off: Date.now() };
   await putDoc(db, 'swap', doc);
   return json({ swap: liveSwap(doc) });
+}
+
+// «🏹 Стріла долітає»: постріл із сузірʼя — мітка часу другому (без push); його телефон зіграє стрілу, щойно побачить
+// новішу. Частіше хвилини не приймаємо — щоб тапи підряд не засипали стрілами
+const ARROW_GAP = 60e3;
+async function sendArrow(db, side) {
+  const k = `arrow:${other(side)}`;
+  const prev = await getDoc(db, k);
+  const now = Date.now();
+  if (prev?.at && now - prev.at < ARROW_GAP) return json({ ok: true, at: prev.at, skipped: true });
+  await putDoc(db, k, { at: now });
+  return json({ ok: true, at: now });
 }
 
 async function checkinSeen(req, db, side) {

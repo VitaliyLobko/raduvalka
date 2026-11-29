@@ -37,7 +37,7 @@ import { startDepth, isStill, setStill } from './depth.js';
 import { setSwap, swapRow } from './swap.js';
 import { maybeCookie } from './cookie.js';
 import { burst } from './fx.js';
-import { markFestive, writeDecor } from './depth.js';
+import { markFestive, writeDecor, arrowArrived } from './depth.js';
 import { checkNewYear } from './newyear.js';
 import { ask } from './ask.js';
 
@@ -1011,6 +1011,8 @@ async function start() {
   applySide();
   // Після своєї теми — обмін, якщо діє (і тост, якщо цей телефон його ще не бачив)
   setSwap(DATA.swap);
+  // Стріла Стрільця, що прилетіла, поки Радовалка була закрита
+  arrowArrived(DATA.arrow);
   drawChip();
   loadWishes().then(markWishes).catch(() => {});
   loadPlans().then(markPlans).catch(() => {});

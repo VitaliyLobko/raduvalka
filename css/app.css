@@ -6407,3 +6407,13 @@ button.dice-die.is-big:active { transform: scale(.94); }
 }
 .quiet-go b { font-size: 1rem; }
 .quiet-go small { font-size: .8125rem; opacity: .85; }
+/* Тап по Луні: личко поверх диска, «z» уві сні; улюбленець визирає з-за Луни з реплікою */
+.moon-face { position: absolute; inset: 0; pointer-events: none; }
+.moon-face svg { display: block; width: 100%; height: 100%; }
+.moon-face .mf-eye { transform-box: fill-box; transform-origin: center; }
+.moon-z { position: absolute; right: -4px; top: -2px; font-weight: 800; font-style: italic; color: #FFF0C8; text-shadow: 0 0 6px rgba(255, 236, 190, .6); pointer-events: none; }
+.moon-peek { position: fixed; inset: 0; z-index: 290; pointer-events: none; overflow: hidden; }
+.moon-peek > span { position: absolute; left: 0; top: 0; }
+.moon-peek-pet { width: 62px; height: 62px; border-radius: 50%; overflow: hidden; border: 3px solid #FFF0C8; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); background: #FFF8E2; }
+.moon-peek-pet img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.moon-peek-say { box-sizing: border-box; padding: 9px 13px; border-radius: 16px; background: rgba(255, 248, 226, .97); color: #3A2A1A; font-size: .95rem; line-height: 1.35; box-shadow: 0 6px 18px rgba(0, 0, 0, .3); }

@@ -1,8 +1,9 @@
 // Обʼємний фон: шари на різній «глибині» зсуваються від нахилу телефона (на компʼютері — від миші).
 // Лише transform шарів (рахує відеокарта), подія датчика — не частіше кадру, стоїть, коли згорнуто, під шторкою
 // чи «уменьшить движение». Шари — у CSS (.depth > i, --k — наскільки далеко зсувається шар)
-import { h, reduceMotion, sky } from './ui.js';
+import { h, reduceMotion, sky, toast } from './ui.js';
 import { DATA } from './data.js';
+import { mascotImg, firstPose, petSrc } from './icons.js';
 import { sfx } from './sound.js';
 
 const MAX = 1;
@@ -271,27 +272,25 @@ const ARROW = '<svg viewBox="0 0 44 12" aria-hidden="true"><path class="sa-tail"
 const STAR4 = '<svg viewBox="-5 -5 10 10" aria-hidden="true"><path d="M0-5L1.1-1.1 5 0 1.1 1.1 0 5-1.1 1.1-5 0-1.1-1.1Z"/></svg>';
 const HEART_SVG = `<svg viewBox="-3.4 -4.4 6.8 6.2" aria-hidden="true"><path d="${HEART}"/></svg>`;
 let shooting = false;
-export function shootConstellation() {
-  const el = document.querySelector('[data-side="vona"] .depth-vona .sgr, [data-side="vin"] .depth-vin .sgr');
-  const spout = el?.querySelector('.sgr-stars > :first-child')?.getBoundingClientRect();
-  if (!spout || reduceMotion || shooting) return;
-  shooting = true;
-  flashConstellation();
-  const her = DATA.side !== 'vin';
-  const W = innerWidth;
-  const x0 = spout.left + spout.width / 2;
-  const y0 = spout.top + spout.height / 2;
-  // Ціль — праворуч угорі (Стрілець цілиться в Антарес, на карті він праворуч); дуга — вище прямої
-  const x2 = Math.min(W - 90, x0 + Math.max(150, W * 0.5));
-  const y2 = Math.max(150, y0 - innerHeight * 0.3);
+// Стріла долітає до другого: не частіше, ніж раз на 3 хв із цього телефона (сервер ще й сам не приймає частіше хвилини);
+// між ними — як і раніше, застрягає в нашому небі
+const ARROW_SENT = 'radovalka:arrow-sent';
+const ARROW_SEEN = 'radovalka:arrow-seen';
+const ARROW_GAP = 3 * 60e3;
+const lsNum = (k) => { try { return Number(localStorage.getItem(k)) || 0; } catch { return 0; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* приватне вікно */ } };
+
+// Політ стріли по дузі (x0, y0) → (x2, y2): delay — після натягу лука; stuck — застрягає, тремтить і в цілі вибух
+// (у неї сердечка, у нього зірки); без stuck — вилітає за край екрана. Лише transform/opacity (WAAPI), після — прибирається
+// her — чия стріла: її — сердечка, його — зірки (за замовчуванням — того, хто дивиться; прилетіла — того, хто пустив)
+function flight({ x0, y0, x2, y2, lift = 45, delay = 0, stuck = true, her = document.documentElement.dataset.side !== 'vin', done = () => {} }) {
   const cx = (x0 + x2) / 2;
-  const cy = Math.min(y0, y2) - 45;
+  const cy = Math.min(y0, y2) - lift;
   const at = (t) => [(1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x2, (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t * t * y2];
   const dir = (t) => Math.atan2(2 * (1 - t) * (cy - y0) + 2 * t * (y2 - cy), 2 * (1 - t) * (cx - x0) + 2 * t * (x2 - cx));
-  const ease = (t) => 1 - (1 - t) ** 2;
-  const DRAW = 380;
-  const FLY = 700;
-  const STUCK = 900;
+  const ease = stuck ? (t) => 1 - (1 - t) ** 2 : (t) => t;
+  const FLY = stuck ? 700 : 820;
+  const STUCK = stuck ? 900 : 0;
   const box = h('div', { class: `sgr-shot${her ? ' is-her' : ''}`, 'aria-hidden': 'true' });
   document.body.append(box);
   const part = (cls, html, frames, opts) => {
@@ -301,10 +300,6 @@ export function shootConstellation() {
   };
   const tr = (x, y, s, extra = '') => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)${extra} scale(${s})`;
 
-  // Лук натягується: сузірʼя відтягується назад і відпускає
-  el.animate([{ transform: 'none' }, { transform: 'translateX(-7px) scaleX(.94)', offset: 0.75 }, { transform: 'translateX(3px)', offset: 0.88 }, { transform: 'none' }],
-    { duration: DRAW / 0.75, easing: 'ease-in-out' });
-
   // Стріла 60×16: вістря (60, 8) — у точці дуги, кут — за дотичною; в кінці тремтить і тане
   const T = FLY + STUCK;
   const end = dir(1);
@@ -313,21 +308,27 @@ export function shootConstellation() {
     const [x, y] = at(u);
     return { offset: (i / 10) * FLY / T, opacity: i ? 1 : 0, transform: `translate(${(x - 60).toFixed(1)}px, ${(y - 8).toFixed(1)}px) rotate(${dir(u).toFixed(3)}rad)` };
   });
-  const stuck = (k, wob, opacity = 1) => ({ offset: (FLY + k) / T, opacity, transform: `translate(${(x2 - 60).toFixed(1)}px, ${(y2 - 8).toFixed(1)}px) rotate(${(end + wob).toFixed(3)}rad)` });
-  frames.push(stuck(70, 0.16), stuck(140, -0.12), stuck(210, 0.08), stuck(280, -0.04), stuck(350, 0), stuck(600, 0), stuck(STUCK, 0, 0));
-  part('sa-arrow', ARROW, frames, { duration: T, delay: DRAW });
+  if (stuck) {
+    const st = (k, wob, opacity = 1) => ({ offset: (FLY + k) / T, opacity, transform: `translate(${(x2 - 60).toFixed(1)}px, ${(y2 - 8).toFixed(1)}px) rotate(${(end + wob).toFixed(3)}rad)` });
+    frames.push(st(70, 0.16), st(140, -0.12), st(210, 0.08), st(280, -0.04), st(350, 0), st(600, 0), st(STUCK, 0, 0));
+  }
+  part('sa-arrow', ARROW, frames, { duration: T, delay });
 
   // Іскри слідом: з'являються там, де стріла щойно пролетіла, і осідають
   for (let i = 1; i <= 7; i += 1) {
     const s = i / 8;
     const [x, y] = at(ease(s));
     part('sa-spark', '', [{ opacity: 0, transform: tr(x - 2.5, y - 2.5, 1) }, { opacity: 1, offset: 0.15 }, { opacity: 0, transform: tr(x - 2.5, y + 8, 0.3) }],
-      { duration: 650, delay: DRAW + s * FLY, easing: 'ease-out' });
+      { duration: 650, delay: delay + s * FLY, easing: 'ease-out' });
+  }
+  const hit = delay + FLY;
+  if (!stuck) {
+    setTimeout(() => { box.remove(); done(); }, hit + 700);
+    return;
   }
 
   // Влучання: у неї — велике сердце, пробите стрілою (як у Купідона), і сердечка навсібіч;
   // у нього — велика зірка й промінчики-зірочки
-  const hit = DRAW + FLY;
   if (her) {
     const [bx, by] = [x2 - Math.cos(end) * 12 - 28, y2 - Math.sin(end) * 12 - 26];
     part('sa-big', HEART_SVG, [{ opacity: 0, transform: tr(bx, by, 0.2) }, { opacity: 1, offset: 0.16, transform: tr(bx, by, 1.5) },
@@ -364,7 +365,61 @@ export function shootConstellation() {
     ], { duration: far ? 1500 : 1000, delay: hit + (far ? 60 : 0) + (i % 3) * 25, easing: 'cubic-bezier(.2,.75,.35,1)' });
     if (her) box.lastChild.style.setProperty('--c', ['#FF5C9A', '#FF8DBB', '#E0679F', '#C25A95', '#FFB3D1'][i % 5]);
   }
-  setTimeout(() => { box.remove(); shooting = false; }, Math.max(DRAW + T, hit + 1700) + 150);
+  setTimeout(() => { box.remove(); done(); }, Math.max(delay + T, hit + 1700) + 150);
+}
+
+// Тап по сузірʼю: Стрілець натягує лук і стріляє з «носика» чайника. Раз на 3 хв стріла вилітає за край екрана й
+// долітає до другого (у його небі — коли відкриє Радовалку); між ними — застрягає тут, тремтячи, і в цілі вибух
+export function shootConstellation() {
+  const el = document.querySelector('[data-side="vona"] .depth-vona .sgr, [data-side="vin"] .depth-vin .sgr');
+  const spout = el?.querySelector('.sgr-stars > :first-child')?.getBoundingClientRect();
+  if (!spout || reduceMotion || shooting) return;
+  shooting = true;
+  flashConstellation();
+  const W = innerWidth;
+  const x0 = spout.left + spout.width / 2;
+  const y0 = spout.top + spout.height / 2;
+  const DRAW = 380;
+  // Лук натягується: сузірʼя відтягується назад і відпускає
+  el.animate([{ transform: 'none' }, { transform: 'translateX(-7px) scaleX(.94)', offset: 0.75 }, { transform: 'translateX(3px)', offset: 0.88 }, { transform: 'none' }],
+    { duration: DRAW / 0.75, easing: 'ease-in-out' });
+  const done = () => { shooting = false; };
+  const away = DATA.side && Date.now() - lsNum(ARROW_SENT) >= ARROW_GAP;
+  if (away) {
+    lsSet(ARROW_SENT, Date.now());
+    // За правий край, вище — до другого
+    flight({ x0, y0, x2: W + 70, y2: Math.max(30, y0 - innerHeight * 0.42), lift: 70, delay: DRAW, stuck: false, done });
+    import('./api.js').then(({ send }) => send('arrow', 'POST', {}))
+      .then(() => setTimeout(() => toast(`🏹 Стрела полетела к ${DATA.side === 'vin' ? 'ней' : 'нему'}`), DRAW + 500))
+      .catch(() => { lsSet(ARROW_SENT, 0); setTimeout(() => toast('🏹 Стрела не долетела — нет связи'), DRAW + 500); });
+    return;
+  }
+  // Ціль — праворуч угорі (Стрілець цілиться в Антарес, на карті він праворуч); дуга — вище прямої
+  flight({ x0, y0, x2: Math.min(W - 90, x0 + Math.max(150, W * 0.5)), y2: Math.max(150, y0 - innerHeight * 0.3), delay: DRAW, done });
+}
+
+// Стріла від другого: мітка з boot чи pulse новіша за побачену — прилітає з-за лівого краю й застрягає посеред неба.
+// Чекаємо, поки на екрані нема вікон і привітання; старіші за 3 доби — лише позначаємо
+let incoming = 0;
+export function arrowArrived(at) {
+  if (!at || at <= lsNum(ARROW_SEEN) || at === incoming) return;
+  if (Date.now() - at > 3 * 864e5) { lsSet(ARROW_SEEN, at); return; }
+  incoming = at;
+  playIncoming();
+}
+function playIncoming() {
+  if (!incoming) return;
+  const root = document.documentElement;
+  if (document.hidden || shooting || document.body.classList.contains('is-booting') || root.classList.contains('is-covered')
+    || document.querySelector('.welcome, .tour, .pin-keys')) { setTimeout(playIncoming, 1500); return; }
+  lsSet(ARROW_SEEN, incoming);
+  incoming = 0;
+  toast(`🏹 Стрела от ${DATA.side === 'vin' ? 'неё' : 'него'} долетела`);
+  if (reduceMotion) return;
+  shooting = true;
+  flashConstellation();
+  // Стріла — у стилі того, хто пустив: його в неї — зірками, її в нього — сердечками
+  flight({ x0: -70, y0: innerHeight * 0.6, x2: innerWidth * 0.58, y2: Math.max(150, innerHeight * 0.3), lift: 60, delay: 250, her: DATA.side === 'vin', done: () => { shooting = false; } });
 }
 
 // «💞 Люблю тебя!»: над усіма вікнами вгорі — сузірʼя із сердечок, вони спалахують по черзі, лінії загоряються, і все тане
@@ -447,6 +502,98 @@ function moon(id) {
   paint();
   setInterval(paint, 30 * 60e3);
   return el;
+}
+
+// Тап по Луні: на ній зʼявляється личко — підморгує й червоніє, а вночі (23–7) спить і пускає «z». Другий тап поспіль —
+// з-за Луни визирає улюбленець і каже фразу. Лише transform/opacity (WAAPI), після — усе прибирається
+const INK = '#6A5232';
+const FACE = '<svg viewBox="-20 -20 40 40" aria-hidden="true">'
+  + '<g class="mf-cheeks" fill="#FF8DBB"><circle cx="-9.5" cy="4" r="2.8"/><circle cx="9.5" cy="4" r="2.8"/></g>'
+  + `<g fill="${INK}"><ellipse class="mf-eye" cx="-5.5" cy="-2" rx="1.7" ry="2.3"/><ellipse class="mf-eye mf-wink" cx="5.5" cy="-2" rx="1.7" ry="2.3"/></g>`
+  + `<path d="M-4.2 5.2Q0 9 4.2 5.2" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+const SLEEPY = '<svg viewBox="-20 -20 40 40" aria-hidden="true">'
+  + '<g class="mf-cheeks" fill="#FF8DBB"><circle cx="-9.5" cy="4" r="2.8"/><circle cx="9.5" cy="4" r="2.8"/></g>'
+  + `<g fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"><path d="M-8 -2Q-5.5 0.4-3 -2"/><path d="M3 -2Q5.5 0.4 8 -2"/></g>`
+  + `<circle cx="0" cy="6" r="1.4" fill="${INK}"/></svg>`;
+const MOON_DAY = ['Я тут Луну сторожу. Пока всё спокойно 🌙', 'Сыра здесь нет. Всё обнюхано 🧀', 'С Луны вас обоих видно. Машу лапой 👋',
+  'Луна одна на двоих. Отсюда это особенно заметно', 'Вид отсюда отличный. Особенно на тебя'];
+const MOON_NIGHT = ['Тсс, Луна задремала. Давай шёпотом', 'Смотрю, кто ещё не спит. Нашёлся один человек 👀', 'Ночная смена: охраняю Луну и твой сон 🌙'];
+const night = () => { const hh = new Date().getHours(); return hh >= 23 || hh < 7; };
+let moonBusy = false;
+let moonTaps = 0;
+let moonLast = 0;
+export function moonBox() {
+  return [...document.querySelectorAll('.dv-moon .ds-moon-box, .ds-moon .ds-moon-box')].find((el) => el.getBoundingClientRect().width > 0) || null;
+}
+export function tapMoon(box = moonBox()) {
+  if (!box || reduceMotion || moonBusy) return;
+  moonBusy = true;
+  const again = moonTaps % 2 === 1 && Date.now() - moonLast < 6000;
+  moonTaps = again ? 0 : moonTaps + 1;
+  moonLast = Date.now();
+  if (again) peekPet(box);
+  else moonFace(box);
+}
+function moonFace(box) {
+  const sleepy = night();
+  const face = h('span', { class: 'moon-face', html: sleepy ? SLEEPY : FACE });
+  box.append(face);
+  const LONG = 2600;
+  face.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], { duration: LONG, fill: 'both' });
+  face.querySelector('.mf-cheeks').animate([{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 0.75, offset: 0.4 }, { opacity: 0.75 }], { duration: LONG, fill: 'both' });
+  // Похитується, ніби сміється (уві сні — ледь-ледь)
+  const k = sleepy ? 0.35 : 1;
+  box.animate([{ transform: 'none' }, { transform: `rotate(${-9 * k}deg)`, offset: 0.25 }, { transform: `rotate(${7 * k}deg)`, offset: 0.55 },
+    { transform: `rotate(${-3 * k}deg)`, offset: 0.8 }, { transform: 'none' }], { duration: 1100, easing: 'ease-in-out' });
+  if (!sleepy) {
+    face.querySelector('.mf-wink').animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1)', offset: 0.3 }, { transform: 'scaleY(.12)', offset: 0.38 },
+      { transform: 'scaleY(.12)', offset: 0.5 }, { transform: 'scaleY(1)', offset: 0.58 }, { transform: 'scaleY(1)' }], { duration: LONG });
+  } else {
+    // «z z z» — убік і трохи вгору, кожна більша (не на кнопки шапки): праворуч, а коли там тісно — від лівого краю ліворуч
+    const room = box.getBoundingClientRect().right + 48 < innerWidth;
+    [0, 1, 2].forEach((i) => {
+      const z = h('span', { class: 'moon-z' }, 'z');
+      z.style.fontSize = `${11 + i * 4}px`;
+      if (!room) { z.style.right = 'auto'; z.style.left = '-4px'; }
+      box.append(z);
+      const to = `translate(${(room ? 1 : -1) * (22 + i * 7)}px, ${-10 - i * 6}px)`;
+      z.animate([{ opacity: 0, transform: 'translate(0, 0)' }, { opacity: 1, offset: 0.3 }, { opacity: 0, transform: to }],
+        { duration: 1400, delay: 300 + i * 450, fill: 'both', easing: 'ease-out' });
+      setTimeout(() => z.remove(), 2300 + i * 450);
+    });
+  }
+  setTimeout(() => { face.remove(); moonBusy = false; }, LONG + 50);
+}
+function peekPet(box) {
+  const keys = Object.keys(DATA.mascots || {});
+  if (!keys.length) { moonFace(box); return; }
+  const key = keys[Math.floor(Math.random() * keys.length)];
+  const want = firstPose(key, 'peek', 'look', 'tilt');
+  const pose = petSrc(key, want) ? want : 'main';
+  const r = box.getBoundingClientRect();
+  const list = night() ? MOON_NIGHT : MOON_DAY;
+  const pet = h('span', { class: 'moon-peek-pet', html: mascotImg(key, pose) });
+  const say = h('span', { class: 'moon-peek-say' }, list[Math.floor(Math.random() * list.length)]);
+  const layer = h('div', { class: 'moon-peek', 'aria-hidden': 'true' }, pet, say);
+  document.body.append(layer);
+  // Улюбленець — з-за лівого нижнього краю Луни; репліка — під ним, не за край екрана
+  const S = 62;
+  const px = r.left - S * 0.55;
+  const py = r.top + r.height * 0.35;
+  const cx = r.left + r.width / 2 - S / 2;
+  const cy = r.top + r.height / 2 - S / 2;
+  pet.animate([{ opacity: 0, transform: `translate(${cx}px, ${cy}px) scale(.3) rotate(0deg)` },
+    { opacity: 1, offset: 0.12, transform: `translate(${px}px, ${py}px) scale(1.08) rotate(-14deg)` },
+    { opacity: 1, offset: 0.17, transform: `translate(${px}px, ${py}px) scale(1) rotate(-10deg)` },
+    { opacity: 1, offset: 0.86, transform: `translate(${px}px, ${py}px) scale(1) rotate(-10deg)` },
+    { opacity: 0, transform: `translate(${cx}px, ${cy}px) scale(.3) rotate(0deg)` }], { duration: 3600, fill: 'both', easing: 'ease-in-out' });
+  const sw = Math.min(230, innerWidth - 24);
+  say.style.width = `${sw}px`;
+  const sx = Math.max(12, Math.min(innerWidth - sw - 12, px + S / 2 - sw * 0.7));
+  const sy = py + S + 6;
+  say.animate([{ opacity: 0, transform: `translate(${sx}px, ${sy + 8}px)` }, { opacity: 1, offset: 0.16, transform: `translate(${sx}px, ${sy}px)` },
+    { opacity: 1, offset: 0.84 }, { opacity: 0, transform: `translate(${sx}px, ${sy}px)` }], { duration: 3600, delay: 150, fill: 'both' });
+  setTimeout(() => { layer.remove(); moonBusy = false; }, 3800);
 }
 
 // Його падаючі зірки: щоразу в новому місці, під своїм кутом, вліво чи вправо, з довшим чи коротшим слідом;
@@ -543,6 +690,10 @@ export function startDepth() {
     // Шлях події, а не e.target.closest: кнопка могла замінити свій значок (＋ → ✕), і ціль уже відірвана від кнопки
     const SKIP = 'button, a, input, textarea, select, label, summary, [role="dialog"], .sheet, .plan-wheel, .feed-row, .feed-news, .want, .env-card, .plan-card, .letter, .bubble, .courier';
     if (!e.target.isConnected || e.composedPath().some((n) => n instanceof Element && n.matches(SKIP))) return;
+    // Луна — з запасом 12 px навколо: вона маленька
+    const mb = moonBox();
+    const mr = mb?.getBoundingClientRect();
+    if (mr && e.clientX >= mr.left - 12 && e.clientX <= mr.right + 12 && e.clientY >= mr.top - 12 && e.clientY <= mr.bottom + 12) { tapMoon(mb); return; }
     const el = document.querySelector('[data-side="vona"] .depth-vona .sgr, [data-side="vin"] .depth-vin .sgr');
     const r = el?.getBoundingClientRect();
     if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) shootConstellation();
