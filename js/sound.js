@@ -103,13 +103,26 @@ function audio() {
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
-  loadBank(myInstrument());
-  loadBank(theirs);
-  loadFx();
+  idle(() => { loadBank(myInstrument()); loadBank(theirs); loadFx(); }).catch(() => {});
   return ctx;
 }
+// У вільну мить (не пізніше ніж за 1 с): перший дотик часто відкриває меню, і 22 записи, розпаковані й обрізані разом,
+// гальмували б шторку
+function idle(fn) {
+  return new Promise((res, rej) => {
+    const go = () => { try { res(fn()); } catch (e) { rej(e); } };
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1000 });
+    else setTimeout(go, 30);
+  });
+}
 // Перший дотик — будимо звук заздалегідь (і тягнемо записи), щоб перший сигнал не запізнився
-addEventListener('pointerdown', () => { if (soundOn()) audio(); }, { capture: true, passive: true });
+// Створення рушія — помітна пауза, тож не в самому дотику (той часто відкриває меню), а слідом, у вільну мить. Звук,
+// потрібний одразу, створить рушій сам (run → audio)
+addEventListener('pointerdown', () => {
+  if (!soundOn()) return;
+  if (ctx) audio();
+  else idle(audio).catch(() => {});
+}, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ctx) ctx.resume().catch(() => {}); });
 
 // Обвідна: швидкий вступ і експоненційне згасання
@@ -218,7 +231,8 @@ function loadBank(k, again = false) {
   const p = Promise.all(ANCHORS.map(async ([n, octave, f]) => {
     const url = new URL(`../sounds/${k}/${n}${octave + o}.mp3`, import.meta.url).href;
     const decoded = await ctx.decodeAudioData(await sampleBytes(url));
-    return { f: f * 2 ** o, ...trimmed(decoded) };
+    // Зріз тиші — цикл по всьому запису; по одному в вільну мить
+    return idle(() => ({ f: f * 2 ** o, ...trimmed(decoded) }));
   })).then((list) => { bank.set(k, list); loading.delete(k); }, (e) => {
     // Збій мережі — ще одна спроба за 2 с; далі — при наступному звуці
     bank.delete(k);
@@ -242,7 +256,7 @@ function loadFx() {
     if (fx.has(n)) continue;
     fx.set(n, null);
     const url = new URL(`../sounds/fx/${n}.ogg`, import.meta.url).href;
-    sampleBytes(url).then((b) => ctx.decodeAudioData(b)).then((d) => fx.set(n, trimmed(d)), () => fx.delete(n));
+    sampleBytes(url).then((b) => ctx.decodeAudioData(b)).then((d) => idle(() => fx.set(n, trimmed(d)))).catch(() => fx.delete(n));
   }
 }
 export const fxReady = () => FX.every((n) => fx.get(n));

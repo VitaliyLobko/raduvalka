@@ -605,20 +605,31 @@ let starLayer = null;
 let herStars = null;
 const calm = () => document.hidden || document.documentElement.classList.contains('is-still')
   || document.documentElement.classList.contains('is-covered');
-export function fallingStar({ dir: d, ang: a0, shower = false } = {}) {
+// from — радіант [частка ширини, частка висоти]: зоря летить від нього променем, хвіст дивиться на нього
+export function fallingStar({ dir: d, ang: a0, shower = false, from = null } = {}) {
   const vin = document.documentElement.dataset.side === 'vin';
   const layer = vin ? starLayer : herStars;
   if (!layer || calm() || (!vin && !shower)) return;
-  const dir = d ?? (Math.random() < 0.5 ? 1 : -1);
-  const ang = a0 ?? -(16 + Math.random() * 30);
   // Зрідка — болід: довший, товстіший і яскравіший
   const big = Math.random() < (shower ? 0.12 : 0.2);
   const len = Math.round((100 + Math.random() * 90) * (big ? 1.5 : 1));
   const m = h('span', { class: `meteor meteor-fly${vin ? '' : ' meteor-vona'}${big ? ' is-big' : ''}` });
   const W = layer.clientWidth || innerWidth;
   const H = layer.clientHeight || innerHeight;
-  const top = (shower ? 2 + Math.random() * 30 : 8 + Math.random() * 48) / 100 * H;
-  const left = (dir > 0 ? 40 + Math.random() * 55 : 5 + Math.random() * 50) / 100 * W;
+  let dir = d ?? (Math.random() < 0.5 ? 1 : -1);
+  let ang = a0 ?? -(16 + Math.random() * 30);
+  let top = (shower ? 2 + Math.random() * 30 : 8 + Math.random() * 48) / 100 * H;
+  let left = (dir > 0 ? 40 + Math.random() * 55 : 5 + Math.random() * 50) / 100 * W;
+  if (from) {
+    // Напрям від радіанта — переважно вниз і вбік; голова стартує трохи осторонь від нього. Смужка летить «головою
+    // вліво», тож поворот — напрям + 180°; центр смужки рахуємо від того, де має бути голова
+    const phi = (15 + Math.random() * 150) * Math.PI / 180;
+    const r0 = 30 + Math.random() * H * 0.35;
+    dir = 1;
+    ang = phi * 180 / Math.PI + 180;
+    left = from[0] * W + (r0 - len / 2) * Math.cos(phi) - len / 2;
+    top = from[1] * H + (r0 - len / 2) * Math.sin(phi) - 2;
+  }
   m.style.cssText = `top:${top.toFixed(1)}px;left:${left.toFixed(1)}px;width:${len}px`;
   m.style.setProperty('--a', ang + 'deg');
   layer.append(m);
@@ -697,11 +708,10 @@ function showerLoop() {
   const name = showerNow();
   if (name && !calm() && !document.body.classList.contains('is-booting')) {
     if (!showerPreview) tellShower(name);
-    // Радіант на всю ніч: напрям і кут — від назви потоку
-    const dir = name.length % 2 ? 1 : -1;
-    const ang = -(24 + (name.length % 4) * 5);
+    // Радіант на всю ніч — у верхній частині неба, своє місце в кожного потоку; зорі розлітаються від нього променями
+    const from = [0.2 + (name.charCodeAt(0) % 7) / 10, 0.02 + (name.length % 3) * 0.06];
     const n = Math.random() < 0.25 ? 2 + Math.floor(Math.random() * 2) : 1;
-    for (let i = 0, t = 0; i < n; i++, t += 200 + Math.random() * 400) setTimeout(() => fallingStar({ dir, ang: ang + (Math.random() - 0.5) * 8, shower: true }), t);
+    for (let i = 0, t = 0; i < n; i++, t += 200 + Math.random() * 400) setTimeout(() => fallingStar({ from, shower: true }), t);
   }
   showerTimer = setTimeout(showerLoop, name ? 1000 + Math.random() * 3000 : 60000);
 }
@@ -729,6 +739,82 @@ function watchSky(vin) {
   new MutationObserver(() => requestAnimationFrame(paint)).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-side'] });
   window.addEventListener('resize', later);
   requestAnimationFrame(paint);
+}
+
+// Хелловін у неї (html.is-halloween): кажанчики перелітають небо по 1–3, хвилясто; тап по небу — зграйка злітає звідти.
+// Кажан — три HTML-шматки (крило, тільце, крило): крила махають обертом (transform, рахує відеокарта), без SVG-анімацій
+const WING = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M20 8C15 2 8 1 0 5c3 2 4 4 3 7 3-2 5-1 6 2 2-3 5-3 11-2Z"/></svg>';
+const BAT_BODY = '<svg viewBox="0 0 8 20" aria-hidden="true"><path d="M1.4 3.2 2 .6l1.2 2.1h1.6L6 .6l.6 2.6c.9.8 1 2.2.4 3.2C7.6 9 7 13 4 16 1 13 .4 9 1 6.4.4 5.4.5 4 1.4 3.2Z"/>'
+  + '<circle cx="2.9" cy="4.4" r=".55" fill="#FFB347"/><circle cx="5.1" cy="4.4" r=".55" fill="#FFB347"/></svg>';
+const halloween = () => document.documentElement.dataset.side !== 'vin' && document.documentElement.classList.contains('is-halloween');
+function batEl(size) {
+  const el = h('span', { class: 'bat' }, h('span', { class: 'bat-w bat-wl', html: WING }), h('span', { class: 'bat-b', html: BAT_BODY }),
+    h('span', { class: 'bat-w bat-wr', html: WING }));
+  el.style.width = `${size}px`;
+  el.style.height = `${size / 2}px`;
+  // Кожен махає у свому темпі
+  el.style.setProperty('--flap', `${(0.16 + Math.random() * 0.1).toFixed(2)}s`);
+  return el;
+}
+// Переліт через небо: з-за одного краю за інший, хвилею (шість точок синусоїди)
+function batFly() {
+  const layer = herStars;
+  if (!layer || calm() || !halloween()) return;
+  const W = layer.clientWidth || innerWidth;
+  const H = layer.clientHeight || innerHeight;
+  const size = 26 + Math.random() * 18;
+  const b = batEl(size);
+  layer.append(b);
+  const rtl = Math.random() < 0.5;
+  const y0 = H * (0.06 + Math.random() * 0.3);
+  const amp = 14 + Math.random() * 22;
+  const pts = Array.from({ length: 7 }, (_, i) => {
+    const u = i / 6;
+    const x = rtl ? W + 40 - u * (W + 100) : -60 + u * (W + 100);
+    const y = y0 + Math.sin(u * Math.PI * 3) * amp - u * 30;
+    return { offset: u, transform: `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) scaleX(${rtl ? -1 : 1})` };
+  });
+  const a = b.animate(pts, { duration: 5200 + Math.random() * 2600, easing: 'linear' });
+  a.onfinish = () => b.remove();
+  a.oncancel = () => b.remove();
+}
+let batTimer = 0;
+function batLoop() {
+  if (halloween() && !calm()) {
+    const n = Math.random() < 0.3 ? 2 + Math.floor(Math.random() * 2) : 1;
+    for (let i = 0; i < n; i++) setTimeout(batFly, i * (300 + Math.random() * 700));
+  }
+  batTimer = setTimeout(batLoop, halloween() ? 5000 + Math.random() * 8000 : 60000);
+}
+// Хелловін щойно ввімкнувся (31.10 опівночі чи «Показать Хэллоуин» у відладці) — не чекати хвилину
+export function batsNow() {
+  if (reduceMotion) return;
+  clearTimeout(batTimer);
+  batLoop();
+}
+// Тап по небу на Хелловін: 6–8 кажанчиків розлітаються від пальця вгору й у боки
+let flocking = false;
+function batFlock(x, y) {
+  if (reduceMotion || flocking || document.documentElement.classList.contains('is-still')) return;
+  flocking = true;
+  const box = h('div', { class: 'bat-flock', 'aria-hidden': 'true' });
+  const n = 6 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) {
+    const size = 22 + Math.random() * 16;
+    const b = batEl(size);
+    box.append(b);
+    const a = -Math.PI / 2 + (i / (n - 1) - 0.5) * 2.4 + (Math.random() - 0.5) * 0.3;
+    const d = 180 + Math.random() * 160;
+    const tx = x + Math.cos(a) * d;
+    const ty = y + Math.sin(a) * d - 60;
+    const flip = Math.cos(a) < 0 ? -1 : 1;
+    const at = (px, py, s) => `translate(${(px - size / 2).toFixed(0)}px, ${(py - size / 4).toFixed(0)}px) scaleX(${flip}) scale(${s})`;
+    b.animate([{ opacity: 0, transform: at(x, y, 0.3) }, { opacity: 1, offset: 0.12, transform: at(x + Math.cos(a) * 30, y + Math.sin(a) * 30, 0.9) },
+      { offset: 0.55, transform: at(x + Math.cos(a) * d * 0.6 + Math.sin(i) * 20, y + Math.sin(a) * d * 0.6, 1) },
+      { opacity: 0, transform: at(tx, ty, 0.8) }], { duration: 1600 + Math.random() * 700, delay: i * 40, easing: 'cubic-bezier(.25,.6,.4,1)', fill: 'both' });
+  }
+  document.body.append(box);
+  setTimeout(() => { box.remove(); flocking = false; }, 2700);
 }
 
 export function startDepth() {
@@ -774,6 +860,7 @@ export function startDepth() {
     const r = el?.getBoundingClientRect();
     if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) shootConstellation();
     else if (document.documentElement.dataset.side !== 'vin' && document.documentElement.classList.contains('is-winter')) snowWhirl(e.clientX, e.clientY);
+    else if (halloween()) batFlock(e.clientX, e.clientY);
     else if (document.documentElement.dataset.side !== 'vin' && (document.documentElement.classList.contains('is-autumn') || document.documentElement.classList.contains('is-spring'))) leafGust(e.clientY);
   });
   if (reduceMotion) return;
@@ -783,6 +870,8 @@ export function startDepth() {
   herStars = vona.querySelector('.dv-front');
   starLoop();
   showerLoop();
+  // Перша перевірка — коли тема вже поставила свої класи (is-halloween)
+  setTimeout(batLoop, 2500);
 
   // Без покадрового циклу: поки на сторінці крутиться requestAnimationFrame, браузер щокадру перераховує в головному
   // потоці всі CSS-анімації фону (на телефоні датчик нахилу тримав би його завжди). Тому рідко (≤ 5 разів на секунду

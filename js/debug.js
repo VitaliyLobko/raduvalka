@@ -6,7 +6,7 @@ import { ask } from './ask.js';
 import { h, toast, aboutGroup, aboutRow } from './ui.js';
 import { previewCookie, allFortunes } from './cookie.js';
 import { previewNewYear } from './newyear.js';
-import { previewShower } from './depth.js';
+import { previewShower, batsNow } from './depth.js';
 import { CATS } from './plans.js';
 import { SAME_TOPICS } from './same.js';
 import { INSTRUMENTS, SOUND_NAMES, myInstrument, playAs, soundOn, soundParts } from './sound.js';
@@ -48,7 +48,8 @@ function previewHalloween() {
   root.removeAttribute('data-dark');
   root.classList.remove('is-aurora', 'is-milky', 'is-summer', 'is-winter', 'is-newyear');
   root.classList.add('is-autumn', 'is-halloween');
-  toast('Хэллоуин у неё — 20 секунд 🎃');
+  toast('Хэллоуин у неё — 20 секунд 🎃 Тапни по небу');
+  batsNow();
   setTimeout(() => { root.dataset.side = was.side; root.toggleAttribute('data-dark', was.dark); root.className = was.cls; }, 20000);
 }
 
@@ -180,7 +181,7 @@ export function openDebug() {
       // Пробний Новий рік — у тій темі, що зараз на екрані (обмін темами чи її половина — так само)
       aboutRow('🎆', 'Показать Новый год', 'Отсчёт, печенька и салют — в текущей теме', ny(document.documentElement.dataset.side === 'vin' ? null : document.documentElement.hasAttribute('data-dark') ? 'dark' : 'light'))),
     aboutGroup('Первый день', aboutRow('🎬', 'Репетиция первого дня у неё', 'Открытка, тур с разрешениями, весна днём — как в первый раз. Письма и ключи остаются', () => { close(); rehearse(); })),
-    aboutGroup('Хэллоуин', aboutRow('🎃', 'Показать Хэллоуин у неё', '31 октября тыква в листьях становится Джеком-фонарём — 20 секунд', () => { close(); setTimeout(previewHalloween, 300); })),
+    aboutGroup('Хэллоуин', aboutRow('🎃', 'Показать Хэллоуин у неё', '31 октября тыква становится Джеком-фонарём, летают летучие мыши — 20 секунд', () => { close(); setTimeout(previewHalloween, 300); })),
     aboutGroup('Звездопад',
       aboutRow('🌠', 'Показать звездопад', 'Как в ночь Геминид, 13–14 декабря, — 30 секунд в твоём небе', () => { close(); setTimeout(() => previewShower(false), 300); }),
       aboutRow('💗', 'Звездопад у неё', 'Её ночное небо с розовыми звёздами — 30 секунд', () => { close(); setTimeout(() => previewShower(true), 300); })),
