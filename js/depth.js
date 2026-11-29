@@ -605,8 +605,7 @@ let starLayer = null;
 let herStars = null;
 const calm = () => document.hidden || document.documentElement.classList.contains('is-still')
   || document.documentElement.classList.contains('is-covered');
-// from — радіант [частка ширини, частка висоти]: зоря летить від нього променем, хвіст дивиться на нього
-export function fallingStar({ dir: d, ang: a0, shower = false, from = null } = {}) {
+export function fallingStar({ dir: d, ang: a0, shower = false } = {}) {
   const vin = document.documentElement.dataset.side === 'vin';
   const layer = vin ? starLayer : herStars;
   if (!layer || calm() || (!vin && !shower)) return;
@@ -616,20 +615,11 @@ export function fallingStar({ dir: d, ang: a0, shower = false, from = null } = {
   const m = h('span', { class: `meteor meteor-fly${vin ? '' : ' meteor-vona'}${big ? ' is-big' : ''}` });
   const W = layer.clientWidth || innerWidth;
   const H = layer.clientHeight || innerHeight;
-  let dir = d ?? (Math.random() < 0.5 ? 1 : -1);
-  let ang = a0 ?? -(16 + Math.random() * 30);
-  let top = (shower ? 2 + Math.random() * 30 : 8 + Math.random() * 48) / 100 * H;
-  let left = (dir > 0 ? 40 + Math.random() * 55 : 5 + Math.random() * 50) / 100 * W;
-  if (from) {
-    // Напрям від радіанта — переважно вниз і вбік; голова стартує трохи осторонь від нього. Смужка летить «головою
-    // вліво», тож поворот — напрям + 180°; центр смужки рахуємо від того, де має бути голова
-    const phi = (15 + Math.random() * 150) * Math.PI / 180;
-    const r0 = 30 + Math.random() * H * 0.35;
-    dir = 1;
-    ang = phi * 180 / Math.PI + 180;
-    left = from[0] * W + (r0 - len / 2) * Math.cos(phi) - len / 2;
-    top = from[1] * H + (r0 - len / 2) * Math.sin(phi) - 2;
-  }
+  // dir 1 — справа наліво (голова смужки ліворуч, летить уліво й униз), −1 — дзеркально
+  const dir = d ?? (Math.random() < 0.5 ? 1 : -1);
+  const ang = a0 ?? -(16 + Math.random() * 30);
+  const top = (shower ? 2 + Math.random() * 30 : 8 + Math.random() * 48) / 100 * H;
+  const left = (dir > 0 ? 40 + Math.random() * 55 : 5 + Math.random() * 50) / 100 * W;
   m.style.cssText = `top:${top.toFixed(1)}px;left:${left.toFixed(1)}px;width:${len}px`;
   m.style.setProperty('--a', ang + 'deg');
   layer.append(m);
@@ -708,10 +698,10 @@ function showerLoop() {
   const name = showerNow();
   if (name && !calm() && !document.body.classList.contains('is-booting')) {
     if (!showerPreview) tellShower(name);
-    // Радіант на всю ніч — у верхній частині неба, своє місце в кожного потоку; зорі розлітаються від нього променями
-    const from = [0.2 + (name.charCodeAt(0) % 7) / 10, 0.02 + (name.length % 3) * 0.06];
+    // Увесь потік — справа наліво по діагоналі; кут — свій у кожного потоку, у кожної зорі ледь гуляє
+    const ang = -(24 + (name.length % 4) * 5);
     const n = Math.random() < 0.25 ? 2 + Math.floor(Math.random() * 2) : 1;
-    for (let i = 0, t = 0; i < n; i++, t += 200 + Math.random() * 400) setTimeout(() => fallingStar({ from, shower: true }), t);
+    for (let i = 0, t = 0; i < n; i++, t += 200 + Math.random() * 400) setTimeout(() => fallingStar({ dir: 1, ang: ang + (Math.random() - 0.5) * 8, shower: true }), t);
   }
   showerTimer = setTimeout(showerLoop, name ? 1000 + Math.random() * 3000 : 60000);
 }
