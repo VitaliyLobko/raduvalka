@@ -1034,7 +1034,7 @@ function outBubble(l, later) {
     onclick: async (ev) => {
       ev.stopPropagation();
       if (l.kind === 'date') {
-        (await import('./write.js')).openWrite({ festive: true, edit: { note: { id: l.id, own: true, text: l.text, media: l.media }, done: refresh } });
+        (await import('./write.js')).openWrite({ festive: true, at: l.at, edit: { note: { id: l.id, own: true, text: l.text, media: l.media, at: l.at }, done: refresh } });
         return;
       }
       try {

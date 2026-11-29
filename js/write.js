@@ -4,7 +4,7 @@ import { sfx } from './sound.js';
 import { DATA, who } from './data.js';
 import { deliver } from './outbox.js';
 import { petName, petSrc, petFor } from './icons.js';
-import { h, toast, ARROW, reduceMotion, ribbon, hhmm, dayMonth, dayWord } from './ui.js';
+import { h, toast, cap, ARROW, reduceMotion, ribbon, hhmm, dayMonth, dayWord } from './ui.js';
 import { mountHelper } from './helper.js';
 import { composeMeme, composeGif } from './memes.js';
 import { openGifs } from './maker.js';
@@ -94,6 +94,8 @@ export function openWrite(preset = {}) {
   // 'time' — свій час (atTime), як «Ко времени» в рядку; «на утро» — той самий свій час о 8:00
   let atTime = preset.where === 'morning' ? nextMorning().getTime() : preset.at > Date.now() ? preset.at : 0;
   let where = presetEnv || (preset.where === 'env' && envs.length) ? 'env' : atTime ? 'time' : 'now';
+  // Святковий, що ще не прийшов (його at — preset.at), — можна перенести: «Сейчас / Ко времени», як при відправці
+  const canMove = fixFest && atTime > 0;
   let envId = presetEnv || envs[0]?.id || null;
   let pet = DATA.mascots[preset.pet] ? preset.pet : petFor('push');
   let sentOk = false;
@@ -149,6 +151,10 @@ export function openWrite(preset = {}) {
   };
   const paintNote = () => {
     const at = sendAt();
+    if (canMove) {
+      note.textContent = at ? `Придёт ${dayWord(at)} в ${hhmm(at)}. ${cap(me.partner)} увидит уже исправленное.` : 'Придёт сразу, как только сохранишь.';
+      return;
+    }
     if (edit) { note.textContent = `Ещё не открыто — ${me.partner} увидит уже исправленное.`; return; }
     note.textContent = where === 'now'
       ? `Появится у ${me.partner === 'он' ? 'него' : 'неё'}, как только ${me.partner} откроет Радовалку.`
@@ -378,7 +384,8 @@ export function openWrite(preset = {}) {
   };
 
   // Правка: текст, прибрані й нові вкладення — по черзі; 409 — вона вже відкрила, правити пізно
-  const editFail = (e, ea) => toast(e?.status === 409 ? `Поздно — ${me.partner} уже ${me.partnerOpened}` : ea ? ea.attachError(e) : 'Не сохранилось — нет связи. Попробуй ещё раз');
+  const editFail = (e, ea) => toast(e?.code === 'arrived' ? 'Письмо уже пришло — время не поменять, а текст и вложения можно'
+    : e?.status === 409 ? `Поздно — ${me.partner} уже ${me.partnerOpened}` : ea ? ea.attachError(e) : 'Не сохранилось — нет связи. Попробуй ещё раз');
   const saveEdit = async () => {
     const { send } = await import('./api.js');
     const n = edit.note;
@@ -389,9 +396,11 @@ export function openWrite(preset = {}) {
     const label = go.innerHTML;
     const ea = await lazyAttach();
     try {
-      if (text !== (n.text || '').trim()) {
-        await send(n.own ? `letters/${n.id}` : `envelopes/${edit.env.id}/note/${n.i}`, 'PUT', { text });
-      }
+      // Святковий: новий час — тим самим запитом, що й текст; «Сейчас» — прийде одразу
+      const put = text !== (n.text || '').trim() ? { text } : {};
+      const newAt = canMove ? sendAt() ?? Date.now() : null;
+      if (canMove && (where === 'now' || newAt !== n.at)) put.at = newAt;
+      if (Object.keys(put).length) await send(n.own ? `letters/${n.id}` : `envelopes/${edit.env.id}/note/${n.i}`, 'PUT', put);
       // Із кінця: номери тих, що лишаються, не зсуваються. Прибране — одразу з черги: повтор після обриву
       // не зачепить сусіднє вкладення, що зсунулось на його місце
       const order = [...dropped].sort((a, b) => b - a);
@@ -488,7 +497,7 @@ export function openWrite(preset = {}) {
       area,
       attBox,
       h('div', { class: 'write-dock' }, ...[
-        where === 'env' || fixFest ? null : whereRow, note,
+        where === 'env' || (fixFest && !canMove) ? null : whereRow, note,
         h('div', { class: 'write-send' }, ...(edit ? [dropBtn, go] : [pets.length ? petRow : null, go]).filter(Boolean)),
       ].filter(Boolean)),
     ].filter(Boolean)));

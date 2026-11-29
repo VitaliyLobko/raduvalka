@@ -1611,12 +1611,30 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
   if (m === 'DELETE' && sub === 'media') return dropItem(db, side, files, r, Number(arg));
   if (sub) throw fail(404, 'not found');
 
-  // Відправник править текст свого листа в конверті чи святкового, поки його не відкрили; вкладення й місце лишаються
+  // Відправник править текст свого листа в конверті чи святкового, поки його не відкрили; вкладення й місце лишаються.
+  // at — новий час святкового, лише поки він ще не прийшов (уже в її чаті — 409 arrived)
   if (m === 'PUT' && r.src === side) {
     const { row } = await ownTarget(db, side, r.id);
-    const text = clip((await readJson(req)).text, MAX_LETTER);
-    if (!text && !mediaOf(row)) throw fail(400, 'letter');
-    await db.prepare('UPDATE letters SET text = ? WHERE id = ?').bind(text, row.id).run();
+    const b = await readJson(req);
+    const now = Date.now();
+    if ('at' in b) {
+      if (row.kind !== 'date') throw fail(400, 'at');
+      if (row.at <= now) throw fail(409, 'arrived');
+    }
+    if ('text' in b) {
+      const text = clip(b.text, MAX_LETTER);
+      if (!text && !mediaOf(row)) throw fail(400, 'letter');
+      await db.prepare('UPDATE letters SET text = ? WHERE id = ?').bind(text, row.id).run();
+    }
+    if ('at' in b) {
+      // Як у POST: «зараз» — push одразу, на свій час — cron (pushed NULL)
+      const at = Math.max(now, Math.min(now + MAX_DATE_AHEAD, Number(b.at) || now));
+      const soon = at <= now + 60000;
+      const later = !soon && notify.on;
+      await db.prepare('UPDATE letters SET at = ?, pushed = ? WHERE id = ?').bind(soon ? now : at, later ? null : 0, row.id).run();
+      if (soon) notify.send(other(side), letterNote('date', ((await getDoc(db, 'mascots')) || {})[row.mascot]));
+      return json({ ok: true, at: soon ? now : at });
+    }
     return json({ ok: true });
   }
 
