@@ -52,7 +52,7 @@ function fileOf(m, pose) {
 
 // Поза кур'єра конкретного листа: від seed (id листа) — у кожного листа своя, в обох однакова, при перемальовці не скаче.
 // Святкові пози — лише для листа до дати; у новорічний сезон — головна (а вона стає новорічною)
-const SPECIAL = new Set(['festive', 'party']);
+const SPECIAL = new Set(['festive', 'party', 'tour']);
 export function letterPose(key, seed) {
   const m = DATA.mascots[key];
   if (!m || seed == null || newYear()) return 'main';
@@ -103,11 +103,11 @@ async function loadOne(f) {
   } catch { /* без фото лишиться рамка — не причина не відкрити застосунок */ }
 }
 
-// Перший екран: усе, що вже є в кеші телефона (мить, без мережі), і головні пози з мережі;
-// решту докачує rest() у фоні після показу
+// Перший екран: усе, що вже є в кеші телефона (мить, без мережі), і головні пози з мережі — та поза туру, де вона є
+// (тур — перше, що бачать); решту докачує rest() у фоні після показу
 export async function loadPets() {
   await Promise.all(allFiles().map(async (f) => { PETS[f] ||= await cachedImageUrl(f, DATA.imgs?.[f]) || ''; }));
-  const main = [...new Set(Object.values(DATA.mascots).map((m) => fileOf(m, 'main')))];
+  const main = [...new Set(Object.values(DATA.mascots).flatMap((m) => [fileOf(m, 'main'), m.poses.tour].filter(Boolean)))];
   await Promise.all(main.map(loadOne));
   return async () => {
     await Promise.all(allFiles().map(loadOne));
