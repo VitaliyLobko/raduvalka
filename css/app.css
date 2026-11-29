@@ -2839,6 +2839,8 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 .tour-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-width: 0; }
 .tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .35); transition: background .3s, transform .3s; }
 .tour-dots i.is-on { background: #fff; transform: scale(1.3); }
+.tour-count { color: #f4e6f0; font: 600 .875rem/1 var(--ui); white-space: nowrap; }
+.secret-more { width: 100%; margin: 0 0 14px; }
 @media (prefers-reduced-motion: reduce) {
   .tour-hole, .tour-card { transition: none; animation: none; }
   .tour-pet.is-hop { animation: none; }

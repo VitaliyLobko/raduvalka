@@ -19,7 +19,8 @@ const gen = () => (her() ? 'него' : 'неё');
 const pet = (role) => petName(petFor(role)) || '';
 
 // sel — що підсвітити (перше видиме зі списку); без sel або коли цілі нема — картка посередині.
-// side — лише для цієї половини; perms — крок дозволів
+// side — лише для цієї половини; perms — крок дозволів; pose — пози за змістом кроку (перша, що є в улюбленця).
+// Тур — лише головне; решта фішок — у секретиках
 const STEPS = [
   {
     who: 'push',
@@ -28,11 +29,13 @@ const STEPS = [
   {
     who: 'memes',
     perms: true,
+    pose: ['look', 'wide'],
     text: 'Сначала три разрешения. Нажми «Разрешить», и телефон спросит по очереди:',
   },
   {
     sel: '.feed-row.is-sealed, .feed-row.is-theirs, .feed-box .mk-wait, .feed-box',
     who: 'push',
+    pose: ['tilt', 'nose'],
     text: () => (document.querySelector('.feed-row.is-sealed')
       ? 'Это ваш чат. Новое письмо приходит конвертом, а я стучу уведомлением.\n\nТап по конверту, и оно откроется.'
       : 'Это ваш чат, новое внизу.\n\nСмахни сообщение вправо, чтобы ответить. Тап по цитате вернёт к тому сообщению.'),
@@ -40,67 +43,55 @@ const STEPS = [
   {
     sel: '.checkin-row, .top-heart',
     who: 'push',
+    pose: ['sun', 'grin'],
     text: () => `«Я в порядке»: один тап, и ${who().partner} узнает, что всё хорошо. Подержи ❤, чтобы добавить настроение.\n\n«💬 Как ты?» спрашивает в ответ, тоже одним тапом.`,
   },
   {
     sel: '.sos-slider, .top-sos',
     who: 'aside',
+    pose: ['hunt', 'peek'],
     text: () => `Красная кнопка — на крайний случай. Проведи кружок вправо, и у ${gen()} громко зазвонит даже без звука, с местом на карте и голосовым.\n\nРади такого я даже встану.`,
   },
   {
     sel: '.cbar-row, .cbar',
     who: 'memes',
-    text: 'Здесь пишут. В «＋» фото, гифки, голос, файлы, письмо ко времени и игры.\n\nНад строкой видно, кто понесёт. Смахни мордочку, чтобы выбрать другого.',
-  },
-  {
-    sel: '.cbar-act, .cbar-row',
-    who: 'push',
-    text: 'Голосовое: держи 🎤 и говори, отпустишь — уйдёт. Вверх — замок, чтобы не держать, влево — отмена.',
-  },
-  {
-    sel: '.feed-row:not(.is-sealed), .feed-box',
-    who: 'memes',
-    text: 'Подержи палец на сообщении, и появятся реакции. У каждой своя анимация.\n\nТолько 🤮 мне не ставь, я ранимый.',
-  },
-  {
-    who: 'push',
-    text: () => `🔔 Звоночек: потряси телефон, и у ${gen()} он забьётся сердцем и зазвенит. В ответ можно нажать «Иду!» или «Чуть позже».`,
+    pose: ['tux', 'cool'],
+    text: 'Здесь пишут. В «＋» фото, гифки, голос, файлы, письмо ко времени и игры. Держи 🎤 и говори — получится голосовое.\n\nНад строкой видно, кто понесёт. Смахни мордочку, чтобы выбрать другого.',
   },
   {
     sel: '.tab[data-tab=envelopes]',
     who: 'aside',
+    pose: ['sleepy'],
     text: 'Конверты «Открой, когда…»: тяжёлый день, скучаешь, не спится. Открывай подходящий, внутри записка.\n\n«Не спится» мой любимый. Я его не открываю, я сразу сплю.',
   },
   {
     sel: '.tab[data-tab=plans]',
     who: 'memes',
+    pose: ['shades', 'smug'],
     text: () => `Планы: листай идеи, ❤️ или ✕. Совпало у обоих — значит, идёте.\n\nНаверху «Вместе»: сколько дней до встречи. Сердечко можно донести пальцем до ${her() ? 'его' : 'её'} планеты.`,
   },
   {
     sel: '.tab[data-tab=wish]',
     who: 'push',
+    pose: ['blep', 'teeth'],
     text: () => `Хотелки: пиши, чего хочется, и подглядывай, что хочется ${who().toWhom}.\n\nОтметки «присмотрено» и «куплено» видишь только ты.`,
   },
   {
     sel: '#about-btn',
-    who: 'push',
-    side: 'vona',
-    text: 'В меню, в «Фото и песни», есть альбом «Его фото». Положи туда его снимки, и когда поставишь 🛡️ на его письмо, он появится прямо в щите.',
-  },
-  {
-    sel: '#about-btn',
-    who: 'memes',
-    text: () => `Тап по «Радовалка» открывает настройки.\n\n${her() ? '«Оформление»: светлая или ночная тема, «По времени» и узор по сезону. ' : '«Оформление»: узор неба по сезону. '}«Звуки»: включить, выключить и выбрать свой инструмент. В «Письмах» — размер и шрифт букв.`,
-  },
-  {
-    sel: '#about-btn',
     who: 'aside',
-    text: 'Каждый день кто-то из нас выболтает по секретику. Все рассказанные собираются в меню.\n\nРассказала бы всё сразу, но лень.',
+    pose: ['peek', 'bowl'],
+    text: 'Тап по «Радовалка» открывает меню: оформление, звуки, шрифт писем, фото и песни.\n\nА ещё каждый день кто-то из нас выболтает по секретику, они собираются там же. Рассказала бы всё сразу, но лень.',
   },
 ];
 
-// Секретики: по одному в день, у порядку. Перший вільний — той, що ще не розказано (лічильник на телефоні)
+// Секретики: по одному в день, у порядку (і «Ещё секретик» — наступний одразу). Перший вільний — той, що ще не
+// розказано (лічильник на телефоні). Спершу — головне, що не ввійшло в тур
 const SECRETS = [
+  { who: 'memes', sel: '.feed-row:not(.is-sealed), .feed-box', text: 'Подержи палец на сообщении, и появятся реакции. У каждой своя анимация.\n\nТолько 🤮 мне не ставь, я ранимый.' },
+  { who: 'push', text: () => `🔔 Звоночек: потряси телефон, и у ${gen()} он забьётся сердцем и зазвенит. В ответ можно нажать «Иду!» или «Чуть позже».` },
+  { who: 'memes', sel: '.feed-box', text: 'Смахни сообщение вправо, чтобы ответить на него. Тап по цитате вернёт к тому сообщению. Я тоже всё смахиваю, но со стола.' },
+  { who: 'push', sel: '.cbar-act, .cbar-row', text: 'Голосовое: держи 🎤 и говори, отпустишь — уйдёт. Потяни вверх — замок, можно не держать. Влево — отмена. Лаять в микрофон тоже можно, проверено.' },
+  { who: 'push', side: 'vona', sel: '#about-btn', text: 'В меню, в «Фото и песни», есть альбом «Его фото». Положи туда его снимки, и когда поставишь 🛡️ на его письмо, он появится прямо в щите.' },
   { who: 'memes', sel: '.cbar-row', text: 'Не знаешь, что написать? В «Написать…» есть «✨ Помочь»: выбери повод и настроение, и будут варианты. Я бы и сам помог, но у меня лапки.' },
   { who: 'push', text: 'Раз в пару дней на экран прилетит печенька 🥠. Коснись, и она разломится. Что внутри, не скажу: я её не ела. Честно. Почти.' },
   { who: 'aside', text: 'На фоне есть созвездие Стрельца. Тапни по нему. Что будет — не скажу: объяснять лень, а смотреть интересно.' },
@@ -112,6 +103,8 @@ const SECRETS = [
   { who: 'memes', sel: '.cbar-row', text: 'Гифки ищутся своими словами, по-русски: «обнимаю», «скучаю по тебе», «я злой кот». Последнее, кстати, про меня есть.' },
   { who: 'push', sel: '.cbar-row', text: '«＋» → 🎉 Праздничное: золотой конверт, хлопушки, конфетти, и приносим его мы все вместе. Я в колпаке. Не смейся.' },
   { who: 'aside', sel: '.cbar-row', text: '«＋» → 🕐 Ко времени: письмо придёт в нужный день и час. Можно написать сейчас, а отправить утром. Утром я сплю, но письмо донесут.' },
+  { who: 'aside', sel: '.cbar-row', text: 'В письмо в конверт или праздничное кладётся 🎵 Музыка: голосом, ссылкой или песней с телефона, а всего до 6 фото, гифок и песен. Откроют письмо — песня заиграет сама. Под колыбельную я бы и в конверт залезла.' },
+  { who: 'memes', sel: '.feed-box', text: 'Своё письмо в конверте или праздничное можно поправить, пока его не открыли: под ним в чате «Поправить». У праздничного там же переносится время, а «Посмотреть» покажет, как оно откроется. Я тоже всегда проверяю, как выгляжу.' },
   { who: 'memes', text: () => `В реакциях есть группа «Про нас»: 🪐 Юпитер, 🏹 стрела Стрельца, 🌌 «Вселенная нас любит». Для 🌌 положи ваши фото в меню → «Фото и песни» → «Наши фото».` },
   { who: 'push', text: 'Среди реакций есть 🫡 «Да, капитан!». На сообщение падает пиратская треуголка. Я её ношу по выходным.' },
   { who: 'aside', sel: '.tab[data-tab=envelopes]', text: () => `Конверт оказался пустым? ${who().partner === 'он' ? 'Он' : 'Она'} узнает и допишет. А под конвертом есть «перечитать», там все старые записки. Я их перечитываю. Перед сном. Вместо сна.` },
@@ -224,16 +217,21 @@ function permsBlock(onDone) {
   return { list: h('ul', { class: 'tour-perms' }, ...rows.map((r) => r.li)), run };
 }
 
-// Спільний шар: підсвітка цілі й картка з улюбленцем. steps — список кроків; secret — режим секретика
-function overlay(steps, { secret = false, onFinish = () => {} } = {}) {
+// Спільний шар: підсвітка цілі й картка з улюбленцем. steps — список кроків; secret — режим секретика;
+// more — «Ещё секретик» (наступний одразу), коли є що розказати
+function overlay(steps, { secret = false, more = null, onFinish = () => {} } = {}) {
   let i = -1;
   const hole = h('div', { class: 'tour-hole', 'aria-hidden': 'true' });
   const petEl = h('span', { class: 'mascot tour-pet', 'aria-hidden': 'true' });
   const say = h('div', { class: 'bubble tour-say', 'aria-live': 'polite' });
-  const dots = h('span', { class: 'tour-dots', 'aria-hidden': 'true' }, ...(secret ? [] : steps.map(() => h('i'))));
+  // Лічильник «3 из 10» — коротший за ряд крапок і не переноситься на 360 px
+  const dots = h('span', { class: 'tour-dots tour-count', 'aria-live': 'polite' });
   // Обробник — властивістю onclick (go ставить свій на кожен крок, а крок дозволів — «Разрешить»)
   const next = h('button', { type: 'button', class: 'btn btn-primary tour-next' }, 'Дальше');
-  const skip = h('button', { type: 'button', class: 'btn tour-skip', onclick: () => (secret ? finish(openSecrets) : finish()) }, secret ? 'Все секретики' : 'Пропустить');
+  const skip = h('button', {
+    type: 'button', class: 'btn tour-skip',
+    onclick: () => (!secret ? finish() : more ? finish(more) : finish(openSecrets)),
+  }, !secret ? 'Пропустить' : more ? 'Ещё секретик' : 'Все секретики');
   // Слоган — лише на першому кроці туру
   const slogan = h('p', { class: 'tour-slogan', hidden: true }, 'Радовалка — любовь в каждом пикселе!');
   const card = h('div', { class: 'tour-card' }, slogan, h('div', { class: 'tour-talk' }, petEl, say), h('div', { class: 'tour-foot' }, skip, dots, next));
@@ -286,10 +284,11 @@ function overlay(steps, { secret = false, onFinish = () => {} } = {}) {
     const key = petFor(s.who);
     const name = petName(key);
     const last = i === steps.length - 1;
-    // Перший і останній крок — своя поза туру (tour), а нема — святкова. Докачується у фоні — поки її нема
-    // (новий телефон), головна, яка є з першого екрана
-    const hi = key ? firstPose(key, 'tour', 'festive') : 'main';
-    petEl.innerHTML = key ? mascotImg(key, (last || i === 0) && petSrc(key, hi) ? hi : 'main') : '';
+    // Перший і останній крок туру — своя поза туру (tour), а нема — святкова; інакше — поза за змістом кроку.
+    // Докачується у фоні — поки її нема (новий телефон), головна, яка є з першого екрана
+    const want = [...(!secret && (last || i === 0) ? ['tour', 'festive'] : []), ...(s.pose || [])];
+    const pose = key && want.length ? firstPose(key, ...want) : 'main';
+    petEl.innerHTML = key ? mascotImg(key, petSrc(key, pose) ? pose : 'main') : '';
     petEl.hidden = !key;
     const text = typeof s.text === 'function' ? s.text() : s.text;
     say.replaceChildren(...String(text).split('\n\n').map((para, k) => h('p', {}, ...[k === 0 && name ? h('b', {}, `${name}: `) : null, para].filter(Boolean))));
@@ -307,7 +306,7 @@ function overlay(steps, { secret = false, onFinish = () => {} } = {}) {
     petEl.classList.remove('is-hop');
     void petEl.offsetWidth;
     petEl.classList.add('is-hop');
-    [...dots.children].forEach((d, k) => d.classList.toggle('is-on', k === i));
+    dots.textContent = secret ? '' : `${i + 1} из ${steps.length}`;
     next.focus({ preventScroll: true });
   }
 
@@ -362,9 +361,16 @@ export function maybeSecret() {
   const st = readSecrets();
   if (store.get(DAY_KEY) === d || st.day === d || st.n >= mySecrets().length) return;
   if (document.querySelector(BUSY) || !document.querySelector('.tab.is-active[data-tab="letter"]')) return;
-  const s = mySecrets()[st.n];
-  store.set(SECRETS_KEY, JSON.stringify({ n: st.n + 1, day: d }));
-  overlay([s], { secret: true });
+  tellSecret();
+}
+// Наступний секретик одразу: щоденний, «Ещё секретик» у його картці й у меню. День — сьогодні, тож щоденний
+// завтра прийде як звичайно
+function tellSecret() {
+  const all = mySecrets();
+  const st = readSecrets();
+  if (st.n >= all.length || document.querySelector('.tour')) return;
+  store.set(SECRETS_KEY, JSON.stringify({ n: st.n + 1, day: today() }));
+  overlay([all[st.n]], { secret: true, more: st.n + 1 < all.length ? tellSecret : null });
 }
 // Старт, повернення в застосунок і хвилинна перевірка: зайняте зараз — спробуємо пізніше
 let secretTimer = 0;
@@ -378,7 +384,7 @@ export function watchSecrets() {
 // Меню → «Секретики питомцев»: уже розказані, решта — замочками
 export const secretsNote = () => {
   const n = Math.min(readSecrets().n, mySecrets().length);
-  return n ? `Рассказано ${n} из ${mySecrets().length}` : 'Питомцы начнут выбалтывать со следующего дня';
+  return n ? `Рассказано ${n} из ${mySecrets().length}` : `Пока не рассказано ни одного из ${mySecrets().length}`;
 };
 export function openSecrets() {
   const all = mySecrets();
@@ -397,7 +403,9 @@ export function openSecrets() {
       h('h2', { class: 'title' }, 'Секретики питомцев'),
       h('p', { class: 'about-sub' }, secretsNote()),
       items.length ? h('ol', { class: 'secret-list' }, ...items) : null,
-      rest ? h('p', { class: 'secret-rest' }, `🔒 Ещё ${rest} — по одному в день`) : null));
+      rest ? h('p', { class: 'secret-rest' }, `🔒 Ещё ${rest} — по одному в день`) : null,
+      // Не чекати завтра: наступний — одразу, з підсвіткою, де він
+      rest ? h('button', { type: 'button', class: 'btn btn-primary secret-more', onclick: () => { close(); tellSecret(); } }, 'Ещё секретик 🐾') : null));
   document.body.append(backdrop, box);
   document.addEventListener('keydown', onKey);
 }
