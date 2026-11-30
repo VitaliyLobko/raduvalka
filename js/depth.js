@@ -548,8 +548,37 @@ const SLEEPY = '<svg viewBox="-20 -20 40 40" aria-hidden="true">'
   + `<g fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"><path d="M-8 -2Q-5.5 0.4-3 -2"/><path d="M3 -2Q5.5 0.4 8 -2"/></g>`
   + `<circle cx="0" cy="6" r="1.4" fill="${INK}"/></svg>`;
 const MOON_DAY = ['Я тут Луну сторожу. Пока всё спокойно 🌙', 'Сыра здесь нет. Всё обнюхано 🧀', 'С Луны вас обоих видно. Машу лапой 👋',
-  'Луна одна на двоих. Отсюда это особенно заметно', 'Вид отсюда отличный. Особенно на тебя'];
-const MOON_NIGHT = ['Тсс, Луна задремала. Давай шёпотом', 'Смотрю, кто ещё не спит. Нашёлся один человек 👀', 'Ночная смена: охраняю Луну и твой сон 🌙'];
+  'Луна одна на двоих. Отсюда это особенно заметно', 'Вид отсюда отличный. Особенно на тебя', 'Мышей на Луне нет. Одни кратеры. Обман',
+  'Тут живёт лунный кролик. Договорились: друг друга не трогаем 🐇', 'Луна светит отражённым светом. Как я — твоим ✨',
+  'Если что — я на Луне. Корм можно оставить у двери 🐾', 'Подмигни Луне. Она передаст кому надо 😉', 'Звёзды пересчитаны. Одна лишняя, она твоя ⭐'];
+const MOON_NIGHT = ['Тсс, Луна задремала. Давай шёпотом', 'Смотрю, кто ещё не спит. Нашёлся один человек 👀', 'Ночная смена: охраняю Луну и твой сон 🌙',
+  'Не спится? Луне тоже. Сидим, светим вдвоём'];
+// Репліки під позу: улюбленець визирає в ній, якщо вона в нього є (перша знайдена зі списку); night — лише вночі
+const MOON_POSE = [
+  [['coffee'], 'Кофе с видом на Землю. Лучшая веранда ☕'],
+  [['guilty'], 'Кусок Луны откусан не мной. Наверное'],
+  [['lying', 'sleepy'], 'Лежу на Луне, как на подушке. Только не будите 💤', 'night'],
+  [['teeth', 'grin'], 'Улыбаюсь Земле во все зубы. Вдруг кто-то смотрит 😁'],
+  [['blep', 'lick'], 'Луну лизать не советую. Холодная 👅'],
+  [['vampire', 'bat'], 'Ночью я на Луне летучая мышь. Кусаю только печеньки 🦇', 'night'],
+  [['box'], 'Коробка была бы лучше. В Луну не залезешь 📦'],
+  [['cowboy'], 'Луна теперь моя. Шериф тут я 🤠'],
+  [['flowers'], 'Цветы с Луны. Поливать звёздной пылью раз в неделю 💐'],
+  [['bowl'], 'Круглая, как миска, и такая же пустая. Намёк понятен? 🥣'],
+  [['hunt'], 'Охочусь на метеорит. Он быстрее, но я терпеливее'],
+  [['peek'], 'Ку-ку из-за Луны! Сюрприз 🙈'],
+];
+let moonSaid = '';
+// Що скаже улюбленець key і в якій позі: частіше — репліка під його позу (якщо фото пози вже є), інакше загальна
+function moonLine(key) {
+  const nt = night();
+  const own = MOON_POSE.filter(([, t, when]) => (!when || nt) && t !== moonSaid)
+    .map(([poses, t]) => ({ pose: poses.find((p) => DATA.mascots[key]?.poses?.[p] && petSrc(key, p)), t })).filter((x) => x.pose);
+  if (own.length && Math.random() < 0.6) return own[Math.floor(Math.random() * own.length)];
+  const want = firstPose(key, 'peek', 'look', 'tilt');
+  const list = (nt ? MOON_NIGHT : MOON_DAY).filter((t) => t !== moonSaid);
+  return { pose: petSrc(key, want) ? want : 'main', t: list[Math.floor(Math.random() * list.length)] };
+}
 const night = () => { const hh = new Date().getHours(); return hh >= 23 || hh < 7; };
 let moonBusy = false;
 let moonTaps = 0;
@@ -600,12 +629,11 @@ function peekPet(box) {
   const keys = Object.keys(DATA.mascots || {});
   if (!keys.length) { moonFace(box); return; }
   const key = keys[Math.floor(Math.random() * keys.length)];
-  const want = firstPose(key, 'peek', 'look', 'tilt');
-  const pose = petSrc(key, want) ? want : 'main';
+  const { pose, t } = moonLine(key);
+  moonSaid = t;
   const r = box.getBoundingClientRect();
-  const list = night() ? MOON_NIGHT : MOON_DAY;
   const pet = h('span', { class: 'moon-peek-pet', html: mascotImg(key, pose) });
-  const say = h('span', { class: 'moon-peek-say' }, list[Math.floor(Math.random() * list.length)]);
+  const say = h('span', { class: 'moon-peek-say' }, t);
   const layer = h('div', { class: 'moon-peek', 'aria-hidden': 'true' }, pet, say);
   document.body.append(layer);
   // Улюбленець — з-за лівого нижнього краю Луни; репліка — під ним, не за край екрана
