@@ -1,13 +1,16 @@
 // «Вогняна пара»: стріла від другого влучила в серце — екран темніє, іскри злітаються з серця на лінії малюнка,
-// і він розгоряється; тримається й гасне. Лише transform/opacity (WAAPI); тап — прибрати раніше
+// і він розгоряється хвилею від серця; далі живе (дихає, язики полумʼя, мерехтять зірки Стрільця), поки не натиснуть
+// «Закрыть» — тоді розсипається попелом угору. Лише transform/opacity (WAAPI); після — усе прибирається
 import { h } from './ui.js';
-import { FIRE_ART, FIRE_POINTS } from './fire-points.js';
+import { FIRE_ART, FIRE_POINTS, FIRE_STARS } from './fire-points.js';
 
 const SRC = 'art/fire-couple.webp';
-// Серце на малюнку (частки ширини й висоти) — сюди влучає стріла, звідси летять іскри
+// Серце на малюнку (частки ширини й висоти) — сюди влучає стріла, звідси летять іскри й розходиться вогонь
 const HEART = [0.46, 0.66];
-const HOLD = 3400;
-const T = HOLD + 900;
+// Зірки сузірʼя — праворуч угорі; білі іскри у волоссі ліворуч — не зірки
+const STARS = FIRE_STARS.filter(([x]) => x > 0.45);
+const SHOWN = 1700;
+const AUTO_CLOSE = 90e3;
 
 export function preloadFire() {
   const i = new Image();
@@ -25,40 +28,117 @@ export function fireLayout() {
   return { left, top, w, h: ht, hx: left + HEART[0] * w, hy: top + HEART[1] * ht };
 }
 
+const px = (v) => `${v.toFixed(1)}px`;
+const at = (x, y, s, half = 3) => `translate(${px(x - half)}, ${px(y - half)}) scale(${s})`;
+const rnd = (a, b) => a + Math.random() * (b - a);
+
 export function fireShow({ done = () => {} } = {}) {
   const L = fireLayout();
-  const root = h('div', { class: 'fire-show', 'aria-hidden': 'true' });
+  const root = h('div', { class: 'fire-show', role: 'dialog', 'aria-label': 'Огненная стрела' });
   const dim = h('div', { class: 'fire-dim' });
-  const art = h('img', { class: 'fire-art', src: SRC, alt: '', decoding: 'async' });
-  Object.assign(art.style, { left: `${L.left.toFixed(1)}px`, top: `${L.top.toFixed(1)}px`, width: `${L.w.toFixed(1)}px`, height: `${L.h.toFixed(1)}px` });
-  root.append(dim, art);
-  document.body.append(root);
-  const k = (ms) => ms / T;
-  // Чорне тло, як у малюнка: спершу гасне малюнок, потім тло — щоб не було видно меж картинки
-  dim.animate([{ opacity: 0 }, { opacity: 1, offset: k(300) }, { opacity: 1, offset: k(HOLD + 350) }, { opacity: 0 }], { duration: T, fill: 'both' });
-  art.animate([{ opacity: 0, transform: 'scale(1.04)' }, { opacity: 0, transform: 'scale(1.04)', offset: k(700) },
-    { opacity: 1, transform: 'scale(1)', offset: k(1500) }, { opacity: 1, transform: 'scale(1)', offset: k(HOLD) },
-    { opacity: 0, transform: 'scale(1.02)', offset: k(HOLD + 400) }, { opacity: 0, transform: 'scale(1.02)' }], { duration: T, fill: 'both', easing: 'ease-out' });
-  // Іскри: із серця дугою на свою точку лінії, там спалахують і тануть, поки малюнок розгоряється
-  const at = (x, y, s) => `translate(${(x - 3).toFixed(1)}px, ${(y - 3).toFixed(1)}px) scale(${s})`;
-  FIRE_POINTS.forEach(([px, py], i) => {
-    const tx = L.left + px * L.w;
-    const ty = L.top + py * L.h;
-    const mx = (L.hx + tx) / 2 + (Math.random() - 0.5) * 90;
-    const my = (L.hy + ty) / 2 + (Math.random() - 0.5) * 90;
-    const e = h('span', { class: 'fire-ember' });
-    root.append(e);
-    e.animate([{ opacity: 0, transform: at(L.hx, L.hy, 0.6) }, { opacity: 1, offset: 0.1, transform: at(L.hx, L.hy, 1.3) },
-      { offset: 0.5, transform: at(mx, my, 1) }, { opacity: 1, offset: 0.82, transform: at(tx, ty, 1) }, { opacity: 0, transform: at(tx, ty, 2.4) }],
-    { duration: 950 + Math.random() * 300, delay: 150 + (i % 8) * 45, fill: 'both', easing: 'cubic-bezier(.3,.6,.3,1)' });
+  const pic = h('div', { class: 'fire-pic' });
+  Object.assign(pic.style, { left: px(L.left), top: px(L.top), width: px(L.w), height: px(L.h) });
+  // Три шари одного малюнка: коло біля серця, ширше коло, увесь — проявляються по черзі, тож вогонь іде від серця
+  const cx = HEART[0] * L.w;
+  const cy = HEART[1] * L.h;
+  const layers = [0.18, 0.42, 0].map((r) => {
+    const img = h('img', { src: SRC, alt: '', decoding: 'async' });
+    if (r) {
+      const R = r * L.h;
+      const mask = `radial-gradient(circle at ${px(cx)} ${px(cy)}, #000 0 ${px(R)}, transparent ${px(R * 1.4)})`;
+      img.style.maskImage = mask;
+      img.style.webkitMaskImage = mask;
+    }
+    pic.append(img);
+    return img;
   });
-  let gone = false;
-  const end = () => {
-    if (gone) return;
-    gone = true;
-    root.remove();
-    done();
+  const fx = h('div', { class: 'fire-fx' });
+  const close = h('button', { type: 'button', class: 'fire-close' }, 'Закрыть');
+  root.append(dim, pic, fx, close);
+  document.body.append(root);
+
+  dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'both' });
+  layers.forEach((img, i) => img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 650 + i * 260, fill: 'both', easing: 'ease-out' }));
+
+  // Решту будуємо не в кадрі влучання, а перед тим, як воно зʼявиться: інакше на слабкому телефоні кадр смикається
+  let closing = false;
+  const timers = [];
+  const later = (ms, fn) => timers.push(setTimeout(() => { if (!closing) fn(); }, ms));
+  later(0, embers);
+  later(SHOWN - 400, () => { tongues(400); stars(400); });
+
+  // Іскри: із серця дугою на свою точку лінії, там спалахують і тануть, поки малюнок розгоряється
+  function embers() {
+    FIRE_POINTS.forEach(([x, y], i) => {
+      const tx = L.left + x * L.w;
+      const ty = L.top + y * L.h;
+      const mx = (L.hx + tx) / 2 + rnd(-45, 45);
+      const my = (L.hy + ty) / 2 + rnd(-45, 45);
+      const e = h('span', { class: 'fire-ember' });
+      fx.append(e);
+      e.animate([{ opacity: 0, transform: at(L.hx, L.hy, 0.6) }, { opacity: 1, offset: 0.1, transform: at(L.hx, L.hy, 1.3) },
+        { offset: 0.5, transform: at(mx, my, 1) }, { opacity: 1, offset: 0.82, transform: at(tx, ty, 1) }, { opacity: 0, transform: at(tx, ty, 2.4) }],
+      { duration: rnd(950, 1250), delay: 150 + (i % 8) * 45, fill: 'both', easing: 'cubic-bezier(.3,.6,.3,1)' });
+    });
+  }
+
+  // Живий вогонь: малюнок ледь дихає й мерехтить, з ліній піднімаються язики полумʼя (wait — за скільки мс почати)
+  pic.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0.9, transform: 'scale(1.006)', offset: 0.3 }, { opacity: 1, offset: 0.5 },
+    { opacity: 0.94, transform: 'scale(1.003)', offset: 0.75 }, { opacity: 1, transform: 'scale(1)' }],
+  { duration: 2600, delay: SHOWN, iterations: Infinity, easing: 'ease-in-out' });
+  function tongues(wait) {
+    for (let i = 0; i < 14; i += 1) {
+      const [x, y] = FIRE_POINTS[(i * 5) % FIRE_POINTS.length];
+      const tx = L.left + x * L.w;
+      const ty = L.top + y * L.h;
+      const t = h('span', { class: 'fire-tongue' });
+      fx.append(t);
+      t.animate([{ opacity: 0, transform: at(tx, ty, 0.6, 9) }, { opacity: 0.85, offset: 0.25, transform: at(tx, ty - 8, 1, 9) },
+        { opacity: 0, transform: at(tx + rnd(-8, 8), ty - rnd(24, 38), 1.6, 9) }],
+      { duration: rnd(1300, 1800), delay: wait + i * 170, iterations: Infinity, fill: 'backwards', easing: 'ease-out' });
+    }
+  }
+  // Зірки Стрільця: спалахують по одній (з 1500 мс після влучання), потім мерехтять
+  function stars(wait) {
+    STARS.forEach(([x, y], i) => {
+      const s = h('span', { class: 'fire-star' });
+      fx.append(s);
+      const p = (k) => at(L.left + x * L.w, L.top + y * L.h, k, 7);
+      const d = wait - (SHOWN - 1500) + i * 110;
+      s.animate([{ opacity: 0, transform: p(0) }, { opacity: 1, offset: 0.4, transform: p(1.6) }, { opacity: 0.85, transform: p(1) }],
+        { duration: 550, delay: d, fill: 'backwards', easing: 'ease-out' });
+      s.animate([{ opacity: 0.85, transform: p(1) }, { opacity: 0.3, transform: p(0.7), offset: 0.5 }, { opacity: 0.85, transform: p(1) }],
+        { duration: rnd(1400, 2200), delay: d + 550, iterations: Infinity, easing: 'ease-in-out' });
+    });
+  }
+  close.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: SHOWN, fill: 'both' });
+
+  // «Закрыть»: малюнок розсипається — з ліній летять угору вуглики, вогонь гасне, потім тло
+  const finish = () => {
+    if (closing) return;
+    closing = true;
+    clearTimeout(auto);
+    timers.forEach(clearTimeout);
+    close.disabled = true;
+    close.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+    pic.getAnimations().forEach((a) => a.cancel());
+    pic.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 750, fill: 'forwards', easing: 'ease-in' });
+    fx.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
+    const ash = h('div', { class: 'fire-fx' });
+    root.append(ash);
+    FIRE_POINTS.forEach(([x, y], i) => {
+      if (i % 2) return;
+      const tx = L.left + x * L.w;
+      const ty = L.top + y * L.h;
+      const e = h('span', { class: 'fire-ember' });
+      ash.append(e);
+      e.animate([{ opacity: 0, transform: at(tx, ty, 1) }, { opacity: 1, offset: 0.15 },
+        { opacity: 0, transform: at(tx + rnd(-30, 30), ty - rnd(50, 110), 0.4) }],
+      { duration: rnd(900, 1300), delay: rnd(0, 300), fill: 'both', easing: 'ease-out' });
+    });
+    dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, delay: 650, fill: 'forwards' })
+      .finished.then(() => { root.remove(); done(); }, () => { root.remove(); done(); });
   };
-  root.addEventListener('click', end);
-  setTimeout(end, T + 200);
+  close.addEventListener('click', finish);
+  const auto = setTimeout(finish, AUTO_CLOSE);
 }

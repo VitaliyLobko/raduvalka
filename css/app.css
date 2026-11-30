@@ -6514,5 +6514,12 @@ html.is-still .bat { display: none; }
 /* Вогняна пара (fireshow.js): чорне тло, як у малюнка, малюнок і іскри поверх усього */
 .fire-show { position: fixed; inset: 0; z-index: 1200; overflow: hidden; }
 .fire-dim { position: absolute; inset: 0; background: #000; }
-.fire-art { position: absolute; display: block; max-width: none; pointer-events: none; }
+.fire-pic { position: absolute; pointer-events: none; }
+.fire-pic img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; }
+.fire-fx { position: absolute; inset: 0; pointer-events: none; }
+.fire-tongue { position: absolute; left: 0; top: 0; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #FFE9A0 0 14%, #FF9A1A 38%, rgba(255, 80, 0, .45) 56%, rgba(255, 60, 0, 0) 72%); }
+.fire-star { position: absolute; left: 0; top: 0; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle, #fff 0 16%, rgba(255, 240, 210, .8) 30%, rgba(255, 220, 160, 0) 68%); }
+.fire-close { position: absolute; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 44px; padding: 0 24px;
+  border: 1px solid rgba(255, 190, 90, .55); border-radius: 22px; background: rgba(40, 14, 4, .72); color: #FFE3B0; font: inherit; font-weight: 600; }
+.fire-close:focus-visible { outline: 2px solid #FFB020; outline-offset: 3px; }
 .fire-ember { position: absolute; left: 0; top: 0; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #FFF6C8 0 30%, #FFB020 55%, rgba(255, 90, 0, 0) 72%); }
