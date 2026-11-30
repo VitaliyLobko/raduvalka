@@ -2,30 +2,47 @@
 // і він розгоряється хвилею від серця; далі живе (дихає, язики полумʼя, мерехтять зірки Стрільця), поки не натиснуть
 // «Закрыть» — тоді розсипається попелом угору. Лише transform/opacity (WAAPI); після — усе прибирається
 import { h } from './ui.js';
-import { FIRE_ART, FIRE_POINTS, FIRE_STARS } from './fire-points.js';
+import { FIRE_ARTS } from './fire-points.js';
 
-const SRC = 'art/fire-couple.webp';
-// Серце на малюнку (частки ширини й висоти) — сюди влучає стріла, звідси летять іскри й розходиться вогонь
-const HEART = [0.46, 0.66];
-// Зірки сузірʼя — праворуч угорі; білі іскри у волоссі ліворуч — не зірки
-const STARS = FIRE_STARS.filter(([x]) => x > 0.45);
 const SHOWN = 1700;
 const AUTO_CLOSE = 90e3;
+// Зірки сузірʼя спалахують хвилею: перша — за STAR_AT мс після влучання, далі кожні STAR_STEP мс
+const STAR_AT = 1350;
+const STAR_STEP = 50;
 
+// Малюнків кілька — щоразу інший: спершу всі, яких ще не було в цьому колі, потім коло заново (але не той, що щойно)
+const SEEN = 'radovalka:fire-seen';
+let cur = null;
+function pick() {
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(SEEN) || '[]'); } catch { /* немає сховища — просто навмання */ }
+  let left = FIRE_ARTS.filter((a) => !seen.includes(a.src));
+  if (!left.length) {
+    left = FIRE_ARTS.filter((a) => a.src !== seen[seen.length - 1]);
+    seen = [];
+  }
+  cur = left[Math.floor(Math.random() * left.length)] || FIRE_ARTS[0];
+  try { localStorage.setItem(SEEN, JSON.stringify([...seen, cur.src])); } catch { /* наступного разу може повторитись */ }
+  return cur;
+}
+const art = () => cur || pick();
+
+// Обирає малюнок для цієї стріли й заздалегідь його розпаковує
 export function preloadFire() {
   const i = new Image();
-  i.src = SRC;
+  i.src = pick().src;
   return i.decode?.().catch(() => {});
 }
 
 // Малюнок уміщається в екран повністю (по центру); hx/hy — серце на екрані
 export function fireLayout() {
-  const s = Math.min(innerWidth / FIRE_ART.w, innerHeight / FIRE_ART.h);
-  const w = FIRE_ART.w * s;
-  const ht = FIRE_ART.h * s;
+  const A = art();
+  const s = Math.min(innerWidth / A.w, innerHeight / A.h);
+  const w = A.w * s;
+  const ht = A.h * s;
   const left = (innerWidth - w) / 2;
   const top = (innerHeight - ht) / 2;
-  return { left, top, w, h: ht, hx: left + HEART[0] * w, hy: top + HEART[1] * ht };
+  return { left, top, w, h: ht, hx: left + A.heart[0] * w, hy: top + A.heart[1] * ht };
 }
 
 const px = (v) => `${v.toFixed(1)}px`;
@@ -33,7 +50,14 @@ const at = (x, y, s, half = 3) => `translate(${px(x - half)}, ${px(y - half)}) s
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export function fireShow({ done = () => {} } = {}) {
+  const A = art();
   const L = fireLayout();
+  // Наступна стріла обере новий малюнок
+  cur = null;
+  const SRC = A.src;
+  const HEART = A.heart;
+  const FIRE_POINTS = A.points;
+  const STARS = A.stars;
   const root = h('div', { class: 'fire-show', role: 'dialog', 'aria-label': 'Огненная стрела' });
   const dim = h('div', { class: 'fire-dim' });
   const pic = h('div', { class: 'fire-pic' });
@@ -43,12 +67,12 @@ export function fireShow({ done = () => {} } = {}) {
   const cy = HEART[1] * L.h;
   const layers = [0.18, 0.42, 0].map((r) => {
     const img = h('img', { src: SRC, alt: '', decoding: 'async' });
-    if (r) {
-      const R = r * L.h;
-      const mask = `radial-gradient(circle at ${px(cx)} ${px(cy)}, #000 0 ${px(R)}, transparent ${px(R * 1.4)})`;
-      img.style.maskImage = mask;
-      img.style.webkitMaskImage = mask;
-    }
+    // Увесь шар — з мʼяким краєм згори й знизу: світло на малюнку може доходити до краю, а рамки бути не повинно
+    const R = r * L.h;
+    const mask = r ? `radial-gradient(circle at ${px(cx)} ${px(cy)}, #000 0 ${px(R)}, transparent ${px(R * 1.4)})`
+      : 'linear-gradient(transparent, #000 7%, #000 93%, transparent)';
+    img.style.maskImage = mask;
+    img.style.webkitMaskImage = mask;
     pic.append(img);
     return img;
   });
@@ -65,7 +89,7 @@ export function fireShow({ done = () => {} } = {}) {
   const timers = [];
   const later = (ms, fn) => timers.push(setTimeout(() => { if (!closing) fn(); }, ms));
   later(0, embers);
-  later(SHOWN - 400, () => { tongues(400); stars(400); });
+  later(SHOWN - 400, () => { tongues(400); stars(STAR_AT - (SHOWN - 400)); });
 
   // Іскри: із серця дугою на свою точку лінії, там спалахують і тануть, поки малюнок розгоряється
   function embers() {
@@ -98,17 +122,17 @@ export function fireShow({ done = () => {} } = {}) {
       { duration: rnd(1300, 1800), delay: wait + i * 170, iterations: Infinity, fill: 'backwards', easing: 'ease-out' });
     }
   }
-  // Зірки Стрільця: спалахують по одній (з 1500 мс після влучання), потім мерехтять
+  // Зірки Стрільця: спалахують по одній швидкою хвилею, потім мерехтять (wait — за скільки мс перша)
   function stars(wait) {
     STARS.forEach(([x, y], i) => {
       const s = h('span', { class: 'fire-star' });
       fx.append(s);
       const p = (k) => at(L.left + x * L.w, L.top + y * L.h, k, 7);
-      const d = wait - (SHOWN - 1500) + i * 110;
+      const d = wait + i * STAR_STEP;
       s.animate([{ opacity: 0, transform: p(0) }, { opacity: 1, offset: 0.4, transform: p(1.6) }, { opacity: 0.85, transform: p(1) }],
-        { duration: 550, delay: d, fill: 'backwards', easing: 'ease-out' });
+        { duration: 420, delay: d, fill: 'backwards', easing: 'ease-out' });
       s.animate([{ opacity: 0.85, transform: p(1) }, { opacity: 0.3, transform: p(0.7), offset: 0.5 }, { opacity: 0.85, transform: p(1) }],
-        { duration: rnd(1400, 2200), delay: d + 550, iterations: Infinity, easing: 'ease-in-out' });
+        { duration: rnd(1400, 2200), delay: d + 420, iterations: Infinity, easing: 'ease-in-out' });
     });
   }
   close.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: SHOWN, fill: 'both' });
