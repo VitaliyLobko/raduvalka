@@ -267,29 +267,8 @@ export function flashConstellation() {
 // Тап по сузірʼю: Стрілець натягує лук і стріляє — з «носика» чайника по дузі летить стріла з іскрами
 // й застрягає, тремтячи; у неї в цілі розлітаються сердечка, у нього — спалахує зірка.
 // Лише transform/opacity (WAAPI, без rAF), ~20 елементів, після — усе прибирається
-// Стріла 44×12, вістря в (44, 6): пера (.sa-fl — тремтять після влучання), древко з бликом, наконечник (.sa-tip —
-// «входить» у ціль). Його — золото, наконечник-листок і зірочка на хвості; її — купідонова: сердечко й рожеві пера
-const VANES = {
-  vin: 'M1.2 1.6Q6.5 1.6 11.5 5.3V6H3.6Q2.6 3.6 1.2 1.6ZM1.2 10.4Q6.5 10.4 11.5 6.7V6H3.6Q2.6 8.4 1.2 10.4Z',
-  vona: 'M1.4 2.2Q1.6.6 4.4 1.2Q8.6 2.2 11.5 5.3V6H3.8Q1.3 4.4 1.4 2.2ZM1.4 9.8Q1.6 11.4 4.4 10.8Q8.6 9.8 11.5 6.7V6H3.8Q1.3 7.6 1.4 9.8Z',
-};
-const TIPS = {
-  vin: '<path class="sa-head" d="M32.5 6Q36 1.6 44 6Q36 10.4 32.5 6Z"/><path class="sa-hl" d="M34 5.6Q37 3.2 42.6 5.6Z"/>',
-  vona: '<path class="sa-head" d="M44 6C41.5 4.6 39.4 3 38.6 2.4C36.9 1.2 34.4 1.6 34.2 3.6C34.1 4.7 34.8 5.5 35.6 6'
-    + 'C34.8 6.5 34.1 7.3 34.2 8.4C34.4 10.4 36.9 10.8 38.6 9.6C39.4 9 41.5 7.4 44 6Z"/><ellipse class="sa-hl" cx="36.4" cy="3.7" rx="1.2" ry=".6"/>',
-};
-// Довжина наконечника (від основи до вістря) — щоб, увійшовши, вістря лишалось у точці влучання
-const TIP_LEN = { vin: 11.5, vona: 9.8 };
-const arrowSvg = (her) => {
-  const k = her ? 'vona' : 'vin';
-  return `<svg viewBox="0 0 44 12" aria-hidden="true"><g class="sa-fl"><path class="sa-vane" d="${VANES[k]}"/>`
-    + '<path class="sa-rib" d="M2.6 3.2L9 5.5M2.6 8.8L9 6.5"/></g>'
-    + '<line class="sa-shaft" x1="1" y1="6" x2="35" y2="6"/><line class="sa-shine" x1="5" y1="5.45" x2="32.5" y2="5.45"/>'
-    + `<g class="sa-tip">${TIPS[k]}</g>`
-    + (her ? '' : '<path class="sa-nock" d="M1 3.4L1.5 5.5 3.6 6 1.5 6.5 1 8.6.5 6.5-1.6 6 .5 5.5Z"/>') + '</svg>';
-};
-// Наскільки стріла входить у ціль, px (стріла — 60 px на 44 одиниці)
-const SINK = 5;
+const ARROW = '<svg viewBox="0 0 44 12" aria-hidden="true"><path class="sa-tail" d="M1 2.5l5 3.5-5 3.5M5 2.5l5 3.5-5 3.5"/>'
+  + '<line x1="4" y1="6" x2="37" y2="6"/><path class="sa-head" d="M33 1.5L44 6 33 10.5 35.5 6Z"/></svg>';
 const STAR4 = '<svg viewBox="-5 -5 10 10" aria-hidden="true"><path d="M0-5L1.1-1.1 5 0 1.1 1.1 0 5-1.1 1.1-5 0-1.1-1.1Z"/></svg>';
 const HEART_SVG = `<svg viewBox="-3.4 -4.4 6.8 6.2" aria-hidden="true"><path d="${HEART}"/></svg>`;
 let shooting = false;
@@ -329,25 +308,11 @@ function flight({ x0, y0, x2, y2, lift = 45, delay = 0, stuck = true, her = docu
     const [x, y] = at(u);
     return { offset: (i / 10) * FLY / T, opacity: i ? 1 : 0, transform: `translate(${(x - 60).toFixed(1)}px, ${(y - 8).toFixed(1)}px) rotate(${dir(u).toFixed(3)}rad)` };
   });
-  // Влучила: древко подається вперед на SINK, наконечник «ховається» в ціль (стискається від основи — вістря на місці),
-  // далі древко стоїть, а тремтять лише пера
-  const [sx, sy] = [x2 + Math.cos(end) * SINK, y2 + Math.sin(end) * SINK];
   if (stuck) {
-    const st = (k, opacity = 1) => ({ offset: (FLY + k) / T, opacity, transform: `translate(${(sx - 60).toFixed(1)}px, ${(sy - 8).toFixed(1)}px) rotate(${end.toFixed(3)}rad)` });
-    frames.push(st(60), st(600), st(STUCK, 0));
+    const st = (k, wob, opacity = 1) => ({ offset: (FLY + k) / T, opacity, transform: `translate(${(x2 - 60).toFixed(1)}px, ${(y2 - 8).toFixed(1)}px) rotate(${(end + wob).toFixed(3)}rad)` });
+    frames.push(st(70, 0.16), st(140, -0.12), st(210, 0.08), st(280, -0.04), st(350, 0), st(600, 0), st(STUCK, 0, 0));
   }
-  part('sa-arrow', arrowSvg(her), frames, { duration: T, delay });
-  sfx('arrow', delay);
-  if (stuck) {
-    const svg = box.lastChild;
-    const at0 = (k) => (FLY + k) / T;
-    const s = (1 - (SINK * 44 / 60) / TIP_LEN[her ? 'vona' : 'vin']).toFixed(3);
-    svg.querySelector('.sa-tip').animate([{ transform: 'none' }, { transform: 'none', offset: at0(0) }, { transform: `scaleX(${s})`, offset: at0(60) },
-      { transform: `scaleX(${s})` }], { duration: T, delay, fill: 'both' });
-    const wob = [0, 16, -12, 9, -6, 3.5, -1.5, 0];
-    svg.querySelector('.sa-fl').animate([{ transform: 'none' }, ...wob.map((d, i) => ({ transform: `rotate(${d}deg)`, offset: at0(40 + i * 70) })),
-      { transform: 'none' }], { duration: T, delay, fill: 'both' });
-  }
+  part('sa-arrow', ARROW, frames, { duration: T, delay });
 
   // Іскри слідом: з'являються там, де стріла щойно пролетіла, і осідають
   for (let i = 1; i <= 7; i += 1) {
@@ -361,9 +326,6 @@ function flight({ x0, y0, x2, y2, lift = 45, delay = 0, stuck = true, her = docu
     setTimeout(() => { box.remove(); done(); }, hit + 700);
     return;
   }
-  sfx('arrowHit', hit);
-  // Коротко «тук» у руку; без дотику до сторінки браузер не дасть — не біда
-  setTimeout(() => { try { navigator.vibrate?.(22); } catch { /* нема вібро */ } }, hit);
 
   // Влучання: у неї — велике сердце, пробите стрілою (як у Купідона), і сердечка навсібіч;
   // у нього — велика зірка й промінчики-зірочки
