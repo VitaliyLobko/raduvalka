@@ -3595,34 +3595,38 @@ body.is-emoji .screen.is-chat .feed-box { min-height: 140px; }
 .sgr-shot { position: fixed; inset: 0; z-index: 290; pointer-events: none; overflow: hidden; }
 .sgr-shot > span { position: absolute; left: 0; top: 0; display: block; }
 .sgr-shot svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.sa-arrow { width: 60px; height: 16px; transform-origin: 60px 8px; filter: drop-shadow(0 0 3px rgba(246, 210, 122, .9)); }
-.sa-arrow line, .sa-tail { fill: none; stroke: #EDB949; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.sa-head { fill: #F6D27A; }
-.sa-spark { width: 5px; height: 5px; border-radius: 50%; background: #F6D27A; box-shadow: 0 0 6px 1px rgba(246, 210, 122, .8); }
-.sa-star { width: 16px; height: 16px; filter: drop-shadow(0 0 3px #F6D27A); }
-.sa-star path { fill: #FFF1B8; }
-.sa-flash { width: 40px; height: 40px; filter: drop-shadow(0 0 10px #FFD45C); }
-.sa-flash path { fill: #FFF8DC; }
+/* Вогняна стріла: полумʼя й клубки — без фільтрів (лише фон-градієнт і обвідка), рухаються лише transform/opacity */
+.sa-arrow { width: 60px; height: 16px; transform-origin: 60px 8px; filter: drop-shadow(0 0 3px rgba(255, 140, 30, .85)); }
+.sa-arrow line, .sa-tail { fill: none; stroke: #FFB347; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sa-head { fill: #FFD24A; }
+.sa-fire { fill: #FF6A00; opacity: .9; }
+.sa-fire-in { fill: #FFE27A; }
+.sa-puff { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle, #FFF3B0 0 16%, #FFB020 38%, rgba(255, 90, 0, .55) 56%, rgba(255, 60, 0, 0) 72%); }
+.sa-spark { width: 5px; height: 5px; border-radius: 50%; background: #FFC23A; box-shadow: 0 0 0 1px rgba(255, 106, 0, .7); }
+.sa-star { width: 16px; height: 16px; }
+.sa-star path { fill: #FFD23F; stroke: #FF6A00; stroke-width: .6; paint-order: stroke; }
+.sa-flash { width: 40px; height: 40px; }
+.sa-flash path { fill: #FFE27A; stroke: #FF7A1A; stroke-width: .45; paint-order: stroke; }
 .sa-heart { width: 20px; height: 18px; }
 .sa-heart path { fill: var(--c, #FF5C9A); stroke: #fff; stroke-width: .45; }
 .sa-big { width: 56px; height: 51px; filter: drop-shadow(0 3px 10px rgba(255, 92, 154, .6)); }
 .sa-big path { fill: #FF4F93; stroke: #fff; stroke-width: .35; }
-.sa-ring { width: 40px; height: 40px; box-sizing: border-box; border: 3px solid #F6D27A; border-radius: 50%; }
+.sa-ring { width: 40px; height: 40px; box-sizing: border-box; border: 3px solid #FF8A2A; border-radius: 50%; }
 .sgr-shot.is-her .sa-ring { border-color: #FF8DBB; }
-.sgr-shot.is-her .sa-arrow { filter: drop-shadow(0 0 3px rgba(255, 140, 190, .9)); }
+.sgr-shot.is-her .sa-arrow { filter: drop-shadow(0 0 3px rgba(255, 92, 154, .85)); }
 .sgr-shot.is-her .sa-arrow line, .sgr-shot.is-her .sa-tail { stroke: #9C3D74; }
 .sgr-shot.is-her .sa-head { fill: #E0679F; }
-.sgr-shot.is-her .sa-spark { background: #FF8DBB; box-shadow: 0 0 6px 1px rgba(255, 141, 187, .8); }
-/* Його золото на світлому тлі (у неї вдень) губилось: густіше янтарне й темна обвідка */
-html:not([data-dark]) .sgr-shot:not(.is-her) .sa-arrow { filter: drop-shadow(0 0 1px rgba(80, 40, 0, 1)) drop-shadow(0 0 5px rgba(232, 150, 20, .95)); }
-html:not([data-dark]) .sgr-shot:not(.is-her) :is(.sa-arrow line, .sa-tail) { stroke: #A86504; stroke-width: 2.6; }
-html:not([data-dark]) .sgr-shot:not(.is-her) .sa-head { fill: #B8740A; }
-html:not([data-dark]) .sgr-shot:not(.is-her) .sa-star { filter: drop-shadow(0 0 1px rgba(80, 40, 0, 1)) drop-shadow(0 0 4px rgba(232, 150, 20, .95)); }
-html:not([data-dark]) .sgr-shot:not(.is-her) .sa-star path { fill: #EFA010; }
-html:not([data-dark]) .sgr-shot:not(.is-her) .sa-spark { background: #D98A06; box-shadow: 0 0 0 1px rgba(100, 50, 0, .6), 0 0 8px 2px rgba(232, 150, 20, .9); }
-html:not([data-dark]) .sgr-shot:not(.is-her) .sa-flash { filter: drop-shadow(0 0 1.5px rgba(80, 40, 0, .9)) drop-shadow(0 0 10px #E89A14); }
-html:not([data-dark]) .sgr-shot:not(.is-her) .sa-flash path { fill: #FFB81F; }
-html:not([data-dark]) .sgr-shot:not(.is-her) .sa-ring { border-width: 4px; border-color: #B8740A; box-shadow: 0 0 8px 1px rgba(232, 150, 20, .8), inset 0 0 6px rgba(232, 150, 20, .6); }
+.sgr-shot.is-her .sa-fire { fill: #FF4F93; }
+.sgr-shot.is-her .sa-fire-in { fill: #FFD0E2; }
+.sgr-shot.is-her .sa-puff { background: radial-gradient(circle, #FFF0F6 0 16%, #FF8DBB 38%, rgba(255, 79, 147, .55) 56%, rgba(255, 79, 147, 0) 72%); }
+.sgr-shot.is-her .sa-spark { background: #FF8DBB; box-shadow: 0 0 0 1px rgba(194, 37, 110, .6); }
+/* Його стріла на світлому тлі (у неї вдень): густіший вогонь, щоб не губилась */
+html:not([data-dark]) .sgr-shot:not(.is-her) .sa-arrow { filter: drop-shadow(0 1px 1.5px rgba(230, 60, 0, .45)); }
+html:not([data-dark]) .sgr-shot:not(.is-her) :is(.sa-arrow line, .sa-tail) { stroke: #FF7A1A; stroke-width: 2.4; }
+html:not([data-dark]) .sgr-shot:not(.is-her) .sa-head { fill: #FF6A00; }
+html:not([data-dark]) .sgr-shot:not(.is-her) .sa-fire { fill: #FF5A00; }
+html:not([data-dark]) .sgr-shot:not(.is-her) .sa-fire-in { fill: #FFC21A; }
+html:not([data-dark]) .sgr-shot:not(.is-her) .sa-spark { background: #FFB020; box-shadow: 0 0 0 1px #FF6A00; }
 /* Особливий день: конфеті й яскравіше сузірʼя */
 .confetti {
   position: absolute; top: -4%; width: 7px; height: 11px; border-radius: 2px; background: var(--c, #F6D27A);
@@ -6507,3 +6511,8 @@ html.is-still .bat { display: none; }
 .ea-player-sub:empty { display: none; }
 .ea-player.is-disc .ea-time { font-size: .85rem; font-weight: 600; color: var(--plum); opacity: .85; }
 .ea-sound-wait .ea-wait { padding: 10px 0; }
+/* Вогняна пара (fireshow.js): чорне тло, як у малюнка, малюнок і іскри поверх усього */
+.fire-show { position: fixed; inset: 0; z-index: 1200; overflow: hidden; }
+.fire-dim { position: absolute; inset: 0; background: #000; }
+.fire-art { position: absolute; display: block; max-width: none; pointer-events: none; }
+.fire-ember { position: absolute; left: 0; top: 0; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #FFF6C8 0 30%, #FFB020 55%, rgba(255, 90, 0, 0) 72%); }

@@ -267,7 +267,11 @@ export function flashConstellation() {
 // Тап по сузірʼю: Стрілець натягує лук і стріляє — з «носика» чайника по дузі летить стріла з іскрами
 // й застрягає, тремтячи; у неї в цілі розлітаються сердечка, у нього — спалахує зірка.
 // Лише transform/opacity (WAAPI, без rAF), ~20 елементів, після — усе прибирається
-const ARROW = '<svg viewBox="0 0 44 12" aria-hidden="true"><path class="sa-tail" d="M1 2.5l5 3.5-5 3.5M5 2.5l5 3.5-5 3.5"/>'
+// Вогняна стріла: язики полумʼя від наконечника назад (.sa-fire, ядро .sa-fire-in) — статичні, рухається лише вся стріла
+const ARROW = '<svg viewBox="0 0 44 12" aria-hidden="true">'
+  + '<path class="sa-fire" d="M38 6C36 3 31 3.2 27 1.4C29 3.4 27.5 4.3 21 5.2C26 6 25 6.6 20 7.4C26 7.8 29 8.6 27.5 10.8C31.5 8.8 36 9 38 6Z"/>'
+  + '<path class="sa-fire-in" d="M37 6C35 4.4 32 4.6 29 3.6C30 4.8 28 5.4 25 6C28 6.6 30 7.2 29 8.4C32 7.4 35 7.6 37 6Z"/>'
+  + '<path class="sa-tail" d="M1 2.5l5 3.5-5 3.5M5 2.5l5 3.5-5 3.5"/>'
   + '<line x1="4" y1="6" x2="37" y2="6"/><path class="sa-head" d="M33 1.5L44 6 33 10.5 35.5 6Z"/></svg>';
 const STAR4 = '<svg viewBox="-5 -5 10 10" aria-hidden="true"><path d="M0-5L1.1-1.1 5 0 1.1 1.1 0 5-1.1 1.1-5 0-1.1-1.1Z"/></svg>';
 const HEART_SVG = `<svg viewBox="-3.4 -4.4 6.8 6.2" aria-hidden="true"><path d="${HEART}"/></svg>`;
@@ -283,7 +287,8 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /*
 // Політ стріли по дузі (x0, y0) → (x2, y2): delay — після натягу лука; stuck — застрягає, тремтить і в цілі вибух
 // (у неї сердечка, у нього зірки); без stuck — вилітає за край екрана. Лише transform/opacity (WAAPI), після — прибирається
 // her — чия стріла: її — сердечка, його — зірки (за замовчуванням — того, хто дивиться; прилетіла — того, хто пустив)
-function flight({ x0, y0, x2, y2, lift = 45, delay = 0, stuck = true, her = document.documentElement.dataset.side !== 'vin', done = () => {} }) {
+// onHit — у мить влучання (вогняна пара в стрілі від другого)
+function flight({ x0, y0, x2, y2, lift = 45, delay = 0, stuck = true, her = document.documentElement.dataset.side !== 'vin', onHit = null, done = () => {} }) {
   const cx = (x0 + x2) / 2;
   const cy = Math.min(y0, y2) - lift;
   const at = (t) => [(1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x2, (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t * t * y2];
@@ -314,12 +319,20 @@ function flight({ x0, y0, x2, y2, lift = 45, delay = 0, stuck = true, her = docu
   }
   part('sa-arrow', ARROW, frames, { duration: T, delay });
 
-  // Іскри слідом: з'являються там, де стріла щойно пролетіла, і осідають
-  for (let i = 1; i <= 7; i += 1) {
-    const s = i / 8;
+  // Вогняний слід: клубки полумʼя там, де щойно була стріла (роздуваються й тануть), і жарини, що злітають угору
+  for (let i = 0; i < 10; i += 1) {
+    const s = (i + 0.5) / 10;
     const [x, y] = at(ease(s));
-    part('sa-spark', '', [{ opacity: 0, transform: tr(x - 2.5, y - 2.5, 1) }, { opacity: 1, offset: 0.15 }, { opacity: 0, transform: tr(x - 2.5, y + 8, 0.3) }],
-      { duration: 650, delay: delay + s * FLY, easing: 'ease-out' });
+    const jx = (Math.random() - 0.5) * 8;
+    part('sa-puff', '', [{ opacity: 0, transform: tr(x - 8, y - 8, 0.5) }, { opacity: 0.9, offset: 0.2, transform: tr(x - 8, y - 9, 0.9) },
+      { opacity: 0, transform: tr(x - 8 + jx, y - 18, 1.5) }], { duration: 420, delay: delay + s * FLY, easing: 'ease-out' });
+  }
+  for (let i = 1; i <= 9; i += 1) {
+    const s = i / 10;
+    const [x, y] = at(ease(s));
+    const jx = (Math.random() - 0.5) * 14;
+    part('sa-spark', '', [{ opacity: 0, transform: tr(x - 2.5, y - 2.5, 1) }, { opacity: 1, offset: 0.15 },
+      { opacity: 0, transform: tr(x - 2.5 + jx, y - 14 - Math.random() * 10, 0.3) }], { duration: 750, delay: delay + s * FLY, easing: 'ease-out' });
   }
   const hit = delay + FLY;
   if (!stuck) {
@@ -340,6 +353,13 @@ function flight({ x0, y0, x2, y2, lift = 45, delay = 0, stuck = true, her = docu
   } else {
     part('sa-flash', STAR4, [{ opacity: 0, transform: tr(x2 - 20, y2 - 20, 0.2, ' rotate(0deg)') }, { opacity: 1, offset: 0.4, transform: tr(x2 - 20, y2 - 20, 2.2, ' rotate(45deg)') },
       { opacity: 0, transform: tr(x2 - 20, y2 - 20, 0.5, ' rotate(100deg)') }], { duration: 900, delay: hit, easing: 'ease-out' });
+  }
+  if (onHit) setTimeout(onHit, hit);
+  // Спалах вогню в цілі: шість клубків розлітаються й гаснуть
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2 + Math.random() * 0.5;
+    part('sa-puff is-big', '', [{ opacity: 0, transform: tr(x2 - 8, y2 - 8, 0.6) }, { opacity: 0.95, offset: 0.15 },
+      { opacity: 0, transform: tr(x2 - 8 + Math.cos(a) * 26, y2 - 8 + Math.sin(a) * 26 - 10, 2.4) }], { duration: 650, delay: hit, easing: 'ease-out' });
   }
   // Ударна хвиля: два кільця розходяться від цілі
   for (const k of [0, 1]) {
@@ -420,8 +440,18 @@ function playIncoming() {
   if (reduceMotion) return;
   shooting = true;
   flashConstellation();
-  // Стріла — у стилі того, хто пустив: його в неї — зірками, її в нього — сердечками
-  flight({ x0: -70, y0: innerHeight * 0.6, x2: innerWidth * 0.58, y2: Math.max(150, innerHeight * 0.3), lift: 60, delay: 250, her: DATA.side === 'vin', done: () => { shooting = false; } });
+  // Стріла — у стилі того, хто пустив: його в неї — зірками, її в нього — сердечками. Влучає в серце вогняної пари:
+  // летить згори справа, як стріла на малюнку, і малюнок розгоряється на весь екран
+  const her = DATA.side === 'vin';
+  const done = () => { shooting = false; };
+  import('./fireshow.js').then(({ fireLayout, preloadFire, fireShow }) => {
+    preloadFire();
+    const L = fireLayout();
+    const x0 = innerWidth + 60;
+    flight({ x0, y0: L.hy - (x0 - L.hx) * 0.94, x2: L.hx, y2: L.hy, lift: 12, delay: 250, her, onHit: () => fireShow(), done });
+  }).catch(() => {
+    flight({ x0: -70, y0: innerHeight * 0.6, x2: innerWidth * 0.58, y2: Math.max(150, innerHeight * 0.3), lift: 60, delay: 250, her, done });
+  });
 }
 
 // «💞 Люблю тебя!»: над усіма вікнами вгорі — сузірʼя із сердечок, вони спалахують по черзі, лінії загоряються, і все тане
