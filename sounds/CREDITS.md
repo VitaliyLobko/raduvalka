@@ -58,11 +58,12 @@
 
 | Файл | Звук Mixkit |
 |---|---|
-| hearts.webm | Fast Heartbeat (493) |
-| kiss.webm | Little cute kiss (2192) |
-| bravo.webm | Small crowd ovation (437) |
-| hooray.webm | Happy crowd cheer (975) |
-| magic.webm | Fairy magic sparkle (871) |
-| rimshot.webm | Drum joke accent (579) |
+| hearts.mp3 | Human single heart beat (490) |
+| kiss.mp3 | Little cute kiss (2192) |
+| bravo.mp3 | Small crowd clapping (3035) |
+| hooray.mp3 | Happy crowd cheer (975) |
+| rimshot.mp3 | Drum joke accent (579) |
+| fail.mp3 | Sad game over trombone (471) |
+| boo.mp3 | Crowd disappointment long boo (463) |
 
-Файлы изменены: обрезаны до 2,5 с с затуханием, выровнены по громкости, сведены в моно и пережаты в Opus.
+Файлы укорочены до первых 3,5 с (без перекодирования); в приложении звук обрезается до 2,5 с с затуханием и выравнивается по громкости.

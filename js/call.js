@@ -4,7 +4,7 @@
 // поки телефон збере свої адреси (кілька секунд), і відсилаємо все разом. Зв'язок обірвався (інша мережа) — той, хто
 // дзвонив, збирає адреси наново й обмінюється ще раз; розмова триває
 import { DATA, who } from './data.js';
-import { get, send, getKey, isTestKey } from './api.js';
+import { get, send } from './api.js';
 import { h, toast, cap, reduceMotion, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { ringtone } from './sound.js';
 
@@ -99,7 +99,7 @@ function screen(c) {
   talk.addEventListener('pointerdown', () => settle(c));
   // Подвійний тап по відео — сердечка злітають у обох (у мене — з місця тапу)
   el.addEventListener('pointerup', (e) => {
-    if (el.dataset.mode !== 'live' || !canSound() || e.target.closest('button, .call-self, .call-masks')) return;
+    if (el.dataset.mode !== 'live' || e.target.closest('button, .call-self, .call-masks')) return;
     const t = { x: e.clientX, y: e.clientY, at: Date.now() };
     const was = c.lastTap;
     c.lastTap = t;
@@ -285,11 +285,9 @@ async function toggleMasks(c) {
   drawFx(c);
 }
 
-// Голоси й кнопки-звуки поки що в нього й у тестовій парі: перевіряє на своєму телефоні, потім — їй
-const canSound = () => DATA.side === 'vin' || isTestKey(getKey());
 const hasCam = (c) => !!c.stream?.getVideoTracks()[0]?.enabled;
 // Які вкладки є зараз: маски й фони — лише з увімкненою камерою (у голосовому дзвінку — лише звук)
-const fxTabs = (c) => [...(hasCam(c) ? ['masks', 'bg'] : []), ...(canSound() ? ['voice', 'sfx'] : [])];
+const fxTabs = (c) => [...(hasCam(c) ? ['masks', 'bg'] : []), 'voice', 'sfx'];
 const TAB_NAMES = { masks: 'Маски', bg: 'Фоны', voice: 'Голос', sfx: 'Звуки' };
 
 const fxChip = (data, label, icon, onclick) => h('button', { type: 'button', class: 'call-mask-chip', ...data, 'aria-label': label, 'aria-pressed': 'false', onclick }, icon);

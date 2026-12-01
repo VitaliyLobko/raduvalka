@@ -8,8 +8,9 @@ export const SOUNDS = [
   { k: 'kiss', name: 'Поцелуй', icon: '💋', fly: ['💋', '💋', '💗'] },
   { k: 'bravo', name: 'Браво', icon: '👏', fly: ['👏', '👏', '✨'] },
   { k: 'hooray', name: 'Ура', icon: '🎉', fly: ['🎉', '🎊', '✨', '🎈'] },
-  { k: 'magic', name: 'Волшебство', icon: '✨', fly: ['✨', '⭐', '💫'] },
   { k: 'rimshot', name: 'Ба-дум-тсс', icon: '🥁', fly: ['🥁', '😂'] },
+  { k: 'fail', name: 'Провал', icon: '🎺', fly: ['🎺', '😩', '🤦'] },
+  { k: 'boo', name: 'Фу!', icon: '👎', fly: ['👎', '🍅', '😒'] },
 ];
 
 let ctx = null;
@@ -103,13 +104,6 @@ const PLAY = {
     o.stop(t + 0.9); vib.stop(t + 0.9);
     for (const s of [0.05, 0.3, 0.55]) burst(a, out, { t: t + s, dur: 0.05, freq: 1800, q: 0.7, vol: 0.5 });
   },
-  magic(a, out, t) {
-    // Дзвіночки вгору по ре-мажору
-    [1175, 1480, 1760, 2349, 2960].forEach((f, i) => {
-      tone(a, out, { t: t + i * 0.09, f0: f, dur: 0.7, vol: 0.14 });
-      tone(a, out, { t: t + i * 0.09, f0: f * 2, dur: 0.35, vol: 0.04 });
-    });
-  },
   rimshot(a, out, t) {
     // «Ба-дум» — два удари барабана, «тсс» — тарілка
     tone(a, out, { t, f0: 210, f1: 120, dur: 0.18, vol: 0.6 });
@@ -117,25 +111,81 @@ const PLAY = {
     tone(a, out, { t: t + 0.24, f0: 150, f1: 80, dur: 0.24, vol: 0.65 });
     burst(a, out, { t: t + 0.5, dur: 0.9, freq: 7000, type: 'highpass', vol: 0.22 });
   },
+  boo(a, out, t) {
+    // Зал гуде «у-у-у»: кілька низьких голосів трохи вроздріб, сповзають униз, і глухий шум натовпу
+    for (const f of [150, 158, 171, 183]) {
+      const o = a.createOscillator();
+      o.type = 'sawtooth';
+      const at = t + Math.random() * 0.12;
+      o.frequency.setValueAtTime(f, at);
+      o.frequency.linearRampToValueAtTime(f * 0.82, at + 1.6);
+      const lp = a.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 650;
+      const g = a.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.09, at + 0.25);
+      g.gain.setValueAtTime(0.09, at + 1.3);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 1.8);
+      o.connect(lp).connect(g).connect(out);
+      o.start(at);
+      o.stop(at + 1.85);
+    }
+    burst(a, out, { t, dur: 1.8, freq: 500, q: 0.6, type: 'lowpass', vol: 0.12 });
+  },
+  fail(a, out, t) {
+    // Сумний тромбон «ва-ва-ва-ваа»: чотири ноти вниз, остання довга з дрижанням
+    [[311, 0, 0.32], [294, 0.36, 0.32], [277, 0.72, 0.32], [262, 1.08, 0.9]].forEach(([f, s, d], i) => {
+      const o = a.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, t + s);
+      if (i === 3) {
+        const vib = a.createOscillator();
+        vib.frequency.value = 6;
+        const vg = a.createGain();
+        vg.gain.value = 7;
+        vib.connect(vg).connect(o.frequency);
+        vib.start(t + s);
+        vib.stop(t + s + d);
+        o.frequency.linearRampToValueAtTime(f * 0.92, t + s + d);
+      }
+      const lp = a.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1100;
+      const g = a.createGain();
+      g.gain.setValueAtTime(0.0001, t + s);
+      g.gain.exponentialRampToValueAtTime(0.2, t + s + 0.05);
+      g.gain.setValueAtTime(0.2, t + s + d - 0.1);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + s + d);
+      o.connect(lp).connect(g).connect(out);
+      o.start(t + s);
+      o.stop(t + s + d + 0.02);
+    });
+  },
 };
 
-// Записи: k → Promise<AudioBuffer | null>; тиша на початку (від запису) зрізана, щоб звук не запізнювався за значками
+// Записи — вихідні MP3, лише вкорочені: тут, як на стенді вибору, зрізаємо тишу на початку, граємо не довше MAX
+// із згасанням FADE і вирівнюємо гучність по RMS. k → Promise<{ d, at, len, norm } | null>
 const REC = new Map();
 const WAIT_REC_MS = 1200;
-function lead(a, d) {
+const MAX = 2.5;
+const FADE = 0.5;
+function measure(d) {
   const ch = d.getChannelData(0);
   let peak = 0;
   for (let i = 0; i < ch.length; i++) peak = Math.max(peak, Math.abs(ch[i]));
-  let s = 0;
-  while (s < ch.length && Math.abs(ch[s]) < peak * 0.02) s++;
-  const cut = a.createBuffer(1, Math.max(1, ch.length - s), d.sampleRate);
-  cut.copyToChannel(ch.subarray(s), 0);
-  return cut;
+  let i = 0;
+  while (i < ch.length && Math.abs(ch[i]) < peak * 0.05) i++;
+  const end = Math.min(ch.length, i + MAX * d.sampleRate);
+  let sum = 0;
+  for (let k = i; k < end; k++) sum += ch[k] * ch[k];
+  const rms = Math.sqrt(sum / Math.max(1, end - i));
+  return { d, at: Math.max(0, i / d.sampleRate - 0.01), len: Math.min(MAX, (end - i) / d.sampleRate), norm: Math.min(0.12 / (rms || 1), 0.9 / (peak || 1)) };
 }
 function recording(a, k) {
   if (!REC.has(k)) {
-    const url = new URL(`../sounds/call/${k}.webm`, import.meta.url).href;
-    const p = sampleBytes(url).then((b) => a.decodeAudioData(b)).then((d) => lead(a, d)).catch(() => {
+    const url = new URL(`../sounds/call/${k}.mp3`, import.meta.url).href;
+    const p = sampleBytes(url).then((b) => a.decodeAudioData(b)).then(measure).catch(() => {
       REC.delete(k);
       return null;
     });
@@ -155,17 +205,24 @@ export async function playSound(k) {
   if (!soundOn() || !PLAY[k]) return;
   try {
     const a = audio();
+    const r = await Promise.race([recording(a, k), new Promise((res) => setTimeout(() => res(null), WAIT_REC_MS))]);
+    if (r) {
+      const s = a.createBufferSource();
+      s.buffer = r.d;
+      const g = a.createGain();
+      const t = a.currentTime + 0.02;
+      g.gain.setValueAtTime(r.norm, t);
+      if (r.len >= MAX) {
+        g.gain.setValueAtTime(r.norm, t + r.len - FADE);
+        g.gain.linearRampToValueAtTime(0, t + r.len);
+      }
+      s.connect(g).connect(a.destination);
+      s.start(t, r.at, r.len);
+      return;
+    }
     const out = a.createGain();
     out.gain.value = 0.8;
     out.connect(a.destination);
-    const buf = await Promise.race([recording(a, k), new Promise((r) => setTimeout(() => r(null), WAIT_REC_MS))]);
-    if (buf) {
-      const s = a.createBufferSource();
-      s.buffer = buf;
-      s.connect(out);
-      s.start(a.currentTime + 0.01);
-      return;
-    }
     PLAY[k](a, out, a.currentTime + 0.02);
   } catch { /* без звуку — лишається анімація */ }
 }
