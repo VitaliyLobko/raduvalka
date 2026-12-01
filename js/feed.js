@@ -442,13 +442,9 @@ export function chatTitle() {
     type: 'button', class: `chat-call${voice ? ' is-voice' : ''}`, 'aria-label': voice ? 'Позвонить голосом' : 'Видеозвонок',
     html: voice ? PHONE_ICON : VIDEO_ICON, onclick: () => import('./call.js').then((m) => m.startCall({ voice })),
   });
-  // «Могу говорить»: вимкнено — вибір строку, увімкнено — тап знімає
-  const free = h('button', {
-    type: 'button', class: 'chat-free', 'aria-haspopup': 'menu',
-    onclick: (e) => (freeMe() ? saveFree(0) : freeMenu(e.currentTarget)),
-  }, h('span', { class: 'chat-free-dot', 'aria-hidden': 'true' }), h('span', { class: 'chat-free-text' }), h('span', { class: 'chat-free-x', 'aria-hidden': 'true' }, '✕'));
+  // «Могу говорить» — у «⋯»; увімкнено — зелена крапка на 📞, у другого кнопки зелені й підпис
   const head = h('div', { class: 'chat-head is-calls', role: 'group', 'aria-label': 'Письма' },
-    h('div', { class: 'chat-head-acts' }, callBtn(true), callBtn(false), free), more,
+    h('div', { class: 'chat-head-acts' }, callBtn(true), callBtn(false)), more,
     h('p', { class: 'chat-free-note', 'aria-live': 'polite' }));
   paintFree(head);
   return head;
@@ -487,7 +483,13 @@ function popMenu(anchor, label, items) {
 }
 function chatMenu(t) {
   const on = !!cleared();
+  const me = freeMe();
   popMenu(t, 'Чат', (close) => [
+    h('button', {
+      type: 'button', class: 'chat-menu-act', role: 'menuitem',
+      onclick: (e) => { e.stopPropagation(); close(); if (me) saveFree(0); else freeMenu(t); },
+    }, me ? `🟢 Могу говорить до ${hhmm(me)} — снять` : '🟢 Могу говорить…'),
+    h('p', { class: 'chat-menu-note' }, me ? `${cap(who().partner)} видит зелёные кнопки звонка` : 'На 15 минут, полчаса, час или до нужного времени'),
     h('button', {
       type: 'button', class: 'chat-menu-act', role: 'menuitem',
       onclick: (e) => { e.stopPropagation(); close(); clearChat(!on); },

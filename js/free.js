@@ -7,18 +7,14 @@ const live = (t) => (t > Date.now() ? t : 0);
 export const freeMe = () => live(DATA.free?.me || 0);
 export const freeThem = () => live(DATA.free?.them || 0);
 
-// Шапка чату: моя пігулка «Могу говорить» / «до 22:00 ✕», зелені кнопки й підпис, коли вільний другий
+// Шапка чату: зелена крапка на 📞, коли вільний я; зелені кнопки й підпис, коли вільний другий
 export function paintFree(head = document.querySelector('.chat-head')) {
   if (!head) return;
   const me = freeMe();
   const them = freeThem();
-  const pill = head.querySelector('.chat-free');
-  if (pill) {
-    pill.classList.toggle('is-on', !!me);
-    pill.setAttribute('aria-pressed', String(!!me));
-    pill.setAttribute('aria-label', me ? `Могу говорить до ${hhmm(me)} — снять` : 'Могу говорить');
-    pill.querySelector('.chat-free-text').textContent = me ? `до ${hhmm(me)}` : 'Могу говорить';
-  }
+  head.classList.toggle('is-me-free', !!me);
+  const voice = head.querySelector('.chat-call.is-voice');
+  if (voice) voice.setAttribute('aria-label', me ? `Позвонить голосом (ты можешь говорить до ${hhmm(me)})` : 'Позвонить голосом');
   head.classList.toggle('is-their-free', !!them);
   const note = head.querySelector('.chat-free-note');
   if (note) note.textContent = them ? `${cap(who().partner)} может говорить до ${hhmm(them)}` : '';
