@@ -43,7 +43,9 @@ const ICONS = {
   cam: svg(CAM),
   camOff: svg(CAM + SLASH),
   flip: svg('<path d="M20 11.5A8 8 0 0 0 6.3 6.3L4 8.6M4 4v4.6h4.6M4 12.5a8 8 0 0 0 13.7 5.2L20 15.4M20 20v-4.6h-4.6"/>'),
-  mask: svg('<path d="M4.5 13.5a7.5 7.5 0 0 0 15 0V4.5l-4.2 3.4a7.6 7.6 0 0 0-6.6 0L4.5 4.5z"/><path d="M9.3 13h.01M14.7 13h.01M10.5 16.2q1.5 1 3 0"/>'),
+  mask: svg('<path d="m4 20 10-10M13.5 4.5l1-2.5 1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1zM19 11l.6-1.4L21 9l-1.4-.6L19 7l-.6 1.4L17 9l1.4.6z"/>'),
+  blur: svg('<circle cx="12" cy="12" r="8.5" stroke-dasharray="2 2.6"/><circle cx="12" cy="12" r="4.5"/>'),
+  photo: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 17"/>'),
   noMask: svg('<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>'),
   phone: PHONE_ICON,
 };
@@ -70,9 +72,9 @@ function screen(c) {
   const mic = btn('call-mic', ICONS.mic, 'Микрофон', () => toggleMic(c));
   const cam = btn('call-cam', ICONS.cam, 'Камера', () => toggleCam(c));
   const flip = btn('call-flip', ICONS.flip, 'Повернуть', () => flipCamera(c));
-  const mask = btn('call-mask', ICONS.mask, 'Маски', () => toggleMasks(c));
+  const mask = btn('call-mask', ICONS.mask, 'Эффекты', () => toggleMasks(c));
   mask.setAttribute('aria-expanded', 'false');
-  const masks = h('div', { class: 'call-masks', role: 'group', 'aria-label': 'Маски', hidden: true });
+  const masks = h('div', { class: 'call-masks', role: 'group', 'aria-label': 'Эффекты', hidden: true });
   const maskNote = h('p', { class: 'call-mask-note', 'aria-live': 'polite' });
   const hang = btn('call-end', ICONS.phone, 'Завершить', () => end(c, c.answered ? 'hangup' : (c.role === 'callee' ? 'decline' : 'cancel'), 'Звонок завершён'));
   const yes = btn('call-accept', ICONS.phone, 'Ответить', () => accept(c));
@@ -80,8 +82,8 @@ function screen(c) {
   const ringIc = h('span', { class: 'call-ring-ic', 'aria-hidden': 'true', html: c.voice ? PHONE_ICON : VIDEO_ICON });
   const ringText = h('p', { class: 'call-ring-text' }, c.voice ? 'Звонок голосом' : 'Видеозвонок');
   const ring = h('div', { class: 'call-ring' }, ringIc, h('p', { class: 'call-ring-who' }, partner), ringText);
-  // Маски поки що лише в нього (і в тестовій парі — обом): перевіряє на своєму телефоні, потім — обом
-  const talk = h('div', { class: 'call-acts is-talk' }, mic, cam, ...(DATA.side === 'vin' || isTestKey(getKey()) ? [mask] : []), flip, hang);
+  // «Эффекты» поки що в нього й у тестовій парі: перевіряє на своєму телефоні, потім відкриємо й їй
+  const talk = h('div', { class: 'call-acts is-talk' }, mic, cam, ...(canFx() ? [mask] : []), flip, hang);
   const el = h('div', { class: 'call', role: 'dialog', 'aria-label': kindWord(c) },
     // «Назад» на телефоні дзвінок не кладе — лише кнопка «Завершить»
     h('button', { type: 'button', class: 'sheet-close visually-hidden', tabindex: '-1', 'aria-hidden': 'true', onclick: () => {} }),
@@ -235,12 +237,12 @@ function showSelf(c) {
   syncVideo(c);
 }
 
-// Єдине місце, що вирішує, яка картинка йде другому і що в моєму віконці: з маскою — полотно з маскою, інакше камера
+// Єдине місце, що вирішує, яка картинка йде другому і що в моєму віконці: з маскою чи фоном — полотно, інакше камера
 // як є. Камера вимкнена чи застосунок згорнуто (полотно тоді не малюється й застигло б) — теж камера як є
 function syncVideo(c) {
   const v = c.stream?.getVideoTracks()[0];
   if (!v) return;
-  const masked = !!(c.masker?.key && v.enabled && v.readyState === 'live' && document.visibilityState === 'visible');
+  const masked = !!(c.masker?.on() && v.enabled && v.readyState === 'live' && document.visibilityState === 'visible');
   const out = masked ? c.masker.track : v;
   const sender = videoTransceiver(c)?.sender;
   if (sender && sender.track !== out) sender.replaceTrack(out).catch(() => {});
@@ -248,7 +250,7 @@ function syncVideo(c) {
   if (c.ui.self.srcObject !== view) { c.ui.self.srcObject = view; c.ui.self.play?.().catch(() => {}); }
 }
 
-// ── Маски: «Маски» відкриває рядок вибору; модуль і рушій вантажаться лише тепер
+// ── Ефекти: «Эффекты» відкриває панель вибору (маски й фони); модуль і рушій вантажаться лише тепер
 function closeMasks(c) {
   c.ui.el.classList.remove('is-masking');
   c.ui.masks.hidden = true;
@@ -262,36 +264,66 @@ async function toggleMasks(c) {
   masks.hidden = false;
   mask.setAttribute('aria-expanded', 'true');
   settle(c);
-  if (masks.childElementCount) return;
+  if (c.fxMod) return;
   let mod;
-  try { mod = await import('./masks.js'); } catch { closeMasks(c); toast('Маски не открылись — проверь связь'); return; }
-  if (c.ended || masks.childElementCount) return;
-  const chip = (key, label, icon) => h('button', { type: 'button', class: 'call-mask-chip', 'data-mask': key, 'aria-label': label, 'aria-pressed': 'false', onclick: () => pickMask(c, mod, key) }, icon);
-  masks.append(
-    chip('', 'Без маски', h('span', { class: 'call-mask-none', 'aria-hidden': 'true', html: ICONS.noMask })),
-    ...mod.MASKS.filter((m) => m.side === DATA.side).map((m) => chip(m.k, m.name, h('img', { src: mod.artUrl(m.icon), alt: '', draggable: 'false' }))));
+  try { mod = await import('./masks.js'); } catch { closeMasks(c); toast('Эффекты не открылись — проверь связь'); return; }
+  if (c.ended || c.fxMod) return;
+  c.fxMod = mod;
+  c.fxTab = canMask() ? 'masks' : 'bg';
+  drawFx(c);
+}
+
+// Маски поки що лише в нього (і в тестовій парі — обом)
+const canMask = () => DATA.side === 'vin' || isTestKey(getKey());
+// Фони їй — коли відкриємо (тести вмикають позначкою)
+const canFx = () => canMask() || (() => { try { return localStorage.getItem('radovalka:fx-her') === '1'; } catch { return false; } })();
+const fxChip = (data, label, icon, onclick) => h('button', { type: 'button', class: 'call-mask-chip', ...data, 'aria-label': label, 'aria-pressed': 'false', onclick }, icon);
+const fxImg = (src, cls = '') => h('img', { src, alt: '', draggable: 'false', class: cls });
+const fxIcon = (html) => h('span', { class: 'call-mask-none', 'aria-hidden': 'true', html });
+
+function drawFx(c) {
+  const mod = c.fxMod;
+  const { masks } = c.ui;
+  masks.replaceChildren();
+  if (canMask()) {
+    const tab = (k, label) => h('button', { type: 'button', class: 'call-fx-tab', role: 'tab', 'aria-selected': String(c.fxTab === k), onclick: () => { c.fxTab = k; drawFx(c); } }, label);
+    masks.append(h('div', { class: 'call-fx-tabs', role: 'tablist' }, tab('masks', 'Маски'), tab('bg', 'Фоны')));
+  }
+  const grid = h('div', { class: 'call-fx-grid' });
+  if (c.fxTab === 'masks') {
+    grid.append(
+      fxChip({ 'data-mask': '' }, 'Без маски', fxIcon(ICONS.noMask), () => pickMask(c, mod, '')),
+      ...mod.MASKS.filter((m) => m.side === DATA.side).map((m) => fxChip({ 'data-mask': m.k }, m.name, fxImg(mod.artUrl(m.icon)), () => pickMask(c, mod, m.k))));
+  } else {
+    const photo = savedPhoto() || photoCv?.toDataURL('image/jpeg', 0.6);
+    grid.append(
+      fxChip({ 'data-bg': '' }, 'Без фона', fxIcon(ICONS.noMask), () => pickBg(c, mod, '')),
+      fxChip({ 'data-bg': 'blur' }, 'Размытие', fxIcon(ICONS.blur), () => pickBg(c, mod, 'blur')),
+      ...mod.BACKDROPS.map((b) => fxChip({ 'data-bg': b.k }, b.name, fxImg(mod.backdropUrl(b.k), 'is-bg'), () => pickBg(c, mod, b.k))),
+      ...(photo ? [fxChip({ 'data-bg': 'photo' }, 'Своё фото', fxImg(photo, 'is-bg'), () => pickBg(c, mod, 'photo'))] : []),
+      fxChip({ 'data-bg': 'pick' }, photo ? 'Другое фото' : 'Своё фото', fxIcon(ICONS.photo), () => choosePhoto(c, mod)));
+    // Фони — стрічкою, що гортається пальцем: картка з назвою під нею
+    grid.classList.add('is-strip');
+    grid.querySelectorAll('.call-mask-chip').forEach((b) => b.append(h('span', { class: 'call-fx-name', 'aria-hidden': 'true' }, b.getAttribute('aria-label'))));
+  }
+  masks.append(grid);
+  if (c.fxTab === 'bg' && mod.CREDITS) masks.append(h('p', { class: 'call-fx-credit' }, mod.CREDITS));
   markMasks(c);
+  // Обраний фон — посередині стрічки, щоб його було видно одразу
+  const on = grid.classList.contains('is-strip') && grid.querySelector('[aria-pressed="true"]');
+  if (on) grid.scrollLeft = on.offsetLeft - (grid.clientWidth - on.offsetWidth) / 2;
 }
 
 function markMasks(c) {
-  c.ui.masks.querySelectorAll('.call-mask-chip').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mask || null) === (c.maskKey || null))));
-  c.ui.mask.classList.toggle('is-on', !!c.maskKey);
+  c.ui.masks.querySelectorAll('[data-mask]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mask || null) === (c.maskKey || null))));
+  c.ui.masks.querySelectorAll('[data-bg]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.bg || null) === (c.bgKey || null))));
+  c.ui.mask.classList.toggle('is-on', !!(c.maskKey || c.bgKey));
 }
 
 const setMaskNote = (c, text) => { if (c.ui.maskNote.textContent !== text) c.ui.maskNote.textContent = text; };
 
-async function pickMask(c, mod, key) {
-  const v = c.stream?.getVideoTracks()[0];
-  if (!v || c.ended) return;
-  c.maskKey = key || null;
-  markMasks(c);
-  if (!key) {
-    c.masker?.stop();
-    c.masker = null;
-    setMaskNote(c, '');
-    syncVideo(c);
-    return;
-  }
+// Полотно ефектів — одне на дзвінок; ні маски, ні фону — зупиняємо, другому знову йде камера як є
+function ensureMasker(c, mod, v) {
   if (!c.masker) {
     c.masker = mod.masker(v, c.ui.el);
     c.masker.onFace = (seen) => {
@@ -300,30 +332,109 @@ async function pickMask(c, mod, key) {
       setMaskNote(c, now - Math.max(c.faceAt || 0, c.maskAt || 0) > 2000 ? 'Лицо не видно — посмотри в камеру' : '');
     };
   }
-  const mk = c.masker;
-  c.maskAt = Date.now();
+  return c.masker;
+}
+function dropMasker(c) {
+  if (c.masker && !c.masker.on()) { c.masker.stop(); c.masker = null; }
+}
+
+// Спільне для маски й фону: поки вантажиться — обрана кнопка крутиться, вгорі відсотки першого завантаження
+async function loadFx(c, mod, chipSel, word, run) {
   const first = !mod.loaded?.();
-  setMaskNote(c, first ? 'Загружаем маски — один раз…' : '');
-  // Поки вантажиться — обрана маска на кнопці крутиться: видно, що натискання дійшло
-  const chip = c.ui.masks.querySelector(`.call-mask-chip[data-mask="${key}"]`);
+  setMaskNote(c, first ? `Загружаем ${word} — один раз…` : '');
+  const chip = c.ui.masks.querySelector(chipSel);
   chip?.classList.add('is-loading');
   try {
-    await mk.set(key, (p) => setMaskNote(c, `Загружаем маски — один раз… ${Math.round(p * 100)}%`));
+    await run((p) => setMaskNote(c, `Загружаем ${word} — один раз… ${Math.round(p * 100)}%`));
+    return true;
   } catch {
+    toast(`${word[0].toUpperCase()}${word.slice(1)} не загрузились — проверь связь`);
+    return false;
+  } finally {
     chip?.classList.remove('is-loading');
-    if (c.masker === mk) { mk.stop(); c.masker = null; }
-    c.maskKey = null;
-    markMasks(c);
+    setMaskNote(c, '');
+  }
+}
+
+async function pickMask(c, mod, key) {
+  const v = c.stream?.getVideoTracks()[0];
+  if (!v || c.ended) return;
+  c.maskKey = key || null;
+  markMasks(c);
+  if (!key) {
+    c.masker?.set(null);
+    dropMasker(c);
     setMaskNote(c, '');
     syncVideo(c);
-    toast('Маски не загрузились — проверь связь');
     return;
   }
-  chip?.classList.remove('is-loading');
-  if (c.masker !== mk || c.maskKey !== key || c.ended) return;
+  const mk = ensureMasker(c, mod, v);
   c.maskAt = Date.now();
-  setMaskNote(c, '');
+  const ok = await loadFx(c, mod, `[data-mask="${key}"]`, 'маски', (onP) => mk.set(key, onP));
+  if (c.masker !== mk || c.ended) return;
+  if (!ok) {
+    if (c.maskKey === key) { c.maskKey = null; mk.set(null); dropMasker(c); markMasks(c); }
+  } else if (c.maskKey === key) c.maskAt = Date.now();
   syncVideo(c);
+}
+
+async function pickBg(c, mod, key) {
+  const v = c.stream?.getVideoTracks()[0];
+  if (!v || c.ended) return;
+  c.bgKey = key || null;
+  markMasks(c);
+  if (!key) {
+    c.masker?.setBg(null);
+    dropMasker(c);
+    syncVideo(c);
+    return;
+  }
+  const mk = ensureMasker(c, mod, v);
+  const ok = await loadFx(c, mod, `[data-bg="${key}"]`, 'фоны', async (onP) => mk.setBg(key, key === 'photo' ? await photoCanvas() : null, onP));
+  if (c.masker !== mk || c.ended) return;
+  if (!ok && c.bgKey === key) { c.bgKey = null; mk.setBg(null); dropMasker(c); markMasks(c); }
+  syncVideo(c);
+}
+
+// Своє фото на фон: лишається лише в цьому телефоні (зменшене до кадру), на сервер не йде
+const PHOTO = 'radovalka:call-bg-photo';
+const savedPhoto = () => { try { return localStorage.getItem(PHOTO); } catch { return null; } };
+let photoCv = null;
+async function photoCanvas() {
+  if (photoCv) return photoCv;
+  const src = savedPhoto();
+  if (!src) throw new Error('photo');
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  photoCv = coverCanvas(img, img.naturalWidth, img.naturalHeight);
+  return photoCv;
+}
+function coverCanvas(img, iw, ih) {
+  const cv = document.createElement('canvas');
+  cv.width = 640;
+  cv.height = 480;
+  const k = Math.max(640 / iw, 480 / ih);
+  cv.getContext('2d').drawImage(img, (640 - iw * k) / 2, (480 - ih * k) / 2, iw * k, ih * k);
+  return cv;
+}
+function choosePhoto(c, mod) {
+  const input = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    input.remove();
+    if (!file || c.ended) return;
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      photoCv = coverCanvas(bmp, bmp.width, bmp.height);
+      bmp.close?.();
+    } catch { toast('Это фото не открылось — попробуй другое'); return; }
+    try { localStorage.setItem(PHOTO, photoCv.toDataURL('image/jpeg', 0.82)); } catch { /* не влізло — фото лише на цей дзвінок */ }
+    if (c.fxMod && c.fxTab === 'bg') drawFx(c);
+    pickBg(c, mod, 'photo');
+  }, { once: true });
+  c.ui.el.append(input);
+  input.click();
 }
 
 async function iceServers() {
@@ -690,12 +801,12 @@ async function flipCamera(c) {
   const swap = async (mode2) => {
     const [track] = (await gum({ video: VIDEO(mode2) })).getVideoTracks();
     track.enabled = enabled;
-    // З маскою нова камера йде в полотно, другому — далі полотно
+    // З маскою чи фоном нова камера йде в полотно, другому — далі полотно
     c.masker?.source(track);
-    if (!c.masker?.key) await sender?.replaceTrack(track);
+    if (!c.masker?.on()) await sender?.replaceTrack(track);
     c.stream.removeTrack(old);
     c.stream.addTrack(track);
-    if (!c.masker?.key) c.ui.self.srcObject = c.stream;
+    if (!c.masker?.on()) c.ui.self.srcObject = c.stream;
     c.ui.self.classList.toggle('is-front', mode2 === 'user');
     c.facing = mode2;
     syncVideo(c);
