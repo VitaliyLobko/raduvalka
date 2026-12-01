@@ -7,6 +7,7 @@ import { DATA, who } from './data.js';
 import { get, send } from './api.js';
 import { h, toast, cap, reduceMotion, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { ringtone } from './sound.js';
+import { fxIconUrl } from './fx-icons.js';
 
 // Стільки дзвонить, потім «не отвечает» (сервер тримає той самий строк)
 const RING_MS = 45e3;
@@ -26,6 +27,7 @@ const RESTART_EVERY_MS = 10e3;
 // «Я тут» серверу: без нього завислий дзвінок закриється сам
 const BEAT_MS = 20e3;
 // Стільки розмови без дотиків — і кнопки ховаються, на екрані лише обличчя
+const DOUBLE_TAP_MS = 320;
 const CALM_MS = 4000;
 const SEEN = 'radovalka:call-seen';
 const AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
@@ -90,11 +92,17 @@ function screen(c) {
     h('div', { class: 'call-top' }, h('p', { class: 'call-who' }, partner), status, maskNote),
     ring, masks, talk,
     h('div', { class: 'call-acts is-incoming' }, no, yes));
-  // Тап по екрану — сховані кнопки повертаються (або ховаються одразу); натиснули кнопку — відлік наново
+  // Тап по екрану — сховані кнопки повертаються (або ховаються одразу); натиснули кнопку — відлік наново.
+  // Чекаємо мить: якщо це подвійний тап (сердечка), кнопки не блимають
   el.addEventListener('click', (e) => {
     if (e.target.closest('button') || el.dataset.mode !== 'live') return;
-    if (el.classList.contains('is-calm')) settle(c);
-    else if (canCalm(c)) el.classList.add('is-calm');
+    if (c.skipTap) { c.skipTap = false; return; }
+    clearTimeout(c.tapTimer);
+    c.tapTimer = setTimeout(() => {
+      if (c.ended || el.dataset.mode !== 'live') return;
+      if (el.classList.contains('is-calm')) settle(c);
+      else if (canCalm(c)) el.classList.add('is-calm');
+    }, DOUBLE_TAP_MS);
   });
   talk.addEventListener('pointerdown', () => settle(c));
   // Подвійний тап по відео — сердечка злітають у обох (у мене — з місця тапу)
@@ -103,8 +111,10 @@ function screen(c) {
     const t = { x: e.clientX, y: e.clientY, at: Date.now() };
     const was = c.lastTap;
     c.lastTap = t;
-    if (was && t.at - was.at < 320 && Math.hypot(t.x - was.x, t.y - was.y) < 50) {
+    if (was && t.at - was.at < DOUBLE_TAP_MS && Math.hypot(t.x - was.x, t.y - was.y) < 50) {
       c.lastTap = null;
+      clearTimeout(c.tapTimer);
+      c.skipTap = true;
       sendSound(c, 'hearts', { x: t.x, y: t.y });
     }
   });
@@ -242,6 +252,8 @@ function showSelf(c) {
   const on = !!v && v.enabled;
   c.ui.self.hidden = !on;
   c.ui.flip.disabled = !v;
+  // Камера вимкнена (дзвінок голосом) — «Повернуть» ні до чого, решта кнопок стає просторіше
+  c.ui.flip.hidden = !on;
   c.ui.cam.setAttribute('aria-pressed', String(!on));
   c.ui.cam.querySelector('.call-btn-ic').innerHTML = on ? ICONS.cam : ICONS.camOff;
   c.ui.mask.disabled = !fxTabs(c).length;
@@ -294,6 +306,8 @@ const fxChip = (data, label, icon, onclick) => h('button', { type: 'button', cla
 const fxImg = (src, cls = '') => h('img', { src, alt: '', draggable: 'false', class: cls });
 const fxIcon = (html) => h('span', { class: 'call-mask-none', 'aria-hidden': 'true', html });
 const fxEmoji = (e) => h('span', { class: 'call-fx-emoji', 'aria-hidden': 'true' }, e);
+// Свій значок, якщо намальований; інакше — емодзі
+const fxPic = (k, e) => (fxIconUrl(k) ? fxImg(fxIconUrl(k)) : fxEmoji(e));
 
 function drawFx(c) {
   const mod = c.fxMod;
@@ -312,12 +326,12 @@ function drawFx(c) {
   if (c.fxTab === 'voice') {
     grid.append(
       fxChip({ 'data-vfx': '' }, 'Свой голос', fxIcon(ICONS.noMask), () => pickVoice(c, '')),
-      ...c.voiceMod.VOICES.map((v) => fxChip({ 'data-vfx': v.k }, v.name, fxEmoji(v.icon), () => pickVoice(c, v.k))));
+      ...c.voiceMod.VOICES.map((v) => fxChip({ 'data-vfx': v.k }, v.name, fxPic(v.k, v.icon), () => pickVoice(c, v.k))));
     strip(true);
   } else if (c.fxTab === 'sfx') {
     c.sfxMod.preloadSounds();
     grid.append(...c.sfxMod.SOUNDS.map((x) => {
-      const b = fxChip({ 'data-sfx': x.k }, x.name, fxEmoji(x.icon), () => sendSound(c, x.k));
+      const b = fxChip({ 'data-sfx': x.k }, x.name, fxPic(x.k, x.icon), () => sendSound(c, x.k));
       b.removeAttribute('aria-pressed');
       return b;
     }));

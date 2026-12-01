@@ -22,7 +22,7 @@ const DROP_MS = 700;
 const RASTER_W = 512;
 // Фон: людину від кімнати відділяємо на малому кадрі й не щокадру — частота за тим, скільки триває один раз
 const SEG_W = 256;
-const SEG_MIN_MS = 60;
+const SEG_MIN_MS = 40;
 const SEG_MAX_MS = 400;
 
 const flag = (k) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
@@ -191,6 +191,9 @@ export function masker(src, host) {
   const segCtx = segIn.getContext('2d', { alpha: false, willReadFrequently: true });
   const maskCv = document.createElement('canvas');
   const mctx = maskCv.getContext('2d');
+  // Та сама маска, ледь розмита (раз на нову маску, у малому розмірі — дешево): край людини мʼякий, без «драбинки»
+  const softCv = document.createElement('canvas');
+  const softCtx = softCv.getContext('2d');
   const person = document.createElement('canvas');
   const pctx = person.getContext('2d');
   const blurCv = document.createElement('canvas');
@@ -357,7 +360,8 @@ export function masker(src, host) {
     }
   };
 
-  // Де людина: упевненість моделі → прозорість маски; межа різкіша, а між разами згладжена, щоб край не тремтів
+  // Де людина: упевненість моделі → прозорість маски; межа різкіша. Між разами дрібне тремтіння згладжуємо,
+  // а де людина зрушила (різниця велика) — беремо нове одразу, щоб край не відставав
   const segment = (now, w, h) => {
     if (!m.seg || now - m.lastSeg < m.segEvery) return;
     m.lastSeg = now;
@@ -382,15 +386,21 @@ export function masker(src, host) {
         const px = maskImg.data;
         for (let i = 0; i < conf.length; i++) {
           const v = Math.min(1, Math.max(0, (conf[i] - 0.25) * 2));
-          const a = m.hasMask ? alphaBuf[i] * 0.4 + v * 0.6 : v;
+          const old = alphaBuf[i];
+          const a = !m.hasMask ? v : Math.abs(v - old) > 0.3 ? old * 0.15 + v * 0.85 : old * 0.4 + v * 0.6;
           alphaBuf[i] = a;
           px[i * 4 + 3] = a * 255;
         }
         mctx.putImageData(maskImg, 0, 0);
+        if (softCv.width !== maskCv.width || softCv.height !== maskCv.height) { softCv.width = maskCv.width; softCv.height = maskCv.height; }
+        softCtx.globalCompositeOperation = 'copy';
+        softCtx.filter = 'blur(1px)';
+        softCtx.drawImage(maskCv, 0, 0);
+        softCtx.filter = 'none';
         m.hasMask = true;
       });
     } catch { /* цей кадр без нової маски — лишається попередня */ }
-    m.segEvery = Math.min(SEG_MAX_MS, Math.max(SEG_MIN_MS, (performance.now() - t0) * 2.5));
+    m.segEvery = Math.min(SEG_MAX_MS, Math.max(SEG_MIN_MS, (performance.now() - t0) * 2.2));
   };
   // Кадр із фоном: спершу фон (розмита кімната чи картинка), зверху — людина по масці
   const backdrop = (w, h) => {
@@ -406,7 +416,7 @@ export function masker(src, host) {
     if (person.width !== w || person.height !== h) { person.width = w; person.height = h; }
     pctx.imageSmoothingQuality = 'high';
     pctx.globalCompositeOperation = 'copy';
-    pctx.drawImage(maskCv, 0, 0, w, h);
+    pctx.drawImage(softCv, 0, 0, w, h);
     pctx.globalCompositeOperation = 'source-in';
     pctx.drawImage(video, 0, 0, w, h);
     ctx.drawImage(person, 0, 0);

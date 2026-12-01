@@ -6569,6 +6569,7 @@ body.is-calling > :not(.call):not(#toast):not(.pin-lock):not(script), body.is-ca
 .call-btn:active .call-btn-ic { transform: scale(.94); }
 .call-btn[aria-pressed="true"] .call-btn-ic { background: #FFF4FA; }
 .call-btn:disabled { opacity: .4; }
+.call-btn[hidden] { display: none; }
 .call-btn:focus-visible { outline: none; }
 .call-btn:focus-visible .call-btn-ic { outline: 2px solid #F7B8D2; outline-offset: 3px; }
 .call-btn-label { text-shadow: 0 1px 4px rgba(0, 0, 0, .6); }
@@ -6607,7 +6608,7 @@ body.is-calling > :not(.call):not(#toast):not(.pin-lock):not(script), body.is-ca
 .call-masks { position: absolute; z-index: 3; left: 12px; right: 12px; bottom: calc(112px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 22px; background: rgba(23, 11, 28, .66); }
 .call-fx-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .call-fx-tabs { display: grid; grid-template-columns: repeat(var(--n, 2), 1fr); gap: 4px; padding: 3px; border-radius: 14px; background: rgba(255, 244, 250, .1); }
-.call-fx-tab { min-height: 36px; border: 0; border-radius: 11px; background: transparent; color: rgba(255, 244, 250, .78); font: inherit; font-size: .9375rem; -webkit-tap-highlight-color: transparent; }
+.call-fx-tab { min-height: 44px; border: 0; border-radius: 11px; background: transparent; color: rgba(255, 244, 250, .78); font: inherit; font-size: .9375rem; -webkit-tap-highlight-color: transparent; }
 .call-fx-tab[aria-selected="true"] { background: rgba(255, 244, 250, .22); color: #FFF4FA; font-weight: 600; }
 .call-fx-tab:focus-visible { outline: 2px solid #F7B8D2; outline-offset: 1px; }
 /* Фони — стрічкою: гортається пальцем, зупиняється на картці, краї мʼяко тануть */
