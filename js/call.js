@@ -43,6 +43,8 @@ const ICONS = {
   cam: svg(CAM),
   camOff: svg(CAM + SLASH),
   flip: svg('<path d="M20 11.5A8 8 0 0 0 6.3 6.3L4 8.6M4 4v4.6h4.6M4 12.5a8 8 0 0 0 13.7 5.2L20 15.4M20 20v-4.6h-4.6"/>'),
+  mask: svg('<path d="M4.5 13.5a7.5 7.5 0 0 0 15 0V4.5l-4.2 3.4a7.6 7.6 0 0 0-6.6 0L4.5 4.5z"/><path d="M9.3 13h.01M14.7 13h.01M10.5 16.2q1.5 1 3 0"/>'),
+  noMask: svg('<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>'),
   phone: PHONE_ICON,
 };
 
@@ -68,19 +70,24 @@ function screen(c) {
   const mic = btn('call-mic', ICONS.mic, 'Микрофон', () => toggleMic(c));
   const cam = btn('call-cam', ICONS.cam, 'Камера', () => toggleCam(c));
   const flip = btn('call-flip', ICONS.flip, 'Повернуть', () => flipCamera(c));
+  const mask = btn('call-mask', ICONS.mask, 'Маски', () => toggleMasks(c));
+  mask.setAttribute('aria-expanded', 'false');
+  const masks = h('div', { class: 'call-masks', role: 'group', 'aria-label': 'Маски', hidden: true });
+  const maskNote = h('p', { class: 'call-mask-note', 'aria-live': 'polite' });
   const hang = btn('call-end', ICONS.phone, 'Завершить', () => end(c, c.answered ? 'hangup' : (c.role === 'callee' ? 'decline' : 'cancel'), 'Звонок завершён'));
   const yes = btn('call-accept', ICONS.phone, 'Ответить', () => accept(c));
   const no = btn('call-end', ICONS.phone, 'Отклонить', () => decline(c));
   const ringIc = h('span', { class: 'call-ring-ic', 'aria-hidden': 'true', html: c.voice ? PHONE_ICON : VIDEO_ICON });
   const ringText = h('p', { class: 'call-ring-text' }, c.voice ? 'Звонок голосом' : 'Видеозвонок');
   const ring = h('div', { class: 'call-ring' }, ringIc, h('p', { class: 'call-ring-who' }, partner), ringText);
-  const talk = h('div', { class: 'call-acts is-talk' }, mic, cam, flip, hang);
+  // Маски поки що лише в нього: перевіряє на своєму телефоні, потім — обом
+  const talk = h('div', { class: 'call-acts is-talk' }, mic, cam, ...(DATA.side === 'vin' ? [mask] : []), flip, hang);
   const el = h('div', { class: 'call', role: 'dialog', 'aria-label': kindWord(c) },
     // «Назад» на телефоні дзвінок не кладе — лише кнопка «Завершить»
     h('button', { type: 'button', class: 'sheet-close visually-hidden', tabindex: '-1', 'aria-hidden': 'true', onclick: () => {} }),
     remote, self,
-    h('div', { class: 'call-top' }, h('p', { class: 'call-who' }, partner), status),
-    ring, talk,
+    h('div', { class: 'call-top' }, h('p', { class: 'call-who' }, partner), status, maskNote),
+    ring, masks, talk,
     h('div', { class: 'call-acts is-incoming' }, no, yes));
   // Тап по екрану — сховані кнопки повертаються (або ховаються одразу); натиснули кнопку — відлік наново
   el.addEventListener('click', (e) => {
@@ -89,12 +96,13 @@ function screen(c) {
     else if (canCalm(c)) el.classList.add('is-calm');
   });
   talk.addEventListener('pointerdown', () => settle(c));
+  masks.addEventListener('pointerdown', () => settle(c));
   // Клас, не data-voice: data-voice — поля з кнопкою диктовки (voice.js загорнув би весь екран)
   if (c.voice) el.classList.add('is-voice');
   document.body.append(el);
   // Під екраном дзвінка застосунок не малюємо: сезонний фон і анімації даремно їли б батарею
   document.body.classList.add('is-calling');
-  return { el, remote, self, status, mic, cam, flip, ringIc, ringText };
+  return { el, remote, self, status, mic, cam, flip, mask, masks, maskNote, ringIc, ringText };
 }
 
 function setStatus(c, text) { if (c.ui) c.ui.status.textContent = text; }
@@ -105,7 +113,7 @@ function every(c, fn, ms) { const t = setInterval(fn, ms); c.timers.push(t); ret
 function clearAll(c) { c.timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); c.timers = []; }
 
 // Кнопки ховаються лише в розмові з відео другого і коли зв'язок у порядку
-const canCalm = (c) => c.liveAt && !c.downAt && !c.ended && c.ui.el.dataset.novideo !== '1';
+const canCalm = (c) => c.liveAt && !c.downAt && !c.ended && c.ui.el.dataset.novideo !== '1' && !c.ui.el.classList.contains('is-masking');
 function settle(c) {
   clearTimeout(c.calmTimer);
   c.ui.el.classList.remove('is-calm');
@@ -138,6 +146,7 @@ function keepAwake(c) {
 }
 document.addEventListener('visibilitychange', () => {
   if (cur && !cur.ended && document.visibilityState === 'visible' && (!cur.voice || cur.stream?.getVideoTracks().length)) keepAwake(cur);
+  if (cur && !cur.ended && cur.masker) syncVideo(cur);
 });
 
 // ── Камера й мікрофон: голосовий — лише мікрофон; камери нема чи не дозволили — теж лише голос
@@ -160,7 +169,95 @@ function showSelf(c) {
   c.ui.flip.disabled = !v;
   c.ui.cam.setAttribute('aria-pressed', String(!on));
   c.ui.cam.querySelector('.call-btn-ic').innerHTML = on ? ICONS.cam : ICONS.camOff;
-  if (v && c.ui.self.srcObject !== c.stream) { c.ui.self.srcObject = c.stream; c.ui.self.play?.().catch(() => {}); }
+  c.ui.mask.disabled = !on;
+  if (!on) closeMasks(c);
+  syncVideo(c);
+}
+
+// Єдине місце, що вирішує, яка картинка йде другому і що в моєму віконці: з маскою — полотно з маскою, інакше камера
+// як є. Камера вимкнена чи застосунок згорнуто (полотно тоді не малюється й застигло б) — теж камера як є
+function syncVideo(c) {
+  const v = c.stream?.getVideoTracks()[0];
+  if (!v) return;
+  const masked = !!(c.masker?.key && v.enabled && v.readyState === 'live' && document.visibilityState === 'visible');
+  const out = masked ? c.masker.track : v;
+  const sender = videoTransceiver(c)?.sender;
+  if (sender && sender.track !== out) sender.replaceTrack(out).catch(() => {});
+  const view = masked ? c.masker.view : c.stream;
+  if (c.ui.self.srcObject !== view) { c.ui.self.srcObject = view; c.ui.self.play?.().catch(() => {}); }
+}
+
+// ── Маски: «Маски» відкриває рядок вибору; модуль і рушій вантажаться лише тепер
+function closeMasks(c) {
+  c.ui.el.classList.remove('is-masking');
+  c.ui.masks.hidden = true;
+  c.ui.mask.setAttribute('aria-expanded', 'false');
+}
+
+async function toggleMasks(c) {
+  const { el, masks, mask } = c.ui;
+  if (el.classList.contains('is-masking')) { closeMasks(c); settle(c); return; }
+  el.classList.add('is-masking');
+  masks.hidden = false;
+  mask.setAttribute('aria-expanded', 'true');
+  settle(c);
+  if (masks.childElementCount) return;
+  let mod;
+  try { mod = await import('./masks.js'); } catch { closeMasks(c); toast('Маски не открылись — проверь связь'); return; }
+  if (c.ended || masks.childElementCount) return;
+  const chip = (key, label, icon) => h('button', { type: 'button', class: 'call-mask-chip', 'data-mask': key, 'aria-label': label, 'aria-pressed': 'false', onclick: () => pickMask(c, mod, key) }, icon);
+  masks.append(
+    chip('', 'Без маски', h('span', { class: 'call-mask-none', 'aria-hidden': 'true', html: ICONS.noMask })),
+    ...mod.MASKS.map((m) => chip(m.k, m.name, h('img', { src: mod.artUrl(m.icon), alt: '', draggable: 'false' }))));
+  markMasks(c);
+}
+
+function markMasks(c) {
+  c.ui.masks.querySelectorAll('.call-mask-chip').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mask || null) === (c.maskKey || null))));
+  c.ui.mask.classList.toggle('is-on', !!c.maskKey);
+}
+
+const setMaskNote = (c, text) => { if (c.ui.maskNote.textContent !== text) c.ui.maskNote.textContent = text; };
+
+async function pickMask(c, mod, key) {
+  const v = c.stream?.getVideoTracks()[0];
+  if (!v || c.ended) return;
+  c.maskKey = key || null;
+  markMasks(c);
+  if (!key) {
+    c.masker?.stop();
+    c.masker = null;
+    setMaskNote(c, '');
+    syncVideo(c);
+    return;
+  }
+  if (!c.masker) {
+    c.masker = mod.masker(v, c.ui.el);
+    c.masker.onFace = (seen) => {
+      const now = Date.now();
+      if (seen) c.faceAt = now;
+      setMaskNote(c, now - Math.max(c.faceAt || 0, c.maskAt || 0) > 2000 ? 'Лицо не видно — посмотри в камеру' : '');
+    };
+  }
+  const mk = c.masker;
+  c.maskAt = Date.now();
+  const first = !mod.loaded?.();
+  setMaskNote(c, first ? 'Загружаем маски — один раз…' : '');
+  try {
+    await mk.set(key, (p) => setMaskNote(c, `Загружаем маски — один раз… ${Math.round(p * 100)}%`));
+  } catch {
+    if (c.masker === mk) { mk.stop(); c.masker = null; }
+    c.maskKey = null;
+    markMasks(c);
+    setMaskNote(c, '');
+    syncVideo(c);
+    toast('Маски не загрузились — проверь связь');
+    return;
+  }
+  if (c.masker !== mk || c.maskKey !== key || c.ended) return;
+  c.maskAt = Date.now();
+  setMaskNote(c, '');
+  syncVideo(c);
 }
 
 async function iceServers() {
@@ -526,12 +623,15 @@ async function flipCamera(c) {
   const swap = async (mode2) => {
     const [track] = (await gum({ video: VIDEO(mode2) })).getVideoTracks();
     track.enabled = enabled;
-    await sender?.replaceTrack(track);
+    // З маскою нова камера йде в полотно, другому — далі полотно
+    c.masker?.source(track);
+    if (!c.masker?.key) await sender?.replaceTrack(track);
     c.stream.removeTrack(old);
     c.stream.addTrack(track);
-    c.ui.self.srcObject = c.stream;
+    if (!c.masker?.key) c.ui.self.srcObject = c.stream;
     c.ui.self.classList.toggle('is-front', mode2 === 'user');
     c.facing = mode2;
+    syncVideo(c);
   };
   try { await swap(facing); } catch {
     toast('Другая камера не включилась');
@@ -557,6 +657,7 @@ function end(c, reason, text, { quiet = false, keepalive = false } = {}) {
   if (reason && c.id) send('call/end', 'POST', { id: c.id, reason, dur }, { keepalive }).then(marked, () => {});
   else setTimeout(marked, 1500);
   if (c.id) markSeen(c.id);
+  c.masker?.stop();
   c.stream?.getTracks().forEach((t) => t.stop());
   // «Поклав трубку» має встигнути вийти каналом, перш ніж зʼєднання закриється
   const { pc } = c;
