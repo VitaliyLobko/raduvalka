@@ -215,7 +215,7 @@ async function toggleMasks(c) {
   const chip = (key, label, icon) => h('button', { type: 'button', class: 'call-mask-chip', 'data-mask': key, 'aria-label': label, 'aria-pressed': 'false', onclick: () => pickMask(c, mod, key) }, icon);
   masks.append(
     chip('', 'Без маски', h('span', { class: 'call-mask-none', 'aria-hidden': 'true', html: ICONS.noMask })),
-    ...mod.MASKS.map((m) => chip(m.k, m.name, h('img', { src: mod.artUrl(m.icon), alt: '', draggable: 'false' }))));
+    ...mod.MASKS.filter((m) => m.side === DATA.side).map((m) => chip(m.k, m.name, h('img', { src: mod.artUrl(m.icon), alt: '', draggable: 'false' }))));
   markMasks(c);
 }
 
