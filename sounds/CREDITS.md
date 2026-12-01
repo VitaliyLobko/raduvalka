@@ -51,3 +51,18 @@
 | reel-tick.ogg | Interface Sounds | tick_001.ogg |
 
 Файлы не изменены (только переименованы); в приложении срезается тишина в начале.
+
+# Кнопки-звуки видеозвонка (папка call)
+
+Звуки **Mixkit** ([mixkit.co](https://mixkit.co)), [Mixkit Sound Effects Free License](https://mixkit.co/license/#sfxFree).
+
+| Файл | Звук Mixkit |
+|---|---|
+| hearts.webm | Fast Heartbeat (493) |
+| kiss.webm | Little cute kiss (2192) |
+| bravo.webm | Small crowd ovation (437) |
+| hooray.webm | Happy crowd cheer (975) |
+| magic.webm | Fairy magic sparkle (871) |
+| rimshot.webm | Drum joke accent (579) |
+
+Файлы изменены: обрезаны до 2,5 с с затуханием, выровнены по громкости, сведены в моно и пережаты в Opus.

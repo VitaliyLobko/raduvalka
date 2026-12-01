@@ -317,6 +317,7 @@ function drawFx(c) {
       ...c.voiceMod.VOICES.map((v) => fxChip({ 'data-vfx': v.k }, v.name, fxEmoji(v.icon), () => pickVoice(c, v.k))));
     strip(true);
   } else if (c.fxTab === 'sfx') {
+    c.sfxMod.preloadSounds();
     grid.append(...c.sfxMod.SOUNDS.map((x) => {
       const b = fxChip({ 'data-sfx': x.k }, x.name, fxEmoji(x.icon), () => sendSound(c, x.k));
       b.removeAttribute('aria-pressed');

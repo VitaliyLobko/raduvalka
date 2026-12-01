@@ -1,6 +1,7 @@
-// Кнопки-звуки в дзвінку: натиснув — у обох звучить і пролітає анимація поверх відео. Звуки — синтез Web Audio
-// (без чужих записів), грає кожен телефон у себе; другому летить лише назва
-import { soundOn } from './sound.js';
+// Кнопки-звуки в дзвінку: натиснув — у обох звучить і пролітає анимація поверх відео. Звуки — записи Mixkit
+// (sounds/call, обрізані й пережаті), поки не завантажились — синтез Web Audio; грає кожен телефон у себе,
+// другому летить лише назва
+import { soundOn, sampleBytes } from './sound.js';
 
 export const SOUNDS = [
   { k: 'hearts', name: 'Сердечки', icon: '❤️', fly: ['❤️', '💗', '💕', '💖'] },
@@ -118,13 +119,53 @@ const PLAY = {
   },
 };
 
-export function playSound(k) {
+// Записи: k → Promise<AudioBuffer | null>; тиша на початку (від запису) зрізана, щоб звук не запізнювався за значками
+const REC = new Map();
+const WAIT_REC_MS = 1200;
+function lead(a, d) {
+  const ch = d.getChannelData(0);
+  let peak = 0;
+  for (let i = 0; i < ch.length; i++) peak = Math.max(peak, Math.abs(ch[i]));
+  let s = 0;
+  while (s < ch.length && Math.abs(ch[s]) < peak * 0.02) s++;
+  const cut = a.createBuffer(1, Math.max(1, ch.length - s), d.sampleRate);
+  cut.copyToChannel(ch.subarray(s), 0);
+  return cut;
+}
+function recording(a, k) {
+  if (!REC.has(k)) {
+    const url = new URL(`../sounds/call/${k}.webm`, import.meta.url).href;
+    const p = sampleBytes(url).then((b) => a.decodeAudioData(b)).then((d) => lead(a, d)).catch(() => {
+      REC.delete(k);
+      return null;
+    });
+    REC.set(k, p);
+  }
+  return REC.get(k);
+}
+// Підтягнути всі записи заздалегідь (відкрили «Звуки» або прийшов перший звук)
+export function preloadSounds() {
+  try {
+    const a = audio();
+    for (const s of SOUNDS) recording(a, s.k);
+  } catch { /* лишається синтез */ }
+}
+
+export async function playSound(k) {
   if (!soundOn() || !PLAY[k]) return;
   try {
     const a = audio();
     const out = a.createGain();
     out.gain.value = 0.8;
     out.connect(a.destination);
+    const buf = await Promise.race([recording(a, k), new Promise((r) => setTimeout(() => r(null), WAIT_REC_MS))]);
+    if (buf) {
+      const s = a.createBufferSource();
+      s.buffer = buf;
+      s.connect(out);
+      s.start(a.currentTime + 0.01);
+      return;
+    }
     PLAY[k](a, out, a.currentTime + 0.02);
   } catch { /* без звуку — лишається анімація */ }
 }

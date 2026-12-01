@@ -201,7 +201,7 @@ const SAMPLED = {
 const ANCHORS = [['E', 5, 659.25], ['A', 5, 880], ['D', 6, 1174.66], ['Gb', 6, 1479.98]];
 // Файли не змінюються (нова запис — нова назва), тож лежать у власному кеші: другий раз — без мережі
 const SND_CACHE = 'snd-radovalka';
-async function sampleBytes(url) {
+export async function sampleBytes(url) {
   const cache = self.caches ? await caches.open(SND_CACHE).catch(() => null) : null;
   const hit = await cache?.match(url).catch(() => null);
   if (hit) return hit.arrayBuffer();
