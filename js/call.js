@@ -4,7 +4,7 @@
 // поки телефон збере свої адреси (кілька секунд), і відсилаємо все разом. Зв'язок обірвався (інша мережа) — той, хто
 // дзвонив, збирає адреси наново й обмінюється ще раз; розмова триває
 import { DATA, who } from './data.js';
-import { get, send, getKey, isTestKey } from './api.js';
+import { get, send } from './api.js';
 import { h, toast, cap, reduceMotion, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { ringtone } from './sound.js';
 
@@ -43,7 +43,7 @@ const ICONS = {
   cam: svg(CAM),
   camOff: svg(CAM + SLASH),
   flip: svg('<path d="M20 11.5A8 8 0 0 0 6.3 6.3L4 8.6M4 4v4.6h4.6M4 12.5a8 8 0 0 0 13.7 5.2L20 15.4M20 20v-4.6h-4.6"/>'),
-  mask: svg('<path d="m4 20 10-10M13.5 4.5l1-2.5 1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1zM19 11l.6-1.4L21 9l-1.4-.6L19 7l-.6 1.4L17 9l1.4.6z"/>'),
+  mask: svg('<path d="M10 3.5 11.6 8.4 16.5 10 11.6 11.6 10 16.5 8.4 11.6 3.5 10 8.4 8.4z"/><path d="M18 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8zM18 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4L16 5.5l1.4-.6z"/>'),
   blur: svg('<circle cx="12" cy="12" r="8.5" stroke-dasharray="2 2.6"/><circle cx="12" cy="12" r="4.5"/>'),
   photo: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 17"/>'),
   noMask: svg('<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>'),
@@ -82,8 +82,7 @@ function screen(c) {
   const ringIc = h('span', { class: 'call-ring-ic', 'aria-hidden': 'true', html: c.voice ? PHONE_ICON : VIDEO_ICON });
   const ringText = h('p', { class: 'call-ring-text' }, c.voice ? 'Звонок голосом' : 'Видеозвонок');
   const ring = h('div', { class: 'call-ring' }, ringIc, h('p', { class: 'call-ring-who' }, partner), ringText);
-  // «Эффекты» поки що в нього й у тестовій парі: перевіряє на своєму телефоні, потім відкриємо й їй
-  const talk = h('div', { class: 'call-acts is-talk' }, mic, cam, ...(canFx() ? [mask] : []), flip, hang);
+  const talk = h('div', { class: 'call-acts is-talk' }, mic, cam, mask, flip, hang);
   const el = h('div', { class: 'call', role: 'dialog', 'aria-label': kindWord(c) },
     // «Назад» на телефоні дзвінок не кладе — лише кнопка «Завершить»
     h('button', { type: 'button', class: 'sheet-close visually-hidden', tabindex: '-1', 'aria-hidden': 'true', onclick: () => {} }),
@@ -269,14 +268,10 @@ async function toggleMasks(c) {
   try { mod = await import('./masks.js'); } catch { closeMasks(c); toast('Эффекты не открылись — проверь связь'); return; }
   if (c.ended || c.fxMod) return;
   c.fxMod = mod;
-  c.fxTab = canMask() ? 'masks' : 'bg';
+  c.fxTab = 'masks';
   drawFx(c);
 }
 
-// Маски поки що лише в нього (і в тестовій парі — обом)
-const canMask = () => DATA.side === 'vin' || isTestKey(getKey());
-// Фони їй — коли відкриємо (тести вмикають позначкою)
-const canFx = () => canMask() || (() => { try { return localStorage.getItem('radovalka:fx-her') === '1'; } catch { return false; } })();
 const fxChip = (data, label, icon, onclick) => h('button', { type: 'button', class: 'call-mask-chip', ...data, 'aria-label': label, 'aria-pressed': 'false', onclick }, icon);
 const fxImg = (src, cls = '') => h('img', { src, alt: '', draggable: 'false', class: cls });
 const fxIcon = (html) => h('span', { class: 'call-mask-none', 'aria-hidden': 'true', html });
@@ -285,10 +280,8 @@ function drawFx(c) {
   const mod = c.fxMod;
   const { masks } = c.ui;
   masks.replaceChildren();
-  if (canMask()) {
-    const tab = (k, label) => h('button', { type: 'button', class: 'call-fx-tab', role: 'tab', 'aria-selected': String(c.fxTab === k), onclick: () => { c.fxTab = k; drawFx(c); } }, label);
-    masks.append(h('div', { class: 'call-fx-tabs', role: 'tablist' }, tab('masks', 'Маски'), tab('bg', 'Фоны')));
-  }
+  const tab = (k, label) => h('button', { type: 'button', class: 'call-fx-tab', role: 'tab', 'aria-selected': String(c.fxTab === k), onclick: () => { c.fxTab = k; drawFx(c); } }, label);
+  masks.append(h('div', { class: 'call-fx-tabs', role: 'tablist' }, tab('masks', 'Маски'), tab('bg', 'Фоны')));
   const grid = h('div', { class: 'call-fx-grid' });
   if (c.fxTab === 'masks') {
     grid.append(
