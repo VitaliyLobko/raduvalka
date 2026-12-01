@@ -77,7 +77,7 @@ export function voicer(mic) {
       peak.frequency.value = 1500;
       peak.gain.value = 8;
       const g = ctx.createGain();
-      g.gain.value = 0.8;
+      g.gain.value = 0.25;
       return [hp, peak, crunch(ctx, 4), lp, g];
     }
     if (key === 'cave') {

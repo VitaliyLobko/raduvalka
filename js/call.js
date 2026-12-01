@@ -263,11 +263,12 @@ function showSelf(c) {
 }
 
 // Єдине місце, що вирішує, яка картинка йде другому і що в моєму віконці: з маскою чи фоном — полотно, інакше камера
-// як є. Камера вимкнена чи застосунок згорнуто (полотно тоді не малюється й застигло б) — теж камера як є
+// як є. Камера вимкнена — теж камера як є. Застосунок згорнуто — лишаємо полотно: воно застигає на останньому кадрі
+// з ефектом, і другий не бачить справжньої кімнати
 function syncVideo(c) {
   const v = c.stream?.getVideoTracks()[0];
   if (!v) return;
-  const masked = !!(c.masker?.on() && v.enabled && v.readyState === 'live' && document.visibilityState === 'visible');
+  const masked = !!(c.masker?.on() && v.enabled && v.readyState === 'live');
   const out = masked ? c.masker.track : v;
   const sender = videoTransceiver(c)?.sender;
   if (sender && sender.track !== out) sender.replaceTrack(out).catch(() => {});
