@@ -360,7 +360,7 @@ function draw(force = false, older = false) {
       nodes.push(dayFor(d));
       lastDay = d;
     }
-    if (foldedDays.has(d)) { hiddenIn.set(d, (hiddenIn.get(d) || 0) + 1); continue; }
+    if (isFolded(d)) { hiddenIn.set(d, (hiddenIn.get(d) || 0) + 1); continue; }
     nodes.push(rowFor(it));
   }
   // Підпис дати: згорнутий день — зі скількома повідомленнями всередині
@@ -488,7 +488,13 @@ function popMenu(anchor, label, items) {
 }
 function chatMenu(t) {
   const on = !!cleared();
+  const folded = foldPast();
   popMenu(t, 'Чат', (close) => [
+    h('button', {
+      type: 'button', class: 'chat-menu-act', role: 'menuitem',
+      onclick: (e) => { e.stopPropagation(); close(); setFoldPast(!folded); },
+    }, folded ? '📂 Развернуть все дни' : '📁 Свернуть прошлые дни'),
+    h('p', { class: 'chat-menu-note' }, folded ? 'Прошлые дни снова видно целиком' : 'Сегодня останется на виду, день раскрывается тапом по дате'),
     h('button', {
       type: 'button', class: 'chat-menu-act', role: 'menuitem',
       onclick: (e) => { e.stopPropagation(); close(); clearChat(!on); },
@@ -534,11 +540,29 @@ function rowFor(it) {
   rows.set(it.key, { sig, el });
   return el;
 }
-// Тап по даті («Вчера», «12 ноября») — увесь цей день згортається в один рядок «Вчера · 5 ▸», ще тап — розгортається
+// Тап по даті («Вчера», «12 ноября») — увесь цей день згортається в один рядок «Вчера · 5 ▸», ще тап — розгортається.
+// «Свернуть прошлые дни» у «⋯» — згорнуті всі дні до сьогодні (запамʼятовується в телефоні), окремий день — тапом по даті
 const foldedDays = new Set();
+const openedDays = new Set();
+const FOLD_PAST = 'radovalka:fold-past';
+const foldPast = () => { try { return localStorage.getItem(FOLD_PAST) === '1'; } catch { return false; } };
+const isPast = (d) => d !== 'Сегодня' && d !== 'Ещё в пути';
+const isFolded = (d) => foldedDays.has(d) || (foldPast() && isPast(d) && !openedDays.has(d));
+function openDay(d) { foldedDays.delete(d); openedDays.add(d); }
+function toggleDay(d) {
+  if (isFolded(d)) openDay(d);
+  else { foldedDays.add(d); openedDays.delete(d); }
+  draw();
+}
+function setFoldPast(on) {
+  try { if (on) localStorage.setItem(FOLD_PAST, '1'); else localStorage.removeItem(FOLD_PAST); } catch { /* без сховища — лише до закриття */ }
+  foldedDays.clear();
+  openedDays.clear();
+  draw();
+}
 function dayFor(d) {
   if (!days.has(d)) {
-    const btn = h('button', { type: 'button', class: 'feed-day-btn', onclick: () => { if (foldedDays.has(d)) foldedDays.delete(d); else foldedDays.add(d); draw(); } }, d);
+    const btn = h('button', { type: 'button', class: 'feed-day-btn', onclick: () => toggleDay(d) }, d);
     days.set(d, h('li', { class: 'feed-day' }, btn));
   }
   return days.get(d);
@@ -841,7 +865,7 @@ async function toQuoted(q, at) {
   if (!found) { toast('Этого сообщения уже нет в переписке'); return; }
   const idx = items().findIndex((it) => it.key === found.key);
   if (idx >= limit) limit = idx + 3;
-  foldedDays.delete(dayTitle(found.at));
+  openDay(dayTitle(found.at));
   draw(false, true);
   // Після того, як draw поверне прокрутку на місце, — до знайденого, і воно коротко світиться
   setTimeout(() => {
