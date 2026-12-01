@@ -4,7 +4,7 @@
 // поки телефон збере свої адреси (кілька секунд), і відсилаємо все разом. Зв'язок обірвався (інша мережа) — той, хто
 // дзвонив, збирає адреси наново й обмінюється ще раз; розмова триває
 import { DATA, who } from './data.js';
-import { get, send } from './api.js';
+import { get, send, getKey, isTestKey } from './api.js';
 import { h, toast, cap, reduceMotion, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { ringtone } from './sound.js';
 
@@ -80,8 +80,8 @@ function screen(c) {
   const ringIc = h('span', { class: 'call-ring-ic', 'aria-hidden': 'true', html: c.voice ? PHONE_ICON : VIDEO_ICON });
   const ringText = h('p', { class: 'call-ring-text' }, c.voice ? 'Звонок голосом' : 'Видеозвонок');
   const ring = h('div', { class: 'call-ring' }, ringIc, h('p', { class: 'call-ring-who' }, partner), ringText);
-  // Маски поки що лише в нього: перевіряє на своєму телефоні, потім — обом
-  const talk = h('div', { class: 'call-acts is-talk' }, mic, cam, ...(DATA.side === 'vin' ? [mask] : []), flip, hang);
+  // Маски поки що лише в нього (і в тестовій парі — обом): перевіряє на своєму телефоні, потім — обом
+  const talk = h('div', { class: 'call-acts is-talk' }, mic, cam, ...(DATA.side === 'vin' || isTestKey(getKey()) ? [mask] : []), flip, hang);
   const el = h('div', { class: 'call', role: 'dialog', 'aria-label': kindWord(c) },
     // «Назад» на телефоні дзвінок не кладе — лише кнопка «Завершить»
     h('button', { type: 'button', class: 'sheet-close visually-hidden', tabindex: '-1', 'aria-hidden': 'true', onclick: () => {} }),

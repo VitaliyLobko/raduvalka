@@ -146,6 +146,47 @@ export const ART = {
     <path d="M40 36v8Q34 58 22 50M40 44Q46 58 58 50" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`),
   blush: svg(300, 60, rad('bl', [[0, '#FF6FA0'], [1, 'rgba(255,138,176,0)']], 0.5, 0.5),
     `<ellipse cx="44" cy="30" rx="42" ry="26" fill="url(#bl)"/><ellipse cx="256" cy="30" rx="42" ry="26" fill="url(#bl)"/>`),
+  wreath: svg(320, 130, lin('wv', [[0, '#6CC46A'], [1, '#2E7D3A']]) + rad('wy', [[0, '#FFF3A0'], [1, '#F2B33D']]) + rad('wr', [[0, '#FFD0DE'], [0.6, '#F27BA6'], [1, '#C0406E']]) + rad('wl', [[0, '#E6D8FF'], [1, '#9A7AE0']]),
+    `<path d="M8 112Q160 6 312 112" stroke="url(#wv)" stroke-width="9" fill="none" stroke-linecap="round"/>
+    ${[[30, 92, -40], [70, 60, -25], [118, 40, -10], [202, 40, 10], [250, 60, 25], [290, 92, 40], [96, 50, 20], [224, 50, -20]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y - 10}" rx="9" ry="16" fill="url(#wv)" stroke="#1E5A28" stroke-width="2" transform="rotate(${r} ${x} ${y})"/>`).join('')}
+    ${[[22, 106], [160, 32], [298, 106], [92, 58], [228, 58]].map(([x, y]) => `<g transform="translate(${x} ${y})">${Array.from({ length: 8 }, (_, i) => `<ellipse cx="0" cy="-13" rx="6" ry="11" fill="#FFFFFF" stroke="#D8CCE0" stroke-width="1.5" transform="rotate(${i * 45})"/>`).join('')}<circle r="8" fill="url(#wy)" stroke="#C08A20" stroke-width="2"/></g>`).join('')}
+    ${[[56, 80], [264, 80], [126, 40], [194, 40]].map(([x, y]) => `<g transform="translate(${x} ${y})"><circle r="15" fill="url(#wr)" stroke="#A0305A" stroke-width="2.5"/><path d="M-6 2q0-8 7-8q7 1 6 8q-1 6-8 5" stroke="#A0305A" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>`).join('')}
+    ${[[42, 98], [278, 98], [160, 52]].map(([x, y]) => `<g transform="translate(${x} ${y})">${[0, 72, 144, 216, 288].map((a) => `<circle cx="0" cy="-6" r="5" fill="url(#wl)" transform="rotate(${a})"/>`).join('')}<circle r="3" fill="#FFE08A"/></g>`).join('')}`),
+  halo: svg(220, 70, lin('hg', [[0, '#FFF6C0'], [0.5, '#F8C64A'], [1, '#D9901E']], 1, 0) + '<filter id="gl" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="6"/></filter>',
+    `<ellipse cx="110" cy="35" rx="96" ry="22" fill="none" stroke="#FFE08A" stroke-width="18" opacity=".7" filter="url(#gl)"/>
+    <ellipse cx="110" cy="35" rx="96" ry="22" fill="none" stroke="url(#hg)" stroke-width="11"/>
+    <ellipse cx="110" cy="33" rx="96" ry="22" fill="none" stroke="#FFFDE8" stroke-width="3" opacity=".9"/>`),
+  sparkles: svg(320, 120, '',
+    `${[[20, 70, 9], [60, 20, 6], [110, 90, 5], [210, 92, 5], [262, 22, 7], [300, 72, 9], [160, 12, 5]].map(([x, y, s]) => `<path d="M${x} ${y - s * 2}l${s * 0.5} ${s * 1.5} ${s * 1.5} ${s * 0.5}-${s * 1.5} ${s * 0.5}-${s * 0.5} ${s * 1.5}-${s * 0.5}-${s * 1.5}-${s * 1.5}-${s * 0.5} ${s * 1.5}-${s * 0.5}z" fill="#FFF6C0" stroke="#F2B33D" stroke-width="1.5"/>`).join('')}`),
+  tiara: svg(240, 110, lin('tg', [[0, '#FFFFFF'], [0.4, '#E6E8F0'], [1, '#A0A6B8']], 1, 1) + rad('tp', [[0, '#FFD0E4'], [0.45, '#F27BA6'], [1, '#A0305A']]) + rad('tb', [[0, '#D8F0FF'], [1, '#5AA0E0']]),
+    `<path d="M8 104Q120 58 232 104" stroke="url(#tg)" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <path d="M30 92Q40 60 58 76Q70 40 92 66Q104 28 120 10Q136 28 148 66Q170 40 182 76Q200 60 210 92" fill="none" stroke="url(#tg)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M30 92Q40 60 58 76Q70 40 92 66Q104 28 120 10Q136 28 148 66Q170 40 182 76Q200 60 210 92" fill="none" stroke="#6E7488" stroke-width="1.5" opacity=".7"/>
+    <path d="M120 40c-8-12-26-4-18 10l18 18 18-18c8-14-10-22-18-10z" fill="url(#tp)" stroke="#7A1E48" stroke-width="2.5"/>
+    <ellipse cx="112" cy="46" rx="4" ry="2.5" fill="#FFFFFF" opacity=".9"/>
+    ${[[58, 76], [182, 76], [92, 66], [148, 66]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="url(#tb)" stroke="#3A6A9A" stroke-width="1.5"/><circle cx="${x - 2}" cy="${y - 2}" r="1.8" fill="#FFF"/>`).join('')}
+    ${[40, 70, 100, 140, 170, 200].map((x) => `<circle cx="${x}" cy="${104 - (1 - ((x - 120) / 112) ** 2) * 23}" r="3.5" fill="#FFFFFF" stroke="#A0A6B8" stroke-width="1"/>`).join('')}`),
+  hearts: svg(320, 120, lin('hh', [[0, '#FFB0CC'], [1, '#E2407A']]),
+    `${[[30, 80, 1, -15], [80, 30, 0.8, 10], [160, 14, 0.7, 0], [242, 34, 0.85, -10], [292, 84, 1, 15]].map(([x, y, s, r]) => `<path d="M0 -6c-6-12-24-6-18 8l18 16 18-16c6-14-12-20-18-8z" fill="url(#hh)" stroke="#9A2050" stroke-width="2.5" transform="translate(${x} ${y}) rotate(${r}) scale(${s})"/><ellipse cx="${x - 8 * s}" cy="${y - 4 * s}" rx="${4 * s}" ry="${2.5 * s}" fill="#FFF" opacity=".8"/>`).join('')}`),
+  heartGlasses: svg(260, 100, lin('hl', [[0, '#FF9DC0'], [1, '#D9407A']]) + lin('hf', [[0, '#FF6FA0'], [1, '#A0305A']]),
+    `<path d="M66 30c-14-26-58-14-48 18l48 44 48-44c10-32-34-44-48-18z" fill="url(#hl)" fill-opacity=".55" stroke="url(#hf)" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M194 30c-14-26-58-14-48 18l48 44 48-44c10-32-34-44-48-18z" fill="url(#hl)" fill-opacity=".55" stroke="url(#hf)" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M112 40Q130 30 148 40" stroke="url(#hf)" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <path d="M18 34 2 26M242 34 258 26" stroke="url(#hf)" stroke-width="7" stroke-linecap="round"/>
+    <path d="M36 32q8-10 20-8M164 32q8-10 20-8" stroke="#FFFFFF" stroke-width="5" fill="none" stroke-linecap="round" opacity=".85"/>`),
+  bow: svg(240, 150, lin('bwg', [[0, '#FF9DC0'], [0.5, '#F05A8E'], [1, '#B8285E']], 1, 1),
+    `<path d="M120 75Q80 10 24 22Q2 30 6 78Q10 126 34 130Q82 136 120 75Z" fill="url(#bwg)" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M120 75Q160 10 216 22Q238 30 234 78Q230 126 206 130Q158 136 120 75Z" fill="url(#bwg)" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M110 84 90 146 112 134 122 148 128 86ZM130 84 152 144 132 136 122 148" fill="#D9407A" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+    ${[[36, 48], [62, 36], [48, 76], [30, 104], [74, 100], [204, 48], [178, 36], [192, 76], [210, 104], [166, 100], [88, 64], [152, 64]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#FFFFFF" opacity=".9"/>`).join('')}
+    <ellipse cx="120" cy="76" rx="18" ry="22" fill="#E2407A" stroke="${INK}" stroke-width="4"/>
+    <path d="M28 40Q46 26 70 28" stroke="#FFD6E6" stroke-width="5" fill="none" stroke-linecap="round"/>`),
+  mouseEars: svg(320, 150, rad('me', [[0, '#C8C0D0'], [1, '#7E7488']], 0.4, 0.35) + rad('mi', [[0, '#FFD6E6'], [1, '#F28BB2']], 0.5, 0.5),
+    `<circle cx="70" cy="72" r="62" fill="url(#me)" stroke="${INK}" stroke-width="5"/><circle cx="74" cy="76" r="40" fill="url(#mi)"/>
+    <circle cx="250" cy="72" r="62" fill="url(#me)" stroke="${INK}" stroke-width="5"/><circle cx="246" cy="76" r="40" fill="url(#mi)"/>
+    <path d="M36 44Q48 26 70 22M216 44Q228 26 250 22" stroke="#FFFFFF" stroke-width="6" fill="none" stroke-linecap="round" opacity=".6"/>`),
+  mouseNose: svg(60, 60, rad('mn', [[0, '#FFB0CC'], [1, '#D9407A']]),
+    `<circle cx="30" cy="26" r="18" fill="url(#mn)" stroke="${INK}" stroke-width="3"/><ellipse cx="24" cy="19" rx="6" ry="3.5" fill="#FFF" opacity=".85"/>`),
   shades: svg(240, 50, '',
     `<g fill="#120A14">
       <rect x="0" y="0" width="240" height="10"/>
@@ -215,5 +256,32 @@ export const MASKS = [
   ] },
   { k: 'crown', side: 'vin', name: 'Корона', icon: 'crown', parts: [
     { art: 'crown', x: 0.12, y: -1.9, w: 2.25, rot: -0.12 },
+  ] },
+  { k: 'wreath', side: 'vona', name: 'Веночек', icon: 'wreath', parts: [
+    { art: 'blush', x: 0, y: 0.78, w: 2.3 },
+    { art: 'wreath', x: 0, y: -1.2, w: 3.1 },
+  ] },
+  { k: 'halo', side: 'vona', name: 'Ангел', icon: 'halo', parts: [
+    { art: 'sparkles', x: 0, y: -1.4, w: 3.4 },
+    { art: 'halo', x: 0, y: -2.3, w: 2.0 },
+  ] },
+  { k: 'princess', side: 'vona', name: 'Принцесса', icon: 'tiara', parts: [
+    { art: 'blush', x: 0, y: 0.78, w: 2.3 },
+    { art: 'sparkles', x: 0, y: -1.7, w: 3.4 },
+    { art: 'tiara', x: 0, y: -1.35, w: 2.3 },
+  ] },
+  { k: 'hearts', side: 'vona', name: 'Сердечки', icon: 'heartGlasses', parts: [
+    { art: 'hearts', x: 0, y: -2.1, w: 3.2 },
+    { art: 'heartGlasses', x: 0, y: 0.08, w: 2.3, drop: true },
+  ] },
+  { k: 'bow', side: 'vona', name: 'Бантик', icon: 'bow', parts: [
+    { art: 'blush', x: 0, y: 0.78, w: 2.3 },
+    { art: 'bow', x: 0.55, y: -1.65, w: 1.6, rot: 0.25 },
+  ] },
+  { k: 'mouse', side: 'vona', name: 'Мышка', icon: 'mouseEars', parts: [
+    { art: 'blush', x: 0, y: 0.78, w: 2.3 },
+    { art: 'whiskers', x: 0, y: 0.84, w: 2.4 },
+    { art: 'mouseNose', x: 0, y: 0.66, w: 0.42 },
+    { art: 'mouseEars', x: 0, y: -1.9, w: 3.2 },
   ] },
 ];
