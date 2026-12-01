@@ -18,7 +18,7 @@ const EASE = 0.45;
 const LOST_MS = 600;
 const DROP_MS = 700;
 // Ширина, до якої малюнок растеризуємо раз (далі — лише масштаб)
-const RASTER_W = 420;
+const RASTER_W = 512;
 
 const flag = (k) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
 const setFlag = (k) => { try { localStorage.setItem(k, '1'); } catch { /* приватне вікно */ } };
@@ -66,7 +66,7 @@ const raster = new Map();
 function art(key) {
   if (!raster.has(key)) {
     raster.set(key, (async () => {
-      const url = URL.createObjectURL(new Blob([ART[key]], { type: 'image/svg+xml' }));
+      const url = URL.createObjectURL(new Blob([ART[key].src], { type: 'image/svg+xml' }));
       try {
         const img = new Image();
         img.src = url;
@@ -75,13 +75,14 @@ function art(key) {
         cv.width = RASTER_W;
         cv.height = Math.round(RASTER_W * img.naturalHeight / img.naturalWidth);
         cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        cv.kx = ART[key].kx;
         return cv;
       } finally { URL.revokeObjectURL(url); }
     })());
   }
   return raster.get(key);
 }
-export const artUrl = (key) => URL.createObjectURL(new Blob([ART[key]], { type: 'image/svg+xml' }));
+export const artUrl = (key) => URL.createObjectURL(new Blob([ART[key].src], { type: 'image/svg+xml' }));
 
 // Точки обличчя (у пікселях кадру) → де маска: центр між очима, розмір, нахил, «стиснення» по висоті (голова вгору/вниз)
 function pose(kp) {
@@ -114,6 +115,7 @@ export function masker(src, host) {
   canvas.width = 640;
   canvas.height = 480;
   const ctx = canvas.getContext('2d', { alpha: false });
+  ctx.imageSmoothingQuality = 'high';
   const small = document.createElement('canvas');
   const sctx = small.getContext('2d', { alpha: false, willReadFrequently: true });
   const view = canvas.captureStream();
@@ -171,7 +173,7 @@ export function masker(src, host) {
       const fall = Math.max(0, 1 - (now - m.setAt) / DROP_MS);
       for (const p of m.parts) {
         if (!p.img) continue;
-        const pw = p.w * f.d;
+        const pw = p.w * f.d * (p.img.kx || 1);
         const ph = pw * p.img.height / p.img.width;
         const y = p.y * f.d * f.sy - (p.drop ? fall * fall * 3.2 * f.d : 0);
         ctx.save();
@@ -203,7 +205,7 @@ export function masker(src, host) {
     const w = video.videoWidth;
     const h = video.videoHeight;
     if (w && h) {
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; ctx.imageSmoothingQuality = 'high'; }
       ctx.drawImage(video, 0, 0, w, h);
       if (m.key) {
         const now = performance.now();

@@ -97,6 +97,13 @@ function screen(c) {
   });
   talk.addEventListener('pointerdown', () => settle(c));
   masks.addEventListener('pointerdown', () => settle(c));
+  // Тап по своєму віконцю в розмові — велике (видно маску), ще тап — знову маленьке
+  self.addEventListener('click', (e) => {
+    if (el.dataset.mode !== 'live') return;
+    e.stopPropagation();
+    el.classList.toggle('is-self-big');
+    settle(c);
+  });
   // Клас, не data-voice: data-voice — поля з кнопкою диктовки (voice.js загорнув би весь екран)
   if (c.voice) el.classList.add('is-voice');
   document.body.append(el);
@@ -243,9 +250,13 @@ async function pickMask(c, mod, key) {
   c.maskAt = Date.now();
   const first = !mod.loaded?.();
   setMaskNote(c, first ? 'Загружаем маски — один раз…' : '');
+  // Поки вантажиться — обрана маска на кнопці крутиться: видно, що натискання дійшло
+  const chip = c.ui.masks.querySelector(`.call-mask-chip[data-mask="${key}"]`);
+  chip?.classList.add('is-loading');
   try {
     await mk.set(key, (p) => setMaskNote(c, `Загружаем маски — один раз… ${Math.round(p * 100)}%`));
   } catch {
+    chip?.classList.remove('is-loading');
     if (c.masker === mk) { mk.stop(); c.masker = null; }
     c.maskKey = null;
     markMasks(c);
@@ -254,6 +265,7 @@ async function pickMask(c, mod, key) {
     toast('Маски не загрузились — проверь связь');
     return;
   }
+  chip?.classList.remove('is-loading');
   if (c.masker !== mk || c.maskKey !== key || c.ended) return;
   c.maskAt = Date.now();
   setMaskNote(c, '');
