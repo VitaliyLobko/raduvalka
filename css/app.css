@@ -6683,6 +6683,19 @@ body.is-test::before {
   background: #2FB36B; border: 2px solid #fff; box-shadow: 0 0 0 2px rgba(47, 179, 107, .3); }
 /* Другий вільний: його можна набрати — золоті кнопки стають зеленими, під ними підпис */
 .chat-head.is-their-free .chat-call { background: linear-gradient(135deg, #5BD68A, #2FB36B); color: #fff; box-shadow: 0 0 0 3px rgba(47, 179, 107, .25), 0 4px 14px rgba(47, 179, 107, .45); }
-.chat-free-note { flex-basis: 100%; order: 3; margin: 0; font: 600 .8rem var(--ui); color: #1F8A4C; }
+.chat-free-note { flex: 1; min-width: 0; margin: 0; font: 600 .8rem/1.25 var(--ui); color: #1F8A4C; }
+.chat-free-btn { flex: none; min-height: 36px; padding: 0 14px 0 12px; border: 1.5px solid rgba(47, 179, 107, .55); border-radius: 18px; background: rgba(255, 255, 255, .7); color: #1F8A4C; font: 700 .85rem var(--ui); white-space: nowrap; cursor: pointer; position: relative; }
+.chat-free-btn::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #2FB36B; vertical-align: 1px; }
+.chat-free-btn::after { content: ''; position: absolute; inset: -4px 0; }
+.chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #5BD68A, #2FB36B); color: #fff; }
+.chat-head.is-me-free .chat-free-btn::before { background: #fff; }
+.chat-free-btn:active { transform: scale(.96); }
+.chat-free-btn:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
+[data-dark] .chat-free-btn { background: rgba(255, 255, 255, .08); color: #7BE3A4; border-color: rgba(123, 227, 164, .5); }
+[data-dark] .chat-head.is-me-free .chat-free-btn { color: #fff; }
+.chat-free-note > span { display: block; white-space: nowrap; }
+.chat-head.is-their-free .chat-free-btn { width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+.chat-head.is-their-free .chat-free-label { display: none; }
+.chat-head.is-their-free .chat-free-btn::before { width: 12px; height: 12px; margin: 0; vertical-align: middle; }
 [data-dark] .chat-free-note { color: #7BE3A4; }
 .chat-free-note:empty { display: none; }
