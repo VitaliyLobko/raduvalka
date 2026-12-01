@@ -2083,7 +2083,20 @@ const AI_ORDER = {
   claude: ['claude', 'qwen', 'llama'],
 };
 
-async function aiRun(env, model, input) {
+// Їхнє правило (01.12): у відповідях ИИ — нічого російського. Мова відповіді лишається, як у запиті
+const NO_RU = 'Ничего российского и русского: не предлагай и не упоминай российские бренды, магазины, маркетплейсы, '
+  + 'сервисы и приложения, фильмы, сериалы, мультфильмы, музыку и исполнителей, книги и писателей, блогеров, '
+  + 'города и места России, российские праздники, традиции и блюда. Когда нужно конкретное название — '
+  + 'бери украинское или международное. Язык ответа — как сказано в задании.';
+function withRules(input) {
+  const [first, ...rest] = input.messages;
+  return first?.role === 'system'
+    ? { ...input, messages: [{ ...first, content: `${first.content}\n\n${NO_RU}` }, ...rest] }
+    : { ...input, messages: [{ role: 'system', content: NO_RU }, ...input.messages] };
+}
+
+async function aiRun(env, model, raw) {
+  const input = withRules(raw);
   const mode = (await getDoc(env.DB, 'mine:vin'))?.ai;
   // Фото розглядає лише модель із зором: замість Qwen/Llama — сама VISION_MODEL
   const steps = [...new Set((AI_ORDER[mode] || AI_ORDER.auto).map((s) => (model === AI_MODEL || s === 'claude' ? s : 'own')))];

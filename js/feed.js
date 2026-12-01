@@ -428,7 +428,7 @@ export function clearChat(on) {
   save('mine', { chatCleared: DATA.mine.chatCleared });
   draw();
   fresh();
-  if (on) toast('Чат очищен. Вернуть — через ⋯ рядом с «Письма»');
+  if (on) toast('Чат очищен. Вернуть — через ⋯ над чатом');
 }
 
 // Заголовок «Письма»: довге натискання (чи правий клік) — «Очистить чат» або «Вернуть историю»
@@ -442,33 +442,40 @@ export function chatTitle() {
   // Довге натискання ніхто не знаходить — видима кнопка «⋯» поруч відкриває те саме меню
   const more = h('button', {
     type: 'button', class: 'chat-more', 'aria-label': 'Меню чата', 'aria-haspopup': 'menu',
-    onclick: () => chatMenu(more),
+    onclick: (e) => chatMenu(e.currentTarget),
   }, '⋯');
-  // «Звонок» голосом і «Видеозвонок» — як у месенджерах, у шапці чату
+  if (!canCall()) return h('div', { class: 'chat-head' }, t, h('div', { class: 'chat-head-acts' }, more));
+  // Є дзвінок — він замість заголовка: голосом і з відео зліва, «⋯» справа
   const callBtn = (voice) => h('button', {
     type: 'button', class: `chat-call${voice ? ' is-voice' : ''}`, 'aria-label': voice ? 'Позвонить голосом' : 'Видеозвонок',
     html: voice ? PHONE_ICON : VIDEO_ICON, onclick: () => import('./call.js').then((m) => m.startCall({ voice })),
   });
-  const calls = canCall() ? [callBtn(true), callBtn(false)] : [];
-  return h('div', { class: 'chat-head' }, t, h('div', { class: 'chat-head-acts' }, ...calls, more));
+  return h('div', { class: 'chat-head is-calls', role: 'group', 'aria-label': 'Письма' },
+    h('div', { class: 'chat-head-acts' }, callBtn(true), callBtn(false)), more);
+}
+
+// Спливне меню під кнопкою: items — кнопки-пункти (кожна закриває меню сама через close)
+function popMenu(anchor, label, items) {
+  document.querySelector('.react-layer')?.remove();
+  const close = () => layer.remove();
+  const menu = h('div', { class: 'chat-menu', role: 'menu', 'aria-label': label }, ...items(close));
+  const opened = Date.now();
+  const layer = h('div', { class: 'react-layer', onclick: () => { if (Date.now() - opened > 500) close(); } }, menu);
+  document.body.append(layer);
+  const r = anchor.getBoundingClientRect();
+  // Меню не вилазить за правий край, коли його відкрито з кнопки праворуч
+  menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
+  menu.style.top = `${r.bottom + 6}px`;
 }
 function chatMenu(t) {
-  document.querySelector('.react-layer')?.remove();
   const on = !!cleared();
-  const close = () => layer.remove();
-  const menu = h('div', { class: 'chat-menu', role: 'menu', 'aria-label': 'Чат' },
+  popMenu(t, 'Чат', (close) => [
     h('button', {
       type: 'button', class: 'chat-menu-act', role: 'menuitem',
       onclick: (e) => { e.stopPropagation(); close(); clearChat(!on); },
     }, on ? '↩️ Вернуть историю' : '🧹 Очистить чат'),
-    h('p', { class: 'chat-menu-note' }, on ? 'Снова покажу всю переписку' : 'Только в твоём чате, письма не удаляются'));
-  const opened = Date.now();
-  const layer = h('div', { class: 'react-layer', onclick: () => { if (Date.now() - opened > 500) close(); } }, menu);
-  document.body.append(layer);
-  const r = t.getBoundingClientRect();
-  // Меню не вилазить за правий край, коли його відкрито з «⋯»
-  menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
-  menu.style.top = `${r.bottom + 6}px`;
+    h('p', { class: 'chat-menu-note' }, on ? 'Снова покажу всю переписку' : 'Только в твоём чате, письма не удаляются'),
+  ]);
 }
 
 function emptyText() {
