@@ -12,6 +12,7 @@ import { sfx } from './sound.js';
 import { saveMeme } from './memesave.js';
 import { moodWord } from './checkin.js';
 import { ask } from './ask.js';
+import { freeMe, saveFree, paintFree } from './free.js';
 import { duelCard, duelSig, openDuel, gwishCard, duelKind } from './duel.js';
 import { sameCard, sameSig, openSame } from './same.js';
 import { hotCard, hotSig, openHot } from './hot.js';
@@ -441,8 +442,34 @@ export function chatTitle() {
     type: 'button', class: `chat-call${voice ? ' is-voice' : ''}`, 'aria-label': voice ? 'Позвонить голосом' : 'Видеозвонок',
     html: voice ? PHONE_ICON : VIDEO_ICON, onclick: () => import('./call.js').then((m) => m.startCall({ voice })),
   });
-  return h('div', { class: 'chat-head is-calls', role: 'group', 'aria-label': 'Письма' },
-    h('div', { class: 'chat-head-acts' }, callBtn(true), callBtn(false)), more);
+  // «Могу говорить»: вимкнено — вибір строку, увімкнено — тап знімає
+  const free = h('button', {
+    type: 'button', class: 'chat-free', 'aria-haspopup': 'menu',
+    onclick: (e) => (freeMe() ? saveFree(0) : freeMenu(e.currentTarget)),
+  }, h('span', { class: 'chat-free-dot', 'aria-hidden': 'true' }), h('span', { class: 'chat-free-text' }), h('span', { class: 'chat-free-x', 'aria-hidden': 'true' }, '✕'));
+  const head = h('div', { class: 'chat-head is-calls', role: 'group', 'aria-label': 'Письма' },
+    h('div', { class: 'chat-head-acts' }, callBtn(true), callBtn(false), free), more,
+    h('p', { class: 'chat-free-note', 'aria-live': 'polite' }));
+  paintFree(head);
+  return head;
+}
+
+const FREE_FOR = [[15, '15 минут'], [30, '30 минут'], [60, '1 час']];
+function freeMenu(anchor) {
+  const item = (label, run, close) => h('button', {
+    type: 'button', class: 'chat-menu-act', role: 'menuitem', onclick: (e) => { e.stopPropagation(); close(); run(); },
+  }, label);
+  const until = async () => {
+    const { pickDateTime } = await import('./picker.js');
+    const now = Date.now();
+    const t = await pickDateTime({ value: Math.ceil((now + 3600e3) / 300e3) * 300e3, min: now, max: now + 12 * 3600e3, title: 'Могу говорить до' });
+    if (t && t > Date.now()) saveFree(t);
+  };
+  popMenu(anchor, 'Могу говорить', (close) => [
+    ...FREE_FOR.map(([min, label]) => item(label, () => saveFree(Date.now() + min * 60e3), close)),
+    item('До…', until, close),
+    h('p', { class: 'chat-menu-note' }, `${cap(who().partner)} увидит и получит уведомление`),
+  ]);
 }
 
 // Спливне меню під кнопкою: items — кнопки-пункти (кожна закриває меню сама через close)

@@ -6617,3 +6617,21 @@ body.is-test::before {
   background: #ffc94d;
   pointer-events: none;
 }
+
+/* «Могу говорить»: пігулка за кнопками дзвінка; увімкнено — зелена «до 22:00 ✕» */
+.screen.is-chat > .chat-head.is-calls { flex-wrap: wrap; row-gap: 4px; }
+.chat-free { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--plum) 22%, transparent);
+  border-radius: 999px; background: color-mix(in srgb, var(--paper) 80%, transparent); color: var(--plum); font: 600 .85rem var(--ui); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+[data-dark] .chat-free { border-color: rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .08); color: var(--cream, #FFF4FA); }
+.chat-free-dot { width: 9px; height: 9px; border-radius: 50%; background: #2FB36B; box-shadow: 0 0 0 3px rgba(47, 179, 107, .2); }
+.chat-free-x { display: none; font-size: .8rem; opacity: .8; }
+.chat-free.is-on { border-color: transparent; background: #2FB36B; color: #fff; }
+.chat-free.is-on .chat-free-dot { background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .3); }
+.chat-free.is-on .chat-free-x { display: inline; }
+.chat-free:active { transform: scale(.96); }
+.chat-free:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
+/* Другий вільний: його можна набрати — золоті кнопки стають зеленими, під ними підпис */
+.chat-head.is-their-free .chat-call { background: linear-gradient(135deg, #5BD68A, #2FB36B); color: #fff; box-shadow: 0 0 0 3px rgba(47, 179, 107, .25), 0 4px 14px rgba(47, 179, 107, .45); }
+.chat-free-note { flex-basis: 100%; order: 3; margin: 0; font: 600 .8rem var(--ui); color: #1F8A4C; }
+[data-dark] .chat-free-note { color: #7BE3A4; }
+.chat-free-note:empty { display: none; }

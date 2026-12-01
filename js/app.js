@@ -4,6 +4,7 @@ import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyF
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
+import { setFree } from './free.js';
 import { mascotImg, petName, petFor, petLine, loadPets, firstPose, letterPose } from './icons.js';
 import { openWrite, prewarmWrite } from './write.js';
 import { US, HER, HIS } from './usphoto.js';
@@ -21,7 +22,7 @@ import { showLock } from './lock.js';
 import { pushAsk, pushPanel, syncPush, disablePush } from './push.js';
 import { startLive, check as checkLive } from './live.js';
 import { startBell } from './bell.js';
-import { sfx, soundOn, setSound, INSTRUMENTS, INSTRUMENT_FAMILIES, instrumentKey, DEFAULT_INSTRUMENT, myInstrument, setMyInstrument, partnerInstrument, setPartnerInstrument, preview } from './sound.js';
+import { sfx, RINGS, myRing, setMyRing, ringtone, soundOn, setSound, INSTRUMENTS, INSTRUMENT_FAMILIES, instrumentKey, DEFAULT_INSTRUMENT, myInstrument, setMyInstrument, partnerInstrument, setPartnerInstrument, preview } from './sound.js';
 import { openDuel } from './duel.js';
 import { openSame } from './same.js';
 import { openHot } from './hot.js';
@@ -748,6 +749,36 @@ function instrumentPicker() {
     h('p', { class: 'instr-note' }, `${cap(p)} играет ${INSTRUMENTS[partnerInstrument()].on}: так звучат ${p === 'она' ? 'её' : 'его'} письма и ходы`));
 }
 
+// Мелодія дзвінка: її чую я, коли дзвонять мені. Згорнутий рядок із поточною; тап по мелодії — послухати й обрати
+function ringPicker() {
+  const cur = h('small', {});
+  const chips = [];
+  const paint = () => {
+    const k = myRing();
+    cur.textContent = RINGS[k].name;
+    chips.forEach((c) => c.setAttribute('aria-checked', String(c.dataset.k === k)));
+  };
+  const pick = (k) => { setMyRing(k); paint(); ringtone(k); };
+  const box = h('details', { class: 'instr-pick' },
+    h('summary', { class: 'about-row' },
+      h('span', { class: 'about-row-ic', 'aria-hidden': 'true' }, '📞'),
+      h('span', { class: 'about-row-label' }, 'Мелодия звонка', cur),
+      h('span', { class: 'about-row-go', 'aria-hidden': 'true' }, '›')));
+  box.addEventListener('toggle', () => {
+    if (!box.open || chips.length) return;
+    box.append(h('div', { class: 'instr-fams' }, h('div', { class: 'instr-fam' },
+      h('p', { class: 'instr-fam-title' }, 'Играет, когда звонят тебе'),
+      h('div', { class: 'instr-fam-row', role: 'radiogroup', 'aria-label': 'Мелодия звонка' }, ...Object.entries(RINGS).map(([k, r]) => {
+        const c = h('button', { type: 'button', class: 'instr-chip', role: 'radio', 'data-k': k, onclick: () => pick(k) }, r.name);
+        chips.push(c);
+        return c;
+      })))));
+    paint();
+  });
+  paint();
+  return box;
+}
+
 // Який ИИ пише чернетки листів, підписи до мемів, ідеї планів (лише на його половині, діє на обох).
 // Не відповів — сервер сам бере наступний; Claude — лише коли задано ключ
 const AI_CHOICES = [
@@ -874,7 +905,7 @@ function openAbout(showNews, warm) {
   // меню вперше (браузер ще не знає форми слів) — разом це довга пауза перед появою шторки, а частинами її не видно
   const rest = [
     aboutGroup('Письма', autoOpenSwitch(), h('div', {}, h('p', { class: 'about-sub' }, 'Размер букв'), textSizePanel())),
-    aboutGroup('Звуки', soundSwitch(), instrumentPicker()),
+    aboutGroup('Звуки', soundSwitch(), instrumentPicker(), ringPicker()),
     // Свої для кожного телефона: сповіщення й рух фону (раптом від нього укачує)
     aboutGroup('Этот телефон', pushPanel()),
     // Замок на вхід (PIN або відбиток) і дозволи на місце й мікрофон наперед — щоб у біді «Нужна помощь» не питала
@@ -990,6 +1021,7 @@ async function start() {
   let restPets = null;
   try {
     Object.assign(DATA, await get('boot'));
+    setFree(DATA.free);
     restPets = await loadPets();
   } catch (e) {
     showLock(e.status === 401 ? 'bad' : 'offline', start);

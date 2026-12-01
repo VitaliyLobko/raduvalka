@@ -494,5 +494,29 @@ export function preview(instrument) {
   play('letter', 0, instrument);
 }
 
+// Мелодія дзвінка: кожен обирає собі — її чую я, коли дзвонять мені. Записаний інструмент, ноти з тієї ж пентатоніки;
+// фраза коротша за 2,6 с — проміжок між повторами в call.js. [нота, коли, довжина]
+export const RINGS = {
+  marimba: { name: 'Маримба', inst: 'marimba', notes: [['D6', 0], ['A5', 0.13], ['D6', 0.26], ['A5', 0.39], ['F6', 0.62, 0.6], ['D6', 0.9, 0.7]] },
+  bells: { name: 'Колокольчики', inst: 'bells', notes: [['A5', 0], ['D6', 0.18], ['F6', 0.36], ['A6', 0.54, 1]] },
+  harp: { name: 'Арфа', inst: 'harp', notes: [['D5', 0], ['F5', 0.09], ['A5', 0.18], ['D6', 0.27], ['F6', 0.36], ['A6', 0.45, 1.2]] },
+  musicbox: { name: 'Шкатулка', inst: 'musicbox', notes: [['F6', 0], ['E6', 0.22], ['D6', 0.44], ['A5', 0.66], ['B5', 0.95], ['A5', 1.17, 0.9]] },
+  guitar: { name: 'Гитара', inst: 'guitar', notes: [['D5', 0], ['A5', 0.16], ['F5', 0.32], ['A5', 0.48], ['D6', 0.7, 1]] },
+  vibes: { name: 'Вибрафон', inst: 'vibes', notes: [['B5', 0], ['A5', 0.2], ['F5', 0.4], ['A5', 0.6, 0.9]] },
+};
+const RING = 'radovalka:ring';
+const DEFAULT_RING = 'marimba';
+export function myRing() {
+  try { const k = localStorage.getItem(RING); return RINGS[k] ? k : DEFAULT_RING; } catch { return DEFAULT_RING; }
+}
+export function setMyRing(k) {
+  try { localStorage.setItem(RING, RINGS[k] ? k : DEFAULT_RING); } catch { /* приватне вікно */ }
+}
+// Зіграти мелодію раз: k — свою (дзвонять) чи будь-яку (послухати в налаштуваннях)
+export function ringtone(k = myRing()) {
+  const r = RINGS[k] || RINGS[DEFAULT_RING];
+  run((t, I) => r.notes.forEach(([n, at, len = 0.45]) => I(N[n], t + at, 0.26, len)), 0, r.inst);
+}
+
 // Лабораторія звуків (dev/soundlab.html): ті самі цеглинки, щоб пробувати нові фрази поруч зі старими
 export const LAB = { N, SOUNDS, osc, noise, bell, thump, rec: (...a) => rec(...a), run: (fn, instrument, delay = 0) => run(fn, delay, instrument) };

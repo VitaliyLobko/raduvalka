@@ -6,6 +6,7 @@ import { loadSos } from './sos.js';
 import { bellArrived, bellAnswered } from './bell.js';
 import { setSwap } from './swap.js';
 import { arrowArrived } from './depth.js';
+import { setFree } from './free.js';
 
 const EVERY = 15000;
 // На вкладці «Письма» — частіше: реакція чи «Да, капитан!» від другого зʼявляються за кілька секунд
@@ -40,7 +41,7 @@ export async function check() {
   last = Date.now();
   try {
     // Мітку питаємо й тоді, коли оновлення чекає, — інакше «Нужна помощь» не дійшла б, поки відкрито лист
-    const { v, partnerPush, sos, bell, swap, bellAns, arrow, call } = await get('pulse');
+    const { v, partnerPush, sos, bell, swap, bellAns, arrow, call, free } = await get('pulse');
     if (partnerPush !== DATA.partnerPush) {
       DATA.partnerPush = partnerPush;
       document.dispatchEvent(new CustomEvent('radovalka:partner-push'));
@@ -55,6 +56,8 @@ export async function check() {
     if (arrow) arrowArrived(arrow);
     // «📹 Видеозвонок» від другого — одразу екран «Ответить / Отклонить»
     if (call) import('./call.js').then((m) => m.incoming(call)).catch(() => {});
+    // «Могу говорить» — одразу (у мене й у другого); старий сервер поля не має
+    if (free && (free.me !== DATA.free?.me || free.them !== DATA.free?.them)) setFree(free);
     // «Поменяться темами» — теж одразу; старий сервер поля не має
     if (swap !== undefined && (swap?.at || 0) !== swapAt) { swapAt = swap?.at || 0; setSwap(swap); }
     if (v && v !== seen) { seen = v; run(); } else if (waiting) run();

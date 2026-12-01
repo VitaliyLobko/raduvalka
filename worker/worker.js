@@ -245,7 +245,7 @@ async function route(req, env, ctx, info = {}) {
   info.path = path;
 
   if (m === 'GET' && path === 'pulse') {
-    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call] = await Promise.all([
+    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free] = await Promise.all([
       getDoc(env.DB, `pulse:${side}`),
       hasPush(env.DB, other(side)),
       // «Нужна помощь» — окрема мітка: телефон малює її одразу, навіть коли решта оновлення чекає
@@ -258,9 +258,10 @@ async function route(req, env, ctx, info = {}) {
       getDoc(env.DB, `arrow:${side}`),
       // Видеозвонок: дзвонить другий — телефон покаже вхідний
       liveCall(env, notify),
+      freeOf(env.DB, side),
     ]);
     return json({ v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0,
-      call: ringingFor(call, side) });
+      call: ringingFor(call, side), free });
   }
 
   if (path === 'push-key' || path === 'push' || path === 'push-test') return pushRoute(req, env, side, path);
@@ -298,6 +299,8 @@ async function route(req, env, ctx, info = {}) {
       partnerPush: await hasPush(env.DB, other(side)),
       // Розіграш «Поменяться темами»: { at, by } або null
       swap: liveSwap(await getDoc(env.DB, 'swap')),
+      // «Могу говорить»: до котрої вільні я й другий (0 — ні)
+      free: await freeOf(env.DB, side),
       // Стріла Стрільця від другого (мітка часу) — телефон зіграє її, якщо ще не бачив
       arrow: (await getDoc(env.DB, `arrow:${side}`))?.at || 0,
       // Видеозвонок, що дзвонить саме зараз (відкрили зі сповіщення) — { id, at } або null
@@ -387,6 +390,22 @@ async function route(req, env, ctx, info = {}) {
       if (reaches) notify.send(other(side), heartNote(side));
       return json({ reaches, sent: reaches && notify.on });
     }
+  }
+  // «🟢 Могу говорить»: free:<side> = { until } — до котрої я вільний для дзвінка. until ≤ зараз — зняти.
+  // Другий бачить у pulse/boot (його кнопки дзвінка зеленіють) і отримує push, коли я став вільним
+  if (m === 'POST' && path === 'free') {
+    const b = await readJson(req);
+    const now = Date.now();
+    const until = Math.min(Number(b?.until) || 0, now + FREE_MAX_MS);
+    if (until <= now) {
+      await env.DB.prepare('DELETE FROM docs WHERE k = ?').bind(`free:${side}`).run();
+      return json({ until: 0 });
+    }
+    const was = await getDoc(env.DB, `free:${side}`);
+    await putDoc(env.DB, `free:${side}`, { until });
+    // Лише коли щойно став вільним: подовжив чи змінив час — без нового push
+    if (!(was?.until > now) && await hasPush(env.DB, other(side))) notify.send(other(side), freeNote(side, until));
+    return json({ until });
   }
   // «🔔 Звоночек»: потрусив телефон — у другого відкрита Радовалка дзвенить (bell у pulse), закрита — push; рядок у чаті в обох.
   // bell:<side> — останній дзвінок ДЛЯ цієї сторони; не частіше ніж раз на хвилину
@@ -5253,6 +5272,21 @@ function bellNote(from) {
   const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: STOCK_TZ }).format(new Date()));
   const night = h >= 23 || h < 8;
   return { title: '🔔 Звоночек', body: sender(from, 'Он потряс телефон — зовёт тебя, загляни 💛', 'Она потрясла телефон — зовёт тебя, загляни 💕'), tag: 'bell', go: 'letter', buzz: !night };
+}
+// «🟢 Могу говорить»: не довше за пів доби; { me, them } — до котрої вільні (минуле — 0)
+const FREE_MAX_MS = 12 * 3600e3;
+async function freeOf(db, side) {
+  const [me, them] = await Promise.all([getDoc(db, `free:${side}`), getDoc(db, `free:${other(side)}`)]);
+  const now = Date.now();
+  const live = (d) => (d?.until > now ? d.until : 0);
+  return { me: live(me), them: live(them) };
+}
+function freeNote(from, until) {
+  const hhmm = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: STOCK_TZ }).format(new Date(until));
+  return {
+    title: '🟢 Можно звонить', body: sender(from, `Он может говорить до ${hhmm}`, `Она может говорить до ${hhmm}`),
+    tag: 'free', go: 'letter', ttl: Math.max(60, Math.round((until - Date.now()) / 1000)),
+  };
 }
 // Видеозвонок: дзвонить і вночі, сповіщення висить і вібрує, як дзвінок; за хвилину вже не будить
 function callNote(from, voice = false) {

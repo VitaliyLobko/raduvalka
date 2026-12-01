@@ -6,7 +6,7 @@
 import { DATA, who } from './data.js';
 import { get, send } from './api.js';
 import { h, toast, cap, reduceMotion, VIDEO_ICON, PHONE_ICON } from './ui.js';
-import { sfx } from './sound.js';
+import { ringtone } from './sound.js';
 
 // Стільки дзвонить, потім «не отвечает» (сервер тримає той самий строк)
 const RING_MS = 45e3;
@@ -433,9 +433,9 @@ export async function checkIncoming() {
   } catch { /* нема зв'язку */ }
 }
 
-// Дзвонить: вібрація й дзвіночок по колу, поки не відповіли
+// Дзвонить: вібрація й моя мелодія дзвінка (обрана в «Звуках») по колу, поки не відповіли
 function ringing(c) {
-  const once = () => { if (c.answered || c.ended) return; navigator.vibrate?.([400, 200, 400]); sfx('ring'); sfx('ring', 0.35); };
+  const once = () => { if (c.answered || c.ended) return; navigator.vibrate?.([400, 200, 400]); ringtone(); };
   once();
   c.ringTimer = every(c, once, 2600);
 }
