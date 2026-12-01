@@ -1,7 +1,7 @@
 // Чат «Письма»: листи (отримані й надіслані) і мемчики разом, по днях — старе вгорі, нове внизу, як у месенджері.
 // Непрочитаний лист — запечатаний конверт, тап відкриває його на весь екран (шторка — в app.js).
 // Свайп вліво — сховати в себе, вправо — відповісти; те саме кнопками
-import { DATA, who, canCall } from './data.js';
+import { DATA, who } from './data.js';
 import { get, send, save } from './api.js';
 import { h, toast, cap, reduceMotion, hhmm, dayMonth, dayMonthYear, dayWord, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { media, memeUrl, REACTIONS, REACT_GROUPS, REACT_TOP, reactFace, freeStyle, gifOver, stickParse, stickImg } from './memes.js';
@@ -431,21 +431,12 @@ export function clearChat(on) {
   if (on) toast('Чат очищен. Вернуть — через ⋯ над чатом');
 }
 
-// Заголовок «Письма»: довге натискання (чи правий клік) — «Очистить чат» або «Вернуть историю»
+// Шапка чату: дзвінок голосом і з відео зліва, «⋯» справа — «Очистить чат» / «Вернуть историю»
 export function chatTitle() {
-  const t = h('h2', { class: 'title chat-title' }, 'Письма');
-  let timer = 0;
-  const stop = () => clearTimeout(timer);
-  t.addEventListener('pointerdown', () => { stop(); timer = setTimeout(() => chatMenu(t), 500); });
-  for (const e of ['pointerup', 'pointercancel', 'pointerleave']) t.addEventListener(e, stop);
-  t.addEventListener('contextmenu', (e) => { e.preventDefault(); stop(); chatMenu(t); });
-  // Довге натискання ніхто не знаходить — видима кнопка «⋯» поруч відкриває те саме меню
   const more = h('button', {
     type: 'button', class: 'chat-more', 'aria-label': 'Меню чата', 'aria-haspopup': 'menu',
     onclick: (e) => chatMenu(e.currentTarget),
   }, '⋯');
-  if (!canCall()) return h('div', { class: 'chat-head' }, t, h('div', { class: 'chat-head-acts' }, more));
-  // Є дзвінок — він замість заголовка: голосом і з відео зліва, «⋯» справа
   const callBtn = (voice) => h('button', {
     type: 'button', class: `chat-call${voice ? ' is-voice' : ''}`, 'aria-label': voice ? 'Позвонить голосом' : 'Видеозвонок',
     html: voice ? PHONE_ICON : VIDEO_ICON, onclick: () => import('./call.js').then((m) => m.startCall({ voice })),
@@ -608,7 +599,7 @@ function callRow(n) {
     : m.fail ? `${word} не соединился`
       : m.declined ? `${word} отклонён`
         : n.mine ? `${word} без ответа` : `Пропущенный ${word.toLowerCase()}`;
-  const again = !m.dur && canCall()
+  const again = !m.dur
     ? h('button', { type: 'button', class: 'feed-call-again', onclick: () => import('./call.js').then((c) => c.startCall({ voice: !!m.voice })) }, 'Перезвонить') : null;
   return h('li', { class: `feed-mark is-call${n.mine ? ' is-mine' : ''}${m.dur ? '' : ' is-missed'}` },
     h('span', { class: 'feed-call-text' }, h('span', { class: 'feed-call-ic', html: m.voice ? PHONE_ICON : VIDEO_ICON }), text), again,

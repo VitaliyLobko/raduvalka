@@ -3,7 +3,7 @@
 // інтернет) — через ретранслятор Cloudflare, коли його ключ заданий у воркері. Опис зʼєднання — один обмін: чекаємо,
 // поки телефон збере свої адреси (кілька секунд), і відсилаємо все разом. Зв'язок обірвався (інша мережа) — той, хто
 // дзвонив, збирає адреси наново й обмінюється ще раз; розмова триває
-import { DATA, who, canCall } from './data.js';
+import { DATA, who } from './data.js';
 import { get, send } from './api.js';
 import { h, toast, cap, reduceMotion, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { sfx } from './sound.js';
@@ -360,7 +360,7 @@ function watch(c, ms) {
 // ── Дзвоню я: voice — голосом, без камери (її можна ввімкнути вже в розмові)
 export async function startCall({ voice = false } = {}) {
   if (cur) return;
-  if (!canCall() || !ready()) return;
+  if (!ready()) return;
   if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) { toast('Этот браузер не умеет звонить'); return; }
   const c = make('caller', 0, voice);
   mode(c, 'call');

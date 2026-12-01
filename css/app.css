@@ -6583,15 +6583,15 @@ body.is-calling > :not(.call):not(#toast):not(.pin-lock):not(script), body.is-ca
 .feed-call-text { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .feed-call-ic { display: inline-flex; flex: none; }
 .feed-call-ic svg { width: 17px; height: 17px; }
-/* Кнопка дзвінка в шапці «Письма»: пастельне коло, щоб її було видно одразу, але тихіше за ❤️ / SOS угорі */
-.chat-head-acts { display: flex; align-items: center; gap: 6px; }
+/* Кнопки дзвінка над чатом: золоті, як ❤️ угорі — помітні в обох темах */
+.chat-head-acts { display: flex; align-items: center; gap: 8px; }
 .chat-call.is-voice svg { width: 21px; height: 21px; }
 .chat-call { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
-  background: color-mix(in srgb, var(--powder, #F7B8D2) 45%, var(--paper)); color: var(--plum); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  background: linear-gradient(135deg, #FFD36E, #F2B33D); color: #5A2A12; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 0 0 3px rgba(255, 211, 110, .25), 0 4px 14px rgba(242, 179, 61, .45); }
 .chat-call svg { width: 24px; height: 24px; }
 .chat-call:active { transform: scale(.94); }
 .chat-call:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
-[data-dark] .chat-call { background: rgba(255, 255, 255, .12); color: var(--cream, #FFF4FA); }
 .call-btn-ic svg { width: 26px; height: 26px; }
 .call-acts.is-incoming .call-btn-ic svg { width: 30px; height: 30px; }
 .call-ring-ic svg { width: 54px; height: 54px; }

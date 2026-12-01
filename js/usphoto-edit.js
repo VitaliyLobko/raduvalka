@@ -28,7 +28,7 @@ const CFG = {
 };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const ZMIN = 0.35;
-const play = (cfg) => reactFx(document.querySelector('.chat-title') || document.body, cfg.glyph);
+const play = (cfg) => reactFx(document.querySelector('.chat-head') || document.body, cfg.glyph);
 
 function sheet(title, cls, ...kids) {
   const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
