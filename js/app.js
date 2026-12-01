@@ -1,6 +1,6 @@
 // Старт: ключ → дані з сервера → екрани; без ключа — замок
 import { DATA, SIDES, who } from './data.js';
-import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey } from './api.js';
+import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey } from './api.js';
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
@@ -437,6 +437,8 @@ function goTo(go) {
   // «Новый план» — у колоду «Идеи», щоб одразу проголосувати
   // «Встреча 💞» — одразу шторка «Вместе»
   if (go === 'together') { openTogether(); return true; }
+  // «📹 Видеозвонок» — на «Письма» і екран дзвінка, якщо ще дзвонить
+  if (go === 'call') { if (tab !== 'letter') selectTab('letter'); import('./call.js').then((m) => m.checkIncoming()).catch(() => {}); return true; }
   // «✊ Спор» — на «Письма» і одразу сам спор
   if (go === 'duel' || go.startsWith('duel:')) { if (tab !== 'letter') selectTab('letter'); openDuel({ game: go.slice(5) || 'rps' }); return true; }
   // «💞 Совпадёт?» — так само
@@ -568,7 +570,7 @@ function noteUpdated() {
 
 // Свої файли, які завантажила ця сторінка: скрипти, стилі, шрифти
 // LAZY — модулі, що вантажаться лише за потреби (import()): кладемо в оболонку завжди, щоб версії не розійшлись
-const LAZY = ['./photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js',
+const LAZY = ['./photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js',
   // Шрифти підписів (кирилиця): підпис гифки малюється в браузері отримувача — шрифт має бути й без мережі
   ...['lobster', 'marck', 'bubbles', 'comfortaa', 'russo', 'playfair', 'press'].map((f) => `../fonts/${f}-cyrillic.woff2`)]
   .map((p) => new URL(p, import.meta.url).href);
@@ -1013,6 +1015,8 @@ async function start() {
   setSwap(DATA.swap);
   // Стріла Стрільця, що прилетіла, поки Радовалка була закрита
   arrowArrived(DATA.arrow);
+  // Дзвонять саме зараз (відкрили Радовалку, поки дзвонить)
+  if (DATA.call) import('./call.js').then((m) => m.incoming(DATA.call)).catch(() => {});
   drawChip();
   loadWishes().then(markWishes).catch(() => {});
   loadPlans().then(markPlans).catch(() => {});
@@ -1094,6 +1098,11 @@ addEventListener('error', (e) => { if (e.error || e.message) uncaught(e); });
 
 registerWorker();
 // Відкрили свою повну ссылку — замок на цьому телефоні знімається (так скидають забутий PIN)
-if (parseKey(location.hash)) clearPin();
+if (parseKey(location.hash) && !mixedLink()) clearPin();
 takeKeyFromUrl();
+// Тестова пара — плашка «ТЕСТ», щоб не сплутати зі справжньою
+if (isTestKey(getKey())) document.body.classList.add('is-test');
+if (refusedLink()) setTimeout(() => toast(refusedLink() === 'test'
+  ? 'Это ссылка тестовой пары — открой её в другом браузере'
+  : 'Здесь открыта тестовая пара — настоящую ссылку открой в другом браузере', null, 7000), 1200);
 start();

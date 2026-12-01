@@ -7,7 +7,11 @@ const STORE = 'radovalka:key';
 const SIDE = 'radovalka:side';
 const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
 
-export const API = LOCAL ? 'http://127.0.0.1:8787' : 'https://raduvalka.vitaliy-lobko.workers.dev';
+// Тестова пара: ключі з префіксом test- — свій сервер з окремою базою, справжню пару не чіпає
+export const isTestKey = (k) => String(k || '').startsWith('test-');
+const apiFor = (k) => (LOCAL
+  ? (isTestKey(k) ? 'http://127.0.0.1:8788' : 'http://127.0.0.1:8787')
+  : (isTestKey(k) ? 'https://raduvalka-test.vitaliy-lobko.workers.dev' : 'https://raduvalka.vitaliy-lobko.workers.dev'));
 
 // Ключ із посилання «…/#ключ.секрет», «…/#ключ» (чи старого «…#k=ключ») або просто ключ
 export function parseKey(text) {
@@ -34,6 +38,7 @@ export function getKey() {
 }
 
 export function setKey(key) {
+  API = apiFor(key);
   try {
     if (key) localStorage.setItem(STORE, key);
     else { localStorage.removeItem(STORE); localStorage.removeItem(ALT); localStorage.removeItem(SIDE); }
@@ -64,16 +69,35 @@ export function swapKeys() {
   try {
     localStorage.setItem(STORE, alt);
     localStorage.setItem(ALT, key);
+    API = apiFor(alt);
     // Другий ключ — друга половина
     const side = localStorage.getItem(SIDE);
     if (side) localStorage.setItem(SIDE, side === 'vin' ? 'vona' : 'vin');
   } catch { /* без сховища перемикати нічого */ }
 }
 
+// Посилання іншої пари (тестова в браузері зі справжньою чи навпаки) — затерло б ключ, секрет і PIN
+export function mixedLink() {
+  const key = parseKey(location.hash);
+  const old = getKey();
+  return !!key && !!old && isTestKey(key) !== isTestKey(old);
+}
+let refused = '';
+// 'test' — відкрили тестове посилання там, де справжня пара; 'real' — навпаки
+export const refusedLink = () => refused;
+
+// Адреса сервера — за ключем, що буде в роботі: з посилання (якщо його приймемо) чи збереженим
+export let API = apiFor((!mixedLink() && parseKey(location.hash)) || getKey());
+
 // Ключ з адреси одразу прибираємо, щоб він не лишився в історії та на скриншотах
 export function takeKeyFromUrl() {
   const key = parseKey(location.hash);
   if (!key) return;
+  if (mixedLink()) {
+    refused = isTestKey(key) ? 'test' : 'real';
+    history.replaceState(null, '', location.pathname + location.search);
+    return;
+  }
   const old = getKey();
   try {
     if (old && old !== key) { localStorage.setItem(ALT, old); localStorage.removeItem(SIDE); }
@@ -85,7 +109,7 @@ export function takeKeyFromUrl() {
 
 // key — інший ключ лише для цього запиту (налагодження «Играть за двоих»); збережений не чіпаємо
 async function request(path, init = {}, key = getKey()) {
-  const res = await fetch(`${API}/api/${path}`, {
+  const res = await fetch(`${apiFor(key)}/api/${path}`, {
     ...init,
     headers: { authorization: `Bearer ${key}`, ...(init.headers || {}) },
   });
@@ -100,7 +124,7 @@ async function request(path, init = {}, key = getKey()) {
 // Читання без зв'язку: останні відповіді цих запитів лежать у кеші телефона (Cache Storage — не localStorage:
 // його 5 МБ ділять усі застосунки на цьому сайті). Нема мережі — віддаємо збережене і кажемо, що це воно
 const DATA_CACHE = 'data-radovalka';
-const OFFLINE_PATHS = /^(boot|letter|envelopes|feed(\?berry=1)?|plans|wishes)$/;
+const OFFLINE_PATHS = /^(boot|letter|envelopes|feed(\?berry=1&call=1)?|plans|wishes)$/;
 let offline = false;
 export const isOffline = () => offline;
 
@@ -149,7 +173,7 @@ export const forgetSaved = () => (self.caches ? caches.delete(DATA_CACHE).catch(
 
 // Запит, результат якого потрібен одразу (надіслати, видалити): помилку ловить той, хто кличе.
 // timeout — для черги без зв'язку: на слабкому сигналі fetch висить хвилинами, обрив = «нема зв'язку» (без status)
-export async function send(path, method, plain, { timeout, key } = {}) {
+export async function send(path, method, plain, { timeout, key, keepalive } = {}) {
   const body = await sealBody(path, plain);
   const ctl = timeout ? new AbortController() : null;
   const timer = ctl && setTimeout(() => ctl.abort(), timeout);
@@ -159,6 +183,8 @@ export async function send(path, method, plain, { timeout, key } = {}) {
       headers: body === undefined ? {} : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       ...(ctl ? { signal: ctl.signal } : {}),
+      // Вкладку закривають — запит має дійти й без неї
+      ...(keepalive ? { keepalive: true } : {}),
     }, key || getKey());
     return await openDeep(await res.json());
   } finally {

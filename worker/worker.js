@@ -245,7 +245,7 @@ async function route(req, env, ctx, info = {}) {
   info.path = path;
 
   if (m === 'GET' && path === 'pulse') {
-    const [v, partnerPush, sos, bell, swap, bellAns, arrow] = await Promise.all([
+    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call] = await Promise.all([
       getDoc(env.DB, `pulse:${side}`),
       hasPush(env.DB, other(side)),
       // «Нужна помощь» — окрема мітка: телефон малює її одразу, навіть коли решта оновлення чекає
@@ -256,8 +256,11 @@ async function route(req, env, ctx, info = {}) {
       getDoc(env.DB, `bellans:${side}`),
       // Стріла Стрільця від другого: мітка часу
       getDoc(env.DB, `arrow:${side}`),
+      // Видеозвонок: дзвонить другий — телефон покаже вхідний
+      liveCall(env, notify),
     ]);
-    return json({ v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0 });
+    return json({ v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0,
+      call: ringingFor(call, side) });
   }
 
   if (path === 'push-key' || path === 'push' || path === 'push-test') return pushRoute(req, env, side, path);
@@ -297,6 +300,8 @@ async function route(req, env, ctx, info = {}) {
       swap: liveSwap(await getDoc(env.DB, 'swap')),
       // Стріла Стрільця від другого (мітка часу) — телефон зіграє її, якщо ще не бачив
       arrow: (await getDoc(env.DB, `arrow:${side}`))?.at || 0,
+      // Видеозвонок, що дзвонить саме зараз (відкрили зі сповіщення) — { id, at } або null
+      call: ringingFor(await liveCall(env, notify), side),
       // Сховище файлів підключене — телефон показує «📎 Файл»
       files: !!env.FILES,
       // Набір питань «🔥 Совпадёт?» є в секретах — телефон показує плитку
@@ -333,6 +338,7 @@ async function route(req, env, ctx, info = {}) {
   if (m === 'POST' && path === 'checkin') return checkin(req, env.DB, side, notify);
   if (m === 'POST' && path === 'swap') return swapThemes(req, env.DB, side);
   if (m === 'POST' && path === 'arrow') return sendArrow(env.DB, side);
+  if (path === 'call' || path.startsWith('call/')) return callRoute(req, env, side, path, notify);
   if (m === 'POST' && path === 'checkin/seen') return checkinSeen(req, env.DB, side);
   if (m === 'POST' && path === 'checkin/ask') return checkinAsk(req, env.DB, side, notify);
   if (path === 'sos' || path.startsWith('sos/')) return sosRoute(req, env.DB, side, path, notify);
@@ -557,7 +563,7 @@ async function imgVersions(db, mascots) {
 // Мітка змін для живого оновлення: відкрита Радовалка раз на 15 с питає її й дотягує свіже, коли змінилась.
 // Ставиться після кожного запису й перед кожним push (так і cron). Підписка на push, ШІ-підказки й розбір
 // посилань нічого спільного не міняють — інакше два відкриті телефони будили б один одного без кінця
-const QUIET = /^(seal|seal-img|seal\/todo|push|push-key|push-test|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish)$/;
+const QUIET = /^(seal|seal-img|seal\/todo|push|push-key|push-test|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/restart|call\/reanswer)$/;
 async function bumpPulse(db, sides) {
   const now = Date.now();
   await Promise.all(sides.map((s) => putDoc(db, `pulse:${s}`, now)));
@@ -1850,6 +1856,8 @@ async function feedPage(db, side, url) {
   ]);
   const berryOk = url.searchParams.get('berry') === '1';
   if (!berryOk) marks.results = marks.results.filter((r) => r.kind !== 'berry');
+  // Рядки дзвінків — лише новій Радовалці (стара показала б їх як невідому новину)
+  if (url.searchParams.get('call') !== '1') marks.results = marks.results.filter((r) => r.kind !== 'call');
   // Колесо в чаті: запрошення від другого (поки чекає) і останнє обертання — в обох
   const wheel = [];
   const inv = await todayInvite(db);
@@ -3122,7 +3130,8 @@ async function pushOne(env, sub, note) {
       authorization: await vapidAuth(env, sub.endpoint),
       'content-encoding': 'aes128gcm',
       'content-type': 'application/octet-stream',
-      ttl: '86400',
+      // Дзвінок застаріває за хвилину — не будити телефон, що ввімкнувся через годину
+      ttl: String(note.ttl || 86400),
       urgency: note.urgent || HIGH_TAGS.test(note.tag || '') ? 'high' : 'normal',
     },
     body,
@@ -3144,7 +3153,7 @@ async function pushSide(env, side, note) {
 // Що треба отримати одразу — висока терміновість: Android у сплячому режимі не притримує такі push пачкою.
 // Листи, фото й гифки, відповіді, дзвоночок і відповідь на нього, «Как ты?», «Я в порядке», сердечко, «Да, капитан», ходи в іграх
 // (і 18+: кубики, «Клубничка», «Совпадёт? 🔥»). Хотілки, плани, ❤️ на лист і конверти — звичайні, не горять
-const HIGH_TAGS = /^(letter|meme|reply|bell|bell-answer|ask|checkin|heart|captain|duel|same|hot|berry|gwish)/;
+const HIGH_TAGS = /^(letter|meme|reply|bell|bell-answer|ask|checkin|heart|captain|duel|same|hot|berry|gwish|call)/;
 function pusher(req, env, ctx) {
   const on = !!env.VAPID_PRIVATE && req.headers.get('x-no-push') !== '1';
   return {
@@ -4664,6 +4673,155 @@ async function sendArrow(db, side) {
   return json({ ok: true, at: now });
 }
 
+// ── «📹 Видеозвонок»: відео йде між телефонами напряму (WebRTC), сервер лише зводить їх. doc call — один дзвінок на двох:
+// { id, by, at, state: ring | live | end, offer, answer, liveAt, beatAt, endAt, reason }. offer / answer — опис зʼєднання,
+// запечатаний секретом пари (сервер його не читає). Строки в чаті — marks kind call (mood: { dur } або { missed, declined })
+const RING_MS = 45e3;
+// Розмова без «я тут» від жодного телефону довше — зʼєднання втрачене, дзвінок закриваємо
+const CALL_BEAT_MS = 90e3;
+const CALL_SDP_MAX = 60000;
+
+// Дзвонить другий саме зараз — { id, at }, інакше null
+function ringingFor(doc, side) {
+  return doc?.state === 'ring' && doc.by === other(side) && Date.now() - doc.at < RING_MS ? { id: doc.id, at: doc.at, audio: !!doc.audio } : null;
+}
+
+function callView(doc, side) {
+  if (!doc) return null;
+  const { id, by, at, state, reason, audio } = doc;
+  return { id, by, at, state, reason: reason || null, audio: !!audio,
+    // Опис зʼєднання — лише тому, кому він потрібен: дзвонять мені — offer, відповіли мені — answer
+    offer: by !== side ? doc.offer || null : null, answer: by === side ? doc.answer || null : null,
+    // Переподключення посеред розмови: новий опис від того, хто дзвонив, і відповідь на нього
+    reoffer: by !== side ? doc.reoffer || null : null, reanswer: by === side ? doc.reanswer || null : null };
+}
+
+// Запис у живий дзвінок лише поки він живий: покладений щойно другим телефоном не оживає
+async function putLiveCall(db, doc) {
+  const now = Date.now();
+  await db.prepare("UPDATE docs SET v = ?, updated = ? WHERE k = 'call' AND json_extract(v, '$.state') = 'live' AND json_extract(v, '$.id') = ?")
+    .bind(JSON.stringify(doc), now, doc.id).run();
+}
+
+// Кінець дзвінка: рядок у чаті обом; не дочекались відповіді — тому, кому дзвонили, «пропущений» тим самим тегом,
+// і сповіщення «звонит» на його телефоні змінюється на нього
+async function finishCall(env, doc, reason, notify, talked = null) {
+  const now = Date.now();
+  const was = doc.state;
+  const end = { id: doc.id, by: doc.by, at: doc.at, state: 'end', reason, endAt: now, liveAt: doc.liveAt || 0, audio: !!doc.audio };
+  // Голосовий дзвінок — рядок у чаті «Звонок», не «Видеозвонок»
+  const voice = doc.audio ? { voice: 1 } : {};
+  await putDoc(env.DB, 'call', end);
+  if (was === 'live' && reason === 'fail') {
+    // Відповіли, але телефони так і не зʼєдналися
+    await addMark(env.DB, doc.by, 'call', doc.liveAt, JSON.stringify({ fail: 1, ...voice }));
+  } else if (was === 'live') {
+    // Зв'язок обірвався: скільки проговорили, каже телефон, що лишився (з останнього «я тут» вийшло б до 20 с менше)
+    const told = Number.isFinite(talked) && talked > 0 ? doc.liveAt + Math.min(talked * 1000, now - doc.liveAt) : 0;
+    const last = reason === 'lost' ? told || doc.beatAt || doc.liveAt : now;
+    await addMark(env.DB, doc.by, 'call', doc.liveAt, JSON.stringify({ dur: Math.max(1, Math.round((last - doc.liveAt) / 1000)), ...voice }));
+  } else if (was === 'ring') {
+    await addMark(env.DB, doc.by, 'call', doc.at, JSON.stringify(reason === 'decline' ? { missed: 1, declined: 1, ...voice } : { missed: 1, ...voice }));
+    if (reason !== 'decline' && notify) notify.send(other(doc.by), missedCallNote(doc.by, doc.audio));
+  }
+  await bumpPulse(env.DB, ['vona', 'vin']).catch(() => {});
+  return end;
+}
+
+// Завислий дзвінок (ніхто не поклав трубку, телефон вимкнувся) — закриваємо при першому ж зверненні
+async function liveCall(env, notify) {
+  const doc = await getDoc(env.DB, 'call');
+  if (!doc || doc.state === 'end') return doc;
+  const now = Date.now();
+  if (doc.state === 'ring' && now - doc.at > RING_MS + 10e3) return finishCall(env, doc, 'timeout', notify);
+  if (doc.state === 'live' && now - (doc.beatAt || doc.liveAt) > CALL_BEAT_MS) return finishCall(env, doc, 'lost', notify);
+  return doc;
+}
+
+// STUN Cloudflare — завжди; ретранслятор (TURN) — коли задані його ключі: короткочасні паролі на кожен дзвінок,
+// сам ключ на телефон не потрапляє. Порт 53 браузери блокують — без нього, щоб не чекати тайм-ауту
+async function iceServers(env) {
+  const stun = [{ urls: ['stun:stun.cloudflare.com:3478'] }];
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_TOKEN) return stun;
+  try {
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.TURN_KEY_TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ ttl: 4 * 3600 }),
+    });
+    if (!r.ok) return stun;
+    const list = [].concat((await r.json()).iceServers || [])
+      .map((s) => ({ ...s, urls: [].concat(s.urls || []).filter((u) => !/:53(\?|$)/.test(u)) })).filter((s) => s.urls.length);
+    return list.length ? list : stun;
+  } catch {
+    return stun;
+  }
+}
+
+async function callRoute(req, env, side, path, notify) {
+  const m = req.method;
+  if (m === 'GET' && path === 'call/ice') return json({ iceServers: await iceServers(env) });
+  if (m === 'GET' && path === 'call') return json({ call: callView(await liveCall(env, notify), side) });
+  const b = m === 'POST' ? await readJson(req) : {};
+  const sdp = (v) => (typeof v === 'string' && v.length <= CALL_SDP_MAX ? v : null);
+  if (m === 'POST' && path === 'call') {
+    const offer = sdp(b.offer);
+    if (!offer) return json({ error: 'offer' }, 400);
+    const cur = await liveCall(env, notify);
+    // Подзвонили одночасно — беремо дзвінок другого: цей телефон відповідає, а не дзвонить
+    if (cur?.state === 'ring' && cur.by === other(side)) return json({ incoming: callView(cur, side) });
+    if (cur?.state === 'live') return json({ busy: true, call: callView(cur, side) });
+    const now = Date.now();
+    const doc = { id: now, by: side, at: now, state: 'ring', offer, audio: !!b.audio };
+    await putDoc(env.DB, 'call', doc);
+    const reaches = await hasPush(env.DB, other(side));
+    if (reaches) notify.send(other(side), callNote(side, doc.audio));
+    return json({ call: callView(doc, side), reaches });
+  }
+  const cur = await liveCall(env, notify);
+  const mine = cur && cur.id === Number(b.id) && cur.state !== 'end';
+  if (m === 'POST' && path === 'call/answer') {
+    const answer = sdp(b.answer);
+    if (!mine || cur.state !== 'ring' || cur.by === side || !answer) return json({ call: callView(cur, side), late: true });
+    const now = Date.now();
+    const doc = { ...cur, state: 'live', answer, liveAt: now, beatAt: now };
+    delete doc.offer;
+    await putDoc(env.DB, 'call', doc);
+    return json({ call: callView(doc, side) });
+  }
+  // Зв'язок обірвався (інша мережа, Wi-Fi → мобільний): той, хто дзвонив, шле новий опис зʼєднання, другий — відповідь.
+  // n — номер спроби, щоб стара відповідь не лягла на новий опис
+  if (m === 'POST' && path === 'call/restart') {
+    const offer = sdp(b.offer);
+    const n = Number(b.n);
+    if (!mine || cur.state !== 'live' || cur.by !== side || !offer || !(n > 0)) return json({ ok: false });
+    await putLiveCall(env.DB, { ...cur, reoffer: { n, sdp: offer }, reanswer: null, beatAt: Date.now() });
+    return json({ ok: true });
+  }
+  if (m === 'POST' && path === 'call/reanswer') {
+    const answer = sdp(b.answer);
+    const n = Number(b.n);
+    if (!mine || cur.state !== 'live' || cur.by === side || !answer || cur.reoffer?.n !== n) return json({ ok: false });
+    await putLiveCall(env.DB, { ...cur, reanswer: { n, sdp: answer }, beatAt: Date.now() });
+    return json({ ok: true });
+  }
+  if (m === 'POST' && path === 'call/beat') {
+    // Лише в живий дзвінок: щойно покладений (другий телефон уже записав end) не оживає
+    if (mine && cur.state === 'live') {
+      const now = Date.now();
+      await env.DB.prepare("UPDATE docs SET v = json_set(v, '$.beatAt', ?), updated = ? WHERE k = 'call' "
+        + "AND json_extract(v, '$.state') = 'live' AND json_extract(v, '$.id') = ?").bind(now, now, cur.id).run();
+    }
+    return json({ ok: !!mine });
+  }
+  if (m === 'POST' && path === 'call/end') {
+    if (!mine) return json({ call: callView(cur, side) });
+    const reason = ['hangup', 'decline', 'cancel', 'timeout', 'lost', 'fail'].includes(b.reason) ? b.reason : 'hangup';
+    return json({ call: callView(await finishCall(env, cur, reason, notify, Number(b.dur)), side) });
+  }
+  return json({ error: 'not found' }, 404);
+}
+
 async function checkinSeen(req, db, side) {
   const b = await readJson(req);
   const k = `checkin:${other(side)}`;
@@ -5082,6 +5240,13 @@ function bellNote(from) {
   const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: STOCK_TZ }).format(new Date()));
   const night = h >= 23 || h < 8;
   return { title: '🔔 Звоночек', body: sender(from, 'Он потряс телефон — зовёт тебя, загляни 💛', 'Она потрясла телефон — зовёт тебя, загляни 💕'), tag: 'bell', go: 'letter', buzz: !night };
+}
+// Видеозвонок: дзвонить і вночі, сповіщення висить і вібрує, як дзвінок; за хвилину вже не будить
+function callNote(from, voice = false) {
+  return { title: voice ? '📞 Звонок' : '📹 Видеозвонок', body: sender(from, 'Он звонит тебе — ответь 💛', 'Она звонит тебе — ответь 💕'), tag: 'call', go: 'call', urgent: true, ttl: 60 };
+}
+function missedCallNote(from, voice = false) {
+  return { title: voice ? '📞 Пропущенный звонок' : '📹 Пропущенный видеозвонок', body: sender(from, 'Он звонил тебе', 'Она звонила тебе'), tag: 'call', go: 'letter' };
 }
 function bellAnswerNote(from, a) {
   return {

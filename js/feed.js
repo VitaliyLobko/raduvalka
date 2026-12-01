@@ -1,9 +1,9 @@
 // Чат «Письма»: листи (отримані й надіслані) і мемчики разом, по днях — старе вгорі, нове внизу, як у месенджері.
 // Непрочитаний лист — запечатаний конверт, тап відкриває його на весь екран (шторка — в app.js).
 // Свайп вліво — сховати в себе, вправо — відповісти; те саме кнопками
-import { DATA, who } from './data.js';
+import { DATA, who, canCall } from './data.js';
 import { get, send, save } from './api.js';
-import { h, toast, cap, reduceMotion, hhmm, dayMonth, dayMonthYear, dayWord } from './ui.js';
+import { h, toast, cap, reduceMotion, hhmm, dayMonth, dayMonthYear, dayWord, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { media, memeUrl, REACTIONS, REACT_GROUPS, REACT_TOP, reactFace, freeStyle, gifOver, stickParse, stickImg } from './memes.js';
 import { learned, learn, nudge, hintBar } from './swipehint.js';
 import { mascotImg, petFor, petName, firstPose, letterPose } from './icons.js';
@@ -159,7 +159,7 @@ function merge(p, older = false) {
 
 function load() {
   if (!loading) {
-    loading = get('feed?berry=1')
+    loading = get('feed?berry=1&call=1')
       .then((p) => {
         merge(p);
         stale = false;
@@ -176,7 +176,7 @@ async function showMore(btn, have) {
     btn.disabled = true;
     btn.textContent = 'Загружаю…';
     try {
-      merge(await get(`feed?before=${page.horizon}&berry=1`), true);
+      merge(await get(`feed?before=${page.horizon}&berry=1&call=1`), true);
     } catch {
       btn.disabled = false;
       btn.textContent = 'Показать раньше';
@@ -444,7 +444,13 @@ export function chatTitle() {
     type: 'button', class: 'chat-more', 'aria-label': 'Меню чата', 'aria-haspopup': 'menu',
     onclick: () => chatMenu(more),
   }, '⋯');
-  return h('div', { class: 'chat-head' }, t, more);
+  // «Звонок» голосом і «Видеозвонок» — як у месенджерах, у шапці чату
+  const callBtn = (voice) => h('button', {
+    type: 'button', class: `chat-call${voice ? ' is-voice' : ''}`, 'aria-label': voice ? 'Позвонить голосом' : 'Видеозвонок',
+    html: voice ? PHONE_ICON : VIDEO_ICON, onclick: () => import('./call.js').then((m) => m.startCall({ voice })),
+  });
+  const calls = canCall() ? [callBtn(true), callBtn(false)] : [];
+  return h('div', { class: 'chat-head' }, t, h('div', { class: 'chat-head-acts' }, ...calls, more));
 }
 function chatMenu(t) {
   document.querySelector('.react-layer')?.remove();
@@ -520,6 +526,7 @@ const spinSeen = (at) => { try { return localStorage.getItem(`radovalka:wheel-se
 function newsRow(n) {
   const she = who().partner === 'она';
   if (n.kind === 'ok' || n.kind === 'ask' || n.kind === 'heart' || n.kind === 'captain' || n.kind === 'bell') return markRow(n, she);
+  if (n.kind === 'call') return callRow(n);
   // «✊ Спор»: картка — тема, рахунок, чий хід чи підсумок; тап — сам спор
   if (n.kind === 'duel') return gameRow(n, n.duel, duelCard(n.duel, () => openDuel({ game: duelKind(n.duel) })), 'duel/cancel');
   // «💞 Совпадёт?»: картка — хто ще відповідає чи скільки збіглося; тап — сама гра
@@ -581,6 +588,24 @@ function markRow(n, she) {
     ? (n.mine ? `💬 Спросил${DATA.side === 'vona' ? 'а' : ''}, как ${she ? 'она' : 'он'}` : `💬 ${cap(who().partner)} спрашивает, как ты`)
     : `❤️ ${n.mine ? 'Я' : cap(who().partner)} в порядке${mood}`;
   return h('li', { class: `feed-mark${n.mine ? ' is-mine' : ''}` }, h('span', {}, text), h('span', { class: 'feed-mark-time' }, hhmm(n.at)));
+}
+
+// «📹 Видеозвонок»: скільки говорили або що не дозвонились; на пропущений — «Перезвонить»
+function callRow(n) {
+  let m = {};
+  try { m = JSON.parse(n.mood || '{}') || {}; } catch { /* старий рядок */ }
+  const long = (s) => (s < 60 ? `${s} с` : `${Math.round(s / 60)} мин`);
+  // Голосовий — «Звонок», з відео — «Видеозвонок»
+  const word = m.voice ? 'Звонок' : 'Видеозвонок';
+  const text = m.dur ? `${word} · ${long(m.dur)}`
+    : m.fail ? `${word} не соединился`
+      : m.declined ? `${word} отклонён`
+        : n.mine ? `${word} без ответа` : `Пропущенный ${word.toLowerCase()}`;
+  const again = !m.dur && canCall()
+    ? h('button', { type: 'button', class: 'feed-call-again', onclick: () => import('./call.js').then((c) => c.startCall({ voice: !!m.voice })) }, 'Перезвонить') : null;
+  return h('li', { class: `feed-mark is-call${n.mine ? ' is-mine' : ''}${m.dur ? '' : ' is-missed'}` },
+    h('span', { class: 'feed-call-text' }, h('span', { class: 'feed-call-ic', html: m.voice ? PHONE_ICON : VIDEO_ICON }), text), again,
+    h('span', { class: 'feed-mark-time' }, hhmm(n.at)));
 }
 
 // Реакції: довге натискання на чуже повідомлення — рядок значків над ним; тап — поставити, ще тап — зняти
@@ -780,7 +805,7 @@ async function toQuoted(q, at) {
   // Не підвантажене — гортаємо історію з сервера, поки не знайдеться (не більше кількох сторінок)
   for (let i = 0; !found && page.more && i < 6; i += 1) {
     try {
-      merge(await get(`feed?before=${page.horizon}&berry=1`), true);
+      merge(await get(`feed?before=${page.horizon}&berry=1&call=1`), true);
     } catch {
       toast('Не загрузилось — нет связи');
       return;

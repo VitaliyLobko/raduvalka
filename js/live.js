@@ -11,7 +11,8 @@ const EVERY = 15000;
 // На вкладці «Письма» — частіше: реакція чи «Да, капитан!» від другого зʼявляються за кілька секунд
 const FAST = 4000;
 let last = 0;
-const onChat = () => !!document.querySelector('.tab.is-active[data-tab="letter"]');
+// Посеред дзвінка чат не видно — не частимо (стан дзвінка call.js стежить сам)
+const onChat = () => !!document.querySelector('.tab.is-active[data-tab="letter"]') && !document.body.classList.contains('is-calling');
 function tick() {
   if (Date.now() - last >= (onChat() ? FAST : EVERY) - 300) check();
 }
@@ -39,7 +40,7 @@ export async function check() {
   last = Date.now();
   try {
     // Мітку питаємо й тоді, коли оновлення чекає, — інакше «Нужна помощь» не дійшла б, поки відкрито лист
-    const { v, partnerPush, sos, bell, swap, bellAns, arrow } = await get('pulse');
+    const { v, partnerPush, sos, bell, swap, bellAns, arrow, call } = await get('pulse');
     if (partnerPush !== DATA.partnerPush) {
       DATA.partnerPush = partnerPush;
       document.dispatchEvent(new CustomEvent('radovalka:partner-push'));
@@ -52,6 +53,8 @@ export async function check() {
     if (bellAns) bellAnswered(bellAns);
     // Стріла Стрільця від другого — одразу
     if (arrow) arrowArrived(arrow);
+    // «📹 Видеозвонок» від другого — одразу екран «Ответить / Отклонить»
+    if (call) import('./call.js').then((m) => m.incoming(call)).catch(() => {});
     // «Поменяться темами» — теж одразу; старий сервер поля не має
     if (swap !== undefined && (swap?.at || 0) !== swapAt) { swapAt = swap?.at || 0; setSwap(swap); }
     if (v && v !== seen) { seen = v; run(); } else if (waiting) run();

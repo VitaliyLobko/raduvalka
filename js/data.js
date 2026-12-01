@@ -31,3 +31,9 @@ export const SIDES = {
 };
 
 export const who = () => SIDES[DATA.side];
+
+// «📹 Видеозвонок» поки що — у нього; другому телефону вмикається міткою radovalka:call у localStorage, поки не перевірено в справжніх мережах
+// Тестова пара (ключ test-) — дзвінок в обох одразу
+export const canCall = () => DATA.side === 'vin' || (() => {
+  try { return localStorage.getItem('radovalka:call') === '1' || String(localStorage.getItem('radovalka:key')).startsWith('test-'); } catch { return false; }
+})();

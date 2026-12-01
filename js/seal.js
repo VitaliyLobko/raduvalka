@@ -126,6 +126,11 @@ const FIELDS = [
   [/^ny-wish$/, { text: 200 }],
   // Своє питання «Совпадёт?» (готові йдуть ключем-рядком — їх sealBy не чіпає)
   [/^same$/, { qs: [{ q: 80, a: 24, b: 24 }] }],
+  // «📹 Видеозвонок»: опис зʼєднання (адреси телефонів) — сервер передає його, не читаючи
+  [/^call$/, { offer: 40000 }],
+  [/^call\/answer$/, { answer: 40000 }],
+  [/^call\/restart$/, { offer: 40000 }],
+  [/^call\/reanswer$/, { answer: 40000 }],
 ];
 export async function sealBy(spec, v) {
   if (typeof spec === 'number') return typeof v === 'string' && v.trim() && !isSealed(v) ? seal(v.trim().slice(0, spec)) : v;

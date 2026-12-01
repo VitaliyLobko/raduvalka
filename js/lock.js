@@ -1,6 +1,6 @@
 // Замок: без ключа видно лише листівку з планетами й поле для посилання
 import { h, sky } from './ui.js';
-import { parseKey, parseSecret, setKey } from './api.js';
+import { parseKey, parseSecret, setKey, getKey, isTestKey } from './api.js';
 import { setSecret } from './seal.js';
 import { spaceCard, flyHeart } from './space.js';
 
@@ -23,6 +23,13 @@ export function showLock(reason, retry) {
     const key = parseKey(input.value);
     if (!key) {
       error.textContent = 'Тут нет ключа. Вставь ссылку целиком.';
+      input.focus();
+      return;
+    }
+    // Тут уже є ключ іншої пари (справжня / тестова) — не затираємо ні його, ні секрет
+    const old = getKey();
+    if (old && isTestKey(old) !== isTestKey(key)) {
+      error.textContent = 'Это ссылка другой пары — открой её в другом браузере.';
       input.focus();
       return;
     }

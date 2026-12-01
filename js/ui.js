@@ -13,7 +13,8 @@ export function h(tag, attrs = {}, ...children) {
 const toastEl = document.getElementById('toast');
 let toastTimer;
 // act — { label, run }: кнопка в тості (напр. «Вернуть»); такий тост висить довше й приймає натискання
-export function toast(text, act = null) {
+// ms — скільки тримати (довга підказка); без нього — як завжди
+export function toast(text, act = null, ms = 0) {
   toastEl.textContent = text;
   toastEl.classList.toggle('has-act', !!act);
   if (act) {
@@ -21,7 +22,7 @@ export function toast(text, act = null) {
   }
   toastEl.classList.add('is-shown');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('is-shown'), act ? 7000 : 2400);
+  toastTimer = setTimeout(() => toastEl.classList.remove('is-shown'), ms || (act ? 7000 : 2400));
 }
 
 export const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -167,6 +168,10 @@ export const signLine = (sign, from) => (sign
 // Кишеня великого конверта (лист дня, «Открой, когда…»): бокові й нижній клини
 export const ENV_POCKET = `<svg viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true"><path class="pocket" d="M0 2 150 106 300 2V200H0z"/><path class="pocket-fold" d="M0 200 130 116M300 200 170 116"/></svg>`;
 
+// «Видеозвонок»: камера (кнопка в шапці «Письма», рядок у чаті, вхідний дзвінок); stroke — currentColor
+export const VIDEO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.4 21 7.2v9.6l-5.5-3.2z"/></svg>';
+// Трубка (голосовий дзвінок, «Ответить» / «Завершить»): залита — колір від кнопки
+export const PHONE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>';
 export const SAGITTARIUS_GLYPH = '<path d="M5 19 19 5"/><path d="M11 5h8v8"/><path d="M7 11l6 6"/>';
 
 export const ARROW = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 19 5"/><path d="M12 5h7v7"/><path d="M4 20l1.5-4.5M4 20l4.5-1.5"/></svg>`;
