@@ -97,13 +97,9 @@ function screen(c) {
   });
   talk.addEventListener('pointerdown', () => settle(c));
   masks.addEventListener('pointerdown', () => settle(c));
-  // Тап по своєму віконцю в розмові — велике (видно маску), ще тап — знову маленьке
-  self.addEventListener('click', (e) => {
-    if (el.dataset.mode !== 'live') return;
-    e.stopPropagation();
-    el.classList.toggle('is-self-big');
-    settle(c);
-  });
+  // Своє віконце в розмові: тап — велике / маленьке, тягнути — у будь-який кут (прилипає до найближчого)
+  self.addEventListener('click', (e) => { if (el.dataset.mode === 'live') e.stopPropagation(); });
+  dragSelf(c, self, el);
   // Клас, не data-voice: data-voice — поля з кнопкою диктовки (voice.js загорнув би весь екран)
   if (c.voice) el.classList.add('is-voice');
   document.body.append(el);
@@ -111,6 +107,64 @@ function screen(c) {
   document.body.classList.add('is-calling');
   return { el, remote, self, status, mic, cam, flip, mask, masks, maskNote, ringIc, ringText };
 }
+
+// ── Своє віконце: кут, у якому воно стоїть, памʼятаємо між дзвінками ('rt' — праворуч угорі, 'lb' — ліворуч унизу…)
+const CORNER = 'radovalka:self-corner';
+const SELF_M = 14;
+// Нижні кути — над кнопками розмови
+const SELF_BOTTOM = 124;
+const corner = () => { try { return localStorage.getItem(CORNER) || 'rt'; } catch { return 'rt'; } };
+
+function placeSelf(c) {
+  const { self, el } = c.ui;
+  if (el.dataset.mode !== 'live') return;
+  const big = el.classList.contains('is-self-big');
+  const w = big ? 168 : 92;
+  const hh = big ? 224 : 124;
+  const k = corner();
+  self.style.right = 'auto';
+  self.style.left = `${k[0] === 'l' ? SELF_M : innerWidth - w - SELF_M}px`;
+  self.style.top = `${k[1] === 't' ? SELF_M : innerHeight - hh - SELF_BOTTOM}px`;
+  el.dataset.corner = k;
+}
+
+function dragSelf(c, self, el) {
+  let at = null;
+  self.addEventListener('pointerdown', (e) => {
+    if (el.dataset.mode !== 'live') return;
+    const r = self.getBoundingClientRect();
+    at = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, moved: false };
+    try { self.setPointerCapture(e.pointerId); } catch { /* палець уже відпустили */ }
+    settle(c);
+  });
+  self.addEventListener('pointermove', (e) => {
+    if (!at) return;
+    const dx = e.clientX - at.x;
+    const dy = e.clientY - at.y;
+    if (!at.moved && Math.hypot(dx, dy) < 8) return;
+    at.moved = true;
+    self.classList.add('is-dragging');
+    self.style.right = 'auto';
+    self.style.left = `${at.l + dx}px`;
+    self.style.top = `${at.t + dy}px`;
+  });
+  const up = () => {
+    if (!at) return;
+    const { moved } = at;
+    at = null;
+    self.classList.remove('is-dragging');
+    if (moved) {
+      const r = self.getBoundingClientRect();
+      const k = (r.left + r.width / 2 < innerWidth / 2 ? 'l' : 'r') + (r.top + r.height / 2 < innerHeight / 2 ? 't' : 'b');
+      try { localStorage.setItem(CORNER, k); } catch { /* приватне вікно */ }
+    } else el.classList.toggle('is-self-big');
+    placeSelf(c);
+    settle(c);
+  };
+  self.addEventListener('pointerup', up);
+  self.addEventListener('pointercancel', up);
+}
+addEventListener('resize', () => { if (cur && !cur.ended) placeSelf(cur); });
 
 function setStatus(c, text) { if (c.ui) c.ui.status.textContent = text; }
 function mode(c, m) { c.ui.el.dataset.mode = m; }
@@ -372,6 +426,7 @@ function onState(c) {
       c.liveAt = Date.now();
       clearTimeout(c.connectTimer);
       mode(c, 'live');
+      placeSelf(c);
       // Голосовий: поки другий не сказав про камеру — одразу коло з іменем, а не чорний екран
       if (c.voice && !c.ui.el.dataset.novideo && !c.remoteKnown) remoteCam(c, { cam: false, none: true });
       navigator.vibrate?.(40);

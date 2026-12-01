@@ -158,35 +158,61 @@ export const ART = {
     <ellipse cx="110" cy="33" rx="96" ry="22" fill="none" stroke="#FFFDE8" stroke-width="3" opacity=".9"/>`),
   sparkles: svg(320, 120, '',
     `${[[20, 70, 9], [60, 20, 6], [110, 90, 5], [210, 92, 5], [262, 22, 7], [300, 72, 9], [160, 12, 5]].map(([x, y, s]) => `<path d="M${x} ${y - s * 2}l${s * 0.5} ${s * 1.5} ${s * 1.5} ${s * 0.5}-${s * 1.5} ${s * 0.5}-${s * 0.5} ${s * 1.5}-${s * 0.5}-${s * 1.5}-${s * 1.5}-${s * 0.5} ${s * 1.5}-${s * 0.5}z" fill="#FFF6C0" stroke="#F2B33D" stroke-width="1.5"/>`).join('')}`),
-  tiara: svg(240, 110, lin('tg', [[0, '#FFFFFF'], [0.4, '#E6E8F0'], [1, '#A0A6B8']], 1, 1) + rad('tp', [[0, '#FFD0E4'], [0.45, '#F27BA6'], [1, '#A0305A']]) + rad('tb', [[0, '#D8F0FF'], [1, '#5AA0E0']]),
-    `<path d="M8 104Q120 58 232 104" stroke="url(#tg)" stroke-width="9" fill="none" stroke-linecap="round"/>
-    <path d="M30 92Q40 60 58 76Q70 40 92 66Q104 28 120 10Q136 28 148 66Q170 40 182 76Q200 60 210 92" fill="none" stroke="url(#tg)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
-    <path d="M30 92Q40 60 58 76Q70 40 92 66Q104 28 120 10Q136 28 148 66Q170 40 182 76Q200 60 210 92" fill="none" stroke="#6E7488" stroke-width="1.5" opacity=".7"/>
-    <path d="M120 40c-8-12-26-4-18 10l18 18 18-18c8-14-10-22-18-10z" fill="url(#tp)" stroke="#7A1E48" stroke-width="2.5"/>
-    <ellipse cx="112" cy="46" rx="4" ry="2.5" fill="#FFFFFF" opacity=".9"/>
-    ${[[58, 76], [182, 76], [92, 66], [148, 66]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="url(#tb)" stroke="#3A6A9A" stroke-width="1.5"/><circle cx="${x - 2}" cy="${y - 2}" r="1.8" fill="#FFF"/>`).join('')}
-    ${[40, 70, 100, 140, 170, 200].map((x) => `<circle cx="${x}" cy="${104 - (1 - ((x - 120) / 112) ** 2) * 23}" r="3.5" fill="#FFFFFF" stroke="#A0A6B8" stroke-width="1"/>`).join('')}`),
-  hearts: svg(320, 120, lin('hh', [[0, '#FFB0CC'], [1, '#E2407A']]),
-    `${[[30, 80, 1, -15], [80, 30, 0.8, 10], [160, 14, 0.7, 0], [242, 34, 0.85, -10], [292, 84, 1, 15]].map(([x, y, s, r]) => `<path d="M0 -6c-6-12-24-6-18 8l18 16 18-16c6-14-12-20-18-8z" fill="url(#hh)" stroke="#9A2050" stroke-width="2.5" transform="translate(${x} ${y}) rotate(${r}) scale(${s})"/><ellipse cx="${x - 8 * s}" cy="${y - 4 * s}" rx="${4 * s}" ry="${2.5 * s}" fill="#FFF" opacity=".8"/>`).join('')}`),
+  tiara: svg(260, 150, lin('tg', [[0, '#FFFFFF'], [0.35, '#E8ECF6'], [0.7, '#B8C0D4'], [1, '#8088A0']], 1, 1) + rad('tp', [[0, '#FFE0EE'], [0.4, '#FF6FA8'], [1, '#9A1E58']]) + rad('tb', [[0, '#E0F4FF'], [0.5, '#7AB8F0'], [1, '#2A5A9A']]) + rad('tw', [[0, '#FFFFFF'], [1, '#D0D0E0']]) + '<filter id="tgl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>',
+    `<path d="M10 140Q130 88 250 140" stroke="url(#tg)" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <path d="M10 140Q130 88 250 140" stroke="#FFFFFF" stroke-width="2.5" fill="none" opacity=".9"/>
+    <path d="M28 128Q34 92 56 106Q62 66 88 92Q96 48 116 66Q122 30 130 14Q138 30 144 66Q164 48 172 92Q198 66 204 106Q226 92 232 128" fill="none" stroke="url(#tg)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M56 106Q82 100 88 92M204 106Q178 100 172 92M88 92Q110 84 116 66M172 92Q150 84 144 66" fill="none" stroke="url(#tg)" stroke-width="4" stroke-linecap="round"/>
+    <path d="M44 118q14-16 28-6M216 118q-14-16-28-6M100 96q10-14 22-8M160 96q-10-14-22-8" fill="none" stroke="#C8D0E0" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="130" cy="64" r="26" fill="#FF9DC8" opacity=".55" filter="url(#tgl)"/>
+    <path d="M130 52c-10-16-34-6-24 14l24 24 24-24c10-20-14-30-24-14z" fill="url(#tp)" stroke="#6A1040" stroke-width="3"/>
+    <path d="M118 56q4-8 12-6" stroke="#FFFFFF" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <circle cx="130" cy="14" r="7" fill="url(#tw)" stroke="#8088A0" stroke-width="2"/>
+    ${[[56, 106], [204, 106], [88, 92], [172, 92], [116, 66], [144, 66]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="url(#tb)" stroke="#2A4A7A" stroke-width="1.5"/><circle cx="${x - 2.5}" cy="${y - 2.5}" r="2.2" fill="#FFF"/>`).join('')}
+    ${[70, 100, 130, 160, 190].map((x) => `<path d="M${x} ${140 - (1 - ((x - 130) / 120) ** 2) * 26}v12" stroke="#B8C0D4" stroke-width="2"/><circle cx="${x}" cy="${154 - (1 - ((x - 130) / 120) ** 2) * 26}" r="5" fill="url(#tw)" stroke="#A0A6B8" stroke-width="1.2"/>`).join('')}
+    <path d="M226 70l3-9 3 9 9 3-9 3-3 9-3-9-9-3z" fill="#FFFFFF"/><path d="M30 76l2-6 2 6 6 2-6 2-2 6-2-6-6-2z" fill="#FFFFFF" opacity=".9"/>`),
+  hearts: svg(320, 120, lin('hh', [[0, '#FFB0CC'], [1, '#E2407A']]) + '<filter id="hgl" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>',
+    `${[[30, 80, 1, -15], [80, 30, 0.8, 10], [160, 14, 0.7, 0], [242, 34, 0.85, -10], [292, 84, 1, 15]].map(([x, y, s, r]) => `<circle cx="${x}" cy="${y + 2}" r="${16 * s}" fill="#FF7AAA" opacity=".55" filter="url(#hgl)"/><path d="M0 -6c-6-12-24-6-18 8l18 16 18-16c6-14-12-20-18-8z" fill="url(#hh)" stroke="#9A2050" stroke-width="2.5" transform="translate(${x} ${y}) rotate(${r}) scale(${s})"/><ellipse cx="${x - 8 * s}" cy="${y - 4 * s}" rx="${4 * s}" ry="${2.5 * s}" fill="#FFF" opacity=".85"/>`).join('')}
+    <path d="M120 70l2-6 2 6 6 2-6 2-2 6-2-6-6-2zM204 74l2-5 2 5 5 2-5 2-2 5-2-5-5-2z" fill="#FFFFFF"/>`),
   heartGlasses: svg(260, 100, lin('hl', [[0, '#FF9DC0'], [1, '#D9407A']]) + lin('hf', [[0, '#FF6FA0'], [1, '#A0305A']]),
     `<path d="M66 30c-14-26-58-14-48 18l48 44 48-44c10-32-34-44-48-18z" fill="url(#hl)" fill-opacity=".55" stroke="url(#hf)" stroke-width="8" stroke-linejoin="round"/>
     <path d="M194 30c-14-26-58-14-48 18l48 44 48-44c10-32-34-44-48-18z" fill="url(#hl)" fill-opacity=".55" stroke="url(#hf)" stroke-width="8" stroke-linejoin="round"/>
     <path d="M112 40Q130 30 148 40" stroke="url(#hf)" stroke-width="7" fill="none" stroke-linecap="round"/>
     <path d="M18 34 2 26M242 34 258 26" stroke="url(#hf)" stroke-width="7" stroke-linecap="round"/>
     <path d="M36 32q8-10 20-8M164 32q8-10 20-8" stroke="#FFFFFF" stroke-width="5" fill="none" stroke-linecap="round" opacity=".85"/>`),
-  bow: svg(240, 150, lin('bwg', [[0, '#FF9DC0'], [0.5, '#F05A8E'], [1, '#B8285E']], 1, 1),
+  bow: svg(240, 150, lin('bwg', [[0, '#FFB0CC'], [0.45, '#F05A8E'], [1, '#A8204E']], 1, 1),
     `<path d="M120 75Q80 10 24 22Q2 30 6 78Q10 126 34 130Q82 136 120 75Z" fill="url(#bwg)" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
     <path d="M120 75Q160 10 216 22Q238 30 234 78Q230 126 206 130Q158 136 120 75Z" fill="url(#bwg)" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
-    <path d="M110 84 90 146 112 134 122 148 128 86ZM130 84 152 144 132 136 122 148" fill="#D9407A" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
-    ${[[36, 48], [62, 36], [48, 76], [30, 104], [74, 100], [204, 48], [178, 36], [192, 76], [210, 104], [166, 100], [88, 64], [152, 64]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#FFFFFF" opacity=".9"/>`).join('')}
+    <path d="M110 84 90 146 112 134 122 148 128 86ZM130 84 152 144 132 136 122 148" fill="#C8306A" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M104 70Q70 40 30 52M104 84Q70 100 34 110M136 70Q170 40 210 52M136 84Q170 100 206 110" stroke="#A8204E" stroke-width="4" fill="none" stroke-linecap="round" opacity=".55"/>
+    ${[[36, 48], [62, 36], [48, 76], [30, 104], [74, 100], [204, 48], [178, 36], [192, 76], [210, 104], [166, 100], [88, 64], [152, 64]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#FFFFFF" opacity=".92"/>`).join('')}
     <ellipse cx="120" cy="76" rx="18" ry="22" fill="#E2407A" stroke="${INK}" stroke-width="4"/>
-    <path d="M28 40Q46 26 70 28" stroke="#FFD6E6" stroke-width="5" fill="none" stroke-linecap="round"/>`),
-  mouseEars: svg(320, 150, rad('me', [[0, '#C8C0D0'], [1, '#7E7488']], 0.4, 0.35) + rad('mi', [[0, '#FFD6E6'], [1, '#F28BB2']], 0.5, 0.5),
+    <path d="M112 66q8-6 14 2" stroke="#FFD6E6" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <path d="M28 40Q46 26 70 28M170 28Q194 26 212 40" stroke="#FFE0EC" stroke-width="5" fill="none" stroke-linecap="round" opacity=".9"/>`),
+  mouseEars: svg(320, 150, rad('me', [[0, '#D8D0E0'], [1, '#7E7488']], 0.4, 0.35) + rad('mi', [[0, '#FFE0EC'], [1, '#F28BB2']], 0.5, 0.5),
     `<circle cx="70" cy="72" r="62" fill="url(#me)" stroke="${INK}" stroke-width="5"/><circle cx="74" cy="76" r="40" fill="url(#mi)"/>
     <circle cx="250" cy="72" r="62" fill="url(#me)" stroke="${INK}" stroke-width="5"/><circle cx="246" cy="76" r="40" fill="url(#mi)"/>
-    <path d="M36 44Q48 26 70 22M216 44Q228 26 250 22" stroke="#FFFFFF" stroke-width="6" fill="none" stroke-linecap="round" opacity=".6"/>`),
+    ${strands(['M20 90q-6-10-2-22', 'M24 46q4-12 14-18', 'M118 44q6 8 6 18', 'M300 90q6-10 2-22', 'M296 46q-4-12-14-18', 'M202 44q-6 8-6 18'], '#F4F0F8', 4, 0.8)}
+    ${strands(['M62 70q8-10 18-4', 'M258 70q-8-10-18-4', 'M70 96q6 6 14 2', 'M250 96q-6 6-14 2'], '#FFFFFF', 3, 0.6)}
+    <path d="M36 44Q48 26 70 22M216 44Q228 26 250 22" stroke="#FFFFFF" stroke-width="6" fill="none" stroke-linecap="round" opacity=".7"/>`),
   mouseNose: svg(60, 60, rad('mn', [[0, '#FFB0CC'], [1, '#D9407A']]),
     `<circle cx="30" cy="26" r="18" fill="url(#mn)" stroke="${INK}" stroke-width="3"/><ellipse cx="24" cy="19" rx="6" ry="3.5" fill="#FFF" opacity=".85"/>`),
+  wings: svg(150, 190, lin('wg', [[0, '#FFFFFF'], [0.6, '#F4EEFA'], [1, '#CFC2E0']], 1, 1),
+    `${[[0, 0], [10, 34], [18, 66], [24, 98]].map(([dx, dy], i) => `<path d="M140 ${20 + dy}Q${70 - dx} ${-10 + dy * 1.1} ${10 + dx * 0.6} ${40 + dy * 1.3}Q${50 + dx} ${58 + dy * 1.1} ${80 + dx} ${56 + dy}Q${100 + dx * 0.5} ${70 + dy} 140 ${60 + dy}Z" fill="url(#wg)" stroke="#B8A8CC" stroke-width="${3 - i * 0.4}" stroke-linejoin="round"/>`).join('')}
+    ${strands(['M130 34Q90 20 40 46', 'M128 70Q92 60 50 86', 'M128 104Q96 96 64 118', 'M126 136Q100 130 76 148'], '#D8CCE6', 2.5, 0.9)}`),
+  butterfly: svg(120, 100, lin('bf1', [[0, '#C8A8FF'], [1, '#7A4AD8']], 1, 1) + lin('bf2', [[0, '#FFB0D8'], [1, '#D9408A']], 1, 1),
+    `<path d="M58 50Q30 0 8 14Q-4 30 20 50Q4 72 22 86Q44 92 58 58Z" fill="url(#bf1)" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M62 50Q90 0 112 14Q124 30 100 50Q116 72 98 86Q76 92 62 58Z" fill="url(#bf2)" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="26" cy="30" r="6" fill="#FFFFFF" opacity=".7"/><circle cx="94" cy="30" r="6" fill="#FFFFFF" opacity=".7"/><circle cx="30" cy="70" r="4" fill="#FFE08A"/><circle cx="90" cy="70" r="4" fill="#FFE08A"/>
+    <path d="M60 30v52" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>
+    <path d="M60 30Q52 14 44 10M60 30Q68 14 76 10" stroke="${INK}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`),
+  cheese: svg(100, 80, lin('ch', [[0, '#FFE680'], [1, '#F2B33D']], 1, 1),
+    `<path d="M6 70 94 70 94 30 6 70Z" fill="#E0A030" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M6 70 50 10 94 30Z" fill="url(#ch)" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="70" cy="52" r="7" fill="#C88A20"/><circle cx="44" cy="62" r="5" fill="#C88A20"/><circle cx="82" cy="40" r="4" fill="#C88A20"/><ellipse cx="50" cy="28" rx="5" ry="3" fill="#C88A20"/>`),
+  cheekHearts: svg(300, 60, lin('chh', [[0, '#FFB0CC'], [1, '#E2407A']]),
+    `<ellipse cx="44" cy="30" rx="40" ry="24" fill="#FF8AB0" opacity=".35"/><ellipse cx="256" cy="30" rx="40" ry="24" fill="#FF8AB0" opacity=".35"/>
+    ${[[44, 32], [256, 32]].map(([x, y]) => `<path d="M0 -4c-4-9-17-4-13 6l13 11 13-11c4-10-9-15-13-6z" fill="url(#chh)" stroke="#9A2050" stroke-width="2" transform="translate(${x} ${y})"/>`).join('')}`),
   shades: svg(240, 50, '',
     `<g fill="#120A14">
       <rect x="0" y="0" width="240" height="10"/>
@@ -259,18 +285,22 @@ export const MASKS = [
   ] },
   { k: 'wreath', side: 'vona', name: 'Веночек', icon: 'wreath', parts: [
     { art: 'blush', x: 0, y: 0.78, w: 2.3 },
-    { art: 'wreath', x: 0, y: -1.2, w: 3.1 },
+    { art: 'wreath', x: 0, y: -1.25, w: 3.3 },
+    { art: 'butterfly', x: 1.35, y: -1.95, w: 0.75, rot: 0.3 },
   ] },
   { k: 'halo', side: 'vona', name: 'Ангел', icon: 'halo', parts: [
+    { art: 'wings', x: -1.75, y: 0.35, w: 1.5, rot: -0.1 },
+    { art: 'wings', x: 1.75, y: 0.35, w: 1.5, rot: 0.1, flip: true },
     { art: 'sparkles', x: 0, y: -1.4, w: 3.4 },
-    { art: 'halo', x: 0, y: -2.3, w: 2.0 },
+    { art: 'halo', x: 0, y: -2.3, w: 2.1 },
   ] },
   { k: 'princess', side: 'vona', name: 'Принцесса', icon: 'tiara', parts: [
     { art: 'blush', x: 0, y: 0.78, w: 2.3 },
-    { art: 'sparkles', x: 0, y: -1.7, w: 3.4 },
-    { art: 'tiara', x: 0, y: -1.35, w: 2.3 },
+    { art: 'sparkles', x: 0, y: -1.8, w: 3.4 },
+    { art: 'tiara', x: 0, y: -1.5, w: 2.5 },
   ] },
   { k: 'hearts', side: 'vona', name: 'Сердечки', icon: 'heartGlasses', parts: [
+    { art: 'cheekHearts', x: 0, y: 0.8, w: 2.4 },
     { art: 'hearts', x: 0, y: -2.1, w: 3.2 },
     { art: 'heartGlasses', x: 0, y: 0.08, w: 2.3, drop: true },
   ] },
@@ -282,6 +312,7 @@ export const MASKS = [
     { art: 'blush', x: 0, y: 0.78, w: 2.3 },
     { art: 'whiskers', x: 0, y: 0.84, w: 2.4 },
     { art: 'mouseNose', x: 0, y: 0.66, w: 0.42 },
+    { art: 'cheese', x: 0.75, y: 1.35, w: 0.65, rot: -0.2 },
     { art: 'mouseEars', x: 0, y: -1.9, w: 3.2 },
   ] },
 ];
