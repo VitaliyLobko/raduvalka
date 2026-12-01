@@ -6606,7 +6606,7 @@ body.is-calling > :not(.call):not(#toast):not(.pin-lock):not(script), body.is-ca
 .call-src { position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
 .call-masks { position: absolute; z-index: 3; left: 12px; right: 12px; bottom: calc(112px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 22px; background: rgba(23, 11, 28, .66); }
 .call-fx-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.call-fx-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border-radius: 14px; background: rgba(255, 244, 250, .1); }
+.call-fx-tabs { display: grid; grid-template-columns: repeat(var(--n, 2), 1fr); gap: 4px; padding: 3px; border-radius: 14px; background: rgba(255, 244, 250, .1); }
 .call-fx-tab { min-height: 36px; border: 0; border-radius: 11px; background: transparent; color: rgba(255, 244, 250, .78); font: inherit; font-size: .9375rem; -webkit-tap-highlight-color: transparent; }
 .call-fx-tab[aria-selected="true"] { background: rgba(255, 244, 250, .22); color: #FFF4FA; font-weight: 600; }
 .call-fx-tab:focus-visible { outline: 2px solid #F7B8D2; outline-offset: 1px; }
@@ -6618,6 +6618,17 @@ body.is-calling > :not(.call):not(#toast):not(.pin-lock):not(script), body.is-ca
 .is-strip .call-mask-chip img.is-bg { flex: 1; width: 100%; min-height: 0; object-fit: cover; border-radius: 12px; }
 .is-strip .call-mask-none { display: grid; flex: 1; place-items: center; width: 100%; border-radius: 12px; background: rgba(255, 244, 250, .08); }
 .call-fx-name { display: -webkit-box; overflow: hidden; flex: none; height: 2.3em; max-width: 100%; font-size: .75rem; line-height: 1.15; text-align: center; color: rgba(255, 244, 250, .88); -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+/* Голоси й звуки — та сама стрічка, картки нижчі: значок-емодзі й назва */
+.is-strip.is-small .call-mask-chip { height: 96px; }
+.call-fx-emoji { display: grid; flex: 1; place-items: center; width: 100%; font-size: 34px; line-height: 1; }
+/* Кнопка-звук: значки злітають поверх відео в обох */
+.call-fly { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.call-fly span { position: absolute; bottom: -48px; font-size: calc(34px * var(--s, 1)); line-height: 1; opacity: 0; animation: call-fly 2s cubic-bezier(.2, .7, .3, 1) forwards; }
+.call-fly span.is-at { bottom: auto; animation-name: call-fly-at; }
+@keyframes call-fly { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), -72vh) scale(1.1); } }
+@keyframes call-fly-at { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0)), -280px) scale(1.2); } }
+@keyframes call-fly-still { 0%, 100% { opacity: 0; } 30%, 70% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .call-fly span, .call-fly span.is-at { bottom: 40%; animation-name: call-fly-still; } }
 .call-fx-credit { margin: -2px 0 0; font-size: .6875rem; line-height: 1.2; text-align: center; color: rgba(255, 244, 250, .55); }
 @media (prefers-reduced-motion: reduce) { .is-strip .call-mask-chip { transition: none; } .is-strip .call-mask-chip[aria-pressed="true"] { transform: none; } }
 .call-masks[hidden] { display: none; }
