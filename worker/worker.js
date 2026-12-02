@@ -191,7 +191,10 @@ export default {
       return res;
     } catch (e) {
       const status = e.status || 500;
-      if (status === 500) console.error(e);
+      if (status === 500) {
+        console.error(e);
+        ctx?.waitUntil?.(noteError(env, new URL(req.url).pathname.split('/')[2] || '/', e));
+      }
       return json({ error: status === 500 ? 'server' : e.message }, status, cors);
     }
   },
@@ -211,6 +214,8 @@ export default {
       await wishReminders(env);
       await sosCleanup(env.DB);
       await env.DB.prepare('DELETE FROM gif_cache WHERE at < ?').bind(at - GIF_CACHE_MS).run().catch(() => {});
+      // «⚙️ Техническое»: коли розклад востаннє дійшов сюди (раз на 10 хвилин — один запис)
+      await putDoc(env.DB, 'cron-at', { at: Date.now() }).catch(() => {});
       // Місце рахується підсумовуванням усієї бази (усі рядки — у ліміт прочитаних), тож щогодини, не щодесять хвилин:
       // за годину переповнитись не встигне (запас — 30 % бази й 2 ГБ R2, файлів за добу — до 1 ГБ на половину)
       const d = new Date(at);
@@ -220,7 +225,7 @@ export default {
       await photoCleanup(env);
       await fileCleanup(env);
       if (local || d.getUTCHours() === 3) await orphanFiles(env, at);
-    })());
+    })().catch((e) => { console.error('cron', e); return noteError(env, 'cron', e); }));
   },
 };
 
@@ -588,7 +593,7 @@ async function imgVersions(db, mascots) {
 // Мітка змін для живого оновлення: відкрита Радовалка раз на 15 с питає її й дотягує свіже, коли змінилась.
 // Ставиться після кожного запису й перед кожним push (так і cron). Підписка на push, ШІ-підказки й розбір
 // посилань нічого спільного не міняють — інакше два відкриті телефони будили б один одного без кінця
-const QUIET = /^(seal|seal-img|seal\/todo|push|push-key|push-test|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/restart|call\/reanswer)$/;
+const QUIET = /^(seal|seal-img|seal\/todo|push|push-key|push-test|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/restart|call\/reanswer|call\/usage)$/;
 async function bumpPulse(db, sides) {
   const now = Date.now();
   await Promise.all(sides.map((s) => putDoc(db, `pulse:${s}`, now)));
@@ -2133,14 +2138,23 @@ async function aiRun(env, model, raw) {
   for (const step of steps) {
     if (step === 'claude' && !env.ANTHROPIC_KEY) continue;
     try {
-      if (step === 'claude') return { response: await claudeRun(env, input) };
-      if (step === 'own') return await env.AI.run(model, input);
+      if (step === 'claude') {
+        const meter = {};
+        const response = await claudeRun(env, input, meter);
+        await countAi(env.DB, { claude: 1, tin: meter.tin || 0, tout: meter.tout || 0 });
+        return { response };
+      }
+      let out;
+      if (step === 'own') out = await env.AI.run(model, input);
       // Qwen без міркування: з ним 15–30 с і порожня відповідь, бо міркування з'їдає max_tokens
-      if (step === 'qwen') return await env.AI.run(AI_MODEL, { ...input, chat_template_kwargs: { enable_thinking: false } });
-      return await env.AI.run(AI_FALLBACK_MODEL, input);
+      else if (step === 'qwen') out = await env.AI.run(AI_MODEL, { ...input, chat_template_kwargs: { enable_thinking: false } });
+      else out = await env.AI.run(AI_FALLBACK_MODEL, input);
+      await countAi(env.DB, { wa: 1 });
+      return out;
     } catch (e) {
       err = e;
       console.log(`ai ${step} failed:`, String(e?.message || e).slice(0, 200));
+      await countAi(env.DB, { fail: 1 });
     }
   }
   throw err;
@@ -2148,7 +2162,7 @@ async function aiRun(env, model, raw) {
 
 // Запит у форматі Workers AI (system серед messages, фото як data:-URL) → Messages API.
 // temperature не передаємо: Opus 5.5 її не приймає
-async function claudeRun(env, { messages, max_tokens: maxTokens }) {
+async function claudeRun(env, { messages, max_tokens: maxTokens }, meter = {}) {
   const part = (c) => {
     if (c.type !== 'image_url') return { type: 'text', text: c.text };
     const [, type, data] = /^data:([^;]+);base64,(.+)$/s.exec(c.image_url?.url || '') || [];
@@ -2177,6 +2191,9 @@ async function claudeRun(env, { messages, max_tokens: maxTokens }) {
   });
   if (!res.ok) throw new Error(`claude ${res.status} ${(await res.text()).slice(0, 150)}`);
   const out = await res.json();
+  // Токени — для «⚙️ Техническое» (платить за Claude доводиться саме за них)
+  meter.tin = (out.usage?.input_tokens || 0) + (out.usage?.cache_read_input_tokens || 0) + (out.usage?.cache_creation_input_tokens || 0);
+  meter.tout = out.usage?.output_tokens || 0;
   if (out.stop_reason === 'refusal') throw new Error('claude refusal');
   const text = (out.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
   if (!text) throw new Error(`claude empty (${out.stop_reason})`);
@@ -2433,7 +2450,14 @@ async function cachedPage(env, tag, fn, a) {
   const k = `${tag}|${a.trending ? 'trending' : a.q.toLowerCase()}|${a.offset}|${a.limit}`;
   const hit = await env.DB.prepare('SELECT v, at FROM gif_cache WHERE k = ?').bind(k).first().catch(() => null);
   if (hit && Date.now() - hit.at < GIF_CACHE_MS) return JSON.parse(hit.v);
-  const list = await fn(env, a);
+  let list;
+  try {
+    list = await fn(env, a);
+  } catch (e) {
+    // «⚙️ Техническое»: остання відмова сервісу (429 — вичерпано ліміт ключа)
+    await putDoc(env.DB, `gif-fail:${tag}`, { at: Date.now(), msg: String(e?.message || e).slice(0, 60) }).catch(() => {});
+    throw e;
+  }
   if (list.length) {
     await env.DB.prepare('INSERT INTO gif_cache (k, v, at) VALUES (?, ?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v, at = excluded.at')
       .bind(k, JSON.stringify(list), Date.now()).run().catch(() => {});
@@ -2449,7 +2473,7 @@ async function giphyPage(env, { q, trending, limit, offset }) {
     ...(trending ? {} : { q, lang: cyr(q) ? 'ru' : 'en' }),
   });
   const res = await fetch(api);
-  if (!res.ok) throw fail(502, 'giphy');
+  if (!res.ok) throw fail(502, `giphy ${res.status}`);
   const { data = [] } = await res.json();
   return data.map((g) => {
     // MP4 оригіналу в 13–20 разів легший за GIF тієї ж якості; у сітці — проріджене webp-превʼю ~50 КБ
@@ -2474,7 +2498,7 @@ async function klipyPage(env, { q, trending, limit, offset }) {
     ...(trending ? {} : { q, locale: cyr(q) ? 'ru' : 'en' }),
   });
   const res = await fetch(api);
-  if (!res.ok) throw fail(502, 'klipy');
+  if (!res.ok) throw fail(502, `klipy ${res.status}`);
   const items = (await res.json())?.data?.data || [];
   return items.filter((g) => g?.type === 'gif').map((g) => {
     const f = g.file || {};
@@ -3188,7 +3212,11 @@ async function pushSide(env, side, note) {
   await bumpPulse(env.DB, [side]).catch(() => {});
   if (!env.VAPID_PRIVATE) return [];
   const { results } = await env.DB.prepare('SELECT * FROM push WHERE side = ?').bind(side).all();
-  return Promise.all(results.map((sub) => pushOne(env, sub, note).catch((e) => { console.error('push', e); return 0; })));
+  const codes = await Promise.all(results.map((sub) => pushOne(env, sub, note).catch((e) => { console.error('push', e); return 0; })));
+  // «⚙️ Техническое»: чим відповіли push-сервіси останнього разу (201 — прийняли, ще не означає «показали»)
+  await putDoc(env.DB, `push-last:${side}`, { at: Date.now(), n: codes.length, ok: codes.filter((c) => c >= 200 && c < 300).length,
+    bad: [...new Set(codes.filter((c) => c < 200 || c >= 300))] }).catch(() => {});
+  return codes;
 }
 
 // Для маршрутів: send не чекає відповіді push-сервісу. Заголовок x-no-push (демо, живі тести) — нікого не будимо
@@ -4805,6 +4833,15 @@ async function callRoute(req, env, side, path, notify) {
   if (m === 'GET' && path === 'call/ice') return json({ iceServers: await iceServers(env) });
   if (m === 'GET' && path === 'call') return json({ call: callView(await liveCall(env, notify), side) });
   const b = m === 'POST' ? await readJson(req) : {};
+  // Після розмови телефон каже, скільки прийшло через ретранслятор (TURN): для «⚙️ Техническое».
+  // Свій документ на кожну половину — два телефони не затирають один одного
+  if (m === 'POST' && path === 'call/usage') {
+    const num = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v)) || 0));
+    const secs = num(b.secs, 6 * 3600);
+    const rx = num(b.rx, 20 * 1024 ** 3);
+    await bumpMonth(env.DB, `turn:${side}`, b.relay ? { calls: 1, secs, relayCalls: 1, relaySecs: secs, rx } : { calls: 1, secs });
+    return json({ ok: true });
+  }
   const sdp = (v) => (typeof v === 'string' && v.length <= CALL_SDP_MAX ? v : null);
   if (m === 'POST' && path === 'call') {
     const offer = sdp(b.offer);
@@ -5221,6 +5258,62 @@ async function r2Usage(files) {
   return out;
 }
 
+const dayKey = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+const monthKey = (t = Date.now()) => new Date(t).toISOString().slice(0, 7);
+// Лічильник за період (доба чи місяць за UTC): новий період — з нуля. Помилка лічильника не ламає саму дію
+async function bumpPeriod(db, k, p, add) {
+  try {
+    const cur = await getDoc(db, k);
+    const next = cur?.p === p ? cur : { p };
+    for (const [f, v] of Object.entries(add)) next[f] = (next[f] || 0) + v;
+    await putDoc(db, k, next);
+  } catch (e) {
+    console.log('counter', k, String(e?.message || e));
+  }
+}
+const bumpMonth = (db, k, add) => bumpPeriod(db, k, monthKey(), add);
+const countAi = (db, add) => bumpPeriod(db, 'ai-day', dayKey(), add);
+
+// Журнал помилок для «⚙️ Техническое»: 20 останніх; та сама підряд — лічильник, а не новий рядок.
+// Не частіше разу на 10 с з одного isolate: коли падає сама база, 500 дає кожен запит — не множимо читання й записи
+let errorAt = 0;
+async function noteError(env, where, e) {
+  const now = Date.now();
+  if (now - errorAt < 10_000) return;
+  errorAt = now;
+  try {
+    const msg = String(e?.message || e).replace(/\s+/g, ' ').slice(0, 140);
+    const list = (await getDoc(env.DB, 'errors'))?.list || [];
+    const top = list[0];
+    if (top && top.where === where && top.msg === msg) Object.assign(top, { n: (top.n || 1) + 1, at: now });
+    else list.unshift({ at: now, where: String(where).slice(0, 24), msg, n: 1 });
+    await putDoc(env.DB, 'errors', { list: list.slice(0, 20) });
+  } catch { /* база недоступна — лишається console.error */ }
+}
+
+const HEALTH_DOCS = ['cron-at', 'errors', 'ai-day', 'turn:vin', 'turn:vona', 'push-last:vin', 'push-last:vona', 'gif-fail:g', 'gif-fail:k'];
+async function techHealth(env, now) {
+  const db = env.DB;
+  const hour = now - 3600e3;
+  const [docs, gif, subs] = await Promise.all([
+    db.prepare(`SELECT k, v FROM docs WHERE k IN (${HEALTH_DOCS.map(() => '?').join(', ')})`).bind(...HEALTH_DOCS).all(),
+    db.prepare("SELECT (SELECT COUNT(*) FROM gif_cache WHERE k LIKE 'g|%' AND at > ?) AS g, (SELECT COUNT(*) FROM gif_cache WHERE k LIKE 'k|%' AND at > ?) AS k")
+      .bind(hour, hour).first(),
+    db.prepare('SELECT side, COUNT(*) AS n FROM push GROUP BY side').all(),
+  ]);
+  const doc = {};
+  for (const r of docs.results) { try { doc[r.k] = JSON.parse(r.v); } catch { /* зіпсований — пропускаємо */ } }
+  const cur = (d, p) => (d?.p === p ? d : { p });
+  return {
+    cron: doc['cron-at']?.at || null,
+    errors: doc.errors?.list || [],
+    ai: { ...cur(doc['ai-day'], dayKey(now)), claudeKey: !!env.ANTHROPIC_KEY },
+    turn: { vin: cur(doc['turn:vin'], monthKey(now)), vona: cur(doc['turn:vona'], monthKey(now)), on: !!env.TURN_KEY_ID },
+    push: Object.fromEntries(SIDES.map((s) => [s, { subs: subs.results.find((r) => r.side === s)?.n || 0, last: doc[`push-last:${s}`] || null }])),
+    gif: { giphy: gif.g, klipy: gif.k, giphyCap: 100, giphyOn: !!env.GIPHY_KEY, klipyOn: !!env.KLIPY_KEY, fail: { giphy: doc['gif-fail:g'] || null, klipy: doc['gif-fail:k'] || null } },
+  };
+}
+
 async function techStats(env) {
   const db = env.DB;
   const now = Date.now();
@@ -5228,11 +5321,11 @@ async function techStats(env) {
   const probe = await db.prepare('SELECT COUNT(*) AS n FROM docs').run().catch(() => null);
   const rows = await db.prepare('SELECT ' + ['docs', 'letters', 'memes', 'imgs', 'marks', 'ideas', 'wishes', 'push', 'duel_moves', 'gif_cache']
     .map((t) => `(SELECT COUNT(*) FROM ${t}) AS ${t}`).join(', ')).first();
-  const [photo, file, voice, attach, gif, data, counted, r2] = await Promise.all([
+  const [photo, file, voice, attach, gif, data, counted, r2, health] = await Promise.all([
     techSum(db, 'photo', far), techSum(db, 'file', far), techSum(db, 'voice', far),
     db.prepare(`SELECT COUNT(*) AS n, IFNULL(SUM(json_extract(media, '$.s')), 0) AS b ${LETTER_FILES}`).first(),
     db.prepare('SELECT COUNT(*) AS n, IFNULL(SUM(LENGTH(v)), 0) AS b FROM gif_cache').first(),
-    liveBytes(db), storedFiles(db), r2Usage(env.FILES).catch(() => null),
+    liveBytes(db), storedFiles(db), r2Usage(env.FILES).catch(() => null), techHealth(env, now),
   ]);
   const quota = async (k, cap) => {
     const q = await getDoc(db, k);
@@ -5249,6 +5342,7 @@ async function techStats(env) {
     today: { ...today, bytesCap: FILES_BYTES_PER_DAY },
     plan: PLAN,
     days: TECH_DAYS,
+    health,
   };
 }
 

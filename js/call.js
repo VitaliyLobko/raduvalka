@@ -993,6 +993,19 @@ async function flipCamera(c) {
 }
 
 // ── Кінець: reason — що сказати серверу (null — не кажемо: вже знає), text — що показати
+// Скільки прийшло через ретранслятор (TURN): пари, де свій кандидат — relay, і лише отримане. Cloudflare рахує те,
+// що віддає цьому телефону, — так два телефони не рахують ті самі байти двічі
+export function relayUsage(stats) {
+  let relay = false;
+  let rx = 0;
+  stats.forEach((s) => {
+    if (s.type !== 'candidate-pair' || stats.get(s.localCandidateId)?.candidateType !== 'relay') return;
+    if (s.bytesReceived || s.bytesSent) relay = true;
+    rx += s.bytesReceived || 0;
+  });
+  return { relay, rx };
+}
+
 function end(c, reason, text, { quiet = false, keepalive = false } = {}) {
   if (c.ended) return;
   c.ended = true;
@@ -1012,9 +1025,18 @@ function end(c, reason, text, { quiet = false, keepalive = false } = {}) {
   c.masker?.stop();
   c.voicer?.stop();
   c.stream?.getTracks().forEach((t) => t.stop());
-  // «Поклав трубку» має встигнути вийти каналом, перш ніж зʼєднання закриється
+  // «Поклав трубку» має встигнути вийти каналом, перш ніж зʼєднання закриється. Статистику (скільки йшло
+  // через ретранслятор) читаємо до закриття — не довше пів секунди
   const { pc } = c;
-  setTimeout(() => { try { pc?.close(); } catch { /* уже закрито */ } }, bye && !keepalive ? 300 : 0);
+  const stats = c.liveAt && pc ? pc.getStats().catch(() => null) : null;
+  if (stats) {
+    const secs = Math.round(((c.downAt || Date.now()) - c.liveAt) / 1000);
+    stats.then((st) => { if (st) send('call/usage', 'POST', { secs, ...relayUsage(st) }, { keepalive: true }).catch(() => {}); });
+  }
+  setTimeout(() => {
+    Promise.race([stats, new Promise((r) => { setTimeout(r, 500); })])
+      .finally(() => { try { pc?.close(); } catch { /* уже закрито */ } });
+  }, bye && !keepalive ? 300 : 0);
   c.lock?.release?.().catch?.(() => {});
   const { el } = c.ui;
   el.classList.remove('is-calm');

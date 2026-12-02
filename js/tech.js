@@ -34,12 +34,70 @@ const line = (icon, label, value, note) => h('div', { class: 'tech-line' },
   h('span', { class: 'about-row-label' }, label, note ? h('small', {}, note) : null),
   h('b', {}, value));
 
-const fold = (icon, label, ...kids) => h('details', { class: 'instr-pick tech-fold' },
+// badge — підсумок праворуч у згорнутому рядку (✓ чи «⚠ 2»)
+const fold = (icon, label, badge, ...kids) => h('details', { class: 'instr-pick tech-fold' },
   h('summary', { class: 'about-row' },
     h('span', { class: 'about-row-ic', 'aria-hidden': 'true' }, icon),
     h('span', { class: 'about-row-label' }, label),
+    badge,
     h('span', { class: 'about-row-go', 'aria-hidden': 'true' }, '›')),
   h('div', { class: 'tech-fold-body' }, ...kids));
+
+const MIN = 60e3;
+// Час події: сьогодні — «10:42», раніше — «2 дек., 10:42» (свіжість рахуємо від часу сервера, не годинника телефона)
+const at = (t) => {
+  const d = new Date(t);
+  return d.toDateString() === new Date().toDateString() ? hhmm(t) : `${d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}, ${hhmm(t)}`;
+};
+
+// «Сервисы»: сповіщення, розклад, помилки, гифки, ретранслятор, ИИ; кожен рядок — і чи все гаразд (bad)
+function healthLines(s) {
+  const { health: hl, at: now } = s;
+  const partner = who().partner;
+  const toHer = partner === 'она' ? 'ей' : 'ему';
+  const out = [];
+  const add = (bad, ...args) => { out.push({ bad, el: line(...args) }); };
+
+  const { vin, vona } = hl.push;
+  const sent = (who2, p) => (!p.last ? null : !p.last.n ? `${who2} в ${at(p.last.at)}: не к кому слать`
+    : p.last.ok === p.last.n ? `${who2} в ${at(p.last.at)}: принято` : `${who2} в ${at(p.last.at)}: не принято (${p.last.bad.join(', ') || 'нет ответа'})`);
+  add(!vona.subs || !vin.subs || (vona.last && vona.last.ok < vona.last.n), vona.subs && vin.subs ? '🔔' : '🔕', 'Уведомления',
+    `ты ${vin.subs}, ${partner} ${vona.subs}`,
+    [sent(`Последнее ${toHer}`, vona), sent('тебе', vin)].filter(Boolean).join('; ') || 'Телефонов, подписанных на уведомления');
+
+  const cronOld = !hl.cron || now - hl.cron > 25 * MIN;
+  add(cronOld, '⏱', 'Расписание', hl.cron ? at(hl.cron) : 'не было', 'Письма «На утро», запас и напоминания: раз в 10 минут');
+
+  const fresh = hl.errors.filter((e) => now - e.at < 24 * 60 * MIN);
+  add(fresh.length > 0, fresh.length ? '🐞' : '✅', 'Ошибки сервера', fresh.length ? `${fresh.length} за сутки` : 'нет',
+    hl.errors[0] ? `Последняя ${at(hl.errors[0].at)}` : 'Ни одной не записано');
+  // Сам журнал — одразу під рядком: 5 останніх, текстом (не розміткою)
+  for (const e of hl.errors.slice(0, 5)) {
+    out.push({ bad: false, el: h('p', { class: 'tech-err' }, `${at(e.at)} ${e.where}${e.n > 1 ? ` ×${e.n}` : ''}: ${e.msg}`) });
+  }
+
+  const g = hl.gif;
+  const gFail = g.fail.giphy && now - g.fail.giphy.at < 60 * MIN;
+  add(g.giphy >= g.giphyCap * 0.8 || gFail, '🎞', 'Гифки за час', g.giphyOn ? `не меньше ${g.giphy} из ${g.giphyCap}` : 'GIPHY нет',
+    [`Запросов к GIPHY, у KLIPY ${g.klipyOn ? g.klipy : 'ключа нет'}`,
+      g.fail.giphy ? `GIPHY отказал ${at(g.fail.giphy.at)}: ${g.fail.giphy.msg}` : null,
+      g.fail.klipy ? `KLIPY отказал ${at(g.fail.klipy.at)}: ${g.fail.klipy.msg}` : null].filter(Boolean).join('. '));
+
+  const t = hl.turn;
+  const rx = (t.vin.rx || 0) + (t.vona.rx || 0);
+  const calls = (t.vin.calls || 0) + (t.vona.calls || 0);
+  const relayCalls = (t.vin.relayCalls || 0) + (t.vona.relayCalls || 0);
+  const relayMin = Math.round(((t.vin.relaySecs || 0) + (t.vona.relaySecs || 0)) / 60);
+  add(rx > 5 * GB, '📡', 'Ретранслятор звонков', t.on ? size(rx) : 'выключен',
+    t.on ? `За месяц: ${relayCalls} из ${calls} разговоров, ${num(relayMin)} мин. Считает каждый телефон после звонка; списания смотри в Cloudflare → Billing`
+      : 'Звонки идут только напрямую');
+
+  const ai = hl.ai;
+  add(false, '🤖', 'ИИ сегодня', `${num((ai.wa || 0) + (ai.claude || 0))} запросов`,
+    [`Cloudflare ${num(ai.wa)}`, ai.claudeKey ? `Claude ${num(ai.claude)}: ${num(ai.tin)} токенов на вход, ${num(ai.tout)} на выход` : null,
+      ai.fail ? `неудачных попыток ${num(ai.fail)}` : null].filter(Boolean).join(', '));
+  return { out };
+}
 
 function spaceCard(s) {
   const { db, files, parts, today, plan } = s;
@@ -50,13 +108,16 @@ function spaceCard(s) {
   const reset = new Date();
   reset.setUTCHours(24, 0, 0, 0);
   const rows = Object.values(db.rows || {}).reduce((a, n) => a + n, 0);
+  // Старий сервер (ще без health) — рядків сервісів просто нема
+  const svc = s.health ? healthLines(s) : { out: [] };
+  const bad = svc.out.filter((x) => x.bad).length;
   return h('div', { class: 'about-card' },
     meter('🗄', 'База', dbUsed, plan.dbMax, [db.photoAt],
       `Фото в чате стираются сами после ${size(db.photoAt)}${db.size != null ? `, данных ${size(db.data)}` : ''}`),
     meter('📦', 'Файлы', r2Used, files.free, [files.limit, files.hard],
       `Стираются сами после ${size(files.limit)}, после ${size(files.hard)} приём закрыт${r2?.partial ? ' (посчитано не всё)' : ''}`,
       `Файлов сегодня: ты ${today.vin.files.n}, ${partner} ${today.vona.files.n} из ${today.vin.files.cap}`),
-    fold('📊', 'Что занимает место',
+    fold('📊', 'Что занимает место', null,
       line('🖼', 'Фото в чате', size(parts.photo.b), `${num(parts.photo.n)} шт, в базе`),
       line('📎', 'Видео и файлы', size(parts.file.b), `${num(parts.file.n)} шт`),
       line('🎤', 'Голосовые', size(parts.voice.b), `${num(parts.voice.n)} шт`),
@@ -64,7 +125,9 @@ function spaceCard(s) {
       r2 ? line('🌌', 'Альбомы', size(r2.albums), 'Фото для реакций, чистка их не трогает') : null,
       line('🧩', 'Кэш GIF', size(parts.gif.b), `${num(parts.gif.n)} шт, чистится сам каждые 12 часов`),
       line('📝', 'Строк в базе', num(rows), 'Письма, отметки, планы, настройки')),
-    fold('📏', 'Лимиты бесплатного плана',
+    fold('🩺', 'Сервисы и лимиты', h('b', { class: `tech-badge${bad ? ' is-bad' : ''}`, 'aria-label': bad ? `Проблем: ${bad}` : 'Всё в порядке' }, bad ? `⚠ ${bad}` : '✓'),
+      ...svc.out.map((x) => x.el),
+      h('p', { class: 'about-sub' }, 'Лимиты бесплатного плана'),
       line('🎤', 'Голосовых сегодня', `${today.vin.voice.n} и ${today.vona.voice.n} из ${today.vin.voice.cap}`, `ты и ${partner}, у каждого свой счёт`),
       line('🔁', 'Запросы к серверу', num(plan.requests), 'в сутки'),
       line('📖', 'Чтение базы', `${num(plan.rowsRead)} строк`, 'в сутки'),
