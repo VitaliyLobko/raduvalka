@@ -8,6 +8,7 @@ import { get, send } from './api.js';
 import { h, toast, cap, reduceMotion, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { ringtone } from './sound.js';
 import { fxIconUrl } from './fx-icons.js';
+import { echoGate } from './echogate.js';
 
 // Стільки дзвонить, потім «не отвечает» (сервер тримає той самий строк)
 const RING_MS = 45e3;
@@ -261,6 +262,7 @@ document.addEventListener('visibilitychange', () => {
   if (cur && !cur.ended && cur.masker) syncVideo(cur);
   // Повернулись у застосунок — рушій звуку будимо; поки спить, другому йде мікрофон як є
   if (cur && !cur.ended && cur.voicer) { syncAudio(cur); cur.voicer.resume().then(() => syncAudio(cur)); }
+  if (cur && !cur.ended && cur.gate) cur.gate.resume().then(() => syncAudio(cur));
 });
 
 // ── Камера й мікрофон: голосовий — лише мікрофон; камери нема чи не дозволили — теж лише голос
@@ -533,7 +535,14 @@ async function pickVoice(c, key) {
 function syncAudio(c) {
   const mic = c.stream?.getAudioTracks()[0];
   if (!mic || !c.pc) return;
-  const out = c.voicer?.live() ? c.voicer.track : mic;
+  const base = c.voicer?.live() ? c.voicer.track : mic;
+  // «Громко» — луну глушить не Chrome, а наш «гучномовець»: поки говорить другий, мікрофон притишено
+  const far = c.remoteStream?.getAudioTracks()[0];
+  if (c.gate && (!c.loud || c.gate.input !== base || !far)) { c.gate.stop(); c.gate = null; }
+  if (c.loud && far && !c.gate) {
+    try { c.gate = echoGate(base, far); c.gate.resume().then(() => syncAudio(c)); } catch { c.gate = null; }
+  }
+  const out = c.gate?.live() ? c.gate.track : base;
   const sender = c.pc.getTransceivers().find((t) => t.receiver.track?.kind === 'audio' && !t.stopped)?.sender;
   if (sender && sender.track !== out) sender.replaceTrack(out).catch(() => {});
 }
@@ -619,6 +628,7 @@ async function peer(c) {
     if (!c.remoteStream.getTracks().includes(e.track)) c.remoteStream.addTrack(e.track);
     if (c.ui.remote.srcObject !== c.remoteStream) c.ui.remote.srcObject = c.remoteStream;
     c.ui.remote.play?.().catch(() => {});
+    if (e.track.kind === 'audio') syncAudio(c);
   };
   pc.onconnectionstatechange = () => onState(c);
   pc.ondatachannel = (e) => wire(c, e.channel);
@@ -1051,6 +1061,7 @@ function end(c, reason, text, { quiet = false, keepalive = false } = {}) {
   if (c.id) markSeen(c.id);
   c.masker?.stop();
   c.voicer?.stop();
+  c.gate?.stop();
   c.stream?.getTracks().forEach((t) => t.stop());
   // «Поклав трубку» має встигнути вийти каналом, перш ніж зʼєднання закриється. Статистику (скільки йшло
   // через ретранслятор) читаємо до закриття — не довше пів секунди
