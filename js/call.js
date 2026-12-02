@@ -258,7 +258,7 @@ function keepAwake(c) {
 }
 document.addEventListener('visibilitychange', () => {
   if (cur && !cur.ended && document.visibilityState === 'visible' && (!cur.voice || cur.stream?.getVideoTracks().length)) keepAwake(cur);
-  if (cur && !cur.ended && cur.masker) syncVideo(cur);
+  if (cur && !cur.ended && (cur.masker || cur.lenser)) syncVideo(cur);
   // Повернулись у застосунок — рушій звуку будимо; поки спить, другому йде мікрофон як є
   if (cur && !cur.ended && cur.voicer) { syncAudio(cur); cur.voicer.resume().then(() => syncAudio(cur)); }
 });
@@ -299,11 +299,13 @@ function showSelf(c) {
 function syncVideo(c) {
   const v = c.stream?.getVideoTracks()[0];
   if (!v) return;
-  const masked = !!(c.masker?.on() && v.enabled && v.readyState === 'live');
-  const out = masked ? c.masker.track : v;
+  const live = v.enabled && v.readyState === 'live';
+  // Лінза Snap і маска не бувають разом; лінза — першою
+  const fx = live ? [c.lenser, c.masker].find((x) => x?.on()) : null;
+  const out = fx ? fx.track : v;
   const sender = videoTransceiver(c)?.sender;
   if (sender && sender.track !== out) sender.replaceTrack(out).catch(() => {});
-  const view = masked ? c.masker.view : c.stream;
+  const view = fx ? fx.view : c.stream;
   if (c.ui.self.srcObject !== view) { c.ui.self.srcObject = view; c.ui.self.play?.().catch(() => {}); }
 }
 
@@ -321,6 +323,14 @@ async function toggleMasks(c) {
   masks.hidden = false;
   mask.setAttribute('aria-expanded', 'true');
   settle(c);
+  // Чи є лінзи Snap: сервер віддає токен — є вкладка «Линзы»; ні — її нема (і нічого не вантажимо)
+  if (c.lensOn === undefined) {
+    c.lensOn = false;
+    lensCfg().then((cfg) => {
+      c.lensOn = !!cfg;
+      if (cfg && c.fxMod && !c.ended && !c.ui.masks.hidden) drawFx(c);
+    });
+  }
   if (c.fxMod) { drawFx(c); return; }
   let mods;
   try { mods = await Promise.all([import('./masks.js'), import('./voicefx.js'), import('./callfx.js')]); } catch { closeMasks(c); toast('Эффекты не открылись — проверь связь'); return; }
@@ -331,8 +341,11 @@ async function toggleMasks(c) {
 
 const hasCam = (c) => !!c.stream?.getVideoTracks()[0]?.enabled;
 // Які вкладки є зараз: маски й фони — лише з увімкненою камерою (у голосовому дзвінку — лише звук)
-const fxTabs = (c) => [...(hasCam(c) ? ['masks', 'bg'] : []), 'voice', 'sfx'];
-const TAB_NAMES = { masks: 'Маски', bg: 'Фоны', voice: 'Голос', sfx: 'Звуки' };
+const fxTabs = (c) => [...(hasCam(c) ? ['masks', 'bg', ...(c.lensOn ? ['lens'] : [])] : []), 'voice', 'sfx'];
+const TAB_NAMES = { masks: 'Маски', bg: 'Фоны', lens: 'Линзы', voice: 'Голос', sfx: 'Звуки' };
+// Токен лінз — раз на запуск; 404 (на сервері лінз нема) чи нема звʼязку — null
+let lensCfgP = null;
+const lensCfg = () => { lensCfgP ||= get('call/lens').catch(() => null); return lensCfgP; };
 
 const fxChip = (data, label, icon, onclick) => h('button', { type: 'button', class: 'call-mask-chip', ...data, 'aria-label': label, 'aria-pressed': 'false', onclick }, icon);
 const fxImg = (src, cls = '') => h('img', { src, alt: '', draggable: 'false', class: cls });
@@ -347,7 +360,7 @@ function drawFx(c) {
   masks.replaceChildren();
   const tabs = fxTabs(c);
   if (!tabs.includes(c.fxTab)) [c.fxTab] = tabs;
-  const tab = (k) => h('button', { type: 'button', class: 'call-fx-tab', role: 'tab', 'aria-selected': String(c.fxTab === k), onclick: () => { c.fxTab = k; drawFx(c); } }, TAB_NAMES[k]);
+  const tab = (k) => h('button', { type: 'button', class: 'call-fx-tab', role: 'tab', 'aria-selected': String(c.fxTab === k), onclick: () => { c.fxTab = k; c.lensFail = false; drawFx(c); } }, TAB_NAMES[k]);
   if (tabs.length > 1) masks.append(h('div', { class: 'call-fx-tabs', role: 'tablist', style: `--n: ${tabs.length}` }, ...tabs.map(tab)));
   const grid = h('div', { class: 'call-fx-grid' });
   const strip = (small) => {
@@ -367,6 +380,11 @@ function drawFx(c) {
       b.removeAttribute('aria-pressed');
       return b;
     }));
+    strip(true);
+  } else if (c.fxTab === 'lens') {
+    grid.append(fxChip({ 'data-lens': '' }, 'Без линзы', fxIcon(ICONS.noMask), () => pickLens(c, '')));
+    if (c.lensBoot) grid.append(...c.lensBoot.lenses.map((l) => fxChip({ 'data-lens': l.id }, l.name, l.icon ? fxImg(l.icon) : fxEmoji('✨'), () => pickLens(c, l.id))));
+    else if (!c.lensFail) loadLens(c);
     strip(true);
   } else if (c.fxTab === 'masks') {
     grid.append(
@@ -395,7 +413,8 @@ function markMasks(c) {
   c.ui.masks.querySelectorAll('[data-mask]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mask || null) === (c.maskKey || null))));
   c.ui.masks.querySelectorAll('[data-bg]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.bg || null) === (c.bgKey || null))));
   c.ui.masks.querySelectorAll('[data-vfx]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.vfx || null) === (c.voiceKey || null))));
-  c.ui.mask.classList.toggle('is-on', !!(c.maskKey || c.bgKey || c.voiceKey));
+  c.ui.masks.querySelectorAll('[data-lens]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.lens || null) === (c.lensKey || null))));
+  c.ui.mask.classList.toggle('is-on', !!(c.maskKey || c.bgKey || c.voiceKey || c.lensKey));
 }
 
 const setMaskNote = (c, text) => { if (c.ui.maskNote.textContent !== text) c.ui.maskNote.textContent = text; };
@@ -446,6 +465,7 @@ async function pickMask(c, mod, key) {
     syncVideo(c);
     return;
   }
+  offLens(c);
   const mk = ensureMasker(c, mod, v);
   c.maskAt = Date.now();
   const ok = await loadFx(c, mod, `[data-mask="${key}"]`, 'маски', (onP) => mk.set(key, onP));
@@ -467,10 +487,74 @@ async function pickBg(c, mod, key) {
     syncVideo(c);
     return;
   }
+  offLens(c);
   const mk = ensureMasker(c, mod, v);
   const ok = await loadFx(c, mod, `[data-bg="${key}"]`, 'фоны', async (onP) => mk.setBg(key, key === 'photo' ? await photoCanvas() : null, onP));
   if (c.masker !== mk || c.ended) return;
   if (!ok && c.bgKey === key) { c.bgKey = null; mk.setBg(null); dropMasker(c); markMasks(c); }
+  syncVideo(c);
+}
+
+// ── Лінзи Snap: SDK і список — раз на запуск, коли вперше відкрили вкладку; сесія — одна на дзвінок
+async function loadLens(c) {
+  if (c.lensLoading) return;
+  c.lensLoading = true;
+  setMaskNote(c, 'Загружаем линзы — один раз…');
+  try {
+    c.lensMod ||= await import('./snaplens.js');
+    const cfg = await lensCfg();
+    if (!cfg) throw new Error('nolens');
+    c.lensBoot = await c.lensMod.loadKit(cfg);
+  } catch {
+    c.lensFail = true;
+    toast('Линзы не загрузились — проверь связь');
+  } finally {
+    c.lensLoading = false;
+    setMaskNote(c, '');
+  }
+  if (!c.ended && !c.ui.masks.hidden && c.fxTab === 'lens') drawFx(c);
+}
+
+// Маску чи фон обрали — лінза вимикається (разом вони не бувають)
+function offLens(c) {
+  if (!c.lensKey) return;
+  c.lensKey = null;
+  c.lenser?.set(null);
+  markMasks(c);
+}
+
+async function pickLens(c, id) {
+  const v = c.stream?.getVideoTracks()[0];
+  if (!v || c.ended || !c.lensBoot) return;
+  c.lensKey = id || null;
+  if (id && (c.maskKey || c.bgKey)) {
+    c.maskKey = null;
+    c.bgKey = null;
+    c.masker?.set(null);
+    c.masker?.setBg(null);
+    dropMasker(c);
+    setMaskNote(c, '');
+  }
+  markMasks(c);
+  if (!id) {
+    await c.lenser?.set(null);
+    syncVideo(c);
+    return;
+  }
+  const chip = c.ui.masks.querySelector(`[data-lens="${CSS.escape(id)}"]`);
+  chip?.classList.add('is-loading');
+  try {
+    c.lenserP ||= c.lensMod.lenser(c.lensBoot, v, c.facing || 'user');
+    c.lenser = await c.lenserP;
+    if (c.ended) { c.lenser.stop(); return; }
+    if (c.lensKey === id) await c.lenser.set(c.lensBoot.lenses.find((l) => l.id === id));
+  } catch {
+    c.lenserP = c.lenser ? c.lenserP : null;
+    toast('Линза не включилась');
+    if (c.lensKey === id) { c.lensKey = null; c.lenser?.set(null); markMasks(c); }
+  } finally {
+    chip?.classList.remove('is-loading');
+  }
   syncVideo(c);
 }
 
@@ -975,12 +1059,14 @@ async function flipCamera(c) {
   const swap = async (mode2) => {
     const [track] = (await gum({ video: VIDEO(mode2) })).getVideoTracks();
     track.enabled = enabled;
-    // З маскою чи фоном нова камера йде в полотно, другому — далі полотно
+    // З маскою, фоном чи лінзою нова камера йде в полотно, другому — далі полотно
     c.masker?.source(track);
-    if (!c.masker?.on()) await sender?.replaceTrack(track);
+    await c.lenser?.source(track, mode2).catch(() => {});
+    const fx = c.masker?.on() || c.lenser?.on();
+    if (!fx) await sender?.replaceTrack(track);
     c.stream.removeTrack(old);
     c.stream.addTrack(track);
-    if (!c.masker?.on()) c.ui.self.srcObject = c.stream;
+    if (!fx) c.ui.self.srcObject = c.stream;
     c.ui.self.classList.toggle('is-front', mode2 === 'user');
     c.facing = mode2;
     syncVideo(c);
@@ -1023,6 +1109,7 @@ function end(c, reason, text, { quiet = false, keepalive = false } = {}) {
   else setTimeout(marked, 1500);
   if (c.id) markSeen(c.id);
   c.masker?.stop();
+  c.lenser?.stop();
   c.voicer?.stop();
   c.stream?.getTracks().forEach((t) => t.stop());
   // «Поклав трубку» має встигнути вийти каналом, перш ніж зʼєднання закриється. Статистику (скільки йшло
