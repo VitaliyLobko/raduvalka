@@ -2,7 +2,68 @@
 // і він розгоряється хвилею від серця; далі живе (дихає, язики полумʼя, мерехтять зірки Стрільця), поки не натиснуть
 // «Закрыть» — тоді розсипається попелом угору. Лише transform/opacity (WAAPI); після — усе прибирається
 import { h } from './ui.js';
+import { get, getBlob } from './api.js';
 import { FIRE_ARTS } from './fire-points.js';
+
+// Відверті пари (18+) на сайті не лежать: список і малюнки дає сервер лише парі (fire18). Малюнки — у кеші телефона,
+// і в коло потрапляють лише ті, що вже там: стріла не чекає мережі
+const X_LIST = 'radovalka:fire18';
+const X_READY = 'radovalka:fire18-ready';
+const X_SYNC = 'radovalka:fire18-at';
+const X_CACHE = 'fire18-radovalka';
+const X_EVERY = 12 * 3600e3;
+const xKey = (id) => new URL(`fire18-cache/${id}`, location.href).href;
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватне вікно — без запамʼятовування */ } };
+let extra = lsGet(X_LIST, []);
+let ready = new Set(lsGet(X_READY, []));
+let syncing = null;
+
+// Раз на 12 годин (чи коли якогось малюнка ще нема в кеші): свіжий список із сервера, нові малюнки — в кеш
+export function syncFire18() {
+  if (!self.caches) return Promise.resolve();
+  syncing ||= (async () => {
+    const c = await caches.open(X_CACHE);
+    const have = new Set((await c.keys()).map((r) => r.url));
+    ready = new Set(extra.filter((a) => have.has(xKey(a.id))).map((a) => a.id));
+    lsSet(X_READY, [...ready]);
+    if (Date.now() - lsGet(X_SYNC, 0) < X_EVERY && ready.size === extra.length) return;
+    const list = await get('fire18');
+    if (!Array.isArray(list)) return;
+    extra = list;
+    lsSet(X_LIST, list);
+    const ids = new Set(list.map((a) => xKey(a.id)));
+    await Promise.all([...have].filter((u) => !ids.has(u)).map((u) => c.delete(u)));
+    ready = new Set([...ready].filter((id) => ids.has(xKey(id))));
+    for (const a of list) {
+      if (!ready.has(a.id)) {
+        await c.put(xKey(a.id), new Response(await getBlob(`fire18/${a.id}`)));
+        ready.add(a.id);
+      }
+      lsSet(X_READY, [...ready]);
+    }
+    lsSet(X_SYNC, Date.now());
+  })().catch(() => { /* нема звʼязку чи сховища — наступного разу */ }).finally(() => { syncing = null; });
+  return syncing;
+}
+
+// Відверта пара — з кешу телефона в памʼять (blob:); кеш її прибрав — цього разу без малюнка, докачаємо знову
+function loadX(A) {
+  return caches.match(xKey(A.x)).then(async (r) => {
+    if (!r) throw new Error('gone');
+    A.url = URL.createObjectURL(await r.blob());
+    const i = new Image();
+    i.src = A.url;
+    await i.decode?.().catch(() => {});
+    return A.url;
+  }).catch(() => {
+    ready.delete(A.x);
+    lsSet(X_READY, [...ready]);
+    lsSet(X_SYNC, 0);
+    return null;
+  });
+}
+const pool = () => [...FIRE_ARTS, ...extra.filter((a) => ready.has(a.id)).map((a) => ({ ...a, src: `fire18/${a.id}`, x: a.id }))];
 
 const SHOWN = 1700;
 const AUTO_CLOSE = 90e3;
@@ -16,9 +77,10 @@ let cur = null;
 function pick() {
   let seen = [];
   try { seen = JSON.parse(localStorage.getItem(SEEN) || '[]'); } catch { /* немає сховища — просто навмання */ }
-  let left = FIRE_ARTS.filter((a) => !seen.includes(a.src));
+  const all = pool();
+  let left = all.filter((a) => !seen.includes(a.src));
   if (!left.length) {
-    left = FIRE_ARTS.filter((a) => a.src !== seen[seen.length - 1]);
+    left = all.filter((a) => a.src !== seen[seen.length - 1]);
     seen = [];
   }
   cur = left[Math.floor(Math.random() * left.length)] || FIRE_ARTS[0];
@@ -29,8 +91,10 @@ const art = () => cur || pick();
 
 // Обирає малюнок для цієї стріли й заздалегідь його розпаковує
 export function preloadFire() {
+  const A = pick();
+  if (A.x) return (A.load = loadX(A));
   const i = new Image();
-  i.src = pick().src;
+  i.src = A.src;
   return i.decode?.().catch(() => {});
 }
 
@@ -54,7 +118,10 @@ export function fireShow({ done = () => {} } = {}) {
   const L = fireLayout();
   // Наступна стріла обере новий малюнок
   cur = null;
-  const SRC = A.src;
+  if (A.x) A.load ||= loadX(A);
+  const SRC = A.x ? A.url : A.src;
+  // blob: відвертої — звільнити памʼять, коли шоу прибралось
+  const free = () => { if (A.x) A.load.then((u) => u && URL.revokeObjectURL(u)); };
   const HEART = A.heart;
   const FIRE_POINTS = A.points;
   const STARS = A.stars;
@@ -66,7 +133,7 @@ export function fireShow({ done = () => {} } = {}) {
   const cx = HEART[0] * L.w;
   const cy = HEART[1] * L.h;
   const layers = [0.18, 0.42, 0].map((r) => {
-    const img = h('img', { src: SRC, alt: '', decoding: 'async' });
+    const img = h('img', { ...(SRC ? { src: SRC } : {}), alt: '', decoding: 'async' });
     // Увесь шар — з мʼяким краєм згори й знизу: світло на малюнку може доходити до краю, а рамки бути не повинно
     const R = r * L.h;
     const mask = r ? `radial-gradient(circle at ${px(cx)} ${px(cy)}, #000 0 ${px(R)}, transparent ${px(R * 1.4)})`
@@ -76,6 +143,8 @@ export function fireShow({ done = () => {} } = {}) {
     pic.append(img);
     return img;
   });
+  // Відверта ще не встигла з кешу в памʼять — шари отримають її, щойно буде
+  if (A.x && !SRC) A.load.then((u) => { if (u) layers.forEach((img) => { img.src = u; }); });
   const fx = h('div', { class: 'fire-fx' });
   const close = h('button', { type: 'button', class: 'fire-close' }, 'Закрыть');
   root.append(dim, pic, fx, close);
@@ -161,7 +230,7 @@ export function fireShow({ done = () => {} } = {}) {
       { duration: rnd(900, 1300), delay: rnd(0, 300), fill: 'both', easing: 'ease-out' });
     });
     dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, delay: 650, fill: 'forwards' })
-      .finished.then(() => { root.remove(); done(); }, () => { root.remove(); done(); });
+      .finished.then(() => { root.remove(); free(); done(); }, () => { root.remove(); free(); done(); });
   };
   close.addEventListener('click', finish);
   const auto = setTimeout(finish, AUTO_CLOSE);

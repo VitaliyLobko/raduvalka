@@ -346,6 +346,7 @@ async function route(req, env, ctx, info = {}) {
   if (m === 'POST' && path === 'checkin') return checkin(req, env.DB, side, notify);
   if (m === 'POST' && path === 'swap') return swapThemes(req, env.DB, side);
   if (m === 'POST' && path === 'arrow') return sendArrow(env.DB, side);
+  if (m === 'GET' && (path === 'fire18' || path.startsWith('fire18/'))) return fire18Route(env, path.slice(7));
   if (path === 'call' || path.startsWith('call/')) return callRoute(req, env, side, path, notify);
   if (m === 'POST' && path === 'checkin/seen') return checkinSeen(req, env.DB, side);
   if (m === 'POST' && path === 'checkin/ask') return checkinAsk(req, env.DB, side, notify);
@@ -849,6 +850,21 @@ async function usPhotoRoute(req, env, side, album, sub) {
     return usSave(env.DB, album, list.filter((x) => x.id !== sub));
   }
   throw fail(405, 'method');
+}
+
+// Відверті вогняні пари (18+): малюнки й точки — лише в приватному сховищі (ключі fire18-…, кладе dev/fire18-upload.mjs),
+// на сайті їх нема. id '' — список [{ id, w, h, heart, points, stars }], інакше — сам малюнок
+const FIRE18_ID = /^[a-z0-9-]{1,24}$/;
+async function fire18Route(env, id) {
+  if (!env.FILES) return json([]);
+  if (!id) {
+    const obj = await env.FILES.get('fire18-list');
+    return json(obj ? JSON.parse(await new Response(obj.body).text()) : []);
+  }
+  if (!FIRE18_ID.test(id) || id === 'list') throw fail(404, 'not found');
+  const obj = await env.FILES.get(`fire18-${id}`);
+  if (!obj) throw fail(404, 'not found');
+  return new Response(obj.body, { headers: { 'content-type': 'image/webp', 'cache-control': 'private, no-store' } });
 }
 
 async function postFile(req, env, side, notify) {

@@ -1046,6 +1046,8 @@ async function start() {
   prewarmWrite();
   // Фото для 🌌, 🍓 і 🛡️ — заздалегідь у памʼять, коли телефон вільний: анімація не чекає мережі
   (self.requestIdleCallback || ((fn) => setTimeout(fn, 800)))(() => { US.sync(DATA.us); HER.sync(DATA.her); HIS.sync(DATA.his); }, { timeout: 1500 });
+  // Відверті вогняні пари — так само в кеш телефона наперед (раз на 12 годин звіряє список): стріла їх не чекає
+  setTimeout(() => import('./fireshow.js').then((m) => m.syncFire18()).catch(() => {}), 6000);
   applySide();
   // Після своєї теми — обмін, якщо діє (і тост, якщо цей телефон його ще не бачив)
   setSwap(DATA.swap);
