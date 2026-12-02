@@ -184,6 +184,8 @@ const ABOUT = {
 };
 
 export function renderPlans(screen) {
+  // Купони — наперед, поки відкриті «Идеи»: у «Наших планах» блок уже готовий
+  if (!dice) loadCoupons().catch(() => {});
   const me = who();
   const pet = petFor('box');
   const counts = data ? { deck: data.deck.length, ours: data.ours.filter((p) => !p.done).length } : {};
@@ -202,7 +204,8 @@ export function renderPlans(screen) {
   if (!data) {
     const retry = () => {
       paint(h('p', { class: 'mk-wait' }, 'Загружаю…'));
-      loadPlans()
+      // Купони — разом із планами, щоб блок не підʼїжджав зверху вже після списку
+      Promise.all([loadPlans(), view === 'ours' ? loadCoupons().catch(() => {}) : null])
         .then(() => { if (alive(screen)) renderPlans(screen); markPlans(); })
         .catch(() => {
           if (!alive(screen)) return;
@@ -514,16 +517,23 @@ async function removeIdea(screen, p) {
 // Купони з «Кубиков» — плани на зустріч: невиконані зверху «Наших планов», виконані — у колекції. Вантажиться окремо;
 // тап по заголовку згортає блок (памʼятає цей телефон)
 const HIDE_COUPONS = 'radovalka:hide-coupons';
+// Купони тримаємо між перемальовками: блок одразу зі збереженого, без зникання на час запиту
+let dice = null;
+let diceLoad = null;
+function loadCoupons() {
+  diceLoad ||= get('dice').then((info) => { dice = info; return info; }).finally(() => { diceLoad = null; });
+  return diceLoad;
+}
 function couponsBlock(screen) {
   const box = h('section', { class: 'plan-coupons', hidden: true });
   let hidden = false;
   try { hidden = localStorage.getItem(HIDE_COUPONS) === '1'; } catch { /* приватне вікно */ }
   const setHidden = (v) => { try { localStorage.setItem(HIDE_COUPONS, v ? '1' : '0'); } catch { /* приватне вікно */ } hidden = v; paint(); };
-  let paint = () => {};
-  get('dice').then((info) => {
-    const list = info?.list || [];
-    if (!list.length || !box.isConnected) return;
-    box.hidden = false;
+  let shown = '';
+  const paint = () => {
+    const list = dice?.list || [];
+    box.hidden = !list.length;
+    if (!list.length) { box.replaceChildren(); return; }
     const partner = who().partner;
     const openOnes = list.filter((c) => !c.done);
     const done = list.filter((c) => c.done);
@@ -534,13 +544,19 @@ function couponsBlock(screen) {
       h('span', { class: 'plan-coupon-dice', 'aria-hidden': 'true' }, ...(c.icons || []).map((ic) => h('i', {}, ic))),
       h('span', { class: 'plan-coupon-text' }, h('small', {}, `${c.mine ? `твой ${partner === 'она' ? 'ей' : 'ему'}` : `${partner === 'она' ? 'от неё' : 'от него'} тебе`}${c.done ? '' : ` · ${c.mine ? (c.claimed ? 'твой ход: исполни' : 'ждём, когда предъявит') : (c.claimed ? 'ждём исполнения' : 'твой ход: предъяви')}`}`), c.text),
       c.done ? h('b', { class: 'plan-coupon-stars' }, c.stars ? `🔥${'★'.repeat(c.stars)}` : '✓') : c.claimed ? h('b', { class: 'plan-coupon-stars' }, '📩') : null);
-    paint = () => box.replaceChildren(
+    box.replaceChildren(
       h('button', { type: 'button', class: 'plan-coupons-head', 'aria-expanded': String(!hidden), onclick: () => setHidden(!hidden) },
         h('b', {}, `🎲 Купоны на встречу${openOnes.length ? ` · ${openOnes.length}` : ''}`), h('span', { class: 'plan-coupons-hide', 'aria-hidden': 'true' }, hidden ? '▾' : '▴')),
       ...(hidden ? [] : [
       openOnes.length ? h('div', { class: 'plan-coupon-list' }, ...openOnes.map(row)) : h('p', { class: 'hint' }, 'Все купоны исполнены 🔥 Бросай новые в «Играх» → «Для двоих» → «Кубики»'),
       ...(done.length ? [fold('coupons-done', `💌 Наша коллекция · ${done.length}`, h('div', { class: 'plan-coupon-list' }, ...done.map(row)))] : [])]));
-    paint();
+  };
+  if (dice) { shown = JSON.stringify(dice); paint(); }
+  // Свіже з сервера — перемальовуємо, лише якщо щось змінилось
+  loadCoupons().then(() => {
+    if (!box.isConnected) return;
+    const now = JSON.stringify(dice);
+    if (now !== shown) { shown = now; paint(); }
   }).catch(() => {});
   return box;
 }
