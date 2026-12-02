@@ -351,12 +351,6 @@ function render() {
   screen.classList.toggle('is-chat', chat);
   // Окрема назва, не is-chat: зміна класу, що є в правилах «.is-chat .нащадок», перераховує стилі всієї сторінки разом із фоном
   document.body.classList.toggle('is-chat-page', chat);
-  // Поки пишуть, вкладки сховані (висота 0) — тоді лишаємо заміряну раніше
-  // Читання висоти змушує браузер перерахувати розкладку посеред перемальовування — лише там, де вона потрібна
-  const tabsH = chat ? document.querySelector('.tabs').offsetHeight : 0;
-  // Змінна на корені перераховує стилі всієї сторінки — пишемо лише нову
-  const root = document.documentElement.style;
-  if (chat && tabsH && root.getPropertyValue('--tabs-h') !== `${tabsH}px`) root.setProperty('--tabs-h', `${tabsH}px`);
   if (tab !== 'letter') composeLeave();
   if (tab === 'letter') {
     renderLetter();
@@ -417,6 +411,14 @@ function selectTab(name, fromBack = false) {
 }
 
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => selectTab(t.dataset.tab)));
+// Висота вкладок для відступу «Писем» — стежимо, а не міряємо раз: вкладки бувають вищими вже після заміру (шрифт догрузився,
+// масштаб, змінили вікно), і рядок «Написать…» ховався під ними. Поки пишуть, вкладки сховані (0) — лишаємо попередню.
+// Змінна на корені перераховує стилі всієї сторінки — пишемо лише нову
+new ResizeObserver(([e]) => {
+  const tabsH = Math.round(e.borderBoxSize?.[0]?.blockSize ?? e.target.offsetHeight);
+  const root = document.documentElement.style;
+  if (tabsH && root.getPropertyValue('--tabs-h') !== `${tabsH}px`) root.setProperty('--tabs-h', `${tabsH}px`);
+}).observe(document.querySelector('.tabs'), { box: 'border-box' });
 initBack((name) => selectTab(name, true));
 // 🎤 біля полів з data-voice — у шторках, що з'являються пізніше, теж
 initVoice();
