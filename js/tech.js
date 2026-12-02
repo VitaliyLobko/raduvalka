@@ -56,7 +56,12 @@ function healthLines(s) {
   const partner = who().partner;
   const toHer = partner === 'она' ? 'ей' : 'ему';
   const out = [];
-  const add = (bad, ...args) => { out.push({ bad, el: line(...args) }); };
+  // Рядок із проблемою — значення бурштиновим зі «⚠», щоб було видно, до чого підсумок «⚠ N»
+  const add = (bad, icon, label, value, note) => {
+    const el = line(icon, label, bad ? `⚠ ${value}` : value, note);
+    el.classList.toggle('is-bad', !!bad);
+    out.push({ bad, el });
+  };
 
   const { vin, vona } = hl.push;
   const sent = (who2, p) => (!p.last ? null : !p.last.n ? `${who2} в ${at(p.last.at)}: не к кому слать`
@@ -65,8 +70,10 @@ function healthLines(s) {
     `ты ${vin.subs}, ${partner} ${vona.subs}`,
     [sent(`Последнее ${toHer}`, vona), sent('тебе', vin)].filter(Boolean).join('; ') || 'Телефонов, подписанных на уведомления');
 
-  const cronOld = !hl.cron || now - hl.cron > 25 * MIN;
-  add(cronOld, '⏱', 'Расписание', hl.cron ? at(hl.cron) : 'не было', 'Письма «На утро», запас и напоминания: раз в 10 минут');
+  // Ще жодного запису (щойно оновили сервер) — не тривога: перший прогін за ≤ 10 хвилин
+  const cronOld = !!hl.cron && now - hl.cron > 25 * MIN;
+  add(cronOld, '⏱', 'Расписание', hl.cron ? at(hl.cron) : 'ждём', hl.cron ? 'Письма «На утро», запас и напоминания: раз в 10 минут'
+    : 'Первый прогон запишется в течение 10 минут после обновления сервера');
 
   const fresh = hl.errors.filter((e) => now - e.at < 24 * 60 * MIN);
   add(fresh.length > 0, fresh.length ? '🐞' : '✅', 'Ошибки сервера', fresh.length ? `${fresh.length} за сутки` : 'нет',
