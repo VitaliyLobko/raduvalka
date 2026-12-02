@@ -1,6 +1,7 @@
 // Маски на себе у відеодзвінку: кадр камери малюємо на полотно, зверху — маску по шести точках обличчя (очі, ніс,
 // рот, вуха; MediaPipe, рахує сам телефон, на сервер нічого не йде), і другому йде вже полотно. Рушій важить ~9,5 МБ —
-// качається раз, при першій масці; поки вантажиться, розмова йде звичайною камерою
+// качається раз, при першій масці; поки вантажиться, розмова йде звичайною камерою. Маски з mesh — по сітці
+// з 478 точок: повертаються разом із головою
 import { ART, MASKS } from './mask-art.js';
 import { BACKDROPS, CREDITS } from './backdrop-art.js';
 
@@ -14,6 +15,13 @@ const DEBUG = 'radovalka:mask-debug';
 const DET_MIN_MS = 70;
 const DET_MAX_MS = 320;
 const DET_W = 192;
+// Сітці треба більший кадр: з малого обличчя точки «пливуть»
+const MESH_W = 320;
+// Серьга: «тяжіння» й гасіння гойдання (одиниці d/с²) — мультяшно повільніше за справжнє; відблиск — раз на стільки мс
+const SWING_G = 40;
+const SWING_DAMP = 3;
+const GLINT_MS = 2600;
+const WARM_MS = 1500;
 const EASE = 0.45;
 // Обличчя пропало — стільки маска ще тримається на місці, потім гасне
 const LOST_MS = 600;
@@ -62,6 +70,44 @@ export function loadEngine(onProgress) {
   }
   return engine;
 }
+// Сітка обличчя (478 точок, ~3,7 МБ) — для масок, що повертаються з головою; качається лише при першій такій масці
+const MESH_READY = 'radovalka:mesh-ready';
+// Тест: radovalka:mesh-cpu = 1 — сітка лише на процесорі (порівняти швидкість)
+const MESH_DELEGATE = flag('radovalka:mesh-cpu') ? 'CPU' : 'GPU';
+let meshEngine = null;
+export function loadMesh(onProgress) {
+  if (!meshEngine) {
+    meshEngine = (async () => {
+      const share = flag(READY) ? 0 : 0.7;
+      const { lib, fs } = await fileset((p) => onProgress?.(p * share));
+      const res = await fetch(`${LIB}face_landmarker.task`);
+      if (!res.ok) throw new Error('mesh');
+      const buf = await readAll(res, (p) => onProgress?.(share + p * (1 - share)));
+      // Сітка на процесорі в 5–6 разів важча за пошук шести точок — спершу відеокарта, не вийшло — процесор
+      const make = (delegate) => lib.FaceLandmarker.createFromOptions(fs, {
+        baseOptions: { modelAssetBuffer: buf, delegate },
+        runningMode: 'VIDEO',
+        numFaces: 1,
+        minFaceDetectionConfidence: 0.6,
+        minFacePresenceConfidence: 0.6,
+        minTrackingConfidence: 0.5,
+      });
+      const mesh = await make(MESH_DELEGATE).catch(() => make('CPU'));
+      // Перший пошук на відеокарті готує шейдери (~0,5 с) — нехай це буде ще під час завантаження, а не в розмові
+      const blank = document.createElement('canvas');
+      blank.width = 64;
+      blank.height = 64;
+      try { mesh.detectForVideo(blank, Math.round(performance.now())); } catch { /* лише розігрів */ }
+      setFlag(READY);
+      setFlag(MESH_READY);
+      return mesh;
+    })();
+    meshEngine.catch(() => { meshEngine = null; });
+  }
+  return meshEngine;
+}
+export const meshLoaded = () => flag(MESH_READY);
+
 // Фон: модель відділяє людину від кімнати (~250 КБ), рахує теж сам телефон
 export function loadSegmenter(onProgress) {
   if (!segEngine) {
@@ -84,16 +130,26 @@ export function loadSegmenter(onProgress) {
 async function prefetch(url, onProgress) {
   const res = await fetch(url);
   if (!res.ok) throw new Error('wasm');
+  await readAll(res, onProgress);
+}
+// Тіло відповіді з відсотками (коли сервер назвав розмір)
+async function readAll(res, onProgress) {
   const total = Number(res.headers.get('content-length')) || 0;
-  if (!res.body || !total) { await res.arrayBuffer(); return; }
+  if (!res.body || !total) return new Uint8Array(await res.arrayBuffer());
   const rd = res.body.getReader();
+  const chunks = [];
   let got = 0;
   for (;;) {
     const { done, value } = await rd.read();
     if (done) break;
+    chunks.push(value);
     got += value.length;
     onProgress?.(Math.min(0.99, got / total));
   }
+  const out = new Uint8Array(got);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.length; }
+  return out;
 }
 
 // ── Малюнки: SVG → полотно один раз (blob — та сама адреса, полотно дзвінка не стає «чужим»)
@@ -113,7 +169,7 @@ async function rasterize(src, width) {
 }
 function art(key) {
   if (!raster.has(key)) {
-    raster.set(key, rasterize(ART[key].src, ART[key].rw || RASTER_W).then((cv) => Object.assign(cv, { kx: ART[key].kx })));
+    raster.set(key, rasterize(ART[key].src, ART[key].rw || RASTER_W).then((cv) => Object.assign(cv, { kx: ART[key].kx, hang: ART[key].hang })));
   }
   return raster.get(key);
 }
@@ -151,6 +207,60 @@ function pose(kp) {
   const down = ((mouth.x - cx) * -Math.sin(ang) + (mouth.y - cy) * Math.cos(ang)) / d;
   const sy = Math.min(1.3, Math.max(0.7, down / 1.1));
   return { cx, cy, d, ang, sy };
+}
+
+// ── Голова з сітки: точки в пікселях кадру (z — глибина в тих самих пікселях, більше — далі від камери).
+// Осі: X — уздовж очей, Y — лоб → підборіддя, Z — углиб голови; малюнок кладемо в площину X·Y — сам стискається
+// при повороті й нахилі. Номери точок — з карти MediaPipe Face Mesh
+const MESH = { eyeA: [33, 133], eyeB: [362, 263], top: 10, chin: 152, lip: 164, lipUp: 13, lipDown: 14, earA: [93, 132], earB: [323, 361] };
+const v3 = {
+  sub: (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }),
+  add: (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k }),
+  dot: (a, b) => a.x * b.x + a.y * b.y + a.z * b.z,
+  cross: (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }),
+  len: (a) => Math.hypot(a.x, a.y, a.z),
+  mid: (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }),
+  lerp: (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k }),
+};
+const unit = (a) => { const l = v3.len(a) || 1; return { x: a.x / l, y: a.y / l, z: a.z / l }; };
+// Осі заново прямокутні (після згладжування вони трохи «розʼїжджаються»)
+function axes(xv, yv) {
+  const X = unit(xv);
+  const Z = unit(v3.cross(X, yv));
+  return { X, Y: v3.cross(Z, X), Z };
+}
+function meshRig(pt) {
+  const at = (i) => (Array.isArray(i) ? v3.mid(pt(i[0]), pt(i[1])) : pt(i));
+  const eyeA = at(MESH.eyeA);
+  const eyeB = at(MESH.eyeB);
+  const d = v3.len(v3.sub(eyeB, eyeA));
+  if (d < 4) return null;
+  const top = at(MESH.top);
+  const chin = at(MESH.chin);
+  const { X, Y, Z } = axes(v3.sub(eyeB, eyeA), v3.sub(chin, top));
+  // Ухо — за краєм обличчя: трохи назовні й углиб
+  const earA = v3.add(v3.add(at(MESH.earA), X, -0.12 * d), Z, 0.35 * d);
+  const earB = v3.add(v3.add(at(MESH.earB), X, 0.12 * d), Z, 0.35 * d);
+  return { o: v3.mid(eyeA, eyeB), X, Y, Z, d, eyeA, eyeB, top, chin, lip: at(MESH.lip), earA, earB,
+    open: Math.min(0.6, v3.len(v3.sub(at(MESH.lipUp), at(MESH.lipDown))) / d) };
+}
+// Шість точок (тест або запасний шлях) → та сама голова, дивиться прямо: решту точок ставимо за пропорціями обличчя
+function kpRig(kp) {
+  const p = pose(kp);
+  if (!p) return null;
+  const X = { x: Math.cos(p.ang), y: Math.sin(p.ang), z: 0 };
+  const Y = { x: -Math.sin(p.ang), y: Math.cos(p.ang), z: 0 };
+  const o = { x: p.cx, y: p.cy, z: 0 };
+  const put = (x, y) => v3.add(v3.add(o, X, x * p.d), Y, y * p.d * p.sy);
+  return { o, X, Y, Z: { x: 0, y: 0, z: 1 }, d: p.d, eyeA: put(-0.5, 0), eyeB: put(0.5, 0), top: put(0, -0.97), chin: put(0, 1.74),
+    lip: put(0, 0.76), earA: put(-1.19, 0.82), earB: put(1.19, 0.82), open: 0 };
+}
+const RIG_PTS = ['o', 'eyeA', 'eyeB', 'top', 'chin', 'lip', 'earA', 'earB'];
+function lerpRig(f, t, k) {
+  const r = { d: lerp(f.d, t.d, k), open: lerp(f.open, t.open, k) };
+  for (const n of RIG_PTS) r[n] = v3.lerp(f[n], t[n], k);
+  Object.assign(r, axes(v3.lerp(f.X, t.X, k), v3.lerp(f.Y, t.Y, k)));
+  return r;
 }
 
 // Де мерехтять блискітки: дугою над головою й трохи біля щік (одиниці d, як у частин маски)
@@ -207,7 +317,7 @@ export function masker(src, host) {
   const m = { track, view, key: null, parts: [], det: null, target: null, face: null, seenAt: 0, alpha: 0, lastDet: 0, lastTs: 0,
     every: 120, setAt: 0, stopped: false, fake: null, kp: null, debug: flag(DEBUG), onFace: null,
     fx: [], sprites: {}, pts: [], emitAt: 0, tone: null, vig: null, cost: 0, slow: false,
-    bg: null, bgImg: null, seg: null, segEvery: 120, lastSeg: 0, segTs: 0, hasMask: false };
+    bg: null, bgImg: null, seg: null, segEvery: 120, lastSeg: 0, segTs: 0, hasMask: false, isMesh: false, mesh: null };
   m.on = () => !!(m.key || m.bg);
 
   // Тон кадру: сяйво (розмитий кадр «екраном» зверху), легкий відтінок і мʼяке затемнення країв
@@ -288,26 +398,39 @@ export function masker(src, host) {
   };
   setSource(src);
 
+  // Пошук на малому кадрі; наступний — за тим, скільки тривав цей
+  const detect = (run, w, h, sw) => {
+    small.width = sw;
+    small.height = Math.round(sw * h / w);
+    sctx.drawImage(video, 0, 0, small.width, small.height);
+    const t0 = performance.now();
+    m.lastTs = Math.max(m.lastTs + 1, Math.round(t0));
+    let res = null;
+    try { res = run(small, m.lastTs); } catch { res = null; }
+    m.every = Math.min(DET_MAX_MS, Math.max(DET_MIN_MS, (performance.now() - t0) * 3));
+    return res;
+  };
   const look = (now, w, h) => {
     if (now - m.lastDet < m.every) return;
     m.lastDet = now;
-    let kp = null;
-    if (m.fake) kp = m.fake.map((p) => ({ x: p.x * w, y: p.y * h }));
-    else if (m.det) {
-      small.width = DET_W;
-      small.height = Math.round(DET_W * h / w);
-      sctx.drawImage(video, 0, 0, small.width, small.height);
-      const t0 = performance.now();
-      m.lastTs = Math.max(m.lastTs + 1, Math.round(t0));
-      let res = null;
-      try { res = m.det.detectForVideo(small, m.lastTs); } catch { res = null; }
-      const spent = performance.now() - t0;
-      m.every = Math.min(DET_MAX_MS, Math.max(DET_MIN_MS, spent * 3));
+    const px = (l) => ({ x: l.x * w, y: l.y * h, z: (l.z || 0) * w });
+    let p = null;
+    m.kp = null;
+    if (m.fake) {
+      m.kp = m.fake.map(px);
+      p = m.isMesh ? kpRig(m.kp) : pose(m.kp);
+    } else if (m.isMesh && m.mesh) {
+      const lm = detect((img, ts) => m.mesh.detectForVideo(img, ts), w, h, MESH_W)?.faceLandmarks?.[0];
+      if (lm?.length >= 468) p = meshRig((i) => px(lm[i]));
+      if (p && m.debug) m.kp = RIG_PTS.map((n) => p[n]);
+    } else if (!m.isMesh && m.det) {
+      const res = detect((img, ts) => m.det.detectForVideo(img, ts), w, h, DET_W);
       const best = res?.detections?.slice().sort((x, y) => (y.categories?.[0]?.score || 0) - (x.categories?.[0]?.score || 0))[0];
-      if (best?.keypoints?.length >= 4) kp = best.keypoints.map((p) => ({ x: p.x * w, y: p.y * h }));
+      if (best?.keypoints?.length >= 4) {
+        m.kp = best.keypoints.map(px);
+        p = pose(m.kp);
+      }
     }
-    m.kp = kp;
-    const p = kp && pose(kp);
     m.hits = p ? (m.hits || 0) + 1 : 0;
     // Одиночне «обличчя» в узорі шпалер — не обличчя: маска зʼявляється з другого збігу поспіль
     const sure = p && (m.hits >= 2 || m.alpha > 0 || m.fake);
@@ -315,16 +438,77 @@ export function masker(src, host) {
     m.onFace?.(!!sure);
   };
 
+  // Серьга висить донизу (за тяжінням, а не за нахилом голови) і гойдається, коли голова рухається вбік
+  const hang = (now, f, p) => {
+    const piv = v3.add(v3.add(f[p.at], f.X, (p.x || 0) * f.d), f.Y, (p.y || 0) * f.d);
+    // Вухо ховається за щоку, коли голова повертається від камери цим боком
+    const side = p.at === 'earA' ? -1 : 1;
+    const vis = Math.max(0, Math.min(1, (side * f.Z.x + 0.45) / 0.15));
+    const s = p.sw || (p.sw = { th: 0, om: 0, x: piv.x, vx: 0, t: now });
+    const dt = Math.min(0.05, Math.max(0.001, (now - s.t) / 1000));
+    s.t = now;
+    const vx = (piv.x - s.x) / dt;
+    const ax = Math.max(-SWING_G, Math.min(SWING_G, (vx - s.vx) / dt / f.d));
+    s.x = piv.x;
+    s.vx = vx;
+    const len = p.w * 1.4;
+    s.om += (-(SWING_G / len) * Math.sin(s.th) - (ax / len) * Math.cos(s.th) - SWING_DAMP * s.om) * dt;
+    s.th = Math.max(-0.9, Math.min(0.9, s.th + s.om * dt));
+    if (vis <= 0.02) return;
+    const pw = p.w * f.d * (p.img.kx || 1);
+    const ph = pw * p.img.height / p.img.width;
+    const [gx, gy, py] = p.img.hang;
+    ctx.globalAlpha = m.alpha * vis;
+    ctx.setTransform(Math.cos(s.th), Math.sin(s.th), -Math.sin(s.th), Math.cos(s.th), piv.x, piv.y);
+    ctx.drawImage(p.img, -pw / 2, -ph * py, pw, ph);
+    // Відблиск пробігає по золоту раз на кілька секунд
+    const q = (now % GLINT_MS) / GLINT_MS;
+    if (q < 0.16) sprite(m.sprites.fxStar, (gx - 0.5) * pw, (gy - py) * ph, pw * 0.7, Math.sin(q / 0.16 * Math.PI) * vis);
+    ctx.globalAlpha = m.alpha;
+  };
+  // Маска по сітці: кожна частина — від своєї точки (at), зсув x/y/z в одиницях d уздовж осей голови.
+  // jaw — тягнеться, коли рот відкривається; flat — у площині екрана (лише нахил); hang — висить і гойдається
+  const paintMesh = (now, f) => {
+    const fall = Math.max(0, 1 - (now - m.setAt) / DROP_MS);
+    const ang = Math.atan2(f.X.y, f.X.x);
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    ctx.save();
+    ctx.globalAlpha = m.alpha;
+    for (const p of m.parts) {
+      if (!p.img) continue;
+      if (p.hang) { hang(now, f, p); continue; }
+      const k = 1 + (p.jaw || 0) * f.open;
+      const y = (p.y || 0) * k - (p.drop ? fall * fall * 3.2 : 0);
+      const o = v3.add(v3.add(v3.add(f[p.at || 'o'], f.X, (p.x || 0) * f.d), f.Y, y * f.d), f.Z, (p.z || 0) * f.d);
+      const pw = p.w * f.d * (p.img.kx || 1);
+      const ph = pw * p.img.height / p.img.width * k;
+      if (p.flat) ctx.setTransform(ca, sa, -sa, ca, o.x, o.y);
+      else ctx.setTransform(f.X.x, f.X.y, f.Y.x, f.Y.y, o.x, o.y);
+      if (p.rot) ctx.rotate(p.rot);
+      if (p.flip) ctx.scale(-1, 1);
+      ctx.drawImage(p.img, -pw / 2, -ph / 2, pw, ph);
+    }
+    if (m.fx.some((x) => x !== 'glint')) {
+      ctx.setTransform(ca, sa, -sa, ca, f.o.x, f.o.y);
+      effects(now, f);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.restore();
+  };
+
   const paint = (now) => {
     const t = m.target;
     if (t) {
       const f = m.face;
-      m.face = f ? { cx: lerp(f.cx, t.cx, EASE), cy: lerp(f.cy, t.cy, EASE), d: lerp(f.d, t.d, EASE), ang: lerpAng(f.ang, t.ang, EASE), sy: lerp(f.sy, t.sy, EASE) } : { ...t };
+      if (m.isMesh) m.face = f ? lerpRig(f, t, EASE) : { ...t };
+      else m.face = f ? { cx: lerp(f.cx, t.cx, EASE), cy: lerp(f.cy, t.cy, EASE), d: lerp(f.d, t.d, EASE), ang: lerpAng(f.ang, t.ang, EASE), sy: lerp(f.sy, t.sy, EASE) } : { ...t };
     }
     const seen = now - m.seenAt < LOST_MS;
     m.alpha = Math.max(0, Math.min(1, m.alpha + (seen ? 0.25 : -0.12)));
     const f = m.face;
-    if (f && m.alpha > 0) {
+    if (f && m.alpha > 0 && m.isMesh) paintMesh(now, f);
+    else if (f && m.alpha > 0) {
       ctx.save();
       ctx.globalAlpha = m.alpha;
       ctx.translate(f.cx, f.cy);
@@ -438,7 +622,8 @@ export function masker(src, host) {
         paint(now);
       }
       // Телефон не встигає (кадр довше 30 мс у середньому) — сяйво й затемнення країв вимикаємо, маска й фон лишаються
-      if (m.on()) {
+      // Перші півтори секунди після вибору маски не рахуємо — там разове розігрівання рушія
+      if (m.on() && now - m.setAt > WARM_MS) {
         m.cost = m.cost * 0.92 + (performance.now() - now) * 0.08;
         if (m.cost > 30) m.slow = true;
       }
@@ -459,12 +644,17 @@ export function masker(src, host) {
     const mask = MASKS.find((x) => x.k === key);
     if (!mask) { m.key = null; m.parts = []; m.fx = []; m.tone = null; return; }
     const fx = mask.fx || [];
-    const need = { sparkle: 'fxStar', hearts: 'fxHeart', petals: 'fxPetal' };
-    const [det, imgs, spr] = await Promise.all([loadEngine(onProgress), Promise.all(mask.parts.map((p) => art(p.art))),
+    const need = { sparkle: 'fxStar', hearts: 'fxHeart', petals: 'fxPetal', glint: 'fxStar' };
+    const isMesh = !!mask.mesh;
+    const [det, imgs, spr] = await Promise.all([isMesh ? loadMesh(onProgress) : loadEngine(onProgress), Promise.all(mask.parts.map((p) => art(p.art))),
       Promise.all(fx.map((k) => art(need[k])))]);
     // Поки вантажилось, обрали іншу — лишається та, що обрали останньою
     if (m.stopped || tok !== m.tok) return;
-    m.det = det;
+    // Інший рушій — інша будова «обличчя»: старе положення не годиться, маска зʼявиться з наступного пошуку
+    if (isMesh !== m.isMesh) { m.target = null; m.face = null; m.hits = 0; m.alpha = 0; }
+    m.isMesh = isMesh;
+    if (isMesh) m.mesh = det;
+    else m.det = det;
     m.parts = mask.parts.map((p, i) => ({ ...p, img: imgs[i] }));
     m.fx = fx;
     m.sprites = Object.fromEntries(fx.map((k, i) => [need[k], spr[i]]));

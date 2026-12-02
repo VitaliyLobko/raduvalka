@@ -3,8 +3,6 @@
 const ORIGINS = new Set([
   'https://vitaliylobko.github.io',
   'http://127.0.0.1:8102',
-  // Той самий локальний сервер під іменем localhost — лише його Snap пускає для лінз (IP не приймає)
-  'http://localhost:8102',
 ]);
 
 const SCHEMA = [
@@ -4833,12 +4831,6 @@ async function iceServers(env) {
 async function callRoute(req, env, side, path, notify) {
   const m = req.method;
   if (m === 'GET' && path === 'call/ice') return json({ iceServers: await iceServers(env) });
-  // Лінзи Snap (Camera Kit): токен і групу знає лише сервер і віддає лише своїй парі; секретів нема — 404, і
-  // вкладки «Линзы» в застосунку нема
-  if (m === 'GET' && path === 'call/lens') {
-    if (!env.SNAP_TOKEN || !env.SNAP_GROUP) return json({ error: 'nolens' }, 404);
-    return json({ token: env.SNAP_TOKEN, group: env.SNAP_GROUP });
-  }
   if (m === 'GET' && path === 'call') return json({ call: callView(await liveCall(env, notify), side) });
   const b = m === 'POST' ? await readJson(req) : {};
   // Після розмови телефон каже, скільки прийшло через ретранслятор (TURN): для «⚙️ Техническое».

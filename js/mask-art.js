@@ -1,6 +1,7 @@
 // Малюнки масок і де кожна частина сидить на обличчі. Одиниця — відстань між очима (d); початок — між очима,
 // x — уздовж лінії очей (праворуч на кадрі), y — донизу: ніс ≈ 0.65, рот ≈ 1.1, підборіддя ≈ 1.8, маківка ≈ −1.9.
-// Частина: art — малюнок, x/y — де центр, w — ширина, rot — нахил (рад), flip — дзеркально, drop — «падає» згори
+// Частина: art — малюнок, x/y — де центр, w — ширина, rot — нахил (рад), flip — дзеркально, drop — «падає» згори.
+// Маска з mesh: x/y/z — від точки at (o — між очима, eyeA/eyeB, top — лоб, chin, lip — над губою, earA/earB), z — углиб голови
 const INK = '#3A1C35';
 // Поле навколо малюнка — під мʼяку тінь; kx — у скільки разів малюнок із полем ширший за сам малюнок
 const PAD = 14;
@@ -11,6 +12,8 @@ const svg = (w, h, defs, body) => ({
   kx: (w + PAD * 2) / w,
   src: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-PAD} ${-PAD} ${w + PAD * 2} ${h + PAD * 2}" width="${w + PAD * 2}" height="${h + PAD * 2}"><defs>${SHADOW}${defs}</defs><g filter="url(#sh)">${body}</g></svg>`,
 });
+// Підвіска (серьга): [x, y] відблиску й y точки підвісу — у частках малюнка разом із полем
+const pend = (w, h, a, [gx, gy], py) => ({ ...a, hang: [(gx + PAD) / (w + PAD * 2), (gy + PAD) / (h + PAD * 2), (py + PAD) / (h + PAD * 2)] });
 // Пасма шерсті / волосся: короткі дуги кольору c
 const strands = (list, c, wdt = 4, op = 0.7) => `<g fill="none" stroke="${c}" stroke-width="${wdt}" stroke-linecap="round" opacity="${op}">${list.map((d) => `<path d="${d}"/>`).join('')}</g>`;
 
@@ -68,19 +71,12 @@ export const ART = {
   blackMoustache: svg(200, 72, lin('bm', [[0, '#3A2A3A'], [1, '#100810']]),
     `<path d="M100 18Q70 0 40 18Q15 34 2 30Q20 64 60 54Q90 46 100 32Q110 46 140 54Q180 64 198 30Q185 34 160 18Q130 0 100 18Z" fill="url(#bm)" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
     ${strands(['M86 22q-24-6-46 10', 'M114 22q24-6 46 10', 'M80 34q-26 0-50 10', 'M120 34q26 0 50 10'], '#6E5A72', 2.5, 0.7)}`),
-  parrot: svg(150, 200, rad('pb', [[0, '#5CD67A'], [1, '#1F7F3A']]) + rad('ph', [[0, '#FF7A6E'], [1, '#B8282C']]) + lin('pk', [[0, '#FFE08A'], [1, '#D9901E']]) + lin('pt', [[0, '#4C8DF0'], [1, '#1F4FA8']]),
-    `<path d="M60 150Q44 190 30 198L52 196Q62 184 66 170Z" fill="url(#pt)" stroke="${INK}" stroke-width="2.5"/>
-    <path d="M70 152Q64 192 58 200L76 196Q78 180 78 160Z" fill="#E2453C" stroke="${INK}" stroke-width="2.5"/>
-    <ellipse cx="72" cy="112" rx="40" ry="54" fill="url(#pb)" stroke="${INK}" stroke-width="4"/>
-    <path d="M46 90Q28 130 58 160Q80 130 66 94Z" fill="#1F7F3A" stroke="#155E2A" stroke-width="2"/>
-    <path d="M50 106q10 6 14 18M48 122q10 6 14 18M52 138q8 4 10 14" stroke="#6BE08A" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-    <path d="M58 138Q48 150 52 160" stroke="#F2B33D" stroke-width="5" fill="none" stroke-linecap="round"/>
-    <circle cx="80" cy="52" r="32" fill="url(#ph)" stroke="${INK}" stroke-width="4"/>
-    <path d="M106 40Q138 46 116 78Q108 68 102 62Z" fill="url(#pk)" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M110 46Q124 50 118 60" stroke="#FFF4C8" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-    <circle cx="86" cy="44" r="10" fill="#FFF4FA" stroke="${INK}" stroke-width="2"/><circle cx="88" cy="44" r="5" fill="#1A0F1E"/><circle cx="90" cy="42" r="1.8" fill="#FFF"/>
-    <ellipse cx="68" cy="36" rx="10" ry="6" fill="#FFFFFF" opacity=".25"/>
-    <path d="M60 164v14M80 164v14M54 178h12M74 178h12" stroke="#E0A030" stroke-width="5" stroke-linecap="round"/>`),
+  earring: pend(60, 96, svg(60, 96, lin('eg', [[0, '#FFF1B0'], [0.45, '#F2B33D'], [1, '#9C6414']], 1, 1),
+    `<path d="M30 14v18" stroke="#7A4A0C" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="30" cy="8" r="7" fill="url(#eg)" stroke="#7A4A0C" stroke-width="2"/>
+    <circle cx="30" cy="56" r="23" fill="none" stroke="#7A4A0C" stroke-width="12"/>
+    <circle cx="30" cy="56" r="23" fill="none" stroke="url(#eg)" stroke-width="7.5"/>
+    <path d="M12 46q5-14 20-17" stroke="#FFFBEA" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/>`), [14, 39], 8),
   helmet: svg(340, 200, lin('hm', [[0, '#E8EDF2'], [0.35, '#A8B1BC'], [0.75, '#6E7782'], [1, '#4E5660']], 1, 1) + lin('hn', [[0, '#FFFBEF'], [0.6, '#EBD9AE'], [1, '#B89A62']]) + lin('hbnd', [[0, '#8A939E'], [1, '#4E5660']]),
     `<path d="M80 124Q18 114 10 26Q42 84 96 94Z" fill="url(#hn)" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
     <path d="M260 124Q322 114 330 26Q298 84 244 94Z" fill="url(#hn)" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
@@ -271,12 +267,12 @@ export const ART = {
 
 // icon — малюнок на кнопці вибору; side — у чийому наборі маска
 export const MASKS = [
-  { k: 'pirate', side: 'vin', name: 'Пират', icon: 'tricorn', parts: [
-    { art: 'blackBeard', x: 0, y: 1.5, w: 2.4 },
-    { art: 'blackMoustache', x: 0, y: 0.86, w: 1.3 },
-    { art: 'patch', x: -0.23, y: -0.09, w: 1.8 },
-    { art: 'tricorn', x: 0, y: -1.38, w: 3.1 },
-    { art: 'parrot', x: 1.85, y: 1.4, w: 1.25 },
+  { k: 'pirate', side: 'vin', name: 'Пират', icon: 'tricorn', mesh: true, fx: ['glint'], parts: [
+    { art: 'blackBeard', at: 'chin', y: -0.15, w: 2.4, jaw: 0.3 },
+    { art: 'earring', at: 'earB', y: -0.12, w: 0.5, hang: true },
+    { art: 'blackMoustache', at: 'lip', y: 0.08, w: 1.3 },
+    { art: 'patch', at: 'eyeA', x: 0.27, y: -0.09, w: 1.8 },
+    { art: 'tricorn', at: 'top', y: -0.5, z: 0.6, w: 3.1 },
   ] },
   { k: 'viking', side: 'vin', name: 'Викинг', icon: 'helmet', parts: [
     { art: 'redBeard', x: 0, y: 1.8, w: 2.4 },
