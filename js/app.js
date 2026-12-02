@@ -571,7 +571,7 @@ function noteUpdated() {
 
 // Свої файли, які завантажила ця сторінка: скрипти, стилі, шрифти
 // LAZY — модулі, що вантажаться лише за потреби (import()): кладемо в оболонку завжди, щоб версії не розійшлись
-const LAZY = ['./photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './masks.js', './mask-art.js', './backdrop-art.js', './voicefx.js', './voicefx-worklet.js', './callfx.js', './fx-icons.js', './search.js',
+const LAZY = ['./photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './masks.js', './mask-art.js', './backdrop-art.js', './voicefx.js', './voicefx-worklet.js', './callfx.js', './fx-icons.js', './search.js', './tech.js',
   // Шрифти підписів (кирилиця): підпис гифки малюється в браузері отримувача — шрифт має бути й без мережі
   ...['lobster', 'marck', 'bubbles', 'comfortaa', 'russo', 'playfair', 'press'].map((f) => `../fonts/${f}-cyrillic.woff2`)]
   .map((p) => new URL(p, import.meta.url).href);
@@ -917,6 +917,10 @@ function openAbout(showNews, warm) {
       aboutRow('🛠', 'Отладка', 'Печеньки, идеи для планов, вопросы «Совпадёт?»', async () => {
         close();
         try { (await import('./debug.js')).openDebug(); } catch { toast('Не открылось — обнови Радовалку'); }
+      }),
+      aboutRow('⚙️', 'Техническое', 'Сколько занято в базе и хранилище, очистка', async () => {
+        close();
+        try { (await import('./tech.js')).openTech(); } catch { toast('Не открылось — обнови Радовалку'); }
       })) : null,
     aboutGroup('Ещё',
       // Тур живе на «Письмах» — туди й повертаємось

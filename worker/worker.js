@@ -495,6 +495,12 @@ async function route(req, env, ctx, info = {}) {
     return json(IDEA_POOL);
   }
 
+  // «⚙️ Техническое» — лише його половина: скільки зайнято проти лімітів і ручна чистка
+  if (path === 'tech' || path.startsWith('tech/')) {
+    if (side !== 'vin') throw fail(403, 'forbidden');
+    return techRoute(req, env, path.slice(4), url);
+  }
+
   if (m === 'PUT' && path.startsWith('doc/')) {
     const k = decodeURIComponent(path.slice(4));
     if (side !== 'vin') throw fail(403, 'forbidden');
@@ -5121,6 +5127,129 @@ async function orphanFiles(env, now = Date.now()) {
   } while (cursor);
   if (gone) console.log('orphanFiles', { gone });
   return gone;
+}
+
+// «⚙️ Техническое»: частини переписки, які можна стерти вручну. Один опис — і для підрахунку, і для видалення,
+// тож «буде видалено N» у підтвердженні збігається з тим, що стреться. Альбоми (не m-) і вкладення листів не чіпаємо
+const TECH_PARTS = {
+  photo: { from: "FROM memes m JOIN imgs i ON i.name = m.img WHERE m.img LIKE 'm-%'", size: 'LENGTH(i.data)' },
+  file: { from: "FROM memes m WHERE m.file IS NOT NULL AND m.gone IS NULL AND json_extract(m.file, '$.v') IS NULL", size: "json_extract(m.file, '$.s')" },
+  voice: { from: "FROM memes m WHERE m.file IS NOT NULL AND m.gone IS NULL AND json_extract(m.file, '$.v') = 1", size: "json_extract(m.file, '$.s')" },
+};
+const TECH_CLEAN = { media: ['photo', 'file'], voice: ['voice'] };
+// Лише з цього списку — помилка телефона не зможе попросити «стерти все»
+const TECH_DAYS = [30, 90, 180, 365];
+const TECH_CHUNK = 40;
+const R2_FREE = 10 * 1024 ** 3;
+// Ліміти безкоштовного плану (developers.cloudflare.com, 12.2026); добові скидаються о 00:00 UTC
+const PLAN = { requests: 100_000, rowsRead: 5_000_000, rowsWritten: 100_000, r2A: 1_000_000, r2B: 10_000_000, dbMax: 500 * 1024 ** 2 };
+
+const techSum = (db, part, before) => db.prepare(`SELECT COUNT(*) AS n, IFNULL(SUM(${TECH_PARTS[part].size}), 0) AS b ${TECH_PARTS[part].from} AND m.created < ?`)
+  .bind(before).first();
+
+async function techRoute(req, env, rest, url) {
+  const m = req.method;
+  if (m === 'GET' && rest === '') return json(await techStats(env));
+  const ask = m === 'GET' ? Object.fromEntries(url.searchParams) : (await readJson(req)) || {};
+  const { what } = ask;
+  if (what === 'gif') {
+    const gif = await env.DB.prepare('SELECT COUNT(*) AS n, IFNULL(SUM(LENGTH(v)), 0) AS b FROM gif_cache').first();
+    if (m === 'GET' && rest === '/clean') return json(gif);
+    if (m === 'POST' && rest === '/clean') {
+      await env.DB.prepare('DELETE FROM gif_cache').run();
+      return json({ ...gif, more: false });
+    }
+  }
+  if (!TECH_CLEAN[what]) throw fail(400, 'what');
+  const days = Number(ask.days);
+  if (!TECH_DAYS.includes(days)) throw fail(400, 'days');
+  const before = Date.now() - days * DAY_MS;
+  if (m === 'GET' && rest === '/clean') {
+    const sums = await Promise.all(TECH_CLEAN[what].map((p) => techSum(env.DB, p, before)));
+    return json({ n: sums.reduce((a, s) => a + s.n, 0), b: sums.reduce((a, s) => a + s.b, 0) });
+  }
+  // Стираємо шматками: безкоштовний план — до 50 запитів до бази за виклик; телефон повторює, поки more
+  if (m === 'POST' && rest === '/clean') {
+    for (const part of TECH_CLEAN[what]) {
+      const done = await techDrop(env, part, before);
+      if (done.n) return json({ ...done, more: true });
+    }
+    return json({ n: 0, b: 0, more: false });
+  }
+  throw fail(404, 'not found');
+}
+
+async function techDrop(env, part, before, now = Date.now()) {
+  const db = env.DB;
+  const p = TECH_PARTS[part];
+  const { results } = await db.prepare(`SELECT m.id, m.img, ${p.size} AS n ${p.from} AND m.created < ? ORDER BY m.created ASC LIMIT ?`)
+    .bind(before, TECH_CHUNK).all();
+  if (!results.length) return { n: 0, b: 0 };
+  if (part === 'photo') {
+    await db.batch(results.flatMap((r) => [
+      db.prepare('DELETE FROM imgs WHERE name = ?').bind(r.img),
+      db.prepare("UPDATE memes SET img = '', gone = ? WHERE id = ?").bind(now, r.id),
+    ]));
+  } else {
+    if (!env.FILES) throw fail(503, 'files');
+    await env.FILES.delete(results.map((r) => `f-${r.id}`));
+    await db.batch(results.map((r) => db.prepare('UPDATE memes SET gone = ? WHERE id = ?').bind(now, r.id)));
+  }
+  console.log('techDrop', { part, gone: results.length });
+  return { n: results.length, b: results.reduce((a, r) => a + (Number(r.n) || 0), 0) };
+}
+
+// Справжній обсяг R2 (зашифровані байти, разом з альбомами) — списком сховища; до 20 сторінок по 1000
+async function r2Usage(files) {
+  if (!files?.list) return null;
+  const out = { chat: 0, letters: 0, albums: 0, other: 0, objects: 0, partial: false };
+  let cursor;
+  let pages = 0;
+  do {
+    const page = await files.list({ cursor, limit: 1000 });
+    for (const o of page.objects) {
+      const k = o.key;
+      const group = k.startsWith('f-') ? 'chat' : k.startsWith('l-') ? 'letters' : /^(us|her|his)-photo/.test(k) ? 'albums' : 'other';
+      out[group] += Number(o.size) || 0;
+      out.objects += 1;
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+    pages += 1;
+  } while (cursor && pages < 20);
+  out.partial = !!cursor;
+  out.total = out.chat + out.letters + out.albums + out.other;
+  return out;
+}
+
+async function techStats(env) {
+  const db = env.DB;
+  const now = Date.now();
+  const far = now + DAY_MS;
+  const probe = await db.prepare('SELECT COUNT(*) AS n FROM docs').run().catch(() => null);
+  const rows = await db.prepare('SELECT ' + ['docs', 'letters', 'memes', 'imgs', 'marks', 'ideas', 'wishes', 'push', 'duel_moves', 'gif_cache']
+    .map((t) => `(SELECT COUNT(*) FROM ${t}) AS ${t}`).join(', ')).first();
+  const [photo, file, voice, attach, gif, data, counted, r2] = await Promise.all([
+    techSum(db, 'photo', far), techSum(db, 'file', far), techSum(db, 'voice', far),
+    db.prepare(`SELECT COUNT(*) AS n, IFNULL(SUM(json_extract(media, '$.s')), 0) AS b ${LETTER_FILES}`).first(),
+    db.prepare('SELECT COUNT(*) AS n, IFNULL(SUM(LENGTH(v)), 0) AS b FROM gif_cache').first(),
+    liveBytes(db), storedFiles(db), r2Usage(env.FILES).catch(() => null),
+  ]);
+  const quota = async (k, cap) => {
+    const q = await getDoc(db, k);
+    return q && now - q.from < DAY_MS ? { n: q.n, b: q.b, cap } : { n: 0, b: 0, cap };
+  };
+  const today = {};
+  for (const s of SIDES) today[s] = { files: await quota(`files-day:${s}`, FILES_PER_DAY), voice: await quota(`voice-day:${s}`, VOICE_PER_DAY) };
+  const dbLimit = Number(env.DB_LIMIT_BYTES) || DB_LIMIT;
+  return {
+    at: now,
+    db: { size: probe?.meta?.size_after ?? null, data, limit: dbLimit, photoAt: Math.round(dbLimit * PHOTO_KEEP), rows },
+    files: { counted, limit: Number(env.FILES_LIMIT_BYTES) || FILES_LIMIT, hard: Number(env.FILES_HARD_BYTES) || FILES_HARD, free: R2_FREE, r2 },
+    parts: { photo, file, voice, attach, gif },
+    today: { ...today, bytesCap: FILES_BYTES_PER_DAY },
+    plan: PLAN,
+    days: TECH_DAYS,
+  };
 }
 
 async function sosCleanup(db) {

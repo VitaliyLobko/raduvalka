@@ -1256,6 +1256,34 @@ html.is-winter[data-side="vona"] .env-slot .env-meta { width: fit-content; max-w
 /* Підзаголовок усередині картки (кілька налаштувань в одній групі) */
 .about-sub { margin: 12px 0 0; font: 500 1rem/1.2 var(--ui); }
 .about-sub + .text-size { padding-top: 8px; }
+/* «⚙️ Техническое»: смужки «зайнято / межа», рядки з числом праворуч, чистка */
+.tech-sheet .title { margin: 0 48px 6px 0; }
+.tech-sheet .about-group { margin-bottom: 8px; }
+.tech-meter { display: grid; gap: 4px; padding: 8px 0; }
+.tech-meter-head { display: flex; justify-content: space-between; gap: 8px; font: 500 1rem/1.2 var(--ui); }
+.tech-meter-head b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tech-meter small, .tech-hint { margin: 0; font-size: .8125rem; line-height: 1.3; color: var(--ink-soft); }
+.tech-bar { position: relative; height: 10px; border-radius: 5px; background: color-mix(in srgb, currentColor 12%, transparent); overflow: hidden; }
+.tech-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: #4FA36B; }
+.tech-bar.is-warn i { background: #E0A030; }
+.tech-bar.is-hot i { background: #D9462E; }
+.tech-bar s { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: currentColor; opacity: .45; }
+.tech-line { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; font: 500 1rem/1.2 var(--ui); }
+.tech-line > b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tech-line small { display: block; margin-top: 2px; font-size: .8125rem; font-weight: 400; color: var(--ink-soft); }
+.tech-fold[open] > summary .about-row-go { transform: rotate(90deg); }
+.tech-fold-body { display: grid; padding: 0 0 8px; }
+.tech-fold-body > * + * { border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
+.tech-fold-body .tech-hint { padding-top: 8px; }
+.tech-clean { gap: 8px; padding: 10px 14px; }
+.tech-clean.about-card > * + * { border-top: 0; }
+.tech-clean .instr-fam-row:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tech-ages { display: flex; align-items: center; gap: 8px; }
+.tech-ages > .instr-fam-row { flex: 1; min-width: 0; }
+.tech-clean-foot { display: flex; align-items: center; gap: 10px; }
+.tech-preview { flex: 1; margin: 0; font: 500 .9375rem/1.25 var(--ui); }
+.tech-go { flex: none; min-height: 44px; }
+.tech-go:disabled { opacity: .45; }
 /* Мій інструмент: згорнутий рядок, усередині — сімейства; під ним підпис, на чому грає другий */
 .instr { display: grid; gap: 8px; padding: 0 0 12px; }
 .instr-pick[open] > summary .about-row-go { transform: rotate(90deg); }
