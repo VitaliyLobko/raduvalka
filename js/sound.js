@@ -518,5 +518,21 @@ export function ringtone(k = myRing()) {
   run((t, I) => r.notes.forEach(([n, at, len = 0.45]) => I(N[n], t + at, 0.26, len)), 0, r.inst);
 }
 
+// Гудок у трубці, поки дзвоню: рівна нота 425 Гц на секунду, як у звичайному телефоні
+export function ringback() {
+  run((t) => {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = 425;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.06, t + 0.03);
+    g.gain.setValueAtTime(0.06, t + 0.97);
+    g.gain.linearRampToValueAtTime(0, t + 1);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + 1.05);
+  }, 0);
+}
+
 // Лабораторія звуків (dev/soundlab.html): ті самі цеглинки, щоб пробувати нові фрази поруч зі старими
 export const LAB = { N, SOUNDS, osc, noise, bell, thump, rec: (...a) => rec(...a), run: (fn, instrument, delay = 0) => run(fn, delay, instrument) };

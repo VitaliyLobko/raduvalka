@@ -6,7 +6,7 @@
 import { DATA, who } from './data.js';
 import { get, send } from './api.js';
 import { h, toast, cap, reduceMotion, VIDEO_ICON, PHONE_ICON } from './ui.js';
-import { ringtone } from './sound.js';
+import { ringtone, ringback } from './sound.js';
 import { fxIconUrl } from './fx-icons.js';
 import { loudBoost } from './loudboost.js';
 
@@ -834,6 +834,7 @@ export async function startCall({ voice = false } = {}) {
   const partner = who().partner;
   setStatus(c, r.reaches ? 'Звоним…' : `Звоним… Уведомления у ${partner === 'она' ? 'неё' : 'него'} выключены — услышит, если Радовалка открыта`);
   watch(c, 1000);
+  ringingOut(c);
   later(c, () => { if (!c.answered) end(c, 'timeout', `${cap(partner)} не отвечает`); }, RING_MS + RING_GRACE_MS);
 }
 
@@ -842,6 +843,7 @@ const noAccess = (c) => (c.voice ? 'Нет доступа к микрофону 
 
 async function gotAnswer(c, answer) {
   c.answered = true;
+  stopRinging(c);
   setStatus(c, 'Соединяем…');
   try {
     await c.pc.setRemoteDescription(JSON.parse(answer));
@@ -877,6 +879,12 @@ function ringing(c) {
   const once = () => { if (c.answered || c.ended) return; navigator.vibrate?.([400, 200, 400]); ringtone(); };
   once();
   c.ringTimer = every(c, once, 2600);
+}
+// Дзвоню я: гудки в трубці, поки другий не відповів
+function ringingOut(c) {
+  const once = () => { if (!c.answered && !c.ended) ringback(); };
+  once();
+  c.ringTimer = every(c, once, 4000);
 }
 function stopRinging(c) { clearInterval(c.ringTimer); navigator.vibrate?.(0); }
 
