@@ -6538,6 +6538,11 @@ body.is-calling > :not(.call):not(#toast):not(.pin-lock):not(script), body.is-ca
 .call[data-mode="call"] .call-self { top: auto; bottom: calc(132px + env(safe-area-inset-bottom)); right: 50%; transform: translateX(50%) scaleX(-1); width: 150px; height: 200px; }
 .call[data-mode="call"] .call-self:not(.is-front) { transform: translateX(50%); }
 .call-top { position: absolute; z-index: 2; top: calc(18px + env(safe-area-inset-top)); left: 16px; right: 124px; text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
+.call-loud { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 10px; padding: 0 14px 0 10px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 20px; background: rgba(0, 0, 0, .35); color: #FFF4FA; font: 600 .85rem var(--ui); text-shadow: none; cursor: pointer; }
+.call-loud-ic svg { display: block; width: 20px; height: 20px; }
+.call-loud.is-on { border-color: transparent; background: #FFF4FA; color: #3A1F36; }
+.call-loud:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.call[data-mode="ended"] .call-loud { display: none; }
 /* Затемнення згори й знизу: ім'я, таймер і підписи кнопок читаються й поверх світлого відео */
 .call[data-mode="live"]::before, .call[data-mode="live"]::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; pointer-events: none; }
 .call[data-mode="live"]::before { top: 0; height: 140px; background: linear-gradient(rgba(23, 11, 28, .55), rgba(23, 11, 28, 0)); }

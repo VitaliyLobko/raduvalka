@@ -31,6 +31,11 @@ const DOUBLE_TAP_MS = 320;
 const CALM_MS = 4000;
 const SEEN = 'radovalka:call-seen';
 const AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+// «Громко»: без придушення луни Chrome не вмикає на Android режим розмови — звук іде гучним динаміком, як у відео.
+// Вибір памʼятаємо в телефоні: на деяких телефонах режим розмови грає з динаміка біля вуха
+const LOUD = { ...AUDIO, echoCancellation: false };
+const LOUD_KEY = 'radovalka:call-loud';
+const loudPref = () => { try { return localStorage.getItem(LOUD_KEY) === '1'; } catch { return false; } };
 const VIDEO = (facing) => ({ facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } });
 const STUN = [{ urls: ['stun:stun.cloudflare.com:3478'] }];
 
@@ -49,6 +54,7 @@ const ICONS = {
   blur: svg('<circle cx="12" cy="12" r="8.5" stroke-dasharray="2 2.6"/><circle cx="12" cy="12" r="4.5"/>'),
   photo: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 17"/>'),
   noMask: svg('<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>'),
+  loud: svg('<path d="M4 9.5v5h3.5l4.5 4V5.5l-4.5 4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.4a8 8 0 0 1 0 11.2"/>'),
   phone: PHONE_ICON,
 };
 
@@ -80,6 +86,8 @@ function screen(c) {
   const maskNote = h('p', { class: 'call-mask-note', 'aria-live': 'polite' });
   const hang = btn('call-end', ICONS.phone, 'Завершить', () => end(c, c.answered ? 'hangup' : (c.role === 'callee' ? 'decline' : 'cancel'), 'Звонок завершён'));
   const yes = btn('call-accept', ICONS.phone, 'Ответить', () => accept(c));
+  const loud = h('button', { type: 'button', class: 'call-loud', 'aria-label': 'Громкая связь', 'aria-pressed': 'false', onclick: (e) => { e.stopPropagation(); toggleLoud(c); } },
+    h('span', { class: 'call-loud-ic', 'aria-hidden': 'true', html: ICONS.loud }), h('span', { 'aria-hidden': 'true' }, 'Громко'));
   const no = btn('call-end', ICONS.phone, 'Отклонить', () => decline(c));
   const ringIc = h('span', { class: 'call-ring-ic', 'aria-hidden': 'true', html: c.voice ? PHONE_ICON : VIDEO_ICON });
   const ringText = h('p', { class: 'call-ring-text' }, c.voice ? 'Звонок голосом' : 'Видеозвонок');
@@ -89,7 +97,7 @@ function screen(c) {
     // «Назад» на телефоні дзвінок не кладе — лише кнопка «Завершить»
     h('button', { type: 'button', class: 'sheet-close visually-hidden', tabindex: '-1', 'aria-hidden': 'true', onclick: () => {} }),
     remote, self,
-    h('div', { class: 'call-top' }, h('p', { class: 'call-who' }, partner), status, maskNote),
+    h('div', { class: 'call-top' }, h('p', { class: 'call-who' }, partner), status, maskNote, loud),
     ring, masks, talk,
     h('div', { class: 'call-acts is-incoming' }, no, yes));
   // Тап по екрану — сховані кнопки повертаються (або ховаються одразу); натиснули кнопку — відлік наново.
@@ -127,7 +135,7 @@ function screen(c) {
   document.body.append(el);
   // Під екраном дзвінка застосунок не малюємо: сезонний фон і анімації даремно їли б батарею
   document.body.classList.add('is-calling');
-  return { el, remote, self, status, mic, cam, flip, mask, masks, maskNote, ringIc, ringText };
+  return { el, remote, self, status, mic, cam, flip, mask, masks, maskNote, ringIc, ringText, loud };
 }
 
 // ── Своє віконце: кут, у якому воно стоїть, памʼятаємо між дзвінками ('rt' — праворуч угорі, 'lb' — ліворуч унизу…)
@@ -207,7 +215,9 @@ function make(role, id = 0, voice = false) {
   const c = { role, id, voice, timers: [], answered: false, liveAt: 0, ended: false, stream: null, pc: null, dc: null, facing: 'user', lock: null,
     remoteStream: new MediaStream(), n: 0, handled: 0 };
   cur = c;
+  c.loud = loudPref();
   c.ui = screen(c);
+  paintLoud(c);
   // Перевірка (radovalka:call-debug=1): тест бачить дзвінок і може запустити переподключення посеред розмови
   try {
     if (localStorage.getItem('radovalka:call-debug') === '1') {
@@ -236,12 +246,13 @@ document.addEventListener('visibilitychange', () => {
 
 // ── Камера й мікрофон: голосовий — лише мікрофон; камери нема чи не дозволили — теж лише голос
 async function media(c) {
-  if (c.voice) c.stream = await gum({ audio: AUDIO });
+  const audio = c.loud ? LOUD : AUDIO;
+  if (c.voice) c.stream = await gum({ audio });
   else {
     try {
-      c.stream = await gum({ audio: AUDIO, video: VIDEO('user') });
+      c.stream = await gum({ audio, video: VIDEO('user') });
     } catch {
-      c.stream = await gum({ audio: AUDIO });
+      c.stream = await gum({ audio });
     }
   }
   showSelf(c);
@@ -858,6 +869,43 @@ async function accept(c) {
 function decline(c, text = '') {
   stopRinging(c);
   end(c, 'decline', text);
+}
+
+// ── Гучний звук: мікрофон перепідключаємо з іншими налаштуваннями. Старий гасимо спершу: поки він живий, Chrome
+// віддає новий з тими самими налаштуваннями (і телефон лишається в режимі розмови). Голос-ефект — наново на новому
+function paintLoud(c) {
+  c.ui.loud.setAttribute('aria-pressed', String(!!c.loud));
+  c.ui.loud.classList.toggle('is-on', !!c.loud);
+}
+async function toggleLoud(c) {
+  const on = !c.loud;
+  try { if (on) localStorage.setItem(LOUD_KEY, '1'); else localStorage.removeItem(LOUD_KEY); } catch { /* лише на цей дзвінок */ }
+  c.loud = on;
+  paintLoud(c);
+  const old = c.stream?.getAudioTracks()[0];
+  if (!old || c.ended) return;
+  const enabled = old.enabled;
+  c.voicer?.stop();
+  c.voicer = null;
+  old.stop();
+  let t;
+  try {
+    [t] = (await gum({ audio: on ? LOUD : AUDIO })).getAudioTracks();
+  } catch {
+    // Не вийшло — повертаємо мікрофон як був, щоб розмова не замовкла
+    c.loud = !on;
+    paintLoud(c);
+    [t] = await gum({ audio: on ? AUDIO : LOUD }).then((s) => s.getAudioTracks(), () => []);
+    toast(t ? 'Не получилось переключить звук' : 'Микрофон пропал — перезвони');
+  }
+  c.stream.removeTrack(old);
+  if (!t) return;
+  if (c.ended) { t.stop(); return; }
+  t.enabled = enabled;
+  c.stream.addTrack(t);
+  if (c.voiceKey) await pickVoice(c, c.voiceKey);
+  syncAudio(c);
+  if (c.loud === on) toast(on ? 'Громкая связь: звук из основного динамика' : 'Звук как при обычном звонке');
 }
 
 // ── Мікрофон і камера: вимкнути, не кладучи трубку

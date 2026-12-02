@@ -38,7 +38,7 @@ const SIDES = ['vona', 'vin'];
 const TOGETHER_FIELDS = ['since', 'apartFrom', 'meet', 'phrase', 'bdayVona', 'bdayVin'];
 const DATE_FIELD = /^\d{4}-\d{2}-\d{2}$/;
 // stockFrom — 'YYYY-MM-DD', з якого дня запас підстраховує; нема — запас на паузі
-const MINE_FIELDS = ['letter', 'seen', 'memesSeen', 'wishesSeen', 'repliesSeen', 'stockFrom', 'chatCleared', 'instrument', 'ai'];
+const MINE_FIELDS = ['letter', 'seen', 'seenAt', 'memesSeen', 'wishesSeen', 'repliesSeen', 'stockFrom', 'chatCleared', 'instrument', 'ai'];
 const AI_MODES = ['auto', 'qwen', 'llama', 'claude'];
 // Інструмент звуків (js/sound.js INSTRUMENTS): свій — у mine, другий телефон грає ним те, що прийшло від тебе
 const INSTRUMENT_KEYS = ['kalimba', 'harp', 'flute', 'violin', 'cello', 'bass', 'bells', 'musicbox', 'celesta', 'vibes',
@@ -1292,7 +1292,10 @@ function tplNote(n, rows) {
 // Його заготовлені записки в її конвертах — щоб докласти фото чи пісню: текст, вкладення, чи вже прочитано
 async function theirTemplates(db, side, withOwn = false) {
   const list = (await getDoc(db, `envelopes:${other(side)}`)) || [];
-  const seen = ((await getDoc(db, `mine:${other(side)}`)) || {}).seen || {};
+  const theirMine = (await getDoc(db, `mine:${other(side)}`)) || {};
+  const seen = theirMine.seen || {};
+  // Коли відкрили записку: {конверт: {номер: мс}} — пише телефон того, хто відкрив (з 0.7.28); дописані — ще й letters.opened
+  const at = (e, i) => Number(theirMine.seenAt?.[e]?.[i]) || null;
   const rows = await tplRows(db, other(side));
   // Його листи з «Написать» лежать після заготовок, за часом (як їх бачить вона в myEnvelopes)
   const own = !withOwn ? [] : (await db.prepare(
@@ -1302,11 +1305,12 @@ async function theirTemplates(db, side, withOwn = false) {
     const read = seen[e.id] || 0;
     const tpl = (e.notes || []).map((n, i) => {
       const v = tplNote(n, rows);
-      return typeof v === 'string' ? { i, text: v, read: i < read }
-        : { i, row: v.id, text: v.text, media: v.media, read: i < read };
+      return typeof v === 'string' ? { i, text: v, read: i < read, openedAt: i < read ? at(e.id, i) : null }
+        : { i, row: v.id, text: v.text, media: v.media, read: i < read, openedAt: i < read ? at(e.id, i) : null };
     });
     const mine = own.filter((r) => r.env === e.id)
-      .map((r, k) => ({ id: r.id, own: true, text: r.text, media: mediaOf(r), read: !!r.opened || tpl.length + k < read }));
+      .map((r, k) => ({ id: r.id, own: true, text: r.text, media: mediaOf(r), read: !!r.opened || tpl.length + k < read,
+        openedAt: r.opened || at(e.id, tpl.length + k) }));
     return { id: e.id, notes: [...tpl, ...mine] };
   });
 }

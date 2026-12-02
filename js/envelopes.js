@@ -32,6 +32,24 @@ function look(env) {
 }
 
 // say — ключ своєї репліки курʼєра в базі замість line
+// Відкриває з одного конверта підряд (кожне наступне — менше ніж за годину): улюбленець жартома натякає лишити на потім.
+// Нічого не забороняє. Реплики по черзі (лічильник у телефоні), «третє» — лише коли воно справді третє підряд
+const BINGE_GAP = 3600 * 1000;
+const BINGE = ['Ещё одно? Конверт худеет на глазах', 'Я курьер, а не диетолог, но может, одно оставим на завтра?',
+  'Письма в конверте не портятся. Честно-честно', 'Оставь парочку на грустный день — для этого конверт и придуман',
+  'Читаешь быстрее, чем я бегаю. А я бегаю быстро', 'Кто-то очень соскучился 💜', 'Ладно, несу следующее. Но я всё вижу 👀'];
+const BINGE_THIRD = 'Это уже третье! Я столько за раз не носил ни разу';
+function bingeLine(env, read) {
+  const at = DATA.mine.seenAt?.[env.id] || {};
+  let streak = 0;
+  for (let i = read - 1, next = Date.now(); i >= 0 && at[i] && next - at[i] < BINGE_GAP; next = at[i], i -= 1) streak += 1;
+  if (!streak) return null;
+  if (streak === 2) return BINGE_THIRD;
+  let n = 0;
+  try { n = Number(localStorage.getItem('radovalka:binge-n')) || 0; localStorage.setItem('radovalka:binge-n', String(n + 1)); } catch { /* без сховища — перша */ }
+  return BINGE[n % BINGE.length];
+}
+
 function courier(env, line, say) {
   const l = look(env);
   line = petLine(l.mascot, say, line);
@@ -134,13 +152,17 @@ function openCard(screen, env) {
   }
 
   const read = seen()[env.id] || 0;
+  const binge = bingeLine(env, read);
   // Записка із заготовки — рядок; дописана в застосунку — { id, text }, і відправник побачить, що її відкрили
   const note = env.notes[read];
   const text = typeof note === 'string' ? note : note.text;
   // Прочитано — лише коли лист справді показали: з вкладенням — після того, як воно завантажилось
   const commit = () => {
     seen()[env.id] = read + 1;
-    const saved = [save('mine', { seen: seen() })];
+    // Коли відкрила — відправник бачить у «Конвертах» «открыто в 14:32»
+    const at = (DATA.mine.seenAt ||= {});
+    (at[env.id] ||= {})[read] = Date.now();
+    const saved = [save('mine', { seen: seen(), seenAt: at })];
     if (note.id) saved.push(save(`letters/${note.id}`, { opened: true }));
     // Останній лист — другому push «конверт опустел»; лише коли прочитане вже на сервері (він сам перевіряє, що пусто)
     if (read + 1 >= env.notes.length) Promise.all(saved).then(() => send(`envelopes/${env.id}/last`, 'POST')).catch(() => {});
@@ -182,7 +204,7 @@ function openCard(screen, env) {
       h('span', { class: 'seal', 'aria-hidden': 'true', html: waxSeal(SAGITTARIUS_GLYPH) })));
   reader = overlay(close,
     big,
-    courier(env),
+    courier(env, binge),
     h('article', { class: 'letter' },
       h('p', { class: 'letter-kind' }, `${env.emoji} Открой, когда ${env.label}`),
       slot,

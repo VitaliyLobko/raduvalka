@@ -2,8 +2,18 @@
 // Ще не відкрите — тап, і воно відкривається у великому вікні правки (текст, вкладення, «Убрать»); відкриті — згорнуті.
 // Вантажиться лише з тапу
 import { send } from './api.js';
-import { h, signLine } from './ui.js';
+import { h, signLine, hhmm, dayMonth } from './ui.js';
 import { DATA, SIDES, who } from './data.js';
+
+// Коли відкрили: «в 14:32», «вчера в 14:32», «28 ноября в 14:32»
+function openedWhen(t) {
+  const d = new Date(t).toDateString();
+  const y = new Date();
+  const today = y.toDateString();
+  y.setDate(y.getDate() - 1);
+  const day = d === today ? '' : d === y.toDateString() ? 'вчера ' : `${dayMonth(t)} `;
+  return `${day}в ${hhmm(t)}`;
+}
 
 // «👁 Как увидит»: лист так, як його відкриє друга половина з конверта — картинки над текстом, звук під ним, підпис.
 // Нічого не надсилає. row — id рядка на сервері для вже покладених вкладень; нові (a.blob) — ще в телефоні.
@@ -88,7 +98,7 @@ export async function openTemplates(env, changed) {
     const meta = h('span', { class: 'tpl-meta' },
       att.length ? h('span', { class: 'tpl-att', 'aria-label': `вложений: ${att.length}` }, att.map((x) => IC[x.k] || '📎').join(' ')) : null,
       note.media?.gone ? h('span', { class: 'tpl-att' }, '📎 удалено') : null,
-      h('span', { class: 'tpl-when' }, note.read ? 'открыто ✓' : 'ещё не открыто'));
+      h('span', { class: 'tpl-when' }, note.read ? `открыто${note.openedAt ? ` ${openedWhen(note.openedAt)}` : ''} ✓` : 'ещё не открыто'));
     const body = [h('span', { class: 'tpl-text' }, text || (att.length ? 'Без текста' : '…')), meta];
     if (note.read) return h('div', { class: 'tpl-card is-read' }, ...body);
     return h('button', { type: 'button', class: 'tpl-card', 'aria-label': `Поправить письмо: ${text.slice(0, 60)}`, onclick: () => editNote(note) },
