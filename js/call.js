@@ -8,7 +8,7 @@ import { get, send } from './api.js';
 import { h, toast, cap, reduceMotion, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { ringtone } from './sound.js';
 import { fxIconUrl } from './fx-icons.js';
-import { echoGate } from './echogate.js';
+import { loudBoost } from './loudboost.js';
 
 // Стільки дзвонить, потім «не отвечает» (сервер тримає той самий строк)
 const RING_MS = 45e3;
@@ -32,9 +32,8 @@ const DOUBLE_TAP_MS = 320;
 const CALM_MS = 4000;
 const SEEN = 'radovalka:call-seen';
 const AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
-// «Громко»: без придушення луни Chrome не вмикає на Android режим розмови — звук іде гучним динаміком, як у відео.
-// Вибір памʼятаємо в телефоні: на деяких телефонах режим розмови грає з динаміка біля вуха
-const LOUD = { ...AUDIO, echoCancellation: false };
+// «Громко» — підсилення голосу другого на телефоні; придушення луни завжди ввімкнене (без нього другий чув себе).
+// Вибір памʼятаємо в телефоні
 const LOUD_KEY = 'radovalka:call-loud';
 const loudPref = () => { try { return localStorage.getItem(LOUD_KEY) === '1'; } catch { return false; } };
 const VIDEO = (facing) => ({ facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } });
@@ -262,12 +261,12 @@ document.addEventListener('visibilitychange', () => {
   if (cur && !cur.ended && cur.masker) syncVideo(cur);
   // Повернулись у застосунок — рушій звуку будимо; поки спить, другому йде мікрофон як є
   if (cur && !cur.ended && cur.voicer) { syncAudio(cur); cur.voicer.resume().then(() => syncAudio(cur)); }
-  if (cur && !cur.ended && cur.gate) cur.gate.resume().then(() => syncAudio(cur));
+  if (cur && !cur.ended && cur.boost) cur.boost.resume().then(() => syncLoud(cur));
 });
 
 // ── Камера й мікрофон: голосовий — лише мікрофон; камери нема чи не дозволили — теж лише голос
 async function media(c) {
-  const audio = c.loud ? LOUD : AUDIO;
+  const audio = AUDIO;
   if (c.voice) c.stream = await gum({ audio });
   else {
     try {
@@ -535,14 +534,7 @@ async function pickVoice(c, key) {
 function syncAudio(c) {
   const mic = c.stream?.getAudioTracks()[0];
   if (!mic || !c.pc) return;
-  const base = c.voicer?.live() ? c.voicer.track : mic;
-  // «Громко» — луну глушить не Chrome, а наш «гучномовець»: поки говорить другий, мікрофон притишено
-  const far = c.remoteStream?.getAudioTracks()[0];
-  if (c.gate && (!c.loud || c.gate.input !== base || !far)) { c.gate.stop(); c.gate = null; }
-  if (c.loud && far && !c.gate) {
-    try { c.gate = echoGate(base, far); c.gate.resume().then(() => syncAudio(c)); } catch { c.gate = null; }
-  }
-  const out = c.gate?.live() ? c.gate.track : base;
+  const out = c.voicer?.live() ? c.voicer.track : mic;
   const sender = c.pc.getTransceivers().find((t) => t.receiver.track?.kind === 'audio' && !t.stopped)?.sender;
   if (sender && sender.track !== out) sender.replaceTrack(out).catch(() => {});
 }
@@ -628,7 +620,7 @@ async function peer(c) {
     if (!c.remoteStream.getTracks().includes(e.track)) c.remoteStream.addTrack(e.track);
     if (c.ui.remote.srcObject !== c.remoteStream) c.ui.remote.srcObject = c.remoteStream;
     c.ui.remote.play?.().catch(() => {});
-    if (e.track.kind === 'audio') syncAudio(c);
+    if (e.track.kind === 'audio') syncLoud(c);
   };
   pc.onconnectionstatechange = () => onState(c);
   pc.ondatachannel = (e) => wire(c, e.channel);
@@ -928,43 +920,25 @@ function decline(c, text = '') {
   end(c, 'decline', text);
 }
 
-// ── Гучний звук: мікрофон перепідключаємо з іншими налаштуваннями. Старий гасимо спершу: поки він живий, Chrome
-// віддає новий з тими самими налаштуваннями (і телефон лишається в режимі розмови). Голос-ефект — наново на новому
+// ── Гучний звук: голос другого грає через підсилення, а відео в цей час без звуку. Рушій звуку приспаний
+// (телефон згорнуто) — звук знову з відео, щоб другого було чути
+function syncLoud(c) {
+  const far = c.remoteStream?.getAudioTracks()[0];
+  if (c.boost && (!c.loud || c.ended || c.boost.input !== far)) { c.boost.stop(); c.boost = null; }
+  if (c.loud && far && !c.ended && !c.boost) {
+    try { c.boost = loudBoost(far); c.boost.resume().then(() => syncLoud(c)); } catch { c.boost = null; }
+  }
+  c.ui.remote.muted = !!c.boost?.live();
+}
 function paintLoud(c) {
   c.ui.loud.setAttribute('aria-pressed', String(!!c.loud));
   c.ui.loud.classList.toggle('is-on', !!c.loud);
 }
 async function toggleLoud(c) {
-  const on = !c.loud;
-  const remember = (v) => { try { if (v) localStorage.setItem(LOUD_KEY, '1'); else localStorage.removeItem(LOUD_KEY); } catch { /* лише на цей дзвінок */ } };
-  remember(on);
-  c.loud = on;
+  c.loud = !c.loud;
+  try { if (c.loud) localStorage.setItem(LOUD_KEY, '1'); else localStorage.removeItem(LOUD_KEY); } catch { /* лише на цей дзвінок */ }
   paintLoud(c);
-  const old = c.stream?.getAudioTracks()[0];
-  if (!old || c.ended) return;
-  const enabled = old.enabled;
-  c.voicer?.stop();
-  c.voicer = null;
-  old.stop();
-  let t;
-  try {
-    [t] = (await gum({ audio: on ? LOUD : AUDIO })).getAudioTracks();
-  } catch {
-    // Не вийшло — повертаємо мікрофон як був, щоб розмова не замовкла
-    c.loud = !on;
-    remember(!on);
-    paintLoud(c);
-    [t] = await gum({ audio: on ? AUDIO : LOUD }).then((s) => s.getAudioTracks(), () => []);
-    toast(t ? 'Не получилось переключить звук' : 'Микрофон пропал — перезвони');
-  }
-  c.stream.removeTrack(old);
-  if (!t) return;
-  if (c.ended) { t.stop(); return; }
-  t.enabled = enabled;
-  c.stream.addTrack(t);
-  if (c.voiceKey) await pickVoice(c, c.voiceKey);
-  // Вдалося — без тосту: біла кнопка «Громко» сама каже, що ввімкнено (тост лягав на ряд кнопок)
-  syncAudio(c);
+  syncLoud(c);
 }
 
 // ── Мікрофон і камера: вимкнути, не кладучи трубку
@@ -1061,7 +1035,8 @@ function end(c, reason, text, { quiet = false, keepalive = false } = {}) {
   if (c.id) markSeen(c.id);
   c.masker?.stop();
   c.voicer?.stop();
-  c.gate?.stop();
+  c.boost?.stop();
+  c.boost = null;
   c.stream?.getTracks().forEach((t) => t.stop());
   // «Поклав трубку» має встигнути вийти каналом, перш ніж зʼєднання закриється. Статистику (скільки йшло
   // через ретранслятор) читаємо до закриття — не довше пів секунди
