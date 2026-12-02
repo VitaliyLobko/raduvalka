@@ -303,14 +303,14 @@ export const toBase64 = (blob) => new Promise((ok, no) => {
   r.readAsDataURL(blob);
 });
 
-// Кілька фото з «Поделиться» — без редактора, одне за одним (порядок як обрали)
-export async function sendPhotos(files, done) {
+// Кілька фото («Поделиться», «Галерея» в чаті) — без редактора, одне за одним (порядок як обрали); re — лише першому
+export async function sendPhotos(files, done, re = null) {
   let n = 0;
   for (const file of files) {
     let blob;
     try { blob = await prepare(file); } catch (e) { toast(prepareError(e)); continue; }
     try {
-      const meme = await send('memes', 'POST', { type: blob.type, data: await toBase64(blob), caption: null, style: null });
+      const meme = await send('memes', 'POST', { type: blob.type, data: await toBase64(blob), caption: null, style: null, ...(n ? { mascot: re?.mascot } : re) });
       urls.set(meme.id, URL.createObjectURL(blob));
       DATA.memes = [meme, ...(DATA.memes || [])];
       n += 1;
@@ -319,7 +319,7 @@ export async function sendPhotos(files, done) {
   }
   if (!n) return;
   sfx('sent');
-  const key = pet();
+  const key = DATA.mascots[re?.mascot] ? re.mascot : pet();
   toast(`${petName(key) || 'Почтальон'} ${isShe(key) ? 'понесла' : 'понёс'} фото: ${n} ➶`);
 }
 

@@ -8,7 +8,7 @@ import { DATA } from './data.js';
 import { deliver } from './outbox.js';
 import { petName, petSrc, petFor } from './icons.js';
 import { h, toast, ARROW, hhmm, dayWord as dayName } from './ui.js';
-import { composeMeme, composeGif, sendSticker } from './memes.js';
+import { composeMeme, composeGif, sendSticker, sendPhotos } from './memes.js';
 import { openGifs } from './maker.js';
 import { openGames } from './games.js';
 import { openWrite, draft, nextMorning, QUEUED, sentToast } from './write.js';
@@ -357,16 +357,21 @@ function openPlus() {
   const input = (attrs, take) => h('input', {
     type: 'file', class: 'visually-hidden', ...attrs,
     onchange: (e) => {
-      const [file] = e.target.files;
+      const files = [...e.target.files];
       e.target.value = '';
-      if (!file) return;
+      if (!files.length) return;
       closePlus();
-      take(file);
+      take(attrs.multiple ? files : files[0]);
     },
   });
   // «Галерея» — системний вибір фото й відео (камери там на новому Android нема — для неї своя плитка)
-  const gallery = input({ accept: DATA.files ? 'image/*,video/*' : 'image/*' },
-    (file) => (file.type.startsWith('video/') ? asFile(file) : composeMeme(file, sent, re)));
+  // Кілька — фото одразу окремими повідомленнями, відео — файлами; одне фото — у редактор
+  const gallery = input({ accept: DATA.files ? 'image/*,video/*' : 'image/*', multiple: true }, (files) => {
+    const pics = files.filter((f) => !f.type.startsWith('video/'));
+    files.filter((f) => f.type.startsWith('video/')).forEach(asFile);
+    if (pics.length === 1) composeMeme(pics[0], sent, re);
+    else if (pics.length) sendPhotos(pics, sent, re);
+  });
   const camera = input({ accept: 'image/*', capture: 'environment' }, (file) => composeMeme(file, sent, re));
   // Без картинок і відео в accept Android одразу відкриває файли, а не «Камера / Видеокамера»
   const filePicker = input({ accept: FILE_ACCEPT }, asFile);
