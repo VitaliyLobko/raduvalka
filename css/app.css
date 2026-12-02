@@ -3875,6 +3875,12 @@ html.is-covered .confetti { animation-play-state: paused; }
 .checkin-row .checkin-status { min-height: 36px; align-content: center; }
 .checkin-row .checkin-ask { top: 11px; }
 .checkin-row .checkin-fold { top: 10px; height: 36px; }
+/* «Как ты?» — у ряду кнопок між «Я в порядке» і SOS, заввишки як вони; угорі лишилась тільки ^ */
+/* «Я в порядке» — лише серце в кружечку (назва — в aria-label), повзунок SOS лишається широким */
+.checkin-row .checkin-strip .checkin-ask { position: relative; inset: auto; width: 44px; height: 44px; margin: 0; }
+.checkin-row .checkin-strip .checkin-btn { justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+.checkin-row .checkin-strip .checkin-label { display: none; }
+.checkin-row .checkin-theirs { max-width: calc(100% - 40px); }
 /* Новини в чаті (план, барабан, хотілка) — крупніше, щоб читались, як повідомлення */
 .feed-news { max-width: 94%; }
 .feed-news-btn { padding: 9px 18px; font-size: .9375rem; font-weight: 500; line-height: 1.3; }

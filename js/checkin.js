@@ -61,7 +61,7 @@ function markSeen(at) {
 let lastTheirs = null;
 let flashUntil = 0;
 
-// Дрібний рядок над кнопками: відмітка другого (свіжість — кольором пульсу), «Как ты?», моя відмітка, сповіщення, черга
+// Дрібний рядок над кнопками: відмітка другого (свіжість — кольором пульсу), моя відмітка, сповіщення, черга
 function statusLine() {
   const me = who();
   const c = DATA.checkins || {};
@@ -84,7 +84,6 @@ function statusLine() {
         : h('span', {}, at ? (she ? 'Отмечалась' : 'Отмечался') : 'Отметок пока не было'),
       // «сегодня в» у згорнутому рядку ховається — лишається час
       at ? h('span', { class: 'checkin-when' }, ...(isToday(at) ? [h('span', { class: 'checkin-day' }, 'сегодня в '), hhmm(at)] : [when(at)])) : null),
-    askBtn(she),
     // Спитали «как ты?» — відповісти одним тапом смайликом (це й відмітка «в порядке» з настроєм)
     c.asked ? h('span', { class: 'checkin-asked' }, `💬 ${she ? 'Она' : 'Он'} спрашивает, как ты:`, answerRow()) : null,
     // Моя сьогоднішня відмітка і чи її вже побачили
@@ -273,7 +272,8 @@ function paintTop(row = theRow()) {
 export function checkinRow() {
   const row = h('div', { class: 'checkin-row' });
   const fold = h('button', { type: 'button', class: 'checkin-fold', html: CHEVRON, onclick: () => setFold(true) });
-  row.append(statusLine(), h('div', { class: 'checkin-strip' }, checkinBtn(), sosSlider(), fold));
+  // «Как ты?» — у ряду кнопок, між «Я в порядке» і повзунком SOS
+  row.append(statusLine(), h('div', { class: 'checkin-strip' }, checkinBtn(), askBtn(who().partner === 'она'), sosSlider(), fold));
   paintFold(row);
   return row;
 }
