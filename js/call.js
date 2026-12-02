@@ -384,6 +384,14 @@ function drawFx(c) {
     strip(false);
   }
   masks.append(grid);
+  // Колір волосся — окремим рядом під масками: поєднується з будь-якою маскою й фоном
+  if (c.fxTab === 'masks' && mod.HAIRS) {
+    const swatch = (k, name, color, onclick) => h('button', { type: 'button', class: 'call-hair-chip', 'data-hair': k, 'aria-label': name, 'aria-pressed': 'false', style: `--c: ${color}`, onclick });
+    masks.append(h('div', { class: 'call-hair-row', role: 'group', 'aria-label': 'Цвет волос' },
+      h('span', { class: 'call-hair-label', 'aria-hidden': 'true' }, 'Волосы'),
+      swatch('', 'Свои волосы', 'transparent', () => pickHair(c, mod, '')),
+      ...mod.HAIRS.map((x) => swatch(x.k, x.name, x.c, () => pickHair(c, mod, x.k)))));
+  }
   if (c.fxTab === 'bg' && mod.CREDITS) masks.append(h('p', { class: 'call-fx-credit' }, mod.CREDITS));
   markMasks(c);
   // Обраний фон — посередині стрічки, щоб його було видно одразу
@@ -394,8 +402,9 @@ function drawFx(c) {
 function markMasks(c) {
   c.ui.masks.querySelectorAll('[data-mask]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mask || null) === (c.maskKey || null))));
   c.ui.masks.querySelectorAll('[data-bg]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.bg || null) === (c.bgKey || null))));
+  c.ui.masks.querySelectorAll('[data-hair]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.hair || null) === (c.hairKey || null))));
   c.ui.masks.querySelectorAll('[data-vfx]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.vfx || null) === (c.voiceKey || null))));
-  c.ui.mask.classList.toggle('is-on', !!(c.maskKey || c.bgKey || c.voiceKey));
+  c.ui.mask.classList.toggle('is-on', !!(c.maskKey || c.bgKey || c.hairKey || c.voiceKey));
 }
 
 const setMaskNote = (c, text) => { if (c.ui.maskNote.textContent !== text) c.ui.maskNote.textContent = text; };
@@ -471,6 +480,24 @@ async function pickBg(c, mod, key) {
   const ok = await loadFx(c, mod, `[data-bg="${key}"]`, 'фоны', async (onP) => mk.setBg(key, key === 'photo' ? await photoCanvas() : null, onP));
   if (c.masker !== mk || c.ended) return;
   if (!ok && c.bgKey === key) { c.bgKey = null; mk.setBg(null); dropMasker(c); markMasks(c); }
+  syncVideo(c);
+}
+
+async function pickHair(c, mod, key) {
+  const v = c.stream?.getVideoTracks()[0];
+  if (!v || c.ended) return;
+  c.hairKey = key || null;
+  markMasks(c);
+  if (!key) {
+    c.masker?.setHair(null);
+    dropMasker(c);
+    syncVideo(c);
+    return;
+  }
+  const mk = ensureMasker(c, mod, v);
+  const ok = await loadFx(c, mod, `[data-hair="${key}"]`, 'краски', (onP) => mk.setHair(key, onP));
+  if (c.masker !== mk || c.ended) return;
+  if (!ok && c.hairKey === key) { c.hairKey = null; mk.setHair(null); dropMasker(c); markMasks(c); }
   syncVideo(c);
 }
 

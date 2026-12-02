@@ -6712,6 +6712,13 @@ body.is-calling > :not(.call):not(#toast):not(.pin-lock):not(script), body.is-ca
 .call[data-mode="live"].is-self-big[data-corner="lt"] .call-top { left: 196px; }
 @media (prefers-reduced-motion: reduce) { .call-self { transition: none; } }
 .call-mask-chip[aria-pressed="true"] { border-color: #FFD36E; background: rgba(255, 211, 110, .24); }
+.call-hair-row { display: flex; align-items: center; gap: 10px; padding: 2px 2px 0; }
+.call-hair-label { flex: 1; font-size: .8125rem; color: rgba(255, 244, 250, .82); }
+.call-hair-chip { flex: none; width: 44px; height: 44px; padding: 0; border: 2px solid rgba(255, 244, 250, .35); border-radius: 50%; background: var(--c); -webkit-tap-highlight-color: transparent; }
+.call-hair-chip[data-hair=""] { background: linear-gradient(135deg, transparent 46%, rgba(255, 244, 250, .7) 46%, rgba(255, 244, 250, .7) 54%, transparent 54%), rgba(255, 244, 250, .14); }
+.call-hair-chip[aria-pressed="true"] { border-color: #FFD36E; box-shadow: 0 0 0 2px rgba(255, 211, 110, .45); }
+.call-hair-chip:focus-visible { outline: 2px solid #F7B8D2; outline-offset: 2px; }
+.call-hair-chip.is-loading { animation: vr-blink .9s ease-in-out infinite; }
 .call-mask-chip:focus-visible { outline: 2px solid #F7B8D2; outline-offset: 2px; }
 .call-mask-none svg { width: 28px; height: 28px; opacity: .8; }
 .call-mask-note { margin: 4px 0 0; font-size: .875rem; line-height: 1.3; color: #FFE08A; }

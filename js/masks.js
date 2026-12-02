@@ -108,6 +108,38 @@ export function loadMesh(onProgress) {
 }
 export const meshLoaded = () => flag(MESH_READY);
 
+// Колір волосся: модель знаходить волосся (~0,8 МБ), фарбуємо лише його — пасма й світло лишаються свої, міняється
+// відтінок (color), а lift — наскільки висвітлити, щоб і темне волосся стало помітно кольоровим
+// a — сила відтінку (менше 1 — крізь фарбу видно свій колір, як у справжньої фарби)
+export const HAIRS = [
+  { k: 'violet', name: 'Фиолетовые', c: '#7E62B8', a: 0.72, lift: 0.16, mode: 'screen' },
+  { k: 'pink', name: 'Розовые', c: '#C9789C', a: 0.72, lift: 0.16, mode: 'screen' },
+  { k: 'silver', name: 'Седые', c: '#B9BDC6', a: 0.9, lift: 0.42, mode: 'screen' },
+];
+let hairEngine = null;
+export function loadHair(onProgress) {
+  if (!hairEngine) {
+    hairEngine = (async () => {
+      const { lib, fs } = await fileset(onProgress);
+      const make = (delegate) => lib.ImageSegmenter.createFromOptions(fs, {
+        baseOptions: { modelAssetPath: `${LIB}hair_segmenter.tflite`, delegate },
+        runningMode: 'VIDEO',
+        outputCategoryMask: false,
+        outputConfidenceMasks: true,
+      });
+      const seg = await make(MESH_DELEGATE).catch(() => make('CPU'));
+      const blank = document.createElement('canvas');
+      blank.width = 64;
+      blank.height = 64;
+      try { seg.segmentForVideo(blank, Math.round(performance.now()), () => {}); } catch { /* лише розігрів */ }
+      setFlag(READY);
+      return seg;
+    })();
+    hairEngine.catch(() => { hairEngine = null; });
+  }
+  return hairEngine;
+}
+
 // Фон: модель відділяє людину від кімнати (~250 КБ), рахує теж сам телефон
 export function loadSegmenter(onProgress) {
   if (!segEngine) {
@@ -312,13 +344,23 @@ export function masker(src, host) {
   const bctx = blurCv.getContext('2d', { alpha: false });
   let maskImg = null;
   let alphaBuf = null;
+  // Волосся: малий кадр для моделі, маска волосся і вже пофарбований шар (той самий малий розмір — край мʼякий сам)
+  const hairIn = document.createElement('canvas');
+  const hairInCtx = hairIn.getContext('2d', { alpha: false, willReadFrequently: true });
+  const hairMask = document.createElement('canvas');
+  const hmctx = hairMask.getContext('2d');
+  const hairCol = document.createElement('canvas');
+  const hcctx = hairCol.getContext('2d');
+  let hairImg = null;
+  let hairBuf = null;
   const view = canvas.captureStream();
   const [track] = view.getVideoTracks();
   const m = { track, view, key: null, parts: [], det: null, target: null, face: null, seenAt: 0, alpha: 0, lastDet: 0, lastTs: 0,
     every: 120, setAt: 0, stopped: false, fake: null, kp: null, debug: flag(DEBUG), onFace: null,
     fx: [], sprites: {}, pts: [], emitAt: 0, tone: null, vig: null, cost: 0, slow: false,
-    bg: null, bgImg: null, seg: null, segEvery: 120, lastSeg: 0, segTs: 0, hasMask: false, isMesh: false, mesh: null };
-  m.on = () => !!(m.key || m.bg);
+    bg: null, bgImg: null, seg: null, segEvery: 120, lastSeg: 0, segTs: 0, hasMask: false, isMesh: false, mesh: null,
+    hair: null, hairSeg: null, hairEvery: 120, lastHair: 0, hairTs: 0, hasHair: false, warmAt: 0 };
+  m.on = () => !!(m.key || m.bg || m.hair);
 
   // Тон кадру: сяйво (розмитий кадр «екраном» зверху), легкий відтінок і мʼяке затемнення країв
   const tone = (w, h) => {
@@ -586,6 +628,66 @@ export function masker(src, host) {
     } catch { /* цей кадр без нової маски — лишається попередня */ }
     m.segEvery = Math.min(SEG_MAX_MS, Math.max(SEG_MIN_MS, (performance.now() - t0) * 2.2));
   };
+  // Пофарбований шар — раз на нову маску чи новий колір: колір лише там, де волосся
+  const tint = () => {
+    hcctx.globalCompositeOperation = 'copy';
+    hcctx.filter = 'blur(1px)';
+    hcctx.drawImage(hairMask, 0, 0);
+    hcctx.filter = 'none';
+    hcctx.globalCompositeOperation = 'source-in';
+    hcctx.fillStyle = m.hair.c;
+    hcctx.fillRect(0, 0, hairCol.width, hairCol.height);
+  };
+  // Де волосся: як із фоном — не щокадру, тремтіння між разами згладжуємо
+  const hairLook = (now, w, h) => {
+    if (!m.hairSeg || now - m.lastHair < m.hairEvery) return;
+    m.lastHair = now;
+    const sw = SEG_W;
+    const sh = Math.round(SEG_W * h / w);
+    if (hairIn.width !== sw || hairIn.height !== sh) { hairIn.width = sw; hairIn.height = sh; }
+    hairInCtx.drawImage(video, 0, 0, sw, sh);
+    const t0 = performance.now();
+    m.hairTs = Math.max(m.hairTs + 1, Math.round(t0));
+    try {
+      m.hairSeg.segmentForVideo(hairIn, m.hairTs, (res) => {
+        const list = res.confidenceMasks;
+        const mk = list?.[list.length - 1];
+        if (!mk) return;
+        const conf = mk.getAsFloat32Array();
+        if (hairMask.width !== mk.width || hairMask.height !== mk.height || !hairImg) {
+          hairMask.width = mk.width;
+          hairMask.height = mk.height;
+          hairCol.width = mk.width;
+          hairCol.height = mk.height;
+          hairImg = hmctx.createImageData(mk.width, mk.height);
+          hairBuf = new Float32Array(mk.width * mk.height);
+          m.hasHair = false;
+        }
+        const px = hairImg.data;
+        for (let i = 0; i < conf.length; i++) {
+          const v = Math.min(1, Math.max(0, (conf[i] - 0.3) * 2.5));
+          const a = m.hasHair ? hairBuf[i] * 0.4 + v * 0.6 : v;
+          hairBuf[i] = a;
+          px[i * 4 + 3] = a * 255;
+        }
+        hmctx.putImageData(hairImg, 0, 0);
+        tint();
+        m.hasHair = true;
+      });
+    } catch { /* цей кадр без нової маски — лишається попередня */ }
+    m.hairEvery = Math.min(SEG_MAX_MS, Math.max(SEG_MIN_MS, (performance.now() - t0) * 2.2));
+  };
+  const hairPaint = (w, h) => {
+    if (!m.hasHair) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'color';
+    ctx.globalAlpha = m.hair.a;
+    ctx.drawImage(hairCol, 0, 0, w, h);
+    ctx.globalCompositeOperation = m.hair.mode;
+    ctx.globalAlpha = m.hair.lift;
+    ctx.drawImage(hairCol, 0, 0, w, h);
+    ctx.restore();
+  };
   // Кадр із фоном: спершу фон (розмита кімната чи картинка), зверху — людина по масці
   const backdrop = (w, h) => {
     if (m.bg === 'blur') {
@@ -614,8 +716,10 @@ export function masker(src, host) {
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; ctx.imageSmoothingQuality = 'high'; }
       const now = performance.now();
       if (m.bg) segment(now, w, h);
+      if (m.hair) hairLook(now, w, h);
       if (m.bg && m.hasMask) backdrop(w, h);
       else ctx.drawImage(video, 0, 0, w, h);
+      if (m.hair) hairPaint(w, h);
       if (m.key) {
         if (m.tone) tone(w, h);
         look(now, w, h);
@@ -623,7 +727,7 @@ export function masker(src, host) {
       }
       // Телефон не встигає (кадр довше 30 мс у середньому) — сяйво й затемнення країв вимикаємо, маска й фон лишаються
       // Перші півтори секунди після вибору маски не рахуємо — там разове розігрівання рушія
-      if (m.on() && now - m.setAt > WARM_MS) {
+      if (m.on() && now - m.warmAt > WARM_MS) {
         m.cost = m.cost * 0.92 + (performance.now() - now) * 0.08;
         if (m.cost > 30) m.slow = true;
       }
@@ -662,6 +766,21 @@ export function masker(src, host) {
     m.tone = mask.tone || null;
     m.key = key;
     m.setAt = performance.now();
+    m.warmAt = m.setAt;
+  };
+  // Обрати колір волосся (ключ з HAIRS) або прибрати (null); з маскою й фоном поєднується
+  m.setHair = async (key, onProgress) => {
+    m.htok = (m.htok || 0) + 1;
+    const tok = m.htok;
+    const hair = HAIRS.find((x) => x.k === key);
+    if (!hair) { m.hair = null; m.hasHair = false; return; }
+    const seg = await loadHair(onProgress);
+    if (m.stopped || tok !== m.htok) return;
+    m.hairSeg = seg;
+    m.hair = hair;
+    // Маска волосся вже є (міняли колір) — перефарбувати одразу, без кадру зі своїм кольором
+    if (m.hasHair) tint();
+    m.warmAt = performance.now();
   };
   // Обрати фон: 'blur' — розмита кімната, 'photo' — своє фото (photo — полотно), інакше — намальований фон
   m.setBg = async (key, photo, onProgress) => {
@@ -674,6 +793,7 @@ export function masker(src, host) {
     m.seg = seg;
     m.bgImg = img;
     m.bg = key;
+    m.warmAt = performance.now();
   };
   m.source = setSource;
   m.stop = () => {
