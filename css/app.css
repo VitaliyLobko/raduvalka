@@ -284,7 +284,7 @@ html.is-autumn[data-side="vona"] .meteor-spark { --ray: #F2A46E; }
 html.is-still .meteor-spark { display: none; }
 /* Луна в шапці, праворуч від відмітки; ореол повільно дихає (лише прозорість) */
 .ds-moon { --k: 3px; }
-.ds-moon-box { position: absolute; top: 92px; left: calc(50% + 50px); width: 64px; height: 64px; }
+.ds-moon-box { position: absolute; top: 84px; left: calc(50% + 104px); width: 64px; height: 64px; }
 .ds-moon-disc svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 4px rgba(255, 236, 190, .45)); }
 .ds-moon-halo { position: absolute; inset: -30px; }
 .ds-moon-halo span { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(255, 238, 196, .34) 30%, rgba(255, 238, 196, 0) 70%); animation: moon-glow 7s ease-in-out infinite alternate; }
@@ -3816,6 +3816,20 @@ html.is-covered .confetti { animation-play-state: paused; }
 .chat-menu-act { display: block; width: 100%; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 12px; background: none; color: inherit; font: 500 1rem var(--ui); text-align: left; cursor: pointer; }
 .chat-menu-act:active { background: var(--chip); }
 .chat-menu-note { margin: 0; padding: 0 14px 6px; font-size: .8rem; color: var(--ink-soft); }
+/* «Найти в письмах»: рядок пошуку зверху, гортається лише список */
+.search-sheet { height: 86dvh; overflow: hidden; display: flex; flex-direction: column; }
+.search-sheet .sheet-inner { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.search-input { width: 100%; min-height: 48px; padding: 10px 14px; border: 1.5px solid var(--lavender); border-radius: 14px; background: var(--field); color: inherit; font: 500 1.05rem var(--ui); }
+.search-input:focus { outline: 2px solid var(--wax); outline-offset: 1px; }
+.search-status { margin: 0; font-size: .85rem; color: var(--ink-soft); }
+.search-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 0 4px 8px; list-style: none; display: grid; align-content: start; gap: 8px; }
+.search-hit { display: grid; gap: 3px; width: 100%; min-height: 48px; padding: 10px 12px; border: 0; border-left: 3px solid var(--lavender); border-radius: 12px; background: var(--chip); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.search-hit.is-mine { border-left-color: var(--wax); }
+.search-hit:active { transform: scale(.99); }
+.search-hit:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
+.search-hit-meta { font-size: .78rem; color: var(--ink-soft); }
+.search-hit-text { font-size: .95rem; line-height: 1.35; overflow-wrap: anywhere; }
+.search-hit mark { padding: 0 2px; border-radius: 4px; background: color-mix(in srgb, var(--wax) 28%, transparent); color: inherit; font-weight: 700; }
 .react-row { display: grid; grid-template-columns: repeat(9, var(--opt)); gap: 2px; }
 /* Стрічка смайликів не розпирає блок; пігулка на дуже вузькому — обрізає текст трикрапкою, а не лізе під «?» */
 .checkin-asked { min-width: 0; }

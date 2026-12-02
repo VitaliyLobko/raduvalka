@@ -20,6 +20,7 @@ import { berryCard, berrySig, openBerry } from './berry.js';
 import { loveConstellation } from './depth.js';
 import { voiceCard, isVoice, voiceSecs, mmss, holdToRecord, canRecord } from './voicemsg.js';
 import { MIC } from './voice.js';
+import { LOCKED_TEXT } from './seal.js';
 
 const SWIPE = 70;
 // Від краю екрана Android гортає «Назад» — там свайп не починаємо
@@ -492,6 +493,10 @@ function chatMenu(t) {
   popMenu(t, 'Чат', (close) => [
     h('button', {
       type: 'button', class: 'chat-menu-act', role: 'menuitem',
+      onclick: (e) => { e.stopPropagation(); close(); import('./search.js').then((m) => m.openSearch()); },
+    }, '🔍 Найти в письмах'),
+    h('button', {
+      type: 'button', class: 'chat-menu-act', role: 'menuitem',
       onclick: (e) => { e.stopPropagation(); close(); setFoldPast(!folded); },
     }, folded ? '📂 Развернуть все дни' : '📁 Свернуть прошлые дни'),
     h('p', { class: 'chat-menu-note' }, folded ? 'Прошлые дни снова видно целиком' : 'Сегодня останется на виду, день раскрывается тапом по дате'),
@@ -863,6 +868,11 @@ async function toQuoted(q, at) {
     found = quoted(q, at);
   }
   if (!found) { toast('Этого сообщения уже нет в переписке'); return; }
+  showFound(found);
+}
+
+// Догорнути переписку до повідомлення й коротко його підсвітити (цитата, пошук)
+function showFound(found) {
   const idx = items().findIndex((it) => it.key === found.key);
   if (idx >= limit) limit = idx + 3;
   openDay(dayTitle(found.at));
@@ -879,6 +889,43 @@ async function toQuoted(q, at) {
     b.classList.add('is-found');
     setTimeout(() => b.classList.remove('is-found'), 1800);
   }, 60);
+}
+
+// ── Пошук по листах: лише те, що й так видно в чаті, — тексти листів і підписи до фото й гіфок.
+// Ще не відкриті листи (сюрприз, «утром», на дату) і записки конвертів не видаємо. Шифр знімає телефон, тож шукаємо тут
+const foldCase = (s) => norm(s).toLowerCase().replace(/ё/g, 'е');
+function searchText(it) {
+  if (it.type === 'meme') return it.m.caption && it.m.caption !== LOCKED_TEXT ? it.m.caption : '';
+  if (it.type !== 'in' && it.type !== 'out') return '';
+  const { l } = it;
+  // Конверти (записки й заготовки) — ні; «🔒 Зашифровано» (не той ключ) — теж
+  if (l.kind === 'env' || l.tpl || (it.type === 'in' && sealed(l)) || l.text === LOCKED_TEXT) return '';
+  return l.text || '';
+}
+export function findInLetters(q) {
+  const want = foldCase(q);
+  if (want.length < 2) return [];
+  const c = cleared();
+  return items()
+    .filter((it) => !c || keptAfterClear(it, c))
+    .map((it) => ({ it, text: searchText(it) }))
+    .filter(({ text }) => text && foldCase(text).includes(want))
+    .map(({ it, text }) => ({
+      key: it.key, at: writtenAt(it), text,
+      mine: it.type === 'out' || (it.type === 'meme' && !!it.m.mine),
+      what: it.type === 'meme' ? memeWord(it.m) : null,
+    }));
+}
+export const feedHasMore = () => !!page?.more;
+// Наступна (старіша) сторінка з сервера — пошук іде по всій історії
+export async function loadOlderLetters() {
+  if (!page?.more) return;
+  merge(await get(`feed?before=${page.horizon}&berry=1&call=1`), true);
+}
+export function jumpToLetter(key) {
+  const found = items().find((it) => it.key === key);
+  if (!found) { toast('Этого сообщения уже нет в переписке'); return; }
+  showFound(found);
 }
 
 function newMark(on) {
