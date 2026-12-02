@@ -303,6 +303,26 @@ export const toBase64 = (blob) => new Promise((ok, no) => {
   r.readAsDataURL(blob);
 });
 
+// Кілька фото з «Поделиться» — без редактора, одне за одним (порядок як обрали)
+export async function sendPhotos(files, done) {
+  let n = 0;
+  for (const file of files) {
+    let blob;
+    try { blob = await prepare(file); } catch (e) { toast(prepareError(e)); continue; }
+    try {
+      const meme = await send('memes', 'POST', { type: blob.type, data: await toBase64(blob), caption: null, style: null });
+      urls.set(meme.id, URL.createObjectURL(blob));
+      DATA.memes = [meme, ...(DATA.memes || [])];
+      n += 1;
+      done?.();
+    } catch (e) { toast(sendError(e)); }
+  }
+  if (!n) return;
+  sfx('sent');
+  const key = pet();
+  toast(`${petName(key) || 'Почтальон'} ${isShe(key) ? 'понесла' : 'понёс'} фото: ${n} ➶`);
+}
+
 // Сюди ж прийде файл із «Поделиться» і листівка з конструктора
 // re — { quote, on }: фото у відповідь на повідомлення
 export async function composeMeme(file, done, re = null) {

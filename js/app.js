@@ -15,7 +15,7 @@ import { h, toast, cap, reduceMotion, aboutGroup, aboutRow, aboutRowBody, waxSea
 import { renderEnvelopes, markEnvelopes } from './envelopes.js';
 import { renderTogether, chipLabel, chipFestive } from './together.js';
 import { loadPlans, markPlans, refreshPlans, renderPlans, showOurs, showWheel, showDeck } from './plans.js';
-import { composeMeme, reactFace } from './memes.js';
+import { composeMeme, sendPhotos, reactFace } from './memes.js';
 import { maybeWelcome } from './welcome.js';
 import { startTour, watchSecrets, openSecrets, secretsNote, firstDayLook } from './tour.js';
 import { showLock } from './lock.js';
@@ -475,27 +475,31 @@ async function takeShared() {
   if (go && go !== 'shared') { history.replaceState(null, '', location.pathname); goTo(go); return; }
   if (go !== 'shared') return;
   history.replaceState(null, '', location.pathname);
-  let file = null;
+  const files = [];
   let none = false;
   let link = '';
   try {
     const cache = await caches.open('shared-radovalka');
-    const res = await cache.match('shared');
+    const keys = (await cache.keys()).map((q) => new URL(q.url).pathname.split('/').pop()).filter((k) => /^shared(-\d+)?$/.test(k));
+    keys.sort((a, b) => (Number(a.split('-')[1]) || 0) - (Number(b.split('-')[1]) || 0));
     none = !!(await cache.match('shared-none'));
     link = linkIn(await (await cache.match('shared-link'))?.text());
-    if (res) {
-      const blob = await res.blob();
-      file = new File([blob], 'shared', { type: blob.type || 'image/jpeg' });
+    for (const k of keys) {
+      const blob = await (await cache.match(k)).blob();
+      files.push(new File([blob], k, { type: blob.type || 'image/jpeg' }));
     }
-    await Promise.all(['shared', 'shared-none', 'shared-link'].map((k) => cache.delete(k)));
+    await Promise.all([...keys, 'shared-none', 'shared-link'].map((k) => cache.delete(k)));
   } catch { /* кешу нема — нема й картинки */ }
-  if (link && !file) {
+  if (link && !files.length) {
     selectTab('wish');
     wishFromShare(screen, link);
     return;
   }
   selectTab('letter');
-  if (file) composeMeme(file, () => document.dispatchEvent(new CustomEvent('radovalka:sent')));
+  const sent = () => document.dispatchEvent(new CustomEvent('radovalka:sent'));
+  // Одне — у редактор (підпис, мем); кілька — усі одразу окремими фото, як у месенджерах
+  if (files.length === 1) composeMeme(files[0], sent);
+  else if (files.length) sendPhotos(files, sent);
   else if (none) toast('Сюда можно поделиться картинкой или ссылкой на товар');
 }
 

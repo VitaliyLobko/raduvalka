@@ -73,11 +73,13 @@ self.addEventListener('message', (event) => {
 async function receiveShare(request) {
   try {
     const data = await request.formData();
-    const file = data.get('image');
+    // Поділились кількома — кожну окремо: shared, shared-1, shared-2…
+    const files = data.getAll('image').filter((f) => f && f.size);
+    const file = files[0];
     const cache = await caches.open(SHARE_CACHE);
     const link = [data.get('url'), data.get('text'), data.get('title')].map((x) => String(x || '')).join(' ').trim();
     if (file && file.size) {
-      await cache.put('shared', new Response(file, { headers: { 'Content-Type': file.type || 'image/jpeg' } }));
+      await Promise.all(files.map((f, i) => cache.put(i ? `shared-${i}` : 'shared', new Response(f, { headers: { 'Content-Type': f.type || 'image/jpeg' } }))));
     } else if (/https?:\/\//i.test(link)) {
       // Посилання з магазину — стане новою хотілкою
       await cache.put('shared-link', new Response(link));
