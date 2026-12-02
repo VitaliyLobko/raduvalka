@@ -1,7 +1,7 @@
 // «🟢 Могу говорить»: до котрої я вільний для дзвінка (ставлю сам) і до котрої — другий (його кнопки дзвінка зеленіють)
-import { DATA, who } from './data.js';
+import { DATA } from './data.js';
 import { send } from './api.js';
-import { h, toast, hhmm, cap } from './ui.js';
+import { h, toast, hhmm } from './ui.js';
 
 const live = (t) => (t > Date.now() ? t : 0);
 export const freeMe = () => live(DATA.free?.me || 0);
@@ -23,8 +23,8 @@ export function paintFree(head = document.querySelector('.chat-head')) {
   }
   head.classList.toggle('is-their-free', !!them);
   const note = head.querySelector('.chat-free-note');
-  // Два рядки: «Он может говорить» / «до 18:30» — щоб поруч із кнопками не розсипалось по слову
-  if (note) note.replaceChildren(...(them ? [h('span', {}, `${cap(who().partner)} может говорить `), h('span', {}, `до ${hhmm(them)}`)] : []));
+  // Два рядки: «Может говорить» / «до 18:30» — без «он/она», щоб поруч із кнопками не розсипалось по слову
+  if (note) note.replaceChildren(...(them ? [h('span', {}, 'Может говорить '), h('span', {}, `до ${hhmm(them)}`)] : []));
 }
 
 let timer = 0;

@@ -79,25 +79,27 @@ function screen(c) {
     h('span', { class: 'call-btn-ic', 'aria-hidden': 'true', html: icon }), h('span', { class: 'call-btn-label' }, label));
   const mic = btn('call-mic', ICONS.mic, 'Микрофон', () => toggleMic(c));
   const cam = btn('call-cam', ICONS.cam, 'Камера', () => toggleCam(c));
-  const flip = btn('call-flip', ICONS.flip, 'Повернуть', () => flipCamera(c));
+  // «Повернуть» — кружечок у куті свого віконця (ходить разом із ним), у ряду місце для «Громко»
+  const flip = h('button', { type: 'button', class: 'call-flip', 'aria-label': 'Повернуть камеру', html: ICONS.flip, onclick: () => flipCamera(c) });
   const mask = btn('call-mask', ICONS.mask, 'Эффекты', () => toggleMasks(c));
   mask.setAttribute('aria-expanded', 'false');
   const masks = h('div', { class: 'call-masks', role: 'group', 'aria-label': 'Эффекты', hidden: true });
   const maskNote = h('p', { class: 'call-mask-note', 'aria-live': 'polite' });
   const hang = btn('call-end', ICONS.phone, 'Завершить', () => end(c, c.answered ? 'hangup' : (c.role === 'callee' ? 'decline' : 'cancel'), 'Звонок завершён'));
   const yes = btn('call-accept', ICONS.phone, 'Ответить', () => accept(c));
-  const loud = h('button', { type: 'button', class: 'call-loud', 'aria-label': 'Громкая связь', 'aria-pressed': 'false', onclick: (e) => { e.stopPropagation(); toggleLoud(c); } },
-    h('span', { class: 'call-loud-ic', 'aria-hidden': 'true', html: ICONS.loud }), h('span', { 'aria-hidden': 'true' }, 'Громко'));
+  const loud = btn('call-loud', ICONS.loud, 'Громко', () => toggleLoud(c));
+  loud.setAttribute('aria-label', 'Громкая связь');
+  loud.setAttribute('aria-pressed', 'false');
   const no = btn('call-end', ICONS.phone, 'Отклонить', () => decline(c));
   const ringIc = h('span', { class: 'call-ring-ic', 'aria-hidden': 'true', html: c.voice ? PHONE_ICON : VIDEO_ICON });
   const ringText = h('p', { class: 'call-ring-text' }, c.voice ? 'Звонок голосом' : 'Видеозвонок');
   const ring = h('div', { class: 'call-ring' }, ringIc, h('p', { class: 'call-ring-who' }, partner), ringText);
-  const talk = h('div', { class: 'call-acts is-talk' }, mic, cam, mask, flip, hang);
+  const talk = h('div', { class: 'call-acts is-talk' }, mic, loud, cam, mask, hang);
   const el = h('div', { class: 'call', role: 'dialog', 'aria-label': kindWord(c) },
     // «Назад» на телефоні дзвінок не кладе — лише кнопка «Завершить»
     h('button', { type: 'button', class: 'sheet-close visually-hidden', tabindex: '-1', 'aria-hidden': 'true', onclick: () => {} }),
-    remote, self,
-    h('div', { class: 'call-top' }, h('p', { class: 'call-who' }, partner), status, maskNote, loud),
+    remote, self, flip,
+    h('div', { class: 'call-top' }, h('p', { class: 'call-who' }, partner), status, maskNote),
     ring, masks, talk,
     h('div', { class: 'call-acts is-incoming' }, no, yes));
   // Тап по екрану — сховані кнопки повертаються (або ховаються одразу); натиснули кнопку — відлік наново.
@@ -156,6 +158,22 @@ function placeSelf(c) {
   self.style.left = `${k[0] === 'l' ? SELF_M : innerWidth - w - SELF_M}px`;
   self.style.top = `${k[1] === 't' ? SELF_M : innerHeight - hh - SELF_BOTTOM}px`;
   el.dataset.corner = k;
+  followFlip(c);
+}
+
+// «Повернуть» — у правому верхньому куті свого віконця
+function placeFlip(c) {
+  const { self, flip } = c.ui;
+  if (self.hidden || flip.hidden) return;
+  const r = self.getBoundingClientRect();
+  flip.style.left = `${r.right - 40}px`;
+  flip.style.top = `${r.top + 4}px`;
+}
+// Поки віконце їде (перехід ~0,22 с) — кілька кадрів слідом, потім стоп: без вічного rAF
+function followFlip(c, ms = 320) {
+  const until = performance.now() + ms;
+  const step = () => { if (c.ended || !c.ui) return; placeFlip(c); if (performance.now() < until) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
 }
 
 function dragSelf(c, self, el) {
@@ -177,6 +195,7 @@ function dragSelf(c, self, el) {
     self.style.right = 'auto';
     self.style.left = `${at.l + dx}px`;
     self.style.top = `${at.t + dy}px`;
+    placeFlip(c);
   });
   const up = () => {
     if (!at) return;
@@ -197,7 +216,7 @@ function dragSelf(c, self, el) {
 addEventListener('resize', () => { if (cur && !cur.ended) placeSelf(cur); });
 
 function setStatus(c, text) { if (c.ui) c.ui.status.textContent = text; }
-function mode(c, m) { c.ui.el.dataset.mode = m; }
+function mode(c, m) { c.ui.el.dataset.mode = m; followFlip(c, 400); }
 
 function later(c, fn, ms) { const t = setTimeout(fn, ms); c.timers.push(t); return t; }
 function every(c, fn, ms) { const t = setInterval(fn, ms); c.timers.push(t); return t; }
@@ -263,8 +282,9 @@ function showSelf(c) {
   const on = !!v && v.enabled;
   c.ui.self.hidden = !on;
   c.ui.flip.disabled = !v;
-  // Камера вимкнена (дзвінок голосом) — «Повернуть» ні до чого, решта кнопок стає просторіше
+  // Камера вимкнена (дзвінок голосом) — «Повернуть» ні до чого
   c.ui.flip.hidden = !on;
+  followFlip(c);
   c.ui.cam.setAttribute('aria-pressed', String(!on));
   c.ui.cam.querySelector('.call-btn-ic').innerHTML = on ? ICONS.cam : ICONS.camOff;
   c.ui.mask.disabled = !fxTabs(c).length;
@@ -879,7 +899,8 @@ function paintLoud(c) {
 }
 async function toggleLoud(c) {
   const on = !c.loud;
-  try { if (on) localStorage.setItem(LOUD_KEY, '1'); else localStorage.removeItem(LOUD_KEY); } catch { /* лише на цей дзвінок */ }
+  const remember = (v) => { try { if (v) localStorage.setItem(LOUD_KEY, '1'); else localStorage.removeItem(LOUD_KEY); } catch { /* лише на цей дзвінок */ } };
+  remember(on);
   c.loud = on;
   paintLoud(c);
   const old = c.stream?.getAudioTracks()[0];
@@ -894,6 +915,7 @@ async function toggleLoud(c) {
   } catch {
     // Не вийшло — повертаємо мікрофон як був, щоб розмова не замовкла
     c.loud = !on;
+    remember(!on);
     paintLoud(c);
     [t] = await gum({ audio: on ? AUDIO : LOUD }).then((s) => s.getAudioTracks(), () => []);
     toast(t ? 'Не получилось переключить звук' : 'Микрофон пропал — перезвони');
@@ -904,8 +926,8 @@ async function toggleLoud(c) {
   t.enabled = enabled;
   c.stream.addTrack(t);
   if (c.voiceKey) await pickVoice(c, c.voiceKey);
+  // Вдалося — без тосту: біла кнопка «Громко» сама каже, що ввімкнено (тост лягав на ряд кнопок)
   syncAudio(c);
-  if (c.loud === on) toast(on ? 'Громкая связь: звук из основного динамика' : 'Звук как при обычном звонке');
 }
 
 // ── Мікрофон і камера: вимкнути, не кладучи трубку
