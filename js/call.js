@@ -403,6 +403,7 @@ function drawFx(c) {
   }
   masks.append(grid);
   if (c.fxTab === 'bg' && mod.CREDITS) masks.append(h('p', { class: 'call-fx-credit' }, mod.CREDITS));
+  if (c.fxTab === 'lens' && c.lensBoot && !c.lensBoot.lenses.length) masks.append(h('p', { class: 'call-fx-credit' }, 'Линз пока нет'));
   markMasks(c);
   // Обраний фон — посередині стрічки, щоб його було видно одразу
   const on = grid.classList.contains('is-strip') && grid.querySelector('[aria-pressed="true"]');

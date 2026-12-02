@@ -15,8 +15,8 @@ export function loadKit(cfg) {
     kitP = (async () => {
       const ck = await import(SDK);
       const kit = await ck.bootstrapCameraKit({ apiToken: cfg.token });
+      // Порожня група — не збій: вкладка скаже «Линз пока нет»
       const { lenses } = await kit.lensRepository.loadLensGroups([cfg.group]);
-      if (!lenses.length) throw new Error('nolenses');
       ready = true;
       return { ck, kit, lenses: lenses.map((l) => ({ id: l.id, name: l.name.trim(), icon: l.iconUrl || '', lens: l })) };
     })().catch((e) => { kitP = null; throw e; });
