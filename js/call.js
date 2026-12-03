@@ -35,6 +35,7 @@ const AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl:
 // Вибір памʼятаємо в телефоні: на деяких телефонах режим розмови грає з динаміка біля вуха
 const LOUD = { ...AUDIO, echoCancellation: false };
 const LOUD_KEY = 'radovalka:call-loud';
+const HUSH_LABEL = 'Слышу эхо — убрать';
 const loudPref = () => { try { return localStorage.getItem(LOUD_KEY) === '1'; } catch { return false; } };
 const VIDEO = (facing) => ({ facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } });
 const STUN = [{ urls: ['stun:stun.cloudflare.com:3478'] }];
@@ -94,6 +95,13 @@ function screen(c) {
   });
   loud.setAttribute('aria-label', 'Громкая связь');
   loud.setAttribute('aria-pressed', 'false');
+  // У другого «Громко» (без придушення луни) — я можу чути себе; тап просить його телефон мовчати, поки говорю я
+  const hush = h('button', { type: 'button', class: 'call-hush', hidden: true, 'aria-pressed': 'false', onclick: () => {
+    const on = hush.getAttribute('aria-pressed') !== 'true';
+    hush.setAttribute('aria-pressed', String(on));
+    hush.textContent = on ? 'Эхо убрано — вернуть как было' : HUSH_LABEL;
+    tell(c, { hush: on });
+  } }, HUSH_LABEL);
   const no = btn('call-end', ICONS.phone, 'Отклонить', () => decline(c));
   const ringIc = h('span', { class: 'call-ring-ic', 'aria-hidden': 'true', html: c.voice ? PHONE_ICON : VIDEO_ICON });
   const ringText = h('p', { class: 'call-ring-text' }, c.voice ? 'Звонок голосом' : 'Видеозвонок');
@@ -103,7 +111,7 @@ function screen(c) {
     // «Назад» на телефоні дзвінок не кладе — лише кнопка «Завершить»
     h('button', { type: 'button', class: 'sheet-close visually-hidden', tabindex: '-1', 'aria-hidden': 'true', onclick: () => {} }),
     remote, self, flip,
-    h('div', { class: 'call-top' }, h('p', { class: 'call-who' }, partner), status, maskNote),
+    h('div', { class: 'call-top' }, h('p', { class: 'call-who' }, partner), status, hush, maskNote),
     ring, masks, talk,
     h('div', { class: 'call-acts is-incoming' }, no, yes));
   // Тап по екрану — сховані кнопки повертаються (або ховаються одразу); натиснули кнопку — відлік наново.
@@ -141,7 +149,7 @@ function screen(c) {
   document.body.append(el);
   // Під екраном дзвінка застосунок не малюємо: сезонний фон і анімації даремно їли б батарею
   document.body.classList.add('is-calling');
-  return { el, remote, self, status, mic, cam, flip, mask, masks, maskNote, ringIc, ringText, loud };
+  return { el, remote, self, status, mic, cam, flip, mask, masks, maskNote, ringIc, ringText, loud, hush };
 }
 
 // ── Своє віконце: кут, у якому воно стоїть, памʼятаємо між дзвінками ('rt' — праворуч угорі, 'lb' — ліворуч унизу…)
@@ -537,9 +545,32 @@ async function pickVoice(c, key) {
 function syncAudio(c) {
   const mic = c.stream?.getAudioTracks()[0];
   if (!mic || !c.pc) return;
-  const out = c.voicer?.live() ? c.voicer.track : mic;
+  const src = c.voicer?.live() ? c.voicer.track : mic;
+  const want = c.hush && c.loud && !c.ended;
+  if (c.hushed && (!want || c.hushed.src !== src)) dropHush(c);
+  // Другому йде копія мікрофона: її вимикаємо й вмикаємо самі, а кнопка «Микрофон» лишається при своєму
+  if (want && !c.hushed) c.hushed = { src, track: src.clone(), floor: 0, until: 0 };
+  if (want && !c.hushTimer) c.hushTimer = every(c, () => hushTick(c), 40);
+  hushTick(c);
+  const out = c.hushed?.track || src;
   const sender = c.pc.getTransceivers().find((t) => t.receiver.track?.kind === 'audio' && !t.stopped)?.sender;
   if (sender && sender.track !== out) sender.replaceTrack(out).catch(() => {});
+}
+
+function dropHush(c) { c.hushed?.track.stop(); c.hushed = null; }
+// Поки говорить другий (і ще мить — хвіст луни), мій мікрофон мовчить. Рівень бере з самого зʼєднання, без AudioContext.
+// floor — постійний шум у нього: щоб вулиця чи телевізор не глушили мене весь час
+// ponytail: пороги на око, перебити одне одного не вийде; справжнє придушення луни з гучним динаміком Chrome на Android не дає
+function hushTick(c) {
+  const t = c.hushed;
+  if (!t) return;
+  const rx = c.pc?.getReceivers().find((r) => r.track?.kind === 'audio');
+  const level = rx?.getSynchronizationSources?.()[0]?.audioLevel || 0;
+  t.floor = Math.max(0.002, Math.min(level, t.floor * 1.01));
+  const now = performance.now();
+  if (level > Math.max(0.006, t.floor * 3)) t.until = now + 400;
+  // Екран погас — таймери рідкі, мікрофон міг би застрягти вимкненим: не глушимо
+  t.track.enabled = !!c.stream?.getAudioTracks()[0]?.enabled && (document.hidden || now > t.until);
 }
 
 // ── Кнопки-звуки: у мене — одразу, другому — назва каналом дзвінка; часто тиснути не дає
@@ -666,6 +697,8 @@ function wire(c, dc) {
     try { m = JSON.parse(e.data); } catch { return; }
     if (m.bye) end(c, null, 'Звонок завершён', { quiet: true });
     if ('cam' in m) { c.remoteKnown = true; remoteCam(c, m); }
+    if ('loud' in m) { c.ui.hush.hidden = !m.loud; if (m.loud) settle(c); }
+    if ('hush' in m) { c.hush = !!m.hush; syncAudio(c); }
     // Кнопка-звук від другого (старий застосунок цього ключа просто не знає); надто часто — пропускаємо
     if (typeof m.sfx === 'string' && /^[a-z]{2,12}$/.test(m.sfx) && Date.now() - (c.sfxIn || 0) > 300) {
       c.sfxIn = Date.now();
@@ -673,7 +706,7 @@ function wire(c, dc) {
     }
   };
   // Щойно канал відкрився — сказати другому, чи є в мене відео (нема — в нього замість чорного екрана коло з іменем)
-  const hello = () => tell(c, camState(c));
+  const hello = () => tell(c, { ...camState(c), loud: !!c.loud });
   if (dc.readyState === 'open') hello();
   else dc.addEventListener('open', hello);
 }
@@ -947,6 +980,7 @@ async function toggleLoud(c) {
   const enabled = old.enabled;
   c.voicer?.stop();
   c.voicer = null;
+  dropHush(c);
   old.stop();
   let t;
   try {
@@ -965,6 +999,7 @@ async function toggleLoud(c) {
   t.enabled = enabled;
   c.stream.addTrack(t);
   if (c.voiceKey) await pickVoice(c, c.voiceKey);
+  tell(c, { loud: c.loud });
   // Вдалося — без тосту: біла кнопка «Громко» сама каже, що ввімкнено (тост лягав на ряд кнопок)
   syncAudio(c);
 }
@@ -975,6 +1010,7 @@ function toggleMic(c) {
   if (!tracks?.length) return;
   const on = !tracks[0].enabled;
   tracks.forEach((t) => { t.enabled = on; });
+  hushTick(c);
   c.ui.mic.setAttribute('aria-pressed', String(!on));
   c.ui.mic.querySelector('.call-btn-ic').innerHTML = on ? ICONS.mic : ICONS.micOff;
 }
@@ -1063,6 +1099,7 @@ function end(c, reason, text, { quiet = false, keepalive = false } = {}) {
   if (c.id) markSeen(c.id);
   c.masker?.stop();
   c.voicer?.stop();
+  dropHush(c);
   c.stream?.getTracks().forEach((t) => t.stop());
   // «Поклав трубку» має встигнути вийти каналом, перш ніж зʼєднання закриється. Статистику (скільки йшло
   // через ретранслятор) читаємо до закриття — не довше пів секунди
