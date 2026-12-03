@@ -3224,6 +3224,15 @@ async function pushOne(env, sub, note) {
   return res.status;
 }
 
+// Журнал сповіщень (без тексту): що відповів push-сервіс кожній підписці і що телефон сам сказав про себе при старті —
+// видно, дійшло чи ні і чи не зникла підписка. Помилка журналу нічого не ламає
+async function pushLog(db, side, entry) {
+  try {
+    const k = `push-log:${side}`;
+    await putDoc(db, k, [...((await getDoc(db, k)) || []), { at: Date.now(), ...entry }].slice(-80));
+  } catch (e) { console.error('push-log', e); }
+}
+
 async function pushSide(env, side, note) {
   await bumpPulse(env.DB, [side]).catch(() => {});
   if (!env.VAPID_PRIVATE) return [];
@@ -3232,6 +3241,7 @@ async function pushSide(env, side, note) {
   // «⚙️ Техническое»: чим відповіли push-сервіси останнього разу (201 — прийняли, ще не означає «показали»)
   await putDoc(env.DB, `push-last:${side}`, { at: Date.now(), n: codes.length, ok: codes.filter((c) => c >= 200 && c < 300).length,
     bad: [...new Set(codes.filter((c) => c < 200 || c >= 300))] }).catch(() => {});
+  await pushLog(env.DB, side, { tag: note.tag, r: results.map((s, i) => `${s.endpoint.slice(-6)}:${codes[i]}`) });
   return codes;
 }
 
@@ -5605,6 +5615,7 @@ async function pushRoute(req, env, side, path) {
     await env.DB.prepare('INSERT INTO push (endpoint, side, p256dh, auth, tz, created) VALUES (?, ?, ?, ?, ?, ?) '
       + 'ON CONFLICT (endpoint) DO UPDATE SET side = excluded.side, p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz')
       .bind(endpoint, side, p256dh, auth, tz, Date.now()).run();
+    if (b.diag) await pushLog(env.DB, side, { ep: endpoint.slice(-6), diag: JSON.stringify(b.diag).slice(0, 1500) });
     return json({ ok: true });
   }
   // Перевірка: лише на цей телефон, і лише якщо він підписаний за цією половиною

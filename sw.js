@@ -91,11 +91,21 @@ async function receiveShare(request) {
 }
 
 // Push: сповіщення показуємо завжди, навіть якщо вміст не розібрався, — інакше Chrome покаже свою заглушку
+// Коли push дійшов до телефона — застосунок віддасть серверу при наступному старті (js/push.js)
+async function noteLog(entry) {
+  try {
+    const cache = await caches.open(SHARE_CACHE);
+    const old = (await (await cache.match('push-log'))?.json()) || [];
+    await cache.put('push-log', new Response(JSON.stringify([...old, { t: Date.now(), ...entry }].slice(-15))));
+  } catch { /* журнал — не головне */ }
+}
+self.addEventListener('pushsubscriptionchange', (event) => event.waitUntil(noteLog({ change: event.newSubscription ? 'new' : 'lost' })));
 self.addEventListener('push', (event) => {
   let note = {};
   try {
     note = event.data ? event.data.json() : {};
   } catch { /* лишаємо загальний текст */ }
+  event.waitUntil(noteLog({ tag: note.tag }));
   const scope = self.registration.scope;
   // Відкрита Радовалка дотягує свіже одразу, не чекаючи перевірки за таймером
   self.clients.matchAll({ type: 'window' }).then((wins) => wins.forEach((w) => w.postMessage({ refresh: true }))).catch(() => {});

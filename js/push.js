@@ -36,7 +36,22 @@ const tz = () => {
     return '';
   }
 };
-const register = (sub) => send('push', 'PUT', { ...sub.toJSON(), tz: tz() });
+// Для журналу сповіщень на сервері: яка підписка була минулого разу (інша — стара зникла), модель телефона
+// і коли service worker отримував push. Тексту сповіщень тут нема
+const EP = 'radovalka:push-ep';
+const gotLog = async () => (await caches.open('shared-radovalka')).match('push-log');
+async function diag() {
+  const d = { perm: Notification.permission, app: matchMedia('(display-mode: standalone)').matches };
+  try { d.was = localStorage.getItem(EP); } catch { /* приватне вікно */ }
+  try { const v = await navigator.userAgentData?.getHighEntropyValues(['model', 'platformVersion']); d.dev = v ? `${v.platform} ${v.platformVersion} ${v.model}` : navigator.userAgent.slice(0, 120); } catch { /* без моделі */ }
+  try { d.got = await (await gotLog())?.json(); } catch { /* ще не було */ }
+  return d;
+}
+async function register(sub) {
+  await send('push', 'PUT', { ...sub.toJSON(), tz: tz(), diag: await diag() });
+  try { localStorage.setItem(EP, sub.endpoint.slice(-6)); } catch { /* приватне вікно */ }
+  caches.open('shared-radovalka').then((c) => c.delete('push-log')).catch(() => {});
+}
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 // 'unsupported' | 'denied' | 'on' | 'off'
