@@ -4,7 +4,8 @@
 // поки телефон збере свої адреси (кілька секунд), і відсилаємо все разом. Зв'язок обірвався (інша мережа) — той, хто
 // дзвонив, збирає адреси наново й обмінюється ще раз; розмова триває
 import { DATA, who } from './data.js';
-import { get, send } from './api.js';
+import { get, send, getKey, dialerOn } from './api.js';
+import { getSecret } from './seal.js';
 import { h, toast, cap, reduceMotion, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { ringtone, ringback } from './sound.js';
 import { fxIconUrl } from './fx-icons.js';
@@ -801,6 +802,8 @@ function watch(c, ms) {
         end(c, null, declined ? `${cap(who().partner)} не может ответить` : 'Звонок завершён', { quiet: true });
         return;
       }
+      // Відповіли в «Звонилці» чи на іншому пристрої
+      if (c.role === 'callee' && call.state === 'live' && !c.answered && !c.accepting) { end(c, null, 'Ответили в другом приложении', { quiet: true }); return; }
       if (c.role === 'caller' && call.state === 'live' && call.answer && !c.answered) await gotAnswer(c, call.answer);
       if (c.role === 'caller' && call.reanswer?.n === c.n && c.applied !== c.n && c.pc?.signalingState === 'have-local-offer') {
         c.applied = c.n;
@@ -813,10 +816,26 @@ function watch(c, ms) {
   }, ms);
 }
 
+// ── «Звонилка» — Android-застосунок для дзвінків: дзвонить і відповідає вона. Ключ із секретом
+// лишається на телефоні: намір іде лише цьому застосунку. Нема його (або старий, без go) — Chrome відкриє ?do=nodialer, і resumeCall продовжить тут
+export function openDialer(call, id) {
+  const key = [getKey(), getSecret()].filter(Boolean).join('.');
+  location.href = `intent://go#Intent;scheme=raduvalka-call;package=ua.vitaliylobko.raduvalka.call;S.key=${key};${call ? `S.call=${call};` : ''}${id ? `S.id=${id};` : ''}S.browser_fallback_url=${encodeURIComponent(`${location.origin}${location.pathname}?do=nodialer&call=${call || ''}`)};end`;
+}
+
+export async function resumeCall(call) {
+  // Сторінка завантажилась наново — PIN-замок може питати
+  for (let i = 0; i < 80 && !ready(); i++) await new Promise((r) => { setTimeout(r, 500); });
+  if (call === 'voice' || call === 'video') startCall({ voice: call === 'voice' });
+  // Цей вхідний уже позначений баченим — показати ще раз
+  else if (call === 'answer') { markSeen(0); checkIncoming(); }
+}
+
 // ── Дзвоню я: voice — голосом, без камери (її можна ввімкнути вже в розмові)
 export async function startCall({ voice = false } = {}) {
   if (cur) return;
   if (!ready()) return;
+  if (dialerOn()) { openDialer(voice ? 'voice' : 'video'); return; }
   if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) { toast('Этот браузер не умеет звонить'); return; }
   const c = make('caller', 0, voice);
   mode(c, 'call');
@@ -907,6 +926,7 @@ function stopRinging(c) { clearInterval(c.ringTimer); navigator.vibrate?.(0); }
 
 async function accept(c) {
   if (c.answered || c.accepting) return;
+  if (dialerOn()) { end(c, null, 'Отвечаем в «Звонилке»', { quiet: true }); openDialer('answer', c.id); return; }
   c.accepting = true;
   closeRingNote();
   stopRinging(c);

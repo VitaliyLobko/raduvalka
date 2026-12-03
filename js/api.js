@@ -23,6 +23,11 @@ export function parseKey(text) {
   return m ? m[1] : null;
 }
 
+// На Android дзвонить «Звонилка» (окремий застосунок). Виявилось, що її нема, — 10 хвилин дзвонимо тут, потім пробуємо знову
+let noDialer = 0;
+export const dialerOn = () => /Android/.test(navigator.userAgent) && Date.now() > noDialer;
+export const skipDialer = () => { noDialer = Date.now() + 600e3; };
+
 // Секрет шифрування — друга частина посилання після крапки; на сервер не йде
 export function parseSecret(text) {
   const m = String(text || '').trim().match(/(?:^|#)[A-Za-z0-9_-]{20,}.([A-Za-z0-9_-]{43})$/);

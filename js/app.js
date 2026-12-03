@@ -1,6 +1,6 @@
 // Старт: ключ → дані з сервера → екрани; без ключа — замок
 import { DATA, SIDES, who } from './data.js';
-import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey } from './api.js';
+import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer } from './api.js';
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
@@ -19,7 +19,7 @@ import { composeMeme, sendPhotos, reactFace } from './memes.js';
 import { maybeWelcome } from './welcome.js';
 import { startTour, watchSecrets, openSecrets, secretsNote, firstDayLook } from './tour.js';
 import { showLock } from './lock.js';
-import { pushAsk, pushPanel, syncPush, disablePush } from './push.js';
+import { pushAsk, pushPanel, syncPush, watchPush, disablePush } from './push.js';
 import { startLive, check as checkLive } from './live.js';
 import { startBell } from './bell.js';
 import { sfx, RINGS, myRing, setMyRing, ringtone, soundOn, setSound, INSTRUMENTS, INSTRUMENT_FAMILIES, instrumentKey, DEFAULT_INSTRUMENT, myInstrument, setMyInstrument, partnerInstrument, setPartnerInstrument, preview } from './sound.js';
@@ -855,15 +855,10 @@ function stillSwitch() {
   return btn;
 }
 
-// Звонилка — окремий Android-застосунок (hobby-planner/android-call): стоїть — відкриється й отримає ключ цієї половини
-// (з телефона він не виходить), нема — Chrome завантажить APK
+// «Звонилка» — окремий Android-застосунок (hobby-planner/android-call): 📞 в чаті й «Ответить» відкривають її
 const DIALER_APK = 'https://github.com/VitaliyLobko/hobby-planner/releases/download/zvonilka/zvonilka.apk';
-function dialerRow() {
-  if (!/Android/.test(navigator.userAgent)) return null;
-  return aboutRow('📞', 'Звонилка', 'Отдельное приложение для звонков, пробное', () => {
-    location.href = `intent://connect#Intent;scheme=raduvalka-call;package=ua.vitaliylobko.raduvalka.call;S.key=${getKey()};S.browser_fallback_url=${encodeURIComponent(DIALER_APK)};end`;
-  });
-}
+const dialerRow = () => (/Android/.test(navigator.userAgent)
+  ? aboutRow('📲', 'Скачать «Звонилку»', 'Приложение для звонков. Или обновить его', () => { location.href = DIALER_APK; }) : null);
 
 // Тап по «Радовалка»: версія, що нового, вийти на цьому телефоні. showNews — з плашки «обновилась»: одразу розгорнуте «Что нового».
 // warm — лише прогріти (див. warmAbout нижче)
@@ -1093,6 +1088,7 @@ async function start() {
   watchSecrets();
   takeShared();
   syncPush();
+  watchPush();
   startOutbox();
   startLive(refreshAll, DATA.pulse);
   startBell();
@@ -1102,6 +1098,14 @@ async function start() {
   if (act === 'checkin') {
     history.replaceState(null, '', location.pathname);
     checkIn();
+  }
+  // «Звонилки» на телефоні не виявилось (js/call.js, openDialer) — далі дзвінки в Радовалці
+  if (act === 'nodialer') {
+    const call = new URLSearchParams(location.search).get('call');
+    history.replaceState(null, '', location.pathname);
+    skipDialer();
+    toast('«Звонилки» нет или она старая — звоним через Радовалку. Скачать: меню → «Этот телефон»', null, 7000);
+    import('./call.js').then((m) => m.resumeCall(call)).catch(() => {});
   }
   // Ярлик «Нужна помощь» лише показує повзунок — одним дотиком сигнал не йде
   if (act === 'sos') {

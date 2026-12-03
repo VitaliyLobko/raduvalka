@@ -110,6 +110,13 @@ export async function syncPush() {
   }
 }
 
+// Підписка телефона буває зникає сама, поки Радовалка згорнута: повернулись — поновити, не чекаючи нового запуску
+export function watchPush() {
+  document.addEventListener('visibilitychange', async () => {
+    if (!document.hidden && supported() && !(await current().catch(() => true))) syncPush();
+  });
+}
+
 const errText = (e) => (e?.name === 'NotAllowedError'
   ? 'Уведомления запрещены — разреши их в настройках браузера для этого сайта'
   : e?.status === 503 ? 'Уведомления ещё не подключены на сервере' : 'Не получилось — проверь интернет');
