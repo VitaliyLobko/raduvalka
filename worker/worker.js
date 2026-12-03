@@ -97,6 +97,8 @@ const MAX_DATE_AHEAD = 400 * 24 * 3600 * 1000; // «К дате» — до ро�
 
 // Колонки, додані пізніше: ALTER на вже існуючій таблиці (помилка «вже є» — норма)
 const MIGRATIONS = [
+  // Телефон підписки: «Android 12.0.0 SM-…» — Chrome, «app SM-…» — «Звонилка» (щоб не дублювати)
+  'ALTER TABLE push ADD COLUMN dev TEXT',
   'ALTER TABLE memes ADD COLUMN url TEXT',
   // «Подарок на выбор»: варіанти JSON [{ emoji, title, inside }] і номер обраного
   'ALTER TABLE letters ADD COLUMN gift TEXT',
@@ -3237,11 +3239,19 @@ async function pushSide(env, side, note) {
   await bumpPulse(env.DB, [side]).catch(() => {});
   if (!env.VAPID_PRIVATE) return [];
   const { results } = await env.DB.prepare('SELECT * FROM push WHERE side = ?').bind(side).all();
-  const codes = await Promise.all(results.map((sub) => pushOne(env, sub, note).catch((e) => { console.error('push', e); return 0; })));
+  const send = (sub) => pushOne(env, sub, note).catch((e) => { console.error('push', e); return 0; });
+  // «Звонилка» прийняла — Chrome того самого телефона мовчить; не прийняла (видалили) — показує він
+  const model = (s) => /^(?:app|Android \S+) (.+)$/.exec(s.dev || '')?.[1];
+  const isApp = (s) => /^app /.test(s.dev || '');
+  const apps = results.filter(isApp);
+  const codes = await Promise.all(apps.map(send));
+  const shown = new Set(apps.filter((s, i) => codes[i] >= 200 && codes[i] < 300).map(model));
+  const rest = results.filter((s) => !isApp(s) && !(model(s) && shown.has(model(s))));
+  codes.push(...await Promise.all(rest.map(send)));
   // «⚙️ Техническое»: чим відповіли push-сервіси останнього разу (201 — прийняли, ще не означає «показали»)
   await putDoc(env.DB, `push-last:${side}`, { at: Date.now(), n: codes.length, ok: codes.filter((c) => c >= 200 && c < 300).length,
     bad: [...new Set(codes.filter((c) => c < 200 || c >= 300))] }).catch(() => {});
-  await pushLog(env.DB, side, { tag: note.tag, r: results.map((s, i) => `${s.endpoint.slice(-6)}:${codes[i]}`) });
+  await pushLog(env.DB, side, { tag: note.tag, r: [...apps, ...rest].map((s, i) => `${s.endpoint.slice(-6)}:${codes[i]}`) });
   return codes;
 }
 
@@ -4880,7 +4890,7 @@ async function callRoute(req, env, side, path, notify) {
     const doc = { id: now, by: side, at: now, state: 'ring', offer, audio: !!b.audio };
     await putDoc(env.DB, 'call', doc);
     const reaches = await hasPush(env.DB, other(side));
-    if (reaches) notify.send(other(side), callNote(side, doc.audio));
+    if (reaches) notify.send(other(side), callNote(side, doc.audio, doc.id));
     return json({ call: callView(doc, side), reaches });
   }
   const cur = await liveCall(env, notify);
@@ -5542,8 +5552,8 @@ function freeNote(from, until) {
   };
 }
 // Видеозвонок: дзвонить і вночі, сповіщення висить і вібрує, як дзвінок; за хвилину вже не будить
-function callNote(from, voice = false) {
-  return { title: voice ? '📞 Звонок' : '📹 Видеозвонок', body: sender(from, 'Он звонит тебе — ответь 💛', 'Она звонит тебе — ответь 💕'), tag: 'call', go: 'call', urgent: true, ttl: 60 };
+function callNote(from, voice, id) {
+  return { title: voice ? '📞 Звонок' : '📹 Видеозвонок', body: sender(from, 'Он звонит тебе — ответь 💛', 'Она звонит тебе — ответь 💕'), tag: 'call', go: 'call', urgent: true, ttl: 60, id };
 }
 function missedCallNote(from, voice = false) {
   return { title: voice ? '📞 Пропущенный звонок' : '📹 Пропущенный видеозвонок', body: sender(from, 'Он звонил тебе', 'Она звонила тебе'), tag: 'call', go: 'letter' };
@@ -5612,9 +5622,9 @@ async function pushRoute(req, env, side, path) {
     const auth = String(b.keys?.auth || '');
     if (unb64u(p256dh).length !== 65 || unb64u(auth).length !== 16) throw fail(400, 'keys');
     const tz = String(b.tz || '').slice(0, 64) || null;
-    await env.DB.prepare('INSERT INTO push (endpoint, side, p256dh, auth, tz, created) VALUES (?, ?, ?, ?, ?, ?) '
-      + 'ON CONFLICT (endpoint) DO UPDATE SET side = excluded.side, p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz')
-      .bind(endpoint, side, p256dh, auth, tz, Date.now()).run();
+    await env.DB.prepare('INSERT INTO push (endpoint, side, p256dh, auth, tz, created, dev) VALUES (?, ?, ?, ?, ?, ?, ?) '
+      + 'ON CONFLICT (endpoint) DO UPDATE SET side = excluded.side, p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz, dev = excluded.dev')
+      .bind(endpoint, side, p256dh, auth, tz, Date.now(), String(b.diag?.dev || '').slice(0, 120) || null).run();
     if (b.diag) await pushLog(env.DB, side, { ep: endpoint.slice(-6), diag: JSON.stringify(b.diag).slice(0, 1500) });
     return json({ ok: true });
   }
