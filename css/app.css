@@ -6579,7 +6579,9 @@ html.is-still .bat { display: none; }
 .fire-close:focus-visible { outline: 2px solid #FFB020; outline-offset: 3px; }
 .fire-ember { position: absolute; left: 0; top: 0; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #FFF6C8 0 30%, #FFB020 55%, rgba(255, 90, 0, 0) 72%); }
 /* «📹 Видеозвонок»: на весь екран; відео другого — фоном, своє — віконцем угорі праворуч */
-.call { position: fixed; inset: 0; z-index: 99; overflow: hidden; background: radial-gradient(120% 80% at 50% 30%, #4A2545 0%, #24122B 62%, #170B1C 100%); color: #FFF4FA; animation: fade .25s; }
+/* Потягнути вниз під час дзвінка — не оновлення сторінки (воно клало трубку) */
+html:has(body.is-calling), body.is-calling { overscroll-behavior: none; }
+.call { touch-action: none; position: fixed; inset: 0; z-index: 99; overflow: hidden; background: radial-gradient(120% 80% at 50% 30%, #4A2545 0%, #24122B 62%, #170B1C 100%); color: #FFF4FA; animation: fade .25s; }
 /* Під дзвінком застосунок не малюється й не анімується (стан — прокрутка, відкриті вікна — зберігається); тост і замок — видно */
 body.is-calling > :not(.call):not(#toast):not(.pin-lock):not(script) { visibility: hidden; }
 body.is-calling > :not(.call):not(#toast):not(.pin-lock):not(script), body.is-calling > :not(.call):not(#toast):not(.pin-lock) * { animation-play-state: paused !important; }
