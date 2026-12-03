@@ -855,6 +855,16 @@ function stillSwitch() {
   return btn;
 }
 
+// Звонилка — окремий Android-застосунок (hobby-planner/android-call): стоїть — відкриється й отримає ключ цієї половини
+// (з телефона він не виходить), нема — Chrome завантажить APK
+const DIALER_APK = 'https://github.com/VitaliyLobko/hobby-planner/releases/download/zvonilka/zvonilka.apk';
+function dialerRow() {
+  if (!/Android/.test(navigator.userAgent)) return null;
+  return aboutRow('📞', 'Звонилка', 'Отдельное приложение для звонков, пробное', () => {
+    location.href = `intent://connect#Intent;scheme=raduvalka-call;package=ua.vitaliylobko.raduvalka.call;S.key=${getKey()};S.browser_fallback_url=${encodeURIComponent(DIALER_APK)};end`;
+  });
+}
+
 // Тап по «Радовалка»: версія, що нового, вийти на цьому телефоні. showNews — з плашки «обновилась»: одразу розгорнуте «Что нового».
 // warm — лише прогріти (див. warmAbout нижче)
 function openAbout(showNews, warm) {
@@ -913,7 +923,7 @@ function openAbout(showNews, warm) {
     aboutGroup('Письма', autoOpenSwitch(), h('div', {}, h('p', { class: 'about-sub' }, 'Размер букв'), textSizePanel())),
     aboutGroup('Звуки', soundSwitch(), instrumentPicker(), ringPicker()),
     // Свої для кожного телефона: сповіщення й рух фону (раптом від нього укачує)
-    aboutGroup('Этот телефон', pushPanel()),
+    aboutGroup('Этот телефон', pushPanel(), dialerRow()),
     // Замок на вхід (PIN або відбиток) і дозволи на місце й мікрофон наперед — щоб у біді «Нужна помощь» не питала
     aboutGroup('Защита', pinPanel(aboutRow),
       aboutRow('🆘', 'Проверить «Нужна помощь»', 'Разрешить место и микрофон заранее', sosCheck)),
