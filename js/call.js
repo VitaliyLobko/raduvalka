@@ -8,7 +8,6 @@ import { get, send } from './api.js';
 import { h, toast, cap, reduceMotion, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { ringtone, ringback } from './sound.js';
 import { fxIconUrl } from './fx-icons.js';
-import { loudBoost } from './loudboost.js';
 
 // Стільки дзвонить, потім «не отвечает» (сервер тримає той самий строк)
 const RING_MS = 45e3;
@@ -32,8 +31,9 @@ const DOUBLE_TAP_MS = 320;
 const CALM_MS = 4000;
 const SEEN = 'radovalka:call-seen';
 const AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
-// «Громко» — підсилення голосу другого на телефоні; придушення луни завжди ввімкнене (без нього другий чув себе).
-// Вибір памʼятаємо в телефоні
+// «Громко»: без придушення луни Chrome не вмикає на Android режим розмови — звук іде гучним динаміком, як у відео.
+// Вибір памʼятаємо в телефоні: на деяких телефонах режим розмови грає з динаміка біля вуха
+const LOUD = { ...AUDIO, echoCancellation: false };
 const LOUD_KEY = 'radovalka:call-loud';
 const loudPref = () => { try { return localStorage.getItem(LOUD_KEY) === '1'; } catch { return false; } };
 const VIDEO = (facing) => ({ facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } });
@@ -87,7 +87,11 @@ function screen(c) {
   const maskNote = h('p', { class: 'call-mask-note', 'aria-live': 'polite' });
   const hang = btn('call-end', ICONS.phone, 'Завершить', () => end(c, c.answered ? 'hangup' : (c.role === 'callee' ? 'decline' : 'cancel'), 'Звонок завершён'));
   const yes = btn('call-accept', ICONS.phone, 'Ответить', () => accept(c));
-  const loud = btn('call-loud', ICONS.loud, 'Громко', () => toggleLoud(c));
+  const loud = btn('call-loud', ICONS.loud, 'Громко', async () => {
+    // Кілька тапів поспіль узяли б кілька мікрофонів
+    loud.disabled = true;
+    try { await toggleLoud(c); } finally { loud.disabled = false; }
+  });
   loud.setAttribute('aria-label', 'Громкая связь');
   loud.setAttribute('aria-pressed', 'false');
   const no = btn('call-end', ICONS.phone, 'Отклонить', () => decline(c));
@@ -261,12 +265,11 @@ document.addEventListener('visibilitychange', () => {
   if (cur && !cur.ended && cur.masker) syncVideo(cur);
   // Повернулись у застосунок — рушій звуку будимо; поки спить, другому йде мікрофон як є
   if (cur && !cur.ended && cur.voicer) { syncAudio(cur); cur.voicer.resume().then(() => syncAudio(cur)); }
-  if (cur && !cur.ended && cur.boost) cur.boost.resume().then(() => syncLoud(cur));
 });
 
 // ── Камера й мікрофон: голосовий — лише мікрофон; камери нема чи не дозволили — теж лише голос
 async function media(c) {
-  const audio = AUDIO;
+  const audio = c.loud ? LOUD : AUDIO;
   if (c.voice) c.stream = await gum({ audio });
   else {
     try {
@@ -620,7 +623,6 @@ async function peer(c) {
     if (!c.remoteStream.getTracks().includes(e.track)) c.remoteStream.addTrack(e.track);
     if (c.ui.remote.srcObject !== c.remoteStream) c.ui.remote.srcObject = c.remoteStream;
     c.ui.remote.play?.().catch(() => {});
-    if (e.track.kind === 'audio') syncLoud(c);
   };
   pc.onconnectionstatechange = () => onState(c);
   pc.ondatachannel = (e) => wire(c, e.channel);
@@ -928,25 +930,43 @@ function decline(c, text = '') {
   end(c, 'decline', text);
 }
 
-// ── Гучний звук: голос другого грає через підсилення, а відео в цей час без звуку. Рушій звуку приспаний
-// (телефон згорнуто) — звук знову з відео, щоб другого було чути
-function syncLoud(c) {
-  const far = c.remoteStream?.getAudioTracks()[0];
-  if (c.boost && (!c.loud || c.ended || c.boost.input !== far)) { c.boost.stop(); c.boost = null; }
-  if (c.loud && far && !c.ended && !c.boost) {
-    try { c.boost = loudBoost(far); c.boost.resume().then(() => syncLoud(c)); } catch { c.boost = null; }
-  }
-  c.ui.remote.muted = !!c.boost?.live();
-}
+// ── Гучний звук: мікрофон перепідключаємо з іншими налаштуваннями. Старий гасимо спершу: поки він живий, Chrome
+// віддає новий з тими самими налаштуваннями (і телефон лишається в режимі розмови). Голос-ефект — наново на новому
 function paintLoud(c) {
   c.ui.loud.setAttribute('aria-pressed', String(!!c.loud));
   c.ui.loud.classList.toggle('is-on', !!c.loud);
 }
 async function toggleLoud(c) {
-  c.loud = !c.loud;
-  try { if (c.loud) localStorage.setItem(LOUD_KEY, '1'); else localStorage.removeItem(LOUD_KEY); } catch { /* лише на цей дзвінок */ }
+  const on = !c.loud;
+  const remember = (v) => { try { if (v) localStorage.setItem(LOUD_KEY, '1'); else localStorage.removeItem(LOUD_KEY); } catch { /* лише на цей дзвінок */ } };
+  remember(on);
+  c.loud = on;
   paintLoud(c);
-  syncLoud(c);
+  const old = c.stream?.getAudioTracks()[0];
+  if (!old || c.ended) return;
+  const enabled = old.enabled;
+  c.voicer?.stop();
+  c.voicer = null;
+  old.stop();
+  let t;
+  try {
+    [t] = (await gum({ audio: on ? LOUD : AUDIO })).getAudioTracks();
+  } catch {
+    // Не вийшло — повертаємо мікрофон як був, щоб розмова не замовкла
+    c.loud = !on;
+    remember(!on);
+    paintLoud(c);
+    [t] = await gum({ audio: on ? AUDIO : LOUD }).then((s) => s.getAudioTracks(), () => []);
+    toast(t ? 'Не получилось переключить звук' : 'Микрофон пропал — перезвони');
+  }
+  c.stream.removeTrack(old);
+  if (!t) return;
+  if (c.ended) { t.stop(); return; }
+  t.enabled = enabled;
+  c.stream.addTrack(t);
+  if (c.voiceKey) await pickVoice(c, c.voiceKey);
+  // Вдалося — без тосту: біла кнопка «Громко» сама каже, що ввімкнено (тост лягав на ряд кнопок)
+  syncAudio(c);
 }
 
 // ── Мікрофон і камера: вимкнути, не кладучи трубку
@@ -1043,8 +1063,6 @@ function end(c, reason, text, { quiet = false, keepalive = false } = {}) {
   if (c.id) markSeen(c.id);
   c.masker?.stop();
   c.voicer?.stop();
-  c.boost?.stop();
-  c.boost = null;
   c.stream?.getTracks().forEach((t) => t.stop());
   // «Поклав трубку» має встигнути вийти каналом, перш ніж зʼєднання закриється. Статистику (скільки йшло
   // через ретранслятор) читаємо до закриття — не довше пів секунди
