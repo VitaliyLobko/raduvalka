@@ -857,8 +857,9 @@ function stillSwitch() {
 
 // «Звонилка» — окремий Android-застосунок (hobby-planner/android-call): 📞 в чаті й «Ответить» відкривають її
 const DIALER_APK = 'https://github.com/VitaliyLobko/hobby-planner/releases/download/zvonilka/zvonilka.apk';
+const getDialer = () => { location.href = DIALER_APK; };
 const dialerRow = () => (/Android/.test(navigator.userAgent)
-  ? aboutRow('📲', 'Скачать «Звонилку»', 'Приложение для звонков. Или обновить его', () => { location.href = DIALER_APK; }) : null);
+  ? aboutRow('📲', 'Скачать «Звонилку»', 'Для звонков и уведомлений. Обновляется сама', getDialer) : null);
 
 // Тап по «Радовалка»: версія, що нового, вийти на цьому телефоні. showNews — з плашки «обновилась»: одразу розгорнуте «Что нового».
 // warm — лише прогріти (див. warmAbout нижче)
@@ -1104,7 +1105,7 @@ async function start() {
     const call = new URLSearchParams(location.search).get('call');
     history.replaceState(null, '', location.pathname);
     skipDialer();
-    toast('«Звонилки» нет или она старая — звоним через Радовалку. Скачать: меню → «Этот телефон»', null, 7000);
+    toast('Звони через «Звонилку»', { label: 'Скачать', run: getDialer }, 10000);
     import('./call.js').then((m) => m.resumeCall(call)).catch(() => {});
   }
   // Ярлик «Нужна помощь» лише показує повзунок — одним дотиком сигнал не йде

@@ -6585,6 +6585,8 @@ html:has(body.is-calling), body.is-calling { overscroll-behavior: none; }
 /* Під дзвінком застосунок не малюється й не анімується (стан — прокрутка, відкриті вікна — зберігається); тост і замок — видно */
 body.is-calling > :not(.call):not(#toast):not(.pin-lock):not(script) { visibility: hidden; }
 body.is-calling > :not(.call):not(#toast):not(.pin-lock):not(script), body.is-calling > :not(.call):not(#toast):not(.pin-lock) * { animation-play-state: paused !important; }
+/* Тост із кнопкою не накриває «Завершить» */
+body.is-calling > .toast.has-act { top: calc(env(safe-area-inset-top, 0px) + 96px); bottom: auto; }
 .call.is-leaving { opacity: 0; transition: opacity .4s ease-in 1s; }
 .call-remote { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: transparent; }
 .call[data-mode="incoming"] .call-remote, .call[data-mode="call"] .call-remote { visibility: hidden; }
