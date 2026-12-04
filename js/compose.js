@@ -346,6 +346,24 @@ function big(preset = {}) {
   });
 }
 
+function takePics(pics, sent, re) {
+  if (pics.length === 1) composeMeme(pics[0], sent, re);
+  else if (pics.length) sendPhotos(pics, sent, re);
+}
+
+// Ctrl+V: скриншот чи скопійоване фото — як із «Галереї». Є й текст (Word, Excel) — вставляється текст
+document.addEventListener('paste', (e) => {
+  const pics = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+  if (!pics.length || e.clipboardData.getData('text/plain') || !ui?.el?.getClientRects().length) return;
+  if (e.target !== ui.area && e.target.closest?.('input, textarea, [contenteditable="true"]')) return;
+  closePlus();
+  closeEmoji();
+  if (document.querySelector('[role="dialog"]') || document.body.classList.contains('is-calling')) return;
+  e.preventDefault();
+  const { re, sent } = memeReply();
+  takePics(pics, sent, re);
+});
+
 // «＋» — шторка під рядком (на місці клавіатури). role=dialog у body: «Назад» на телефоні закриває її, як інші вікна
 function openPlus() {
   if (plus) return;
@@ -369,8 +387,7 @@ function openPlus() {
   const gallery = input({ accept: DATA.files ? 'image/*,video/*' : 'image/*', multiple: true }, (files) => {
     const pics = files.filter((f) => !f.type.startsWith('video/'));
     files.filter((f) => f.type.startsWith('video/')).forEach(asFile);
-    if (pics.length === 1) composeMeme(pics[0], sent, re);
-    else if (pics.length) sendPhotos(pics, sent, re);
+    takePics(pics, sent, re);
   });
   const camera = input({ accept: 'image/*', capture: 'environment' }, (file) => composeMeme(file, sent, re));
   // Без картинок і відео в accept Android одразу відкриває файли, а не «Камера / Видеокамера»
