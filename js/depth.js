@@ -790,31 +790,6 @@ function showerLoop() {
   showerTimer = setTimeout(showerLoop, name ? 1000 + Math.random() * 3000 : 60000);
 }
 
-// Сяйво й Чумацький Шлях малюються раз на canvas (js/sky.js) і лише коли це небо вибране; перемальовка — на зміну ширини
-// чи помітну зміну висоти (клавіатура її теж міняє, тож дрібниці пропускаємо)
-function watchSky(vin) {
-  const done = { aurora: '', milky: '' };
-  let wait = 0;
-  const paint = () => {
-    wait = 0;
-    const html = document.documentElement;
-    if (html.dataset.side !== 'vin') return;
-    const want = html.classList.contains('is-aurora') ? 'aurora' : html.classList.contains('is-milky') ? 'milky' : '';
-    if (!want) return;
-    const el = vin.querySelector(`.ds-${want}`);
-    const size = `${el.clientWidth}x${el.clientHeight}`;
-    const [w0, h0] = done[want].split('x').map(Number);
-    if (done[want] && w0 === el.clientWidth && Math.abs(h0 - el.clientHeight) < h0 * 0.15) return;
-    import('./sky.js').then((m) => {
-      if ((want === 'aurora' ? m.paintAurora : m.paintMilky)(el)) done[want] = size;
-    }).catch(() => {});
-  };
-  const later = () => { clearTimeout(wait); wait = setTimeout(paint, 250); };
-  new MutationObserver(() => requestAnimationFrame(paint)).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-side'] });
-  window.addEventListener('resize', later);
-  requestAnimationFrame(paint);
-}
-
 // Хелловін у неї (html.is-halloween): кажанчики перелітають небо по 1–3, хвилясто; тап по небу — зграйка злітає звідти.
 // Кажан — три HTML-шматки (крило, тільце, крило): крила махають обертом (transform, рахує відеокарта), без SVG-анімацій
 const WING = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M20 8C15 2 8 1 0 5c3 2 4 4 3 7 3-2 5-1 6 2 2-3 5-3 11-2Z"/></svg>';
@@ -902,12 +877,9 @@ export function startDepth() {
   // Його космос (без туману): Луна, далекі дрібні зірки, середні, кілька близьких великих, що мерехтять; падаючі зірки — starLoop
   const near = h('i', { class: 'ds-near' }, sky(9, 5));
   const vin = h('div', { class: 'depth depth-vin' },
-    h('i', { class: 'ds-chart', html: CHART }),
+    h('i', { class: 'ds-pic' }, h('span', { class: 'sky-b' }), h('span', { class: 'link-spark' })),
     h('i', { class: 'ds-moon' }, moon('ds-moon')),
-    h('i', { class: 'ds-milky' }),
-    h('i', { class: 'ds-aurora' }),
-    h('i', { class: 'ds-far' }, sky(70, 21)),
-    h('i', { class: 'ds-mid' }, sky(26, 3), constellation(false)),
+    h('i', { class: 'ds-mid' }, constellation(false)),
     near);
   // Обидві половини в одній обгортці; показується — своя (CSS). Зсув — не змінною на обгортці
   // (її успадковують сотні вузлів, і кожен кадр перераховував би їм стилі), а transform самих шарів
@@ -920,7 +892,6 @@ export function startDepth() {
   new MutationObserver(cover).observe(document.body, { childList: true });
   document.documentElement.classList.toggle('is-still', isStill());
   document.body.prepend(box);
-  watchSky(vin);
   document.addEventListener('click', (e) => {
     // Лише по фону: не по кнопках, полях, шторках і не по повідомленнях чи картках (у них свої дії)
     // Шлях події, а не e.target.closest: кнопка могла замінити свій значок (＋ → ✕), і ціль уже відірвана від кнопки
