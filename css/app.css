@@ -5854,6 +5854,14 @@ html.is-winter[data-side="vona"] .env-slot .env-meta { width: fit-content; max-w
 html.is-winter[data-side="vona"] main :is(.hint, .mk-wait) { --halo: #F6F0FB; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
 html.is-winter[data-side="vona"][data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #1D1C48; }
 html.is-winter[data-side="vona"] .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
+html.is-winter[data-side="vona"] .chat-free-btn { border-color: color-mix(in srgb, #6F62CC 60%, transparent); background: rgba(255, 253, 254, .88); color: #44398F; }
+html.is-winter[data-side="vona"][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #DCDCFF 55%, transparent); background: color-mix(in srgb, #25245A 80%, transparent); color: #DCDCFF; }
+html.is-winter[data-side="vona"] .chat-head.is-me-free .chat-free-btn, html.is-winter[data-side="vona"][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #6F62CC, #4A3EA2); color: #FFFFFF; }
+html.is-winter[data-side="vona"] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
+html.is-newyear[data-side="vona"] .chat-free-btn { border-color: color-mix(in srgb, #D8456A 60%, transparent); background: rgba(255, 253, 254, .88); color: #A3213F; }
+html.is-newyear[data-side="vona"][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD0DA 55%, transparent); background: color-mix(in srgb, #3C1C48 80%, transparent); color: #FFD0DA; }
+html.is-newyear[data-side="vona"] .chat-head.is-me-free .chat-free-btn, html.is-newyear[data-side="vona"][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #D8456A, #A3213F); color: #FFFFFF; }
+html.is-newyear[data-side="vona"] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-winter[data-side="vona"] .depth .sgr-label { fill-opacity: .3; }
 html.is-winter[data-side="vona"] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-winter[data-side="vona"] .dv-mid { background: url("../art/season/winter-day.webp") center bottom / cover no-repeat; }
@@ -5973,6 +5981,18 @@ html[data-side="vin"]:is(.is-aurora, .is-milky) .link-spark { display: none; }
 html[data-side="vin"]:is(.is-aurora, .is-milky) .sky-link { display: none; }
 /* Мерехтливі зірки й сузірʼя — лише в небі, не на землі */
 .ds-near .sky { inset: 0 0 auto; height: max(20%, calc(100% - var(--ih) * .60)); }
+html[data-side="vin"] .chat-free-btn { border-color: color-mix(in srgb, #B9791F 60%, transparent); background: rgba(12, 52, 66, .8); color: #FFE0A0; }
+html[data-side="vin"][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFE0A0 55%, transparent); background: color-mix(in srgb, #0C3442 80%, transparent); color: #FFE0A0; }
+html[data-side="vin"] .chat-head.is-me-free .chat-free-btn, html[data-side="vin"][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #B9791F, #8A5410); color: #FFFFFF; }
+html[data-side="vin"] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
+html[data-side="vin"].is-aurora .chat-free-btn { border-color: color-mix(in srgb, #1F8A68 60%, transparent); background: rgba(12, 52, 66, .8); color: #A8F0D4; }
+html[data-side="vin"].is-aurora[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #A8F0D4 55%, transparent); background: color-mix(in srgb, #0C3442 80%, transparent); color: #A8F0D4; }
+html[data-side="vin"].is-aurora .chat-head.is-me-free .chat-free-btn, html[data-side="vin"].is-aurora[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #1F8A68, #12634B); color: #FFFFFF; }
+html[data-side="vin"].is-aurora .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
+html[data-side="vin"].is-milky .chat-free-btn { border-color: color-mix(in srgb, #3A7FA3 60%, transparent); background: rgba(12, 52, 66, .8); color: #C9E4F4; }
+html[data-side="vin"].is-milky[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #C9E4F4 55%, transparent); background: color-mix(in srgb, #0C3442 80%, transparent); color: #C9E4F4; }
+html[data-side="vin"].is-milky .chat-head.is-me-free .chat-free-btn, html[data-side="vin"].is-milky[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #3A7FA3, #235A78); color: #FFFFFF; }
+html[data-side="vin"].is-milky .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html[data-side="vin"] .depth .sgr { left: 44%; top: 17%; width: min(35%, 165px); }
 html[data-side="vin"].is-aurora .depth .sgr { left: 34%; top: 27%; width: min(30%, 145px); }
 html[data-side="vin"].is-milky .depth .sgr { left: 7%; top: 18%; }
@@ -6015,12 +6035,20 @@ html.is-summer[data-side="vona"] .env-slot .env-meta { width: fit-content; max-w
 html.is-summer[data-side="vona"] main :is(.hint, .mk-wait) { --halo: #F4F8F6; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
 html.is-summer[data-side="vona"][data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #1B1D48; }
 html.is-summer[data-side="vona"] .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
+html.is-summer[data-side="vona"] .chat-free-btn { border-color: color-mix(in srgb, #2B8CA3 60%, transparent); background: rgba(255, 253, 254, .88); color: #1F5F78; }
+html.is-summer[data-side="vona"][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD3C0 55%, transparent); background: color-mix(in srgb, #25264F 80%, transparent); color: #FFD3C0; }
+html.is-summer[data-side="vona"] .chat-head.is-me-free .chat-free-btn, html.is-summer[data-side="vona"][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #2B8CA3, #1D667D); color: #FFFFFF; }
+html.is-summer[data-side="vona"] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .feed-mark { --halo: #F8EFFC; background: color-mix(in srgb, var(--halo) 60%, transparent); border-radius: 999px; text-shadow: 0 0 2px var(--halo), 0 0 6px var(--halo); }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .env-label { --halo: #F8EFFC; text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 8px var(--halo), 0 0 12px var(--halo); }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .env-slot .env-meta { width: fit-content; max-width: 100%; margin-left: -7px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--halo) 80%, transparent); }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) main :is(.hint, .mk-wait) { --halo: #F8EFFC; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn)[data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #1F1840; }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
+html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .chat-free-btn { border-color: color-mix(in srgb, #8C62D2 60%, transparent); background: rgba(255, 253, 254, .88); color: #5E379E; }
+html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn)[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #E8D6FF 55%, transparent); background: color-mix(in srgb, #2A2050 80%, transparent); color: #E8D6FF; }
+html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .chat-head.is-me-free .chat-free-btn, html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn)[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #8C62D2, #653CAE); color: #FFFFFF; }
+html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-summer[data-side="vona"] :is(.me-seal, .seal, .write-seal, .compose-seal) svg, html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-summer[data-side="vona"] .dv-mid { background: url("../art/season/sea-day.webp") center bottom / cover no-repeat; }
 html.is-summer[data-side="vona"] .dv-front { opacity: 1; background: url("../art/season/palm-day.webp") left -72px bottom 0 / 324px 564px no-repeat; }
@@ -6145,6 +6173,10 @@ html.is-autumn[data-side="vona"] .env-slot .env-meta { width: fit-content; max-w
 html.is-autumn[data-side="vona"] main :is(.hint, .mk-wait) { --halo: #FFF6EA; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
 html.is-autumn[data-side="vona"][data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #24182F; }
 html.is-autumn[data-side="vona"] .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
+html.is-autumn[data-side="vona"] .chat-free-btn { border-color: color-mix(in srgb, #C4661F 60%, transparent); background: rgba(255, 253, 254, .88); color: #8C4210; }
+html.is-autumn[data-side="vona"][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD2A4 55%, transparent); background: color-mix(in srgb, #3A2436 80%, transparent); color: #FFD2A4; }
+html.is-autumn[data-side="vona"] .chat-head.is-me-free .chat-free-btn, html.is-autumn[data-side="vona"][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #C4661F, #96450F); color: #FFFFFF; }
+html.is-autumn[data-side="vona"] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-autumn[data-side="vona"] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-autumn[data-side="vona"] .dv-mid { background: url("../art/season/autumn-day.webp") center bottom / cover no-repeat; }
 html.is-autumn[data-side="vona"] .dv-front { opacity: 1; background: url("../art/season/pumpkin-day.webp") right 44px bottom calc(var(--ih) * .415 - 238px) / 108px 94px no-repeat; }
@@ -6210,9 +6242,8 @@ html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-l
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #251A44; }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .depth .sgr { left: 38%; top: 14%; }
-/* «Могу говорить» — рожева, зелена лише цятка */
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .chat-free-btn { border-color: rgba(214, 92, 140, .5); background: rgba(255, 250, 253, .88); color: #8A2F5E; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] .chat-free-btn { border-color: rgba(255, 179, 209, .55); background: rgba(58, 34, 84, .78); color: #FFD6E6; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .chat-free-btn { border-color: color-mix(in srgb, #D65C8C 60%, transparent); background: rgba(255, 253, 254, .88); color: #8A2F5E; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD6E6 55%, transparent); background: color-mix(in srgb, #3A2254 80%, transparent); color: #FFD6E6; }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .chat-head.is-me-free .chat-free-btn, html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #D65C8C, #A83A72); color: #FFFFFF; }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
