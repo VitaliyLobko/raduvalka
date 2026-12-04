@@ -1,7 +1,8 @@
 // Живе оновлення: поки Радовалку видно, раз на 15 с питаємо в сервера одну мітку змін; змінилась — дотягуємо свіже.
 // Push будить одразу (повідомлення від service worker). Поки щось читають чи пишуть — чекаємо, щоб не збити
 import { DATA } from './data.js';
-import { get, isOffline } from './api.js';
+import { get, send, isOffline } from './api.js';
+import { closeRead } from './push.js';
 import { loadSos } from './sos.js';
 import { bellArrived, bellAnswered } from './bell.js';
 import { setSwap } from './swap.js';
@@ -24,6 +25,15 @@ let busy = false;
 let waiting = false;
 let refresh = () => {};
 let started = false;
+// Щось нове в чаті ще не бачили: перший рух у ньому (тап, клавіша, прокрутка) — прочитано, сповіщення на телефоні прибираємо.
+// Саме рух: чат, відкритий на компʼютері без людини, нічого не прибирає
+let unread = true;
+function touched() {
+  if (!unread || !onChat() || document.visibilityState !== 'visible' || isOffline()) return;
+  unread = false;
+  closeRead();
+  send('push-seen', 'POST', {}).catch(() => { /* старий сервер чи нема зв'язку — сповіщення просто повисить */ });
+}
 
 // Розкритий лист, шторка або поле з курсором — перемальовка зараз забрала б це з-під пальця
 const inUse = () => !!(document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')
@@ -60,7 +70,7 @@ export async function check() {
     if (free && (free.me !== DATA.free?.me || free.them !== DATA.free?.them)) setFree(free);
     // «Поменяться темами» — теж одразу; старий сервер поля не має
     if (swap !== undefined && (swap?.at || 0) !== swapAt) { swapAt = swap?.at || 0; setSwap(swap); }
-    if (v && v !== seen) { seen = v; run(); } else if (waiting) run();
+    if (v && v !== seen) { seen = v; unread = true; run(); } else if (waiting) run();
   } catch { /* старий сервер чи нема зв'язку — мовчки до наступного разу */ }
   busy = false;
 }
@@ -76,4 +86,5 @@ export function startLive(onChange, since) {
   started = true;
   setInterval(tick, FAST);
   document.addEventListener('visibilitychange', check);
+  for (const e of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(e, touched, { capture: true, passive: true });
 }

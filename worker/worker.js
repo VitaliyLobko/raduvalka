@@ -27,6 +27,8 @@ const SCHEMA = [
   // tz — пояс телефону, щоб уночі сповіщення приходили без звуку
   'CREATE TABLE IF NOT EXISTS push (endpoint TEXT PRIMARY KEY, side TEXT NOT NULL, p256dh TEXT NOT NULL, '
     + 'auth TEXT NOT NULL, tz TEXT, created INTEGER NOT NULL)',
+  // Сповіщення, які пішли у «Звонилку»: взяла вона (app) чи показав Chrome (web); прибираємо, коли прочитали
+  'CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, endpoint TEXT NOT NULL, side TEXT NOT NULL, tag TEXT, at INTEGER NOT NULL, by TEXT)',
   // Історія для чату: «Я в порядке» (kind ok, з настроєм) і «Как ты?» (ask) — маленькими рядками; doc checkin:* тримає лише останнє
   'CREATE TABLE IF NOT EXISTS marks (id TEXT PRIMARY KEY, side TEXT NOT NULL, kind TEXT NOT NULL, mood TEXT, at INTEGER NOT NULL)',
   // «✊ Спор»: кожен хід — свій рядок (гра, раунд, сторона); вставка без перезапису — одночасні ходи не губляться й не міняються
@@ -38,7 +40,9 @@ const SIDES = ['vona', 'vin'];
 const TOGETHER_FIELDS = ['since', 'apartFrom', 'meet', 'phrase', 'bdayVona', 'bdayVin'];
 const DATE_FIELD = /^\d{4}-\d{2}-\d{2}$/;
 // stockFrom — 'YYYY-MM-DD', з якого дня запас підстраховує; нема — запас на паузі
-const MINE_FIELDS = ['letter', 'seen', 'seenAt', 'memesSeen', 'wishesSeen', 'repliesSeen', 'stockFrom', 'chatCleared', 'instrument', 'ai'];
+const MINE_FIELDS = ['letter', 'seen', 'seenAt', 'memesSeen', 'wishesSeen', 'repliesSeen', 'stockFrom', 'chatCleared', 'instrument', 'ring', 'ai'];
+// Мелодія дзвінка (RINGS у js/sound.js): такі самі файли лежать у «Звонилке»
+const RING_KEYS = ['marimba', 'bells', 'harp', 'musicbox', 'guitar', 'vibes'];
 const AI_MODES = ['auto', 'qwen', 'llama', 'claude'];
 // Інструмент звуків (js/sound.js INSTRUMENTS): свій — у mine, другий телефон грає ним те, що прийшло від тебе
 const INSTRUMENT_KEYS = ['kalimba', 'harp', 'flute', 'violin', 'cello', 'bass', 'bells', 'musicbox', 'celesta', 'vibes',
@@ -99,6 +103,8 @@ const MAX_DATE_AHEAD = 400 * 24 * 3600 * 1000; // «К дате» — до ро�
 const MIGRATIONS = [
   // Телефон підписки: «Android 12.0.0 SM-…» — Chrome, «app SM-…» — «Звонилка» (щоб не дублювати)
   'ALTER TABLE push ADD COLUMN dev TEXT',
+  // «Звонилка», що підтверджує сповіщення й уміє їх прибирати
+  'ALTER TABLE push ADD COLUMN ack INTEGER',
   'ALTER TABLE memes ADD COLUMN url TEXT',
   // «Подарок на выбор»: варіанти JSON [{ emoji, title, inside }] і номер обраного
   'ALTER TABLE letters ADD COLUMN gift TEXT',
@@ -215,6 +221,7 @@ export default {
       if (!all) return;
       await wishReminders(env);
       await sosCleanup(env.DB);
+      await env.DB.prepare('DELETE FROM notes WHERE at < ?').bind(at - 2 * DAY_MS).run().catch(() => {});
       await env.DB.prepare('DELETE FROM gif_cache WHERE at < ?').bind(at - GIF_CACHE_MS).run().catch(() => {});
       // «⚙️ Техническое»: коли розклад востаннє дійшов сюди (раз на 10 хвилин — один запис)
       await putDoc(env.DB, 'cron-at', { at: Date.now() }).catch(() => {});
@@ -271,7 +278,7 @@ async function route(req, env, ctx, info = {}) {
       call: ringingFor(call, side), free });
   }
 
-  if (path === 'push-key' || path === 'push' || path === 'push-test') return pushRoute(req, env, side, path);
+  if (path === 'push-key' || path === 'push' || path === 'push-test' || path === 'push-got' || path === 'push-seen') return pushRoute(req, env, side, path);
 
   if (m === 'GET' && path === 'boot') {
     const [letter, envelopes, partnerEnvelopes, together, mine, mascots, memes, checkins, welcome, theirs] = await Promise.all([
@@ -476,6 +483,7 @@ async function route(req, env, ctx, info = {}) {
 
   if (m === 'PUT' && path === 'mine') {
     const patch = pick(await readJson(req), MINE_FIELDS);
+    if ('ring' in patch && !RING_KEYS.includes(patch.ring)) throw fail(400, 'ring');
     if ('instrument' in patch && !INSTRUMENT_KEYS.includes(patch.instrument)) throw fail(400, 'instrument');
     // Вибір ИИ — лише на його половині
     if ('ai' in patch && (side !== 'vin' || !AI_MODES.includes(patch.ai))) throw fail(400, 'ai');
@@ -598,7 +606,7 @@ async function imgVersions(db, mascots) {
 // Мітка змін для живого оновлення: відкрита Радовалка раз на 15 с питає її й дотягує свіже, коли змінилась.
 // Ставиться після кожного запису й перед кожним push (так і cron). Підписка на push, ШІ-підказки й розбір
 // посилань нічого спільного не міняють — інакше два відкриті телефони будили б один одного без кінця
-const QUIET = /^(seal|seal-img|seal\/todo|push|push-key|push-test|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/restart|call\/reanswer|call\/usage)$/;
+const QUIET = /^(seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/restart|call\/reanswer|call\/usage)$/;
 async function bumpPulse(db, sides) {
   const now = Date.now();
   await Promise.all(sides.map((s) => putDoc(db, `pulse:${s}`, now)));
@@ -3237,24 +3245,67 @@ async function pushLog(db, side, entry) {
   } catch (e) { console.error('push-log', e); }
 }
 
+const isApp = (s) => /^app /.test(s.dev || '');
+const phoneOf = (s) => /^(?:app|Android \S+) (.+)$/.exec(s.dev || '')?.[1];
+const took = (code) => code >= 200 && code < 300;
+// Скільки чекати «Звонилку»: Google міг прийняти push, а телефон її приспати. Дзвінок живе хвилину — чекаємо менше
+const APP_WAIT = 12_000;
+const CALL_WAIT = 7_000;
+
+const ringOf = async (db, side) => (await getDoc(db, `mine:${side}`))?.ring || RING_KEYS[0];
+
 async function pushSide(env, side, note) {
   await bumpPulse(env.DB, [side]).catch(() => {});
   if (!env.VAPID_PRIVATE) return [];
+  // Дзвінок — мелодією, яку вибрав той, кому дзвонять
+  if (note.go === 'call') note = { ...note, ring: await ringOf(env.DB, side) };
   const { results } = await env.DB.prepare('SELECT * FROM push WHERE side = ?').bind(side).all();
-  const send = (sub) => pushOne(env, sub, note).catch((e) => { console.error('push', e); return 0; });
+  const send = (sub, extra) => pushOne(env, sub, { ...note, ...extra }).catch((e) => { console.error('push', e); return 0; });
   // «Звонилка» прийняла — Chrome того самого телефона мовчить; не прийняла (видалили) — показує він
-  const model = (s) => /^(?:app|Android \S+) (.+)$/.exec(s.dev || '')?.[1];
-  const isApp = (s) => /^app /.test(s.dev || '');
-  const apps = results.filter(isApp);
-  const codes = await Promise.all(apps.map(send));
-  const shown = new Set(apps.filter((s, i) => codes[i] >= 200 && codes[i] < 300).map(model));
-  const rest = results.filter((s) => !isApp(s) && !(model(s) && shown.has(model(s))));
-  codes.push(...await Promise.all(rest.map(send)));
+  const apps = results.filter(isApp).map((sub) => ({ sub, n: sub.ack ? crypto.randomUUID() : null }));
+  const codes = await Promise.all(apps.map(async ({ sub, n }) => {
+    if (!n) return send(sub);
+    await env.DB.prepare('INSERT INTO notes (id, endpoint, side, tag, at) VALUES (?, ?, ?, ?, ?)').bind(n, sub.endpoint, side, note.tag || null, Date.now()).run();
+    return send(sub, { n, at: Date.now() });
+  }));
+  const good = apps.filter((x, i) => took(codes[i]));
+  const shown = new Set(good.map((x) => phoneOf(x.sub)));
+  const rest = results.filter((s) => !isApp(s) && !(phoneOf(s) && shown.has(phoneOf(s))));
+  codes.push(...await Promise.all(rest.map((s) => send(s))));
   // «⚙️ Техническое»: чим відповіли push-сервіси останнього разу (201 — прийняли, ще не означає «показали»)
-  await putDoc(env.DB, `push-last:${side}`, { at: Date.now(), n: codes.length, ok: codes.filter((c) => c >= 200 && c < 300).length,
-    bad: [...new Set(codes.filter((c) => c < 200 || c >= 300))] }).catch(() => {});
-  await pushLog(env.DB, side, { tag: note.tag, r: [...apps, ...rest].map((s, i) => `${s.endpoint.slice(-6)}:${codes[i]}`) });
+  await putDoc(env.DB, `push-last:${side}`, { at: Date.now(), n: codes.length, ok: codes.filter(took).length,
+    bad: [...new Set(codes.filter((c) => !took(c)))] }).catch(() => {});
+  await pushLog(env.DB, side, { tag: note.tag, r: [...apps.map((x) => x.sub), ...rest].map((s, i) => `${s.endpoint.slice(-6)}:${codes[i]}`) });
+  await backup(env, side, note, good.filter((x) => x.n), results.filter((s) => !isApp(s)), send);
   return codes;
+}
+
+// «Звонилка» не підтвердила сповіщення — показує Chrome того самого телефона. Хто перший вписав себе в notes.by, той і показує:
+// запізніла «Звонилка» побачить web і промовчить
+async function backup(env, side, note, waiting, browsers, send) {
+  const pairs = waiting.map((x) => ({ ...x, subs: browsers.filter((s) => phoneOf(s) && phoneOf(s) === phoneOf(x.sub)) })).filter((x) => x.subs.length);
+  if (!pairs.length) return;
+  await new Promise((ok) => { setTimeout(ok, env.APP_WAIT ?? (note.tag === 'call' ? CALL_WAIT : APP_WAIT)); });
+  for (const { n, subs } of pairs) {
+    const res = await env.DB.prepare("UPDATE notes SET by = 'web' WHERE id = ? AND by IS NULL").bind(n).run();
+    if (!res.meta?.changes) continue;
+    const codes = await Promise.all(subs.map((s) => send(s)));
+    if (!codes.some(took)) await env.DB.prepare('UPDATE notes SET by = NULL WHERE id = ?').bind(n).run();
+    await pushLog(env.DB, side, { tag: `${note.tag} (звонилка мовчить)`, r: subs.map((s, i) => `${s.endpoint.slice(-6)}:${codes[i]}`) });
+  }
+}
+
+// Прочитали чат на одному пристрої — «Звонилка» прибирає сповіщення про нього. Дзвінок, «Как ты?», «Нужна помощь», ігри й хотілки лишаються
+const READ_TAGS = ['letter', 'meme', 'reply', 'heart', 'checkin', 'captain', 'bell-answer', 'like', 'free'];
+async function pushSeen(env, side) {
+  const { results } = await env.DB.prepare(`SELECT id, endpoint FROM notes WHERE side = ? AND by = 'app' AND tag IN (${READ_TAGS.map(() => '?').join(', ')})`)
+    .bind(side, ...READ_TAGS).all();
+  for (const endpoint of new Set(results.map((r) => r.endpoint))) {
+    const ids = results.filter((r) => r.endpoint === endpoint).map((r) => r.id).slice(-40);
+    const sub = await env.DB.prepare('SELECT * FROM push WHERE endpoint = ? AND side = ? AND ack = 1').bind(endpoint, side).first();
+    if (sub && env.VAPID_PRIVATE) await pushOne(env, sub, { clear: ids }).catch((e) => console.error('push', e));
+  }
+  if (results.length) await env.DB.batch(results.map((r) => env.DB.prepare('DELETE FROM notes WHERE id = ?').bind(r.id)));
 }
 
 // Для маршрутів: send не чекає відповіді push-сервісу. Заголовок x-no-push (демо, живі тести) — нікого не будимо
@@ -5613,9 +5664,19 @@ async function pushRoute(req, env, side, path) {
   if (m === 'GET' && path === 'push-key') return json({ key: vapidPublic(env) });
   const b = await readJson(req);
   const endpoint = String(b.endpoint || '');
+  // «Звонилка» отримала сповіщення. shown — Chrome уже показав, вона мовчить
+  if (m === 'POST' && path === 'push-got') {
+    const n = String(b.n || '');
+    await env.DB.prepare("UPDATE notes SET by = 'app' WHERE id = ? AND side = ? AND by IS NULL").bind(n, side).run();
+    return json({ shown: (await env.DB.prepare('SELECT by FROM notes WHERE id = ? AND side = ?').bind(n, side).first('by')) === 'web' });
+  }
+  if (m === 'POST' && path === 'push-seen') { await pushSeen(env, side); return json({ ok: true }); }
   if (m === 'DELETE' && path === 'push') {
+    // phone — «Выключить уведомления»: разом із Chrome замовкає й «Звонилка» цього телефона (половина off:…, доки не ввімкнуть знову)
+    const phone = b.phone && phoneOf((await env.DB.prepare('SELECT dev FROM push WHERE endpoint = ? AND side = ?').bind(endpoint, side).first()) || {});
+    const off = phone ? await env.DB.prepare('UPDATE push SET side = ? WHERE side = ? AND dev = ?').bind(`off:${side}`, side, `app ${phone}`).run() : null;
     await env.DB.prepare('DELETE FROM push WHERE endpoint = ?').bind(endpoint).run();
-    return json({ ok: true });
+    return json({ ok: true, app: !!off?.meta?.changes });
   }
   let host = '';
   try {
@@ -5628,19 +5689,28 @@ async function pushRoute(req, env, side, path) {
     const auth = String(b.keys?.auth || '');
     if (unb64u(p256dh).length !== 65 || unb64u(auth).length !== 16) throw fail(400, 'keys');
     const tz = String(b.tz || '').slice(0, 64) || null;
-    await env.DB.prepare('INSERT INTO push (endpoint, side, p256dh, auth, tz, created, dev) VALUES (?, ?, ?, ?, ?, ?, ?) '
-      + 'ON CONFLICT (endpoint) DO UPDATE SET side = excluded.side, p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz, dev = excluded.dev')
-      .bind(endpoint, side, p256dh, auth, tz, Date.now(), String(b.diag?.dev || '').slice(0, 120) || null).run();
+    const dev = String(b.diag?.dev || '').slice(0, 120) || null;
+    // Сповіщення цього телефона вимкнені в «О Радовалке» — «Звонилка» підписується на кожному старті, але мовчить.
+    // Chrome знову підписаний — отже, ввімкнули, вертаємо і її
+    const off = isApp({ dev }) && !!(await env.DB.prepare('SELECT 1 FROM push WHERE side = ? AND dev = ?').bind(`off:${side}`, dev).first());
+    if (!isApp({ dev }) && phoneOf({ dev })) await env.DB.prepare('UPDATE push SET side = ? WHERE side = ? AND dev = ?').bind(side, `off:${side}`, `app ${phoneOf({ dev })}`).run();
+    await env.DB.prepare('INSERT INTO push (endpoint, side, p256dh, auth, tz, created, dev, ack) VALUES (?, ?, ?, ?, ?, ?, ?, ?) '
+      + 'ON CONFLICT (endpoint) DO UPDATE SET side = excluded.side, p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz, dev = excluded.dev, ack = excluded.ack')
+      .bind(endpoint, off ? `off:${side}` : side, p256dh, auth, tz, Date.now(), dev, b.ack ? 1 : null).run();
     if (b.diag) await pushLog(env.DB, side, { ep: endpoint.slice(-6), diag: JSON.stringify(b.diag).slice(0, 1500) });
-    return json({ ok: true });
+    return json({ ok: true, off, ring: await ringOf(env.DB, side) });
   }
   // Перевірка: лише на цей телефон, і лише якщо він підписаний за цією половиною
   if (m === 'POST' && path === 'push-test') {
     if (!env.VAPID_PRIVATE) throw fail(503, 'nokey');
     const sub = await env.DB.prepare('SELECT * FROM push WHERE endpoint = ? AND side = ?').bind(endpoint, side).first();
     if (!sub) throw fail(404, 'not subscribed');
-    const status = await pushOne(env, sub, { title: 'Радовалка', body: 'Уведомления работают ✓', tag: 'test' });
-    return json({ status });
+    const note = { title: 'Радовалка', body: 'Уведомления работают ✓', tag: 'test' };
+    // Сповіщення цього телефона показує «Звонилка» — її й перевіряємо
+    const app = !isApp(sub) && phoneOf(sub) ? await env.DB.prepare('SELECT * FROM push WHERE side = ? AND dev = ?').bind(side, `app ${phoneOf(sub)}`).first() : null;
+    const byApp = app ? await pushOne(env, app, note).catch(() => 0) : 0;
+    if (took(byApp)) return json({ status: byApp, app: true });
+    return json({ status: await pushOne(env, sub, note) });
   }
   throw fail(404, 'not found');
 }

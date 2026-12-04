@@ -70,11 +70,19 @@ export async function enablePush() {
   await register(sub);
 }
 
-export async function disablePush() {
+// phone — вимкнула сама в «О Радовалке»: замовкає й «Звонилка» цього телефона. Повертає, чи була вона
+export async function disablePush(phone = false) {
   const sub = await current();
-  if (!sub) return;
-  await send('push', 'DELETE', { endpoint: sub.endpoint }).catch(() => { /* сервер прибере сам, коли push-сервіс відповість 410 */ });
+  if (!sub) return false;
+  const r = await send('push', 'DELETE', { endpoint: sub.endpoint, phone }).catch(() => null); // сервер прибере сам, коли push-сервіс відповість 410
   await sub.unsubscribe();
+  return !!r?.app;
+}
+
+// Сповіщення про чат, які вже прочитали; дзвінок, «Как ты?» і «Нужна помощь» лишаються
+const READ = /^(letter|meme|reply|heart|checkin|captain|bell-answer|like|free)$/;
+export function closeRead() {
+  navigator.serviceWorker?.getRegistration().then((r) => r?.getNotifications()).then((l) => l?.forEach((n) => { if (READ.test(n.tag)) n.close(); })).catch(() => {});
 }
 
 export async function testPush() {
@@ -194,14 +202,14 @@ export function pushPanel() {
       box.replaceChildren(
         btn('🔔 Проверить уведомление', async () => {
           try {
-            const { status } = await testPush();
-            toast(status >= 200 && status < 300 ? 'Отправлено, сейчас придёт' : 'Сервис уведомлений не принял — выключи и включи снова');
+            const { status, app } = await testPush();
+            toast(status >= 200 && status < 300 ? `Отправлено${app ? ' в «Звонилку»' : ''}, сейчас придёт` : 'Сервис уведомлений не принял — выключи и включи снова');
           } catch (e) {
             toast(errText(e));
           }
           draw();
         }),
-        btn('🔕 Выключить уведомления', async () => { await disablePush(); setOffByHand(true); toast('Уведомления выключены'); draw(); }));
+        btn('🔕 Выключить уведомления', async () => { const app = await disablePush(true); setOffByHand(true); toast(app ? 'Выключены, и в «Звонилке» тоже: закрытая она не зазвонит' : 'Уведомления выключены'); draw(); }));
     }
   };
   draw();

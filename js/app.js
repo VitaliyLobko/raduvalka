@@ -764,7 +764,11 @@ function ringPicker() {
     cur.textContent = RINGS[k].name;
     chips.forEach((c) => c.setAttribute('aria-checked', String(c.dataset.k === k)));
   };
-  const pick = (k) => { setMyRing(k); paint(); ringtone(k); };
+  // На сервер — щоб цією ж мелодією дзвонила «Звонилка»
+  const pick = (k) => {
+    setMyRing(k); paint(); ringtone(k);
+    if (DATA.mine.ring !== k) { DATA.mine.ring = k; save('mine', { ring: k }); }
+  };
   const box = h('details', { class: 'instr-pick' },
     h('summary', { class: 'about-row' },
       h('span', { class: 'about-row-ic', 'aria-hidden': 'true' }, '📞'),
@@ -1054,6 +1058,9 @@ async function start() {
   // Ще не обирали — з першого дня в нього контрабас, у неї дзвіночки
   const instr = (k, side) => instrumentKey(k, DEFAULT_INSTRUMENT[side]);
   setMyInstrument(instr(DATA.mine?.instrument, DATA.side));
+  // Мелодія дзвінка — одна на всі мої пристрої; вибрану раніше лише тут піднімаємо на сервер
+  if (DATA.mine?.ring) setMyRing(DATA.mine.ring);
+  else if (DATA.mine && myRing() !== Object.keys(RINGS)[0]) { DATA.mine.ring = myRing(); save('mine', { ring: myRing() }); }
   setPartnerInstrument(instr(DATA.partnerInstrument, DATA.side === 'vin' ? 'vona' : 'vin'));
   prewarmWrite();
   // Фото для 🌌, 🍓 і 🛡️ — заздалегідь у памʼять, коли телефон вільний: анімація не чекає мережі
