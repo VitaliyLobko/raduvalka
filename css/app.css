@@ -6210,6 +6210,11 @@ html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-l
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #251A44; }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .depth .sgr { left: 38%; top: 14%; }
+/* «Могу говорить» — рожева, зелена лише цятка */
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .chat-free-btn { border-color: rgba(214, 92, 140, .5); background: rgba(255, 250, 253, .88); color: #8A2F5E; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] .chat-free-btn { border-color: rgba(255, 179, 209, .55); background: rgba(58, 34, 84, .78); color: #FFD6E6; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .chat-head.is-me-free .chat-free-btn, html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #D65C8C, #A83A72); color: #FFFFFF; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .dv-mid { opacity: 1; background: url("../art/season/sakura-day.webp") center bottom / cover no-repeat; }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .dv-front { background: none; }
