@@ -61,57 +61,39 @@ function petals(n, seed, size) {
     return p;
   });
 }
-// Літо: бджілки ліниво літають (вкладені шари: хід уздовж, погойдування вгору-вниз, розворот) — лише transform;
-// уночі замість бджілок світлячки (CSS). Показує CSS за html.is-summer
-const BEE = '<svg class="bee-b" viewBox="-12 -11 24 20" aria-hidden="true"><g class="bee-w"><ellipse cx="-2" cy="-5.5" rx="3" ry="5" transform="rotate(-25 -2 -5.5)"/><ellipse cx="2.2" cy="-5" rx="2.5" ry="4.2" transform="rotate(22 2.2 -5)"/></g>'
-  + '<path class="bee-t" d="M-7 1.2l-2.6.5 2.6.9Z"/><ellipse class="bee-y" cx="0" cy="1" rx="7" ry="4.8"/><path class="bee-s" d="M-2.6-3.3v8.6M1.4-3.6v9.2"/>'
-  + '<circle class="bee-h" cx="7" cy="0" r="3.1"/><circle class="bee-e" cx="8.2" cy="-.6" r=".8"/><path class="bee-a" d="M7.6-2.8q.6-2.4 2.6-3.2M6-3q-.4-2.4 1-3.8"/></svg>';
-function bees(n, seed) {
+// Лавандова ніч: світлячки петляють над полем (показує CSS за html.is-lavender)
+function fireflies(n, seed) {
   let s = seed;
   const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
-  return Array.from({ length: n }, (_, i) => {
-    const d = 9 + rnd() * 7;
-    const delay = (-rnd() * d * 2).toFixed(1);
-    // Удень — чотири бджілки, уночі світлячків більше
-    const b = h('span', { class: i < 4 ? 'bee' : 'bee bee-extra' }, h('span', { class: 'bee-bob' }, h('span', { class: 'bee-turn', html: BEE })));
-    b.style.cssText = `left:${(6 + rnd() * 55).toFixed(1)}%;top:${(14 + rnd() * 68).toFixed(1)}%;--d:${d.toFixed(1)}s;--delay:${delay}s;`
-      + `--mx:${(90 + rnd() * 90).toFixed(0)}px;--bd:${(2.4 + rnd() * 1.8).toFixed(1)}s;--my:${(14 + rnd() * 26).toFixed(0)}px;--glow:${(1.8 + rnd() * 2.4).toFixed(1)}s`;
-    return b;
-  });
-}
-// Метелики (лише вдень): два крильця з плямками змахують, сам метелик петляє по екрану
-const FLY = '<svg class="fly-b" viewBox="-15 -14 30 28" aria-hidden="true"><g class="fly-w fly-l"><path class="fly-up" d="M-1 -1C-4 -10 -13 -12.5 -13.5 -6C-14 -1.5 -8 1 -1 0Z"/><path class="fly-lo" d="M-1 1C-6 1.5 -10.5 5.5 -8.5 9.5C-6 12 -2 8.5 -1 1Z"/><ellipse class="fly-in" cx="-6.5" cy="-4.5" rx="3.4" ry="2.2" transform="rotate(-25 -6.5 -4.5)"/><g class="fly-spot"><circle cx="-11" cy="-6.5" r="1"/><circle cx="-9" cy="-9.4" r=".8"/><circle cx="-12" cy="-3.4" r=".7"/><circle cx="-6.5" cy="7.2" r=".8"/></g></g><g class="fly-w fly-r"><path class="fly-up" d="M1 -1C4 -10 13 -12.5 13.5 -6C14 -1.5 8 1 1 0Z"/><path class="fly-lo" d="M1 1C6 1.5 10.5 5.5 8.5 9.5C6 12 2 8.5 1 1Z"/><ellipse class="fly-in" cx="6.5" cy="-4.5" rx="3.4" ry="2.2" transform="rotate(25 6.5 -4.5)"/><g class="fly-spot"><circle cx="11" cy="-6.5" r="1"/><circle cx="9" cy="-9.4" r=".8"/><circle cx="12" cy="-3.4" r=".7"/><circle cx="6.5" cy="7.2" r=".8"/></g></g><ellipse class="fly-body" cx="0" cy="1.5" rx="1.3" ry="6.5"/><circle class="fly-body" cx="0" cy="-5.6" r="1.7"/><path class="fly-t" d="M-.5-7Q-2-11-4-12.5M.5-7Q2-11 4-12.5"/><circle class="fly-body" cx="-4" cy="-12.6" r=".9"/><circle class="fly-body" cx="4" cy="-12.6" r=".9"/></svg>';
-// Стрекоза: довге тіло з сегментами, великі очі, дві пари прозорих крил із прожилкою
-const DRAGON = '<svg class="drag-b" viewBox="-8 -12 34 24" aria-hidden="true">'
-  + '<g class="drag-w"><ellipse cx="5" cy="-5.2" rx="9.5" ry="2.3" transform="rotate(-14 5 -5.2)"/><ellipse cx="5" cy="5.2" rx="9.5" ry="2.3" transform="rotate(14 5 5.2)"/>'
-  + '<ellipse cx="3" cy="-4" rx="8" ry="2" transform="rotate(-34 3 -4)"/><ellipse cx="3" cy="4" rx="8" ry="2" transform="rotate(34 3 4)"/>'
-  + '<path class="drag-v" d="M0-1L13-7.5M0 1L13 7.5M0-.6L9.5-8.6M0 .6L9.5 8.6"/></g>'
-  + '<path class="drag-body" d="M1-1.3H24Q25.5 0 24 1.3H1Z"/><path class="drag-seg" d="M6-1.3V1.3M10-1.3V1.3M14-1.3V1.3M18-1.3V1.3M22-1.3V1.3"/>'
-  + '<ellipse class="drag-body" cx="0" cy="0" rx="2.6" ry="2"/><circle class="drag-eye" cx="-3" cy="-1.6" r="1.9"/><circle class="drag-eye" cx="-3" cy="1.6" r="1.9"/></svg>';
-function dragons(n, seed) {
-  let s = seed;
-  const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
-  const tones = ['#D98A2B', '#C2452D', '#C99A2E'];
-  return Array.from({ length: n }, (_, i) => {
-    const d = 11 + rnd() * 6;
-    const el = h('span', { class: 'drag' }, h('span', { class: 'drag-turn', html: DRAGON }));
-    el.style.cssText = `left:${(10 + rnd() * 45).toFixed(1)}%;top:${(22 + rnd() * 45).toFixed(1)}%;--d:${d.toFixed(1)}s;--delay:${(-rnd() * d).toFixed(1)}s;`
-      + `--mx:${(90 + rnd() * 90).toFixed(0)}px;--my:${(30 + rnd() * 50).toFixed(0)}px;--dc:${tones[i % tones.length]}`;
-    return el;
-  });
-}
-function flies(n, seed) {
-  let s = seed;
-  const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
-  // [крило, облямівка, світла пляма]: монарх, адмірал, лимонниця, рожевий — лише теплі, як усе літо
-  const wings = [['#F59A3A', '#5A2E1A', '#FFC46A'], ['#EE6A4A', '#5A2418', '#FFC9A8'], ['#F7D04A', '#7A5A1A', '#FFF0A8'], ['#F2A0C8', '#8A3A6A', '#FFD6EA']];
-  return Array.from({ length: n }, (_, i) => {
-    const d = 14 + rnd() * 8;
-    const f = h('span', { class: 'fly' }, h('span', { class: 'fly-bob', html: FLY }));
-    f.style.cssText = `left:${(8 + rnd() * 50).toFixed(1)}%;top:${(18 + rnd() * 55).toFixed(1)}%;--d:${d.toFixed(1)}s;--delay:${(-rnd() * d).toFixed(1)}s;`
-      + `--mx:${(80 + rnd() * 100).toFixed(0)}px;--my:${(40 + rnd() * 50).toFixed(0)}px;--w:${wings[i % wings.length][0]};--w2:${wings[i % wings.length][1]};--w3:${wings[i % wings.length][2]}`;
+  return Array.from({ length: n }, () => {
+    const f = h('span', { class: 'firefly' });
+    f.style.cssText = `left:${(8 + rnd() * 74).toFixed(1)}%;top:${(44 + rnd() * 36).toFixed(1)}%;--d:${(9 + rnd() * 7).toFixed(1)}s;--delay:${(-rnd() * 14).toFixed(1)}s`;
     return f;
   });
+}
+// Чайки біля моря: зграйка перелітає небо, махаючи крилами (WAAPI, лише transform)
+const GULL = '<svg viewBox="-17 -9 34 18" aria-hidden="true"><path d="M-16-3C-11-8-5-6-1.5-1.5Q0-3 1.5-1.5C5-6 11-8 16-3C11-4.5 6-2.5 2.5 2.5Q0 5-2.5 2.5C-6-2.5-11-4.5-16-3Z"/></svg>';
+let gullsFly = false;
+function gullFlock(y0 = innerHeight * (0.16 + Math.random() * 0.22)) {
+  const html = document.documentElement;
+  if (reduceMotion || gullsFly || document.hidden || html.classList.contains('is-still') || html.classList.contains('is-covered')) return;
+  gullsFly = true;
+  const back = Math.random() < 0.5;
+  const box = h('div', { class: 'gull-flock', 'aria-hidden': 'true' });
+  [[0, 0, 1], [-46, 20, 0.8], [-58, -18, 0.7], [-100, 34, 0.62]].forEach(([dx, dy, sc], i) => {
+    const g = h('span', { html: GULL });
+    box.append(g);
+    const N = 34;
+    g.animate(Array.from({ length: N + 1 }, (_, k) => {
+      const t = k / N;
+      const x = -60 + dx + t * (innerWidth + 240);
+      // Змах-змах-змах, потім пауза — чайка ширяє
+      const flap = (k + i) % 9 < 5 ? (k % 2 ? 0.45 : 1.1) : 0.9;
+      return { transform: `translate(${(back ? innerWidth - x - 34 : x).toFixed(0)}px, ${(y0 + dy - Math.sin(t * 2.6 + i * 0.3) * 60).toFixed(0)}px) scale(${sc}, ${(sc * flap).toFixed(2)})` };
+    }), { duration: 7800 + i * 260, easing: 'linear', fill: 'both' });
+  });
+  document.body.append(box);
+  setTimeout(() => { box.remove(); gullsFly = false; }, 8700);
 }
 // Новий рік: вогники гірлянди на пів ялинки біля лівого краю. Координати вже перераховані
 // у .dv-front: [left, bottom] у px шару (ялинка — left 49px, bottom 158px, масштаб 0.7, як у CSS). Мерехтять чотирма фазами:
@@ -181,6 +163,8 @@ function rain(n) {
 const GUST = ['#F2B13C', '#F08A2E', '#E5562E', '#FFCB52', '#D9462E'];
 // Пелюстки сакури навесні — від блідо-рожевого до малинового
 const SAKURA = ['#FFD3E2', '#FFB7CF', '#FF9DC0', '#F7C6DA', '#FF86B0'];
+// Над лавандою — бузкові
+const LILAC = ['#D9C4FA', '#B493EA', '#C9AEF5', '#9B78DC', '#E7D8FF'];
 let gusting = false;
 function leafGust(y0 = innerHeight * (0.22 + Math.random() * 0.4)) {
   const html = document.documentElement;
@@ -190,11 +174,12 @@ function leafGust(y0 = innerHeight * (0.22 + Math.random() * 0.4)) {
   // навесні — пелюстки сакури: легкі, їх багато, пливуть повільніше й хвилею
   const snow = html.classList.contains('is-winter');
   const spring = !snow && html.classList.contains('is-spring');
+  const tones = !spring ? GUST : html.classList.contains('is-lavender') ? LILAC : SAKURA;
   const box = h('div', { class: snow ? 'snow-whirl' : spring ? 'leaf-gust petal-gust' : 'leaf-gust', 'aria-hidden': 'true' });
   const W = innerWidth;
   for (let i = 0; i < (snow ? 26 : spring ? 24 : 16); i += 1) {
     const s = h('span', { html: snow ? FLAKE : spring ? PETAL : LEAF });
-    if (!snow) s.style.setProperty('--leaf', (spring ? SAKURA : GUST)[i % (spring ? SAKURA : GUST).length]);
+    if (!snow) s.style.setProperty('--leaf', tones[i % tones.length]);
     box.append(s);
     const y = y0 + (Math.random() - 0.5) * (snow ? 190 : 150);
     const dy = 30 + Math.random() * 120;
@@ -210,17 +195,18 @@ function leafGust(y0 = innerHeight * (0.22 + Math.random() * 0.4)) {
   document.body.append(box);
   setTimeout(() => { box.remove(); gusting = false; }, 5000);
 }
-// Порив за сезоном (звоночок): у неї навесні пелюстки, восени листя, взимку сніг; влітку й у нього — false (там свої зорі)
+// Порив за сезоном (звоночок): у неї навесні пелюстки, восени листя, взимку сніг, біля моря чайки; у нього — false (там свої зорі)
 export function seasonGust() {
   const html = document.documentElement;
+  if (html.dataset.side === 'vona' && html.classList.contains('is-summer')) { gullFlock(); return true; }
   if (html.dataset.side !== 'vona' || !['is-autumn', 'is-winter', 'is-spring'].some((c) => html.classList.contains(c))) return false;
   leafGust();
   return true;
 }
-// Восени й узимку порив — раз на півтори хвилини з імовірністю 45 %, перший невдовзі після відкриття
+// Порив (чайки біля моря) — раз на півтори хвилини з імовірністю 45 %, перший невдовзі після відкриття
 function gustLoop() {
   const html = document.documentElement;
-  const maybe = () => { if (html.dataset.side === 'vona' && (html.classList.contains('is-autumn') || html.classList.contains('is-winter') || html.classList.contains('is-spring')) && Math.random() < 0.45) leafGust(); };
+  const maybe = () => { if (html.dataset.side === 'vona' && Math.random() < 0.45) seasonGust(); };
   setTimeout(maybe, 15000);
   setInterval(maybe, 90000);
 }
@@ -909,7 +895,7 @@ export function startDepth() {
   // Її половина: плями (далеко), сердечка й хвилі (посередині), лотос і сакура (близько)
   const vona = h('div', { class: 'depth depth-vona' },
     h('i', { class: 'dv-mid' }, constellation(true), ...petals(5, 7, 0.75)),
-    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), ...bees(5, 11), ...flies(3, 23), ...dragons(2, 41), ...firLights(), ...finches, h('span', { class: 'meteor meteor-vona' })),
+    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), h('span', { class: 'floater' }), h('span', { class: 'floater is-far' }), ...fireflies(7, 11), ...firLights(), ...finches, h('span', { class: 'meteor meteor-vona' })),
     h('i', { class: 'dv-moon' }, moon('dv-moon')),
     h('i', { class: 'dv-garland' }, ...garland(14)),
     h('i', { class: 'dv-rain' }, ...rain(52)));
@@ -951,6 +937,7 @@ export function startDepth() {
     const r = el?.getBoundingClientRect();
     if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) shootConstellation();
     else if (document.documentElement.dataset.side !== 'vin' && document.documentElement.classList.contains('is-winter')) snowWhirl(e.clientX, e.clientY);
+    else if (document.documentElement.dataset.side !== 'vin' && document.documentElement.classList.contains('is-summer')) gullFlock(Math.min(e.clientY, innerHeight * 0.5));
     else if (halloween()) batFlock(e.clientX, e.clientY);
     else if (document.documentElement.dataset.side !== 'vin' && (document.documentElement.classList.contains('is-autumn') || document.documentElement.classList.contains('is-spring'))) leafGust(e.clientY);
   });

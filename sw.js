@@ -5,6 +5,8 @@ const SHARE_CACHE = 'shared-radovalka';
 // Назви — не з префіксів інших застосунків на цьому сайті, їх activate їх не прибере.
 // Аварійний вихід, якщо в кеш потрапило зламане: змінити номер — activate прибере старий
 const SHELL = 'shell-radovalka-2';
+// Картини сезонів її фону: назва файлу = вміст (змінили малюнок — нова назва), тож із кешу назавжди
+const ART = 'season-art-radovalka';
 const scope = () => self.registration.scope;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -23,6 +25,7 @@ self.addEventListener('fetch', (event) => {
   }
   // no-store / reload — свідомо з мережі (перевірка версії); чуже (сервер, гифки) — повз кеш
   if (req.method !== 'GET' || !req.url.startsWith(scope()) || req.cache === 'no-store' || req.cache === 'reload') return;
+  if (url.pathname.includes('/art/season/')) { event.respondWith(fromArt(req)); return; }
   // Лише те, що кладе updateShell: сторінка, скрипти, стилі, шрифти (іконки й маніфест — як завжди)
   const navigate = req.mode === 'navigate';
   if (!navigate && !/\.(js|css|woff2)$/.test(url.pathname)) return;
@@ -30,6 +33,15 @@ self.addEventListener('fetch', (event) => {
   // Будь-яке відкриття (?go=…, ?hello) — та сама сторінка
   event.respondWith(fromShell(req, navigate ? scope() : url.href.split('#')[0]));
 });
+
+async function fromArt(req) {
+  const cache = await caches.open(ART);
+  const hit = await cache.match(req.url);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok) await cache.put(req.url, res.clone()).catch(() => {});
+  return res;
+}
 
 // Промах — просто мережа, у кеш НЕ кладемо: дописані поодинці файли могли б змішати версії
 // (кеш браузера тримає старі ще 10 хв). Пише в кеш лише updateShell — усю оболонку разом
