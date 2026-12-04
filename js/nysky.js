@@ -4,9 +4,9 @@ import { h, reduceMotion } from './ui.js';
 
 const html = document.documentElement;
 const COLORS = ['#FFD24A', '#FF6E8C', '#6FE0B0', '#7FB2FF', '#D59BFF', '#FFF3D0'];
-const calm = () => reduceMotion || document.hidden || ['is-still', 'is-covered', 'is-fx'].some((c) => html.classList.contains(c));
-const rnd = (a, b) => a + Math.random() * (b - a);
-const px = (v) => `${v.toFixed(0)}px`;
+export const calm = () => reduceMotion || document.hidden || ['is-still', 'is-covered', 'is-fx'].some((c) => html.classList.contains(c));
+export const rnd = (a, b) => a + Math.random() * (b - a);
+export const px = (v) => `${v.toFixed(0)}px`;
 export const isNewYear = () => html.dataset.side === 'vona' && html.classList.contains('is-newyear');
 
 // Упряжка летить дугою через небо, олені погойдуються в скоці, за санями — іскри

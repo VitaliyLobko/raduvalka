@@ -5896,7 +5896,7 @@ html.is-newyear[data-side="vona"] .ny-sleigh { display: block; }
 [data-dark] .ny-team .ny-deer { background-image: url("../art/season/deer-night.webp"); }
 .ny-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .ny-sky .ny-tail { width: 3px; height: 26px; border-radius: 3px; background: linear-gradient(180deg, #FFF8E0, var(--c) 40%, transparent); }
-.ny-sky .ny-glow { width: 190px; height: 190px; margin: -95px 0 0 -95px; background: radial-gradient(circle, color-mix(in srgb, var(--c) 45%, transparent), transparent 68%); }
+:is(.ny-sky, .ny-fly) .ny-glow { width: 190px; height: 190px; margin: -95px 0 0 -95px; background: radial-gradient(circle, color-mix(in srgb, var(--c) 45%, transparent), transparent 68%); }
 .ny-sky .ny-flake { width: 5px; height: 8px; border-radius: 1px; }
 /* кінець зими-картини */
 .fir-ph { position: absolute; inset: 0; display: none; animation: bulb 1.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -.8s); }
@@ -6023,16 +6023,19 @@ html.is-love[data-side] .chat-head.is-me-free .chat-free-btn, html.is-love[data-
 html.is-love[data-side] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-love[data-side] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-love[data-side] .depth .sgr { left: 54%; top: 17%; width: min(35%, 165px); }
-html.is-love[data-side] :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/love.webp") center bottom / cover no-repeat; }
+html.is-love[data-side] :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/love-b.webp") center bottom / cover no-repeat; }
 html.is-love[data-side] .dv-front { opacity: 1; background: none; }
 html.is-love[data-side] :is(.dv-moon, .ds-moon, .sky-link, .link-spark, .sky-b, .ds-chart) { display: none; }
 html.is-love[data-side] .love-heart { position: absolute; display: block; left: 44px; bottom: calc(var(--ih) * .19); width: 104px; height: 104px; background: url("../art/season/love-heart.webp") center / contain no-repeat; animation: love-beat 2.4s ease-in-out infinite; }
 html.is-love[data-side="vin"] .love-heart { left: auto; right: 44px; }
 @keyframes love-beat { 0%, 44%, 100% { transform: scale(1); opacity: .86; } 12% { transform: scale(1.11); opacity: 1; } 22% { transform: scale(1.02); opacity: .9; } 32% { transform: scale(1.08); opacity: 1; } }
 @media (min-aspect-ratio: 1/1) {
-html.is-love[data-side] :is(.dv-mid, .ds-pic) { background-image: url("../art/season/love-wide.webp"); }
+html.is-love[data-side] :is(.dv-mid, .ds-pic) { background-image: url("../art/season/love-wide-b.webp"); }
 html.is-love[data-side] .depth .love-heart { left: auto; right: 19%; bottom: calc(var(--ih) * .145); width: 130px; height: 130px; }
 }
+.love-arrow { width: 132px; height: 35px; margin: -17px 0 0 -126px; transform-origin: 95% 50%; background: url("../art/season/fire-arrow.webp") center / contain no-repeat; }
+:is(.ny-sky, .ny-fly) .love-spark { background: #FFE0A0; box-shadow: 0 0 6px 1px #FF7A2E; }
+.love-lantern { opacity: 0; background: url("../art/season/sky-lantern.webp") center / contain no-repeat; }
 html.is-still .love-heart { animation: none; }
 html.is-covered .love-heart { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .love-heart { animation: none !important; } }
@@ -6214,12 +6217,37 @@ html.is-autumn[data-side="vona"] .dv-mid { background: url("../art/season/autumn
 html.is-autumn[data-side="vona"] .dv-front { opacity: 1; background: url("../art/season/pumpkin-day.webp") right 44px bottom calc(var(--ih) * .415 - 238px) / 108px 94px no-repeat; }
 html.is-autumn[data-side="vona"][data-dark] .dv-mid { background: url("../art/season/autumn-night.webp") center bottom / cover no-repeat; }
 html.is-autumn[data-side="vona"][data-dark] .dv-front { opacity: 1; background: url("../art/season/pumpkin-night.webp") right 44px bottom calc(var(--ih) * .415 - 238px) / 108px 94px no-repeat; }
-html.is-autumn[data-side="vona"].is-halloween .dv-front { background-image: url("../art/season/pumpkin-jack.webp"); }
-html.is-autumn[data-side="vona"].is-halloween[data-dark] .dv-front { background-image: url("../art/season/pumpkin-jack-night.webp"); }
+html.is-autumn[data-side="vona"].is-halloween .dv-front, html.is-autumn[data-side="vona"].is-halloween[data-dark] .dv-front { background-image: none; }
+/* Тиква-ліхтар регоче, за нею — привид (js/skylife.js) */
+.jack { position: absolute; display: none; right: 44px; bottom: calc(var(--ih) * .415 - 238px); width: 108px; height: 94px; }
+html.is-autumn[data-side="vona"].is-halloween .jack { display: block; }
+.jack i { position: absolute; inset: 0; }
+.jack-p { transform-origin: 50% 92%; }
+.jack-calm { background: url("../art/season/pumpkin-jack.webp") center / contain no-repeat; }
+.jack .jack-laugh { opacity: 0; background: url("../art/season/pumpkin-jack-laugh.webp") center / contain no-repeat; }
+[data-dark] .jack-calm { background-image: url("../art/season/pumpkin-jack-night.webp"); }
+[data-dark] .jack .jack-laugh { background-image: url("../art/season/pumpkin-jack-laugh-night.webp"); }
+.jack .jack-ghost { inset: 6px auto auto 12px; width: 76px; height: 90px; opacity: 0; transform-origin: 50% 100%; }
+.gh-calm { background: url("../art/season/ghost.webp") center / contain no-repeat; }
+.gh-boo { opacity: 0; background: url("../art/season/ghost-boo.webp") center / contain no-repeat; }
+.jack-ha { position: absolute; left: -6px; top: 22px; opacity: 0; color: #B8460E; font: 700 26px/1 var(--hand); text-shadow: 0 0 4px #FFF1DC, 0 0 2px #FFF1DC; }
+[data-dark] .jack-ha { color: #FFD08A; text-shadow: 0 0 5px #24182F, 0 0 2px #24182F; }
+.witch { position: absolute; left: 0; top: 0; width: 164px; height: 127px; background: url("../art/season/witch-day.webp") center / contain no-repeat; }
+[data-dark] .witch { background-image: url("../art/season/witch-night.webp"); }
+.crane-flock, .gossamer, .love-arrow, .love-lantern { position: absolute; left: 0; top: 0; }
+.crane-flock span { position: absolute; width: 30px; height: 18px; }
+.crane-flock svg { display: block; width: 100%; height: 100%; overflow: visible; fill: #6A4A44; }
+[data-dark] .crane-flock svg { fill: #B7A2D2; }
+.gossamer { width: 130px; height: 42px; opacity: 0; }
+.gossamer path { fill: none; stroke: #FFFFFF; stroke-width: 1.1; stroke-linecap: round; }
+.gossamer .gs-low { stroke: rgba(150, 96, 50, .28); stroke-width: 2.2; }
+.gossamer .gs-shine { stroke: #FFE9A8; stroke-width: 2.4; stroke-dasharray: 7 34; }
 @media (min-aspect-ratio: 1/1) {
 html.is-autumn[data-side="vona"] .dv-mid { background-image: url("../art/season/autumn-wide-day.webp"); }
 html.is-autumn[data-side="vona"][data-dark] .dv-mid { background-image: url("../art/season/autumn-wide-night.webp"); }
-html.is-autumn[data-side="vona"] .dv-front, html.is-autumn[data-side="vona"][data-dark] .dv-front { background-position: right 9% bottom calc(var(--ih) * .10); background-size: 150px 130px; }
+html.is-autumn[data-side="vona"] .dv-front, html.is-autumn[data-side="vona"][data-dark] .dv-front { background-position: right 9% bottom max(var(--ih) * .10, 122px); background-size: 150px 130px; }
+.jack { right: 9%; bottom: max(var(--ih) * .10, 122px); width: 150px; height: 130px; }
+.jack .jack-ghost { inset: 10px auto auto 20px; width: 102px; height: 120px; }
 }
 /* кінець осені-картини */
 /* Порив вітру з листям (js/depth.js) */

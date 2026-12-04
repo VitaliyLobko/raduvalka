@@ -7,6 +7,7 @@ import { h, toast, aboutGroup, aboutRow } from './ui.js';
 import { previewCookie, allFortunes } from './cookie.js';
 import { previewNewYear } from './newyear.js';
 import { previewShower, batsNow } from './depth.js';
+import { skyNow } from './skylife.js';
 import { CATS } from './plans.js';
 import { SAME_TOPICS } from './same.js';
 import { INSTRUMENTS, SOUND_NAMES, myInstrument, playAs, soundOn, soundParts } from './sound.js';
@@ -50,6 +51,7 @@ function previewHalloween() {
   root.classList.add('is-autumn', 'is-halloween');
   toast('Хэллоуин у неё — 20 секунд 🎃 Тапни по небу');
   batsNow();
+  skyNow();
   setTimeout(() => { root.dataset.side = was.side; root.toggleAttribute('data-dark', was.dark); root.className = was.cls; }, 20000);
 }
 
@@ -59,6 +61,7 @@ function previewLove() {
   const was = ['is-aurora', 'is-milky'].filter((c) => root.classList.contains(c));
   root.classList.remove(...was);
   root.classList.add('is-love');
+  skyNow();
   toast('Фон 14 февраля — на минуту ❤️‍🔥');
   setTimeout(() => { root.classList.remove('is-love'); root.classList.add(...was); }, 60000);
 }
@@ -117,7 +120,7 @@ const SFX_GROUPS = [
   ['🥠 Печеньки и планы', [['cookieIn', 'Печенька пришла'], ['cookie', 'Разломить'], ['goldIn', 'Золотая пришла'],
     ['gold', 'Разломить золотую'], ['spin', 'Барабан'], ['pick', 'Барабан встал'], ['like', 'План: ❤️'], ['pass', 'План: ✕ или ⏳'],
     ['match', 'Совпали планы']]],
-  ['🔇 Без инструмента, у всех одинаково', [['react', 'Реакция'], ['love', 'Сердечки'], ['shot', 'Выстрел'], ['hit', 'Попал'],
+  ['🔇 Без инструмента, у всех одинаково', [['react', 'Реакция'], ['laugh', 'Тыква хохочет'], ['love', 'Сердечки'], ['shot', 'Выстрел'], ['hit', 'Попал'],
     ['sunk', 'Потопил'], ['note', 'Записка в кораблике'], ['bell', 'Звоночек: зовут'], ['ring', 'Звоночек: зовёшь'], ['sos', 'SOS: тревога у второго']]],
 ];
 function openSounds() {
@@ -191,7 +194,7 @@ export function openDebug() {
       // Пробний Новий рік — у тій темі, що зараз на екрані (обмін темами чи її половина — так само)
       aboutRow('🎆', 'Показать Новый год', 'Отсчёт, печенька и салют — в текущей теме', ny(document.documentElement.dataset.side === 'vin' ? null : document.documentElement.hasAttribute('data-dark') ? 'dark' : 'light'))),
     aboutGroup('Первый день', aboutRow('🎬', 'Репетиция первого дня у неё', 'Открытка, тур с разрешениями, весна днём — как в первый раз. Письма и ключи остаются', () => { close(); rehearse(); })),
-    aboutGroup('Хэллоуин', aboutRow('🎃', 'Показать Хэллоуин у неё', '31 октября тыква становится Джеком-фонарём, летают летучие мыши — 20 секунд', () => { close(); setTimeout(previewHalloween, 300); })),
+    aboutGroup('Хэллоуин', aboutRow('🎃', 'Показать Хэллоуин у неё', '31 октября тыква становится Джеком-фонарём, летают мыши и ведьма, привидение пугается хохота — 20 секунд', () => { close(); setTimeout(previewHalloween, 300); })),
     aboutGroup('14 февраля', aboutRow('❤️‍🔥', 'Показать День влюблённых', 'Фон, который 14 февраля будет у вас обоих, — на минуту', () => { close(); setTimeout(previewLove, 300); })),
     aboutGroup('Звездопад',
       aboutRow('🌠', 'Показать звездопад', 'Как в ночь Геминид, 13–14 декабря, — 30 секунд в твоём небе', () => { close(); setTimeout(() => previewShower(false), 300); }),

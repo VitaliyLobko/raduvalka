@@ -7,6 +7,7 @@ import { mascotImg, firstPose, petSrc } from './icons.js';
 import { sfx } from './sound.js';
 import { skyLink } from './skylink.js';
 import { isNewYear, santaFly, fireworks, nyLoop } from './nysky.js';
+import { isLove, fireArrow, jack, tapJack, skyLifeLoop } from './skylife.js';
 
 const MAX = 1;
 // «Движение фона» вимикається в меню (раптом укачує): нахил, пелюстки, падаюча зірка, плями — стоять
@@ -737,7 +738,8 @@ export function fallingStar({ dir: d, ang: a0, shower = false } = {}) {
 }
 function starLoop() {
   setTimeout(() => {
-    if (!calm()) {
+    // 14 лютого замість падаючих зірок — вогняні стріли (js/skylife.js)
+    if (!calm() && !isLove()) {
       if (Math.random() < 0.15) {
         const n = 3 + Math.floor(Math.random() * 3);
         for (let i = 0, t = 0; i < n; i++, t += 250 + Math.random() * 500) setTimeout(fallingStar, t);
@@ -873,7 +875,7 @@ export function startDepth() {
   // Її половина: плями (далеко), сердечка й хвилі (посередині), лотос і сакура (близько)
   const vona = h('div', { class: 'depth depth-vona' },
     h('i', { class: 'dv-mid' }, constellation(true), ...petals(5, 7, 0.75)),
-    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), h('span', { class: 'floater' }), h('span', { class: 'floater is-far' }), ...fireflies(7, 11), ...firLights(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'love-heart' }), h('span', { class: 'meteor meteor-vona' })),
+    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), h('span', { class: 'floater' }), h('span', { class: 'floater is-far' }), ...fireflies(7, 11), ...firLights(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'love-heart' }), jack(), h('span', { class: 'meteor meteor-vona' })),
     h('i', { class: 'dv-moon' }, moon('dv-moon')),
     h('i', { class: 'dv-garland' }, ...garland(14)),
     h('i', { class: 'dv-rain' }, ...rain(52)));
@@ -911,9 +913,11 @@ export function startDepth() {
     // Новий рік: сани на снігу кличуть упряжку, тап по фону — залп салюту
     const sl = isNewYear() && document.querySelector('.ny-sleigh').getBoundingClientRect();
     if (sl && e.clientX >= sl.left && e.clientX <= sl.right && e.clientY >= sl.top && e.clientY <= sl.bottom) { santaFly(); return; }
+    if (tapJack(e.clientX, e.clientY)) return;
     const el = document.querySelector('[data-side="vona"] .depth-vona .sgr, [data-side="vin"] .depth-vin .sgr');
     const r = el?.getBoundingClientRect();
     if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) shootConstellation();
+    else if (isLove()) fireArrow(e.clientX, Math.min(e.clientY, innerHeight * 0.6));
     else if (isNewYear()) fireworks([[e.clientX, Math.min(e.clientY, innerHeight * 0.6)]]);
     else if (document.documentElement.dataset.side !== 'vin' && document.documentElement.classList.contains('is-winter')) snowWhirl(e.clientX, e.clientY);
     else if (document.documentElement.dataset.side !== 'vin' && document.documentElement.classList.contains('is-summer')) gullFlock(Math.min(e.clientY, innerHeight * 0.5));
@@ -925,6 +929,7 @@ export function startDepth() {
   gustLoop();
   finchLoop();
   nyLoop();
+  skyLifeLoop();
   starLayer = near;
   herStars = vona.querySelector('.dv-front');
   starLoop();

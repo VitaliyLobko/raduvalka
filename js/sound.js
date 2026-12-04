@@ -408,6 +408,21 @@ const SOUNDS = {
   // Дзвіночок: три удари (вхідний) — і один тихий, коли кличеш сам
   bell: (t) => [0, 0.32, 0.64].forEach((d) => { osc('sine', 1320, t + d, 0.28, 1.4, { attack: 0.01 }); osc('sine', 2640, t + d, 0.1, 0.8); osc('sine', 3960, t + d, 0.05, 0.5); }),
   ring: (t) => { osc('sine', 1320, t, 0.14, 1.1, { attack: 0.01 }); osc('sine', 2640, t, 0.05, 0.6); },
+  // Тиква регоче: сім «ха» голосом (пилка крізь форманти «а») із придихом, тон сповзає вниз
+  laugh: (t) => {
+    const mouth = ctx.createGain();
+    mouth.gain.value = 1.5;
+    [[760, 7, 1], [1180, 8, 0.6], [2500, 9, 0.28]].forEach(([f, q, v]) => {
+      const b = ctx.createBiquadFilter(); const g = ctx.createGain();
+      b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.value = v;
+      mouth.connect(b).connect(g).connect(out);
+    });
+    for (let i = 0; i < 7; i += 1) {
+      const at = t + i * 0.235; const f = 205 - i * 11 + (i % 2) * 8; const v = 0.5 - i * 0.035;
+      noise(at, 0.09, 1500, 1000, { v: 0.05, q: 0.9 });
+      osc('sawtooth', f * 1.1, at + 0.045, v, 0.17, { attack: 0.02, to: f * 0.86, dest: mouth });
+    }
+  },
   // Печенька з'явилась: тихе «дзинь-дзинь»; золота — мерехтіння з чотирьох іскор угору
   cookieIn: (t) => { bell(N.A6, t, 0.06, 1); bell(N.D7, t + 0.13, 0.05, 1.2); },
   goldIn: (t) => [N.D7, N.F7, N.A6, N.E7].forEach((f, i) => bell(f, t + i * 0.1, 0.05, 1.3)),
