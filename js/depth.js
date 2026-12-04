@@ -6,6 +6,7 @@ import { DATA } from './data.js';
 import { mascotImg, firstPose, petSrc } from './icons.js';
 import { sfx } from './sound.js';
 import { skyLink } from './skylink.js';
+import { isNewYear, santaFly, fireworks, nyLoop } from './nysky.js';
 
 const MAX = 1;
 // «Движение фона» вимикається в меню (раптом укачує): нахил, пелюстки, падаюча зірка, плями — стоять
@@ -200,6 +201,7 @@ function leafGust(y0 = innerHeight * (0.22 + Math.random() * 0.4)) {
 export function seasonGust() {
   const html = document.documentElement;
   if (html.dataset.side === 'vona' && html.classList.contains('is-summer')) { gullFlock(); return true; }
+  if (isNewYear() && Math.random() < 0.6) { santaFly(); return true; }
   if (html.dataset.side !== 'vona' || !['is-autumn', 'is-winter', 'is-spring'].some((c) => html.classList.contains(c))) return false;
   leafGust();
   return true;
@@ -871,7 +873,7 @@ export function startDepth() {
   // Її половина: плями (далеко), сердечка й хвилі (посередині), лотос і сакура (близько)
   const vona = h('div', { class: 'depth depth-vona' },
     h('i', { class: 'dv-mid' }, constellation(true), ...petals(5, 7, 0.75)),
-    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), h('span', { class: 'floater' }), h('span', { class: 'floater is-far' }), ...fireflies(7, 11), ...firLights(), ...finches, h('span', { class: 'meteor meteor-vona' })),
+    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), h('span', { class: 'floater' }), h('span', { class: 'floater is-far' }), ...fireflies(7, 11), ...firLights(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'meteor meteor-vona' })),
     h('i', { class: 'dv-moon' }, moon('dv-moon')),
     h('i', { class: 'dv-garland' }, ...garland(14)),
     h('i', { class: 'dv-rain' }, ...rain(52)));
@@ -906,9 +908,13 @@ export function startDepth() {
     // Снігур — теж із запасом: він ще менший
     const bird = finches.find((f) => { const b = f.getBoundingClientRect(); return b.width && e.clientX >= b.left - 10 && e.clientX <= b.right + 10 && e.clientY >= b.top - 10 && e.clientY <= b.bottom + 10; });
     if (bird) { flyFinch(bird); return; }
+    // Новий рік: сани на снігу кличуть упряжку, тап по фону — залп салюту
+    const sl = isNewYear() && document.querySelector('.ny-sleigh').getBoundingClientRect();
+    if (sl && e.clientX >= sl.left && e.clientX <= sl.right && e.clientY >= sl.top && e.clientY <= sl.bottom) { santaFly(); return; }
     const el = document.querySelector('[data-side="vona"] .depth-vona .sgr, [data-side="vin"] .depth-vin .sgr');
     const r = el?.getBoundingClientRect();
     if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) shootConstellation();
+    else if (isNewYear()) fireworks([[e.clientX, Math.min(e.clientY, innerHeight * 0.6)]]);
     else if (document.documentElement.dataset.side !== 'vin' && document.documentElement.classList.contains('is-winter')) snowWhirl(e.clientX, e.clientY);
     else if (document.documentElement.dataset.side !== 'vin' && document.documentElement.classList.contains('is-summer')) gullFlock(Math.min(e.clientY, innerHeight * 0.5));
     else if (halloween()) batFlock(e.clientX, e.clientY);
@@ -918,6 +924,7 @@ export function startDepth() {
   rainLoop();
   gustLoop();
   finchLoop();
+  nyLoop();
   starLayer = near;
   herStars = vona.querySelector('.dv-front');
   starLoop();

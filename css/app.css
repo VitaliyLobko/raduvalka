@@ -5859,13 +5859,37 @@ html.is-winter[data-side="vona"] :is(.me-seal, .seal, .write-seal, .compose-seal
 html.is-winter[data-side="vona"] .dv-mid { background: url("../art/season/winter-day.webp") center bottom / cover no-repeat; }
 html.is-winter[data-side="vona"] .dv-front { opacity: 1; background: url("../art/season/fir-day.webp") left -56px bottom 148px / 240px 290px no-repeat; }
 html.is-newyear[data-side="vona"] .dv-front { background-image: url("../art/season/fir-ny-day.webp"); }
+html.is-newyear[data-side="vona"] .dv-mid { background-image: url("../art/season/newyear-day.webp"); }
+html.is-newyear[data-side="vona"] .ny-sleigh { background-image: url("../art/season/sleigh-day.webp"); }
 html.is-winter[data-side="vona"][data-dark] .dv-mid { background: url("../art/season/winter-night.webp") center bottom / cover no-repeat; }
 html.is-winter[data-side="vona"][data-dark] .dv-front { opacity: 1; background: url("../art/season/fir-night.webp") left -56px bottom 148px / 240px 290px no-repeat; }
 html.is-newyear[data-side="vona"][data-dark] .dv-front { background-image: url("../art/season/fir-ny-night.webp"); }
+html.is-newyear[data-side="vona"][data-dark] .dv-mid { background-image: url("../art/season/newyear-night.webp"); }
+html.is-newyear[data-side="vona"][data-dark] .ny-sleigh { background-image: url("../art/season/sleigh-night.webp"); }
 @media (min-aspect-ratio: 1/1) {
 html.is-winter[data-side="vona"] .dv-mid { background-image: url("../art/season/winter-wide-day.webp"); }
+html.is-newyear[data-side="vona"] .dv-mid { background-image: url("../art/season/newyear-wide-day.webp"); }
 html.is-winter[data-side="vona"][data-dark] .dv-mid { background-image: url("../art/season/winter-wide-night.webp"); }
+html.is-newyear[data-side="vona"][data-dark] .dv-mid { background-image: url("../art/season/newyear-wide-night.webp"); }
 }
+/* Сани на снігу; упряжка, салют і блискітки — js/nysky.js */
+.ny-sleigh { position: absolute; display: none; right: 42px; bottom: calc(var(--ih) * .318); width: 116px; height: 76px; background: center / contain no-repeat; }
+html.is-newyear[data-side="vona"] .ny-sleigh { display: block; }
+@media (min-aspect-ratio: 1/1) { .ny-sleigh { right: 16%; bottom: calc(var(--ih) * .20); width: 210px; height: 137px; } }
+.ny-fly { position: fixed; inset: 0; z-index: 15; overflow: hidden; pointer-events: none; }
+.ny-fly b, .ny-sky b { position: absolute; left: 0; top: 0; width: 4px; height: 4px; border-radius: 50%; opacity: 0; }
+.ny-team { position: absolute; left: 0; top: 0; width: 236px; height: 90px; will-change: transform; filter: drop-shadow(0 0 8px rgba(255, 220, 140, .45)); }
+.ny-team i { position: absolute; background: center / contain no-repeat; }
+.ny-team .ny-santa { left: 0; top: 16px; width: 110px; height: 72px; background-image: url("../art/season/santa-day.webp"); }
+.ny-team .ny-deer { left: 112px; top: 18px; width: 64px; height: 58px; background-image: url("../art/season/deer-day.webp"); }
+.ny-team .ny-deer + .ny-deer { left: 170px; top: 8px; }
+.ny-team .ny-rein { left: 92px; top: 48px; width: 118px; height: 2px; background: #F0C46A; transform: rotate(-5deg); border-radius: 2px; }
+[data-dark] .ny-team .ny-santa { background-image: url("../art/season/santa-night.webp"); }
+[data-dark] .ny-team .ny-deer { background-image: url("../art/season/deer-night.webp"); }
+.ny-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.ny-sky .ny-tail { width: 3px; height: 26px; border-radius: 3px; background: linear-gradient(180deg, #FFF8E0, var(--c) 40%, transparent); }
+.ny-sky .ny-glow { width: 190px; height: 190px; margin: -95px 0 0 -95px; background: radial-gradient(circle, color-mix(in srgb, var(--c) 45%, transparent), transparent 68%); }
+.ny-sky .ny-flake { width: 5px; height: 8px; border-radius: 1px; }
 /* кінець зими-картини */
 .fir-ph { position: absolute; inset: 0; display: none; animation: bulb 1.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -.8s); }
 .fir-light { position: absolute; width: 5px; height: 5px; margin: 0 0 -3px -3px; border-radius: 50%;
