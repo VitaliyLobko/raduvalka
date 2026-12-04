@@ -6005,6 +6005,38 @@ html.is-still :is(.sky-b, .link-spark) { animation: none; }
 html.is-covered :is(.sky-b, .link-spark) { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .sky-b, .link-spark { animation: none; } .sky-b { opacity: 0; } }
 /* кінець його картин */
+/* День закоханих */
+.love-heart { display: none; }
+html.is-love[data-side] { --ih: max(100vh + 64px, 206.67vw + 132px); }
+@media (min-aspect-ratio: 1/1) { html.is-love[data-side] { --ih: max(100vh + 64px, 56.25vw + 36px); } }
+html.is-love[data-side][data-dark] { --night: #2C1521; --star: #FFB27A; --star-rgb: 255, 178, 122; --cream: #FFF2EA; --bg-top: #341827; --bg-bottom: #200F18; --ink-soft: #E2BFCB; --env: #562841; --env-shade: #482236; --tab-bg: rgba(32, 12, 28, .96); --dk-paper: #4C2439; --dk-deep: #3E1D2E; --dk-raise: #612E49; --dk-icon-a: #723656; --dk-icon-b: #482236; --dk-gold: #FFB27A; --dk-gold-hi: #FFCDA4; --dk-gold-lo: #EE8A58; --dk-gold-pale: #FFE2CC; --dk-night-rgb: 32, 12, 28; --dk-shade-rgb: 20, 8, 20; --dk-t-0b384b: #411F31; --dk-t-0a3142: #3A1B2C; --dk-t-1b4f63: #602D48; --dk-t-154457: #52273E; --dk-t-1b2b33: #3B1C2D; --dk-t-183b47: #492237; --dk-t-15333e: #3F1E30; --dk-t-2e5866: #713555; --dk-t-22424d: #552840; --dk-t-2a3b47: #562841; --dk-t-174a5e: #592A43; --dk-t-3e9c98: #A64E7D; --dk-t-1e5a73: #6E3453; --dk-t-2a6b84: #853E64; --dk-t-164557: #53273F; --dk-t-10232c: #2E1623; --dk-t-10303a: #381B2A; --dk-t-1d4a56: #582942; --dk-t-2e6f87: #8A4168; --dk-t-1e3a44: #4B2338; --dk-t-17506a: #622E4A; --dk-t-0b2a39: #341827; }
+html.is-love[data-side][data-dark] body { background: linear-gradient(180deg, #0D0516 0, #2A0C22 40%, #5C1A2E 62%, #2A0F20 88%) fixed; }
+html.is-love[data-side] .feed-mark { --halo: #2A0C20; background: color-mix(in srgb, var(--halo) 60%, transparent); border-radius: 999px; text-shadow: 0 0 2px var(--halo), 0 0 6px var(--halo); }
+html.is-love[data-side] .env-label { --halo: #2A0C20; text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 8px var(--halo), 0 0 12px var(--halo); }
+html.is-love[data-side] .env-slot .env-meta { width: fit-content; max-width: 100%; margin-left: -7px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--halo) 80%, transparent); }
+html.is-love[data-side] main :is(.hint, .mk-wait) { --halo: #2A0C20; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
+html.is-love[data-side][data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #2A0C20; }
+html.is-love[data-side] .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
+html.is-love[data-side] .chat-free-btn { border-color: color-mix(in srgb, #E0574A 60%, transparent); background: rgba(255, 253, 254, .88); color: #FFD9BE; }
+html.is-love[data-side][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD9BE 55%, transparent); background: color-mix(in srgb, #3A1024 80%, transparent); color: #FFD9BE; }
+html.is-love[data-side] .chat-head.is-me-free .chat-free-btn, html.is-love[data-side][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #E0574A, #B02E48); color: #FFFFFF; }
+html.is-love[data-side] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
+html.is-love[data-side] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
+html.is-love[data-side] .depth .sgr { left: 54%; top: 17%; width: min(35%, 165px); }
+html.is-love[data-side] :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/love.webp") center bottom / cover no-repeat; }
+html.is-love[data-side] .dv-front { opacity: 1; background: none; }
+html.is-love[data-side] :is(.dv-moon, .ds-moon, .sky-link, .link-spark, .sky-b, .ds-chart) { display: none; }
+html.is-love[data-side] .love-heart { position: absolute; display: block; left: 44px; bottom: calc(var(--ih) * .19); width: 104px; height: 104px; background: url("../art/season/love-heart.webp") center / contain no-repeat; animation: love-beat 2.4s ease-in-out infinite; }
+html.is-love[data-side="vin"] .love-heart { left: auto; right: 44px; }
+@keyframes love-beat { 0%, 44%, 100% { transform: scale(1); opacity: .86; } 12% { transform: scale(1.11); opacity: 1; } 22% { transform: scale(1.02); opacity: .9; } 32% { transform: scale(1.08); opacity: 1; } }
+@media (min-aspect-ratio: 1/1) {
+html.is-love[data-side] :is(.dv-mid, .ds-pic) { background-image: url("../art/season/love-wide.webp"); }
+html.is-love[data-side] .depth .love-heart { left: auto; right: 19%; bottom: calc(var(--ih) * .145); width: 130px; height: 130px; }
+}
+html.is-still .love-heart { animation: none; }
+html.is-covered .love-heart { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .love-heart { animation: none !important; } }
+/* кінець Дня закоханих */
 /* Глибина в нього, другий прохід: картки світліші вгорі, ніж унизу, — лежать над небом */
 [data-side="vin"] .duel-card { background: linear-gradient(180deg, #1C5B74, #113A4C); }
 [data-side="vin"] :is(.feed-bubble, .game-tile, .want, .inbox-item, .sent-item) { background-image: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 60%); }
@@ -6230,30 +6262,30 @@ html:is(.is-still, .is-covered) .wm-leaf { animation-play-state: paused; }
 .theme-tiles.is-6 .theme-tile { min-height: 58px; }
 /* кінець осені */
 /* Весна-картина */
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) { --ih: max(100vh + 64px, 206.67vw + 132px); }
-@media (min-aspect-ratio: 1/1) { html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) { --ih: max(100vh + 64px, 56.25vw + 36px); } }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] { --night: #20152C; --star: #FFB3D1; --star-rgb: 255, 179, 209; --cream: #FFF3FA; --bg-top: #251933; --bg-bottom: #171020; --ink-soft: #D6C4EA; --env: #3E2A55; --env-shade: #342347; --tab-bg: rgba(32, 21, 56, .96); --dk-paper: #37254B; --dk-deep: #2C1E3D; --dk-raise: #462F60; --dk-icon-a: #523771; --dk-icon-b: #332347; --dk-gold: #FFB3D1; --dk-gold-hi: #FFD0E2; --dk-gold-lo: #E88DB4; --dk-gold-pale: #FFE2EE; --dk-night-rgb: 32, 21, 56; --dk-shade-rgb: 20, 13, 38; --dk-t-0b384b: #2F2041; --dk-t-0a3142: #2A1C39; --dk-t-1b4f63: #452F5F; --dk-t-154457: #3B2851; --dk-t-1b2b33: #2B1D3B; --dk-t-183b47: #352348; --dk-t-15333e: #2D1F3E; --dk-t-2e5866: #51376F; --dk-t-22424d: #3D2953; --dk-t-2a3b47: #3E2A55; --dk-t-174a5e: #402B58; --dk-t-3e9c98: #7751A4; --dk-t-1e5a73: #4F366D; --dk-t-2a6b84: #5F4083; --dk-t-164557: #3C2852; --dk-t-10232c: #21172E; --dk-t-10303a: #291B38; --dk-t-1d4a56: #3F2B56; --dk-t-2e6f87: #634388; --dk-t-1e3a44: #36244A; --dk-t-17506a: #473061; --dk-t-0b2a39: #251933; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not([data-dark]) body { background: linear-gradient(180deg, #C4DEFA 0, #E6E1F9 30%, #FFE2DC 54%, #D9D8E8 64%, #B4D6F2 86%) fixed; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] body { background: linear-gradient(180deg, #17133A 0, #2B2058 34%, #56386F 56%, #4A3468 64%, #2E2250 86%) fixed; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .feed-mark { --halo: #FDF2F8; background: color-mix(in srgb, var(--halo) 60%, transparent); border-radius: 999px; text-shadow: 0 0 2px var(--halo), 0 0 6px var(--halo); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .env-label { --halo: #FDF2F8; text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 8px var(--halo), 0 0 12px var(--halo); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .env-slot .env-meta { width: fit-content; max-width: 100%; margin-left: -7px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--halo) 80%, transparent); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) main :is(.hint, .mk-wait) { --halo: #FDF2F8; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #251A44; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .depth .sgr { left: 38%; top: 14%; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .chat-free-btn { border-color: color-mix(in srgb, #D65C8C 60%, transparent); background: rgba(255, 253, 254, .88); color: #8A2F5E; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD6E6 55%, transparent); background: color-mix(in srgb, #3A2254 80%, transparent); color: #FFD6E6; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .chat-head.is-me-free .chat-free-btn, html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #D65C8C, #A83A72); color: #FFFFFF; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .dv-mid { opacity: 1; background: url("../art/season/sakura-day.webp") center bottom / cover no-repeat; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .dv-front { background: none; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] .dv-mid { opacity: 1; background: url("../art/season/sakura-night.webp") center bottom / cover no-repeat; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] .dv-front { background: none; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) { --ih: max(100vh + 64px, 206.67vw + 132px); }
+@media (min-aspect-ratio: 1/1) { html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) { --ih: max(100vh + 64px, 56.25vw + 36px); } }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] { --night: #20152C; --star: #FFB3D1; --star-rgb: 255, 179, 209; --cream: #FFF3FA; --bg-top: #251933; --bg-bottom: #171020; --ink-soft: #D6C4EA; --env: #3E2A55; --env-shade: #342347; --tab-bg: rgba(32, 21, 56, .96); --dk-paper: #37254B; --dk-deep: #2C1E3D; --dk-raise: #462F60; --dk-icon-a: #523771; --dk-icon-b: #332347; --dk-gold: #FFB3D1; --dk-gold-hi: #FFD0E2; --dk-gold-lo: #E88DB4; --dk-gold-pale: #FFE2EE; --dk-night-rgb: 32, 21, 56; --dk-shade-rgb: 20, 13, 38; --dk-t-0b384b: #2F2041; --dk-t-0a3142: #2A1C39; --dk-t-1b4f63: #452F5F; --dk-t-154457: #3B2851; --dk-t-1b2b33: #2B1D3B; --dk-t-183b47: #352348; --dk-t-15333e: #2D1F3E; --dk-t-2e5866: #51376F; --dk-t-22424d: #3D2953; --dk-t-2a3b47: #3E2A55; --dk-t-174a5e: #402B58; --dk-t-3e9c98: #7751A4; --dk-t-1e5a73: #4F366D; --dk-t-2a6b84: #5F4083; --dk-t-164557: #3C2852; --dk-t-10232c: #21172E; --dk-t-10303a: #291B38; --dk-t-1d4a56: #3F2B56; --dk-t-2e6f87: #634388; --dk-t-1e3a44: #36244A; --dk-t-17506a: #473061; --dk-t-0b2a39: #251933; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not([data-dark]) body { background: linear-gradient(180deg, #C4DEFA 0, #E6E1F9 30%, #FFE2DC 54%, #D9D8E8 64%, #B4D6F2 86%) fixed; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] body { background: linear-gradient(180deg, #17133A 0, #2B2058 34%, #56386F 56%, #4A3468 64%, #2E2250 86%) fixed; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .feed-mark { --halo: #FDF2F8; background: color-mix(in srgb, var(--halo) 60%, transparent); border-radius: 999px; text-shadow: 0 0 2px var(--halo), 0 0 6px var(--halo); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .env-label { --halo: #FDF2F8; text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 8px var(--halo), 0 0 12px var(--halo); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .env-slot .env-meta { width: fit-content; max-width: 100%; margin-left: -7px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--halo) 80%, transparent); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) main :is(.hint, .mk-wait) { --halo: #FDF2F8; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #251A44; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .depth .sgr { left: 38%; top: 14%; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .chat-free-btn { border-color: color-mix(in srgb, #D65C8C 60%, transparent); background: rgba(255, 253, 254, .88); color: #8A2F5E; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD6E6 55%, transparent); background: color-mix(in srgb, #3A2254 80%, transparent); color: #FFD6E6; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .chat-head.is-me-free .chat-free-btn, html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #D65C8C, #A83A72); color: #FFFFFF; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .dv-mid { opacity: 1; background: url("../art/season/sakura-day.webp") center bottom / cover no-repeat; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .dv-front { background: none; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] .dv-mid { opacity: 1; background: url("../art/season/sakura-night.webp") center bottom / cover no-repeat; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] .dv-front { background: none; }
 @media (min-aspect-ratio: 1/1) {
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender) .dv-mid { background-image: url("../art/season/sakura-wide-day.webp"); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender)[data-dark] .dv-mid { background-image: url("../art/season/sakura-wide-night.webp"); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .dv-mid { background-image: url("../art/season/sakura-wide-day.webp"); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] .dv-mid { background-image: url("../art/season/sakura-wide-night.webp"); }
 }
 /* кінець весни-картини */
 /* Весною порив несе пелюстки сакури: дрібніші за листя й мʼякші */

@@ -1,6 +1,7 @@
 // Тема: у нього завжди ніч; у неї — «Как в телефоне» (за темною темою телефона), «Светлая», «Ночная»
 // чи «По времени» (ніч від заходу до сходу сонця над Києвом).
 // Узор фону — у кожного свій: у неї 25.12–14.01 Новий рік, решта грудня–лютого зима, червень лаванда, липень–серпень море, вересень–листопад осінь, інакше весна (сакура);
+// 14 лютого в обох — двоє на вогняному місяці;
 // у нього взимку північне сяйво, влітку Чумацький Шлях, інакше Земля вночі. Або обраний вручну.
 // Пам'ятає цей телефон; ранній скрипт в index.html ставить те саме ще до першого кадру
 import { h } from './ui.js';
@@ -24,10 +25,10 @@ const mq = matchMedia('(prefers-color-scheme: dark)');
 const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
 const PATTERNS = {
   vona: { key: 'radovalka:season', list: [['auto', '🗓️', 'По сезону'], ['spring', '🌸', 'Весна'], ['lavender', '💜', 'Лаванда'], ['summer', '🏖️', 'Море'], ['autumn', '🍁', 'Осень'], ['winter', '❄️', 'Зима'], ['newyear', '🎄', 'Новый год']],
-    names: { spring: 'весна', lavender: 'лаванда', summer: 'море', autumn: 'осень', winter: 'зима', newyear: 'Новый год' },
+    names: { spring: 'весна', lavender: 'лаванда', summer: 'море', autumn: 'осень', winter: 'зима', newyear: 'Новый год', love: 'День влюблённых' },
     about: 'В июне лаванда, в июле и августе море, остальные сезоны по три месяца. Новый год — с 25 декабря по 14 января' },
   vin: { key: 'radovalka:season:vin', list: [['auto', '🗓️', 'По сезону'], ['stars', '🌍', 'Земля'], ['aurora', '🌌', 'Сияние'], ['milky', '🌠', 'Млечный Путь']],
-    names: { stars: 'ночная Земля', aurora: 'северное сияние', milky: 'Млечный Путь' }, about: 'Сияние с декабря по февраль, Млечный Путь — с июня по август' },
+    names: { stars: 'ночная Земля', aurora: 'северное сияние', milky: 'Млечный Путь', love: 'День влюблённых' }, about: 'Сияние с декабря по февраль, Млечный Путь — с июня по август' },
 };
 const sideOf = (side) => (side === 'vin' ? 'vin' : 'vona');
 const readPattern = (side) => { try { return localStorage.getItem(PATTERNS[sideOf(side)].key) || 'auto'; } catch { return 'auto'; } };
@@ -36,19 +37,21 @@ function bySeason(side) {
   const [m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv', month: 'numeric', day: 'numeric' }).formatToParts(new Date())
     .filter((p) => p.type !== 'literal').map((p) => Number(p.value));
   const winter = [12, 1, 2].includes(m);
+  if (m === 2 && d === 14) return 'love';
   if (sideOf(side) === 'vin') return winter ? 'aurora' : [6, 7, 8].includes(m) ? 'milky' : 'stars';
   if ((m === 12 && d >= 25) || (m === 1 && d <= 14)) return 'newyear';
   return winter ? 'winter' : m === 6 ? 'lavender' : [7, 8].includes(m) ? 'summer' : [9, 10, 11].includes(m) ? 'autumn' : 'spring';
 }
 const pattern = (side) => { const s = readPattern(side); return s === 'auto' ? bySeason(side) : s; };
 // Колір смужки браузера — під тло: його ніч, її слива чи лаванда, біля моря — індиго чи блакить, лаванда — бузок, восени — каштан чи персик
-const BAR = { summer: ['#14163A', '#CDEDF6'], lavender: ['#1C1546', '#D8DBF8'], autumn: ['#331D14', '#FFF6E8'] };
-const color = (side, dark, p) => (side === 'vin' ? '#0B384B' : BAR[p] ? BAR[p][dark ? 0 : 1] : dark ? '#2A1730' : '#EADFFB');
+const BAR = { summer: ['#14163A', '#CDEDF6'], lavender: ['#1C1546', '#D8DBF8'], autumn: ['#331D14', '#FFF6E8'], love: ['#120818', '#120818'] };
+const color = (side, dark, p) => (BAR[p] ? BAR[p][dark ? 0 : 1] : side === 'vin' ? '#0B384B' : dark ? '#2A1730' : '#EADFFB');
 
 export function applyTheme(side = document.documentElement.dataset.side) {
   const m = read();
-  const dark = side === 'vin' || m === 'dark' || (m === 'auto' && mq.matches) || (m === 'time' && nightNow());
   const p = pattern(side);
+  // 14 лютого картина одна й нічна в обох — і зі світлою темою
+  const dark = side === 'vin' || p === 'love' || m === 'dark' || (m === 'auto' && mq.matches) || (m === 'time' && nightNow());
   const root = document.documentElement;
   root.toggleAttribute('data-dark', dark);
   root.classList.toggle('is-winter', p === 'winter' || p === 'newyear');
@@ -61,6 +64,7 @@ export function applyTheme(side = document.documentElement.dataset.side) {
   root.classList.toggle('is-halloween', p === 'autumn' && new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date()).slice(5) === '10-31');
   root.classList.toggle('is-aurora', p === 'aurora');
   root.classList.toggle('is-milky', p === 'milky');
+  root.classList.toggle('is-love', p === 'love');
   document.querySelector('meta[name="theme-color"]').content = color(side, dark, p);
 }
 mq.addEventListener?.('change', () => applyTheme());

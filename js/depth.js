@@ -175,7 +175,7 @@ function leafGust(y0 = innerHeight * (0.22 + Math.random() * 0.4)) {
   // Узимку замість листя — сніжинки: їх більше, вони дрібніші й крутяться повільніше (стиль — як у вихора);
   // навесні — пелюстки сакури: легкі, їх багато, пливуть повільніше й хвилею
   const snow = html.classList.contains('is-winter');
-  const spring = !snow && html.classList.contains('is-spring');
+  const spring = !snow && (html.classList.contains('is-spring') || html.classList.contains('is-love'));
   const tones = !spring ? GUST : html.classList.contains('is-lavender') ? LILAC : SAKURA;
   const box = h('div', { class: snow ? 'snow-whirl' : spring ? 'leaf-gust petal-gust' : 'leaf-gust', 'aria-hidden': 'true' });
   const W = innerWidth;
@@ -202,7 +202,7 @@ export function seasonGust() {
   const html = document.documentElement;
   if (html.dataset.side === 'vona' && html.classList.contains('is-summer')) { gullFlock(); return true; }
   if (isNewYear() && Math.random() < 0.6) { santaFly(); return true; }
-  if (html.dataset.side !== 'vona' || !['is-autumn', 'is-winter', 'is-spring'].some((c) => html.classList.contains(c))) return false;
+  if (html.dataset.side !== 'vona' || !['is-autumn', 'is-winter', 'is-spring', 'is-love'].some((c) => html.classList.contains(c))) return false;
   leafGust();
   return true;
 }
@@ -759,7 +759,7 @@ let showerTimer = 0;
 export function previewShower(her = false) {
   const root = document.documentElement;
   const was = { side: root.dataset.side, dark: root.hasAttribute('data-dark'), cls: root.className };
-  if (her) { root.dataset.side = 'vona'; root.setAttribute('data-dark', ''); root.classList.remove('is-aurora', 'is-milky'); }
+  if (her) { root.dataset.side = 'vona'; root.setAttribute('data-dark', ''); root.classList.remove('is-aurora', 'is-milky', 'is-love'); }
   showerPreview = Date.now() + 30000;
   toast('🌠 Сегодня ночью Геминиды — настоящий звездопад. Загляни на наше небо и загадай желание');
   clearTimeout(showerTimer);
@@ -873,14 +873,14 @@ export function startDepth() {
   // Її половина: плями (далеко), сердечка й хвилі (посередині), лотос і сакура (близько)
   const vona = h('div', { class: 'depth depth-vona' },
     h('i', { class: 'dv-mid' }, constellation(true), ...petals(5, 7, 0.75)),
-    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), h('span', { class: 'floater' }), h('span', { class: 'floater is-far' }), ...fireflies(7, 11), ...firLights(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'meteor meteor-vona' })),
+    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), h('span', { class: 'floater' }), h('span', { class: 'floater is-far' }), ...fireflies(7, 11), ...firLights(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'love-heart' }), h('span', { class: 'meteor meteor-vona' })),
     h('i', { class: 'dv-moon' }, moon('dv-moon')),
     h('i', { class: 'dv-garland' }, ...garland(14)),
     h('i', { class: 'dv-rain' }, ...rain(52)));
   // Його космос (без туману): Луна, далекі дрібні зірки, середні, кілька близьких великих, що мерехтять; падаючі зірки — starLoop
   const near = h('i', { class: 'ds-near' }, sky(9, 5));
   const vin = h('div', { class: 'depth depth-vin' },
-    h('i', { class: 'ds-pic' }, h('span', { class: 'sky-b' }), h('span', { class: 'link-spark' })),
+    h('i', { class: 'ds-pic' }, h('span', { class: 'sky-b' }), h('span', { class: 'link-spark' }), h('span', { class: 'love-heart' })),
     h('i', { class: 'ds-moon' }, moon('ds-moon')),
     h('i', { class: 'ds-mid' }, constellation(false)),
     near);
