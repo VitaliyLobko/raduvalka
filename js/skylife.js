@@ -1,8 +1,8 @@
-// Живе небо свят і осені: 14 лютого — вогняні стріли й ліхтарики (в обох); у неї восени — журавлі й павутинки,
+// Живе небо свят і осені: 14 лютого — вогняні стріли й ліхтарики (в обох); у неї восени — журавлі й брижі на озері,
 // на Хелловін — відьма, привид і тиква, що регоче. Рідко й коротко, лише transform/opacity; після — усе прибирається
 import { h } from './ui.js';
 import { sfx } from './sound.js';
-import { calm, rnd, px } from './nysky.js';
+import { calm, rnd, px, skyBox } from './nysky.js';
 
 const html = document.documentElement;
 const has = (c) => html.classList.contains(c);
@@ -14,15 +14,15 @@ const isSpooky = () => isAutumn() && has('is-halloween');
 
 // Кожен герой — один за раз: false, якщо ще в кадрі
 const busy = new Set();
-const take = (who, ms) => {
+export const take = (who, ms) => {
   if (busy.has(who)) return false;
   busy.add(who);
   setTimeout(() => busy.delete(who), ms);
   return true;
 };
 // Шар під текстом; точки екрана → точки шару (він більший за екран)
-function stage(ms, cls = '') {
-  const to = document.querySelector(html.dataset.side === 'vin' ? '.depth-vin' : '.depth-vona');
+export function stage(ms, cls = '') {
+  const to = skyBox();
   const r = to.getBoundingClientRect();
   const box = h('span', { class: `ny-sky ${cls}`, 'aria-hidden': 'true' });
   to.append(box);
@@ -30,13 +30,13 @@ function stage(ms, cls = '') {
   return { box, at: (x, y) => [x - r.left, y - r.top] };
 }
 // Поверх карток, як новорічна упряжка: коротке й рідкісне
-function above(ms) {
+export function above(ms) {
   const box = h('div', { class: 'ny-fly', 'aria-hidden': 'true' });
   document.body.append(box);
   setTimeout(() => box.remove(), ms);
   return { box, at: (x, y) => [x, y] };
 }
-const move = ([x, y], rest = '') => `translate(${px(x)}, ${px(y)}) ${rest}`;
+export const move = ([x, y], rest = '') => `translate(${px(x)}, ${px(y)}) ${rest}`;
 
 // Вогняна стріла дугою в точку неба, там — серце з іскор
 let arrows = 0;
@@ -122,20 +122,23 @@ function cranes() {
   box.append(flock);
 }
 
-// Бабине літо: павутинки пливуть і зблискують на сонці — лише вдень
-const THREAD = ['M2 30C30 6 52 44 82 20S118 14 128 4', 'M2 8C24 34 46 2 74 22S110 38 128 24', 'M2 20C20 8 44 30 62 16S104 4 128 30'];
-function gossamer() {
-  if (!isAutumn() || isSpooky() || dark() || calm() || !take('gossamer', 19000)) return;
-  const { box, at } = stage(19000);
-  for (let i = 0; i < 6; i += 1) {
-    const s = h('i', { class: 'gossamer', html: `<svg viewBox="0 0 130 42" aria-hidden="true"><path class="gs-low" d="${THREAD[i % 3]}"/><path d="${THREAD[i % 3]}"/><path class="gs-shine" pathLength="100" d="${THREAD[i % 3]}"/></svg>` });
-    const y = innerHeight * rnd(0.2, 0.66);
-    const sc = rnd(0.6, 1.1);
-    const dy = rnd(-60, 20);
-    s.animate([0, 0.25, 0.5, 0.75, 1].map((t, k) => ({ opacity: k === 0 || k === 4 ? 0 : 0.9, transform: move(at(-120 + t * (innerWidth + 200), y + dy * t + Math.sin(t * 9 + i) * 16), `rotate(${(Math.sin(t * 7 + i) * 14).toFixed(0)}deg) scale(${sc.toFixed(2)})`) })),
-      { duration: rnd(11000, 14500), delay: i * 700, fill: 'both', easing: 'linear' });
-    box.append(s);
+// Порив вітру жене по озеру смуги брижів: далекі — вужчі й повільніші. Дві фази мерехтять
+export function ripples(back = Math.random() < 0.5) {
+  if (!isAutumn() || calm() || !take('ripples', 6500)) return;
+  const box = h('span', { class: 'ripples', 'aria-hidden': 'true' });
+  const W = innerWidth;
+  for (let i = 0; i < 7; i += 1) {
+    const near = ((i * 3) % 7) / 6;
+    const w = (170 + near * 300) * (W > 900 ? 1.5 : 1);
+    const el = h('i', {}, h('b'), h('b'));
+    el.style.cssText = `width:${px(w)};height:${px(w * (0.09 + near * 0.13))};bottom:${(88 - near * 84).toFixed(0)}%`;
+    const path = [-w - rnd(0, 80), W * rnd(0.5, 0.9), W + 90];
+    el.animate(path.map((x, k) => ({ opacity: k === 1 ? 0.95 : 0.2, transform: `translateX(${px(back ? W - x - w + 64 : x)})` })), { duration: 5200 - near * 1500, delay: i * 190, fill: 'both', easing: 'linear' });
+    [...el.children].forEach((b, k) => b.animate([{ opacity: k }, { opacity: 1 - k }], { duration: 330 + near * 120, iterations: 14, direction: 'alternate', easing: 'ease-in-out' }));
+    box.append(el);
   }
+  document.querySelector('.depth-vona .dv-mid').append(box);
+  setTimeout(() => box.remove(), 6600);
 }
 
 // Відьма на мітлі: хвилею через небо, за мітлою — іскри
@@ -208,11 +211,11 @@ export function skyNow() {
   setTimeout(ghostPeek, 600);
   setTimeout(witch, 6500);
 }
+export const loop = (fn, first, every, chance) => { setTimeout(fn, first); setInterval(() => { if (Math.random() < chance) fn(); }, every); };
 export function skyLifeLoop() {
-  const loop = (fn, first, every, chance) => { setTimeout(fn, first); setInterval(() => { if (Math.random() < chance) fn(); }, every); };
   loop(lanterns, 4000, 55000, 0.7);
   loop(() => fireArrow(), 9000, 40000, 0.5);
-  loop(gossamer, 5000, 48000, 0.6);
+  loop(() => ripples(), 4000, 21000, 0.7);
   loop(cranes, 12000, 85000, 0.5);
   loop(witch, 8000, 70000, 0.6);
   loop(ghostPeek, 17000, 52000, 0.6);

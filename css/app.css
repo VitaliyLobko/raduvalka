@@ -5898,6 +5898,16 @@ html.is-newyear[data-side="vona"] .ny-sleigh { display: block; }
 .ny-sky .ny-tail { width: 3px; height: 26px; border-radius: 3px; background: linear-gradient(180deg, #FFF8E0, var(--c) 40%, transparent); }
 :is(.ny-sky, .ny-fly) .ny-glow { width: 190px; height: 190px; margin: -95px 0 0 -95px; background: radial-gradient(circle, color-mix(in srgb, var(--c) 45%, transparent), transparent 68%); }
 .ny-sky .ny-flake { width: 5px; height: 8px; border-radius: 1px; }
+.hare-lane { position: absolute; left: 0; width: 100%; height: 0; pointer-events: none; }
+.hare-lane b { position: absolute; display: block; }
+.hare { position: absolute; left: 0; bottom: 0; width: var(--w); height: calc(var(--w) * .708); }
+.hare-body, .hare-turn { inset: 0; }
+.hare-turn { overflow: hidden; transform: scaleX(var(--dir)); }
+.hare-film { left: 0; top: 0; width: 1000%; height: 100%; background: url("../art/season/hare-day.webp") 0 0 / 100% 100% no-repeat; }
+[data-dark] .hare-film { background-image: url("../art/season/hare-night.webp"); }
+.hare-shade { left: 22%; bottom: -3%; width: 54%; height: 13%; border-radius: 50%; background: radial-gradient(closest-side, rgba(60, 64, 140, .62), rgba(60, 64, 140, .3) 60%, transparent); }
+.hare-print { bottom: -2px; width: calc(var(--w) * .2); height: calc(var(--w) * .065); opacity: 0; background: radial-gradient(closest-side, rgba(84, 92, 168, .75), transparent) 0 0 / 48% 100% no-repeat, radial-gradient(closest-side, rgba(84, 92, 168, .75), transparent) 100% 0 / 48% 100% no-repeat; }
+[data-dark] .hare-print { filter: brightness(.45); }
 /* кінець зими-картини */
 .fir-ph { position: absolute; inset: 0; display: none; animation: bulb 1.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -.8s); }
 .fir-light { position: absolute; width: 5px; height: 5px; margin: 0 0 -3px -3px; border-radius: 50%;
@@ -6040,6 +6050,64 @@ html.is-still .love-heart { animation: none; }
 html.is-covered .love-heart { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .love-heart { animation: none !important; } }
 /* кінець Дня закоханих */
+/* Дні народження */
+.bday-cake { display: none; }
+html.is-bday[data-side] { --ih: max(100vh + 64px, 206.67vw + 132px); }
+@media (min-aspect-ratio: 1/1) { html.is-bday[data-side] { --ih: max(100vh + 64px, 56.25vw + 36px); } }
+html.is-bday[data-side][data-dark] { --night: #2C1527; --star: #FF9EC6; --star-rgb: 255, 158, 198; --cream: #FFF0F7; --bg-top: #33192E; --bg-bottom: #20101C; --ink-soft: #DFBDD8; --env: #552A4C; --env-shade: #472340; --tab-bg: rgba(34, 13, 38, .96); --dk-paper: #4B2543; --dk-deep: #3D1E37; --dk-raise: #602F56; --dk-icon-a: #713765; --dk-icon-b: #47233F; --dk-gold: #FF9EC6; --dk-gold-hi: #FFC4DC; --dk-gold-lo: #EA74A6; --dk-gold-pale: #FFDDEB; --dk-night-rgb: 34, 13, 38; --dk-shade-rgb: 22, 8, 26; --dk-t-0b384b: #41203A; --dk-t-0a3142: #391C33; --dk-t-1b4f63: #5F2F55; --dk-t-154457: #512849; --dk-t-1b2b33: #3B1D35; --dk-t-183b47: #482341; --dk-t-15333e: #3E1F38; --dk-t-2e5866: #6F3764; --dk-t-22424d: #53294B; --dk-t-2a3b47: #552A4C; --dk-t-174a5e: #582B4F; --dk-t-3e9c98: #A45193; --dk-t-1e5a73: #6D3662; --dk-t-2a6b84: #834075; --dk-t-164557: #522849; --dk-t-10232c: #2E1729; --dk-t-10303a: #381B32; --dk-t-1d4a56: #562B4E; --dk-t-2e6f87: #88437A; --dk-t-1e3a44: #4A2442; --dk-t-17506a: #613057; --dk-t-0b2a39: #33192E; }
+html.is-bday[data-side][data-dark] body { background: linear-gradient(180deg, #150A20 0, #2E1040 34%, #6A1E56 62%, #220A20 88%) fixed; }
+html.is-bday[data-side] .feed-mark { --halo: #260C2A; background: color-mix(in srgb, var(--halo) 60%, transparent); border-radius: 999px; text-shadow: 0 0 2px var(--halo), 0 0 6px var(--halo); }
+html.is-bday[data-side] .env-label { --halo: #260C2A; text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 8px var(--halo), 0 0 12px var(--halo); }
+html.is-bday[data-side] .env-slot .env-meta { width: fit-content; max-width: 100%; margin-left: -7px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--halo) 80%, transparent); }
+html.is-bday[data-side] main :is(.hint, .mk-wait) { --halo: #260C2A; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
+html.is-bday[data-side][data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #260C2A; }
+html.is-bday[data-side] .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
+html.is-bday[data-side] .chat-free-btn { border-color: color-mix(in srgb, #E04C8A 60%, transparent); background: rgba(255, 253, 254, .88); color: #FFD3E4; }
+html.is-bday[data-side][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD3E4 55%, transparent); background: color-mix(in srgb, #3A1038 80%, transparent); color: #FFD3E4; }
+html.is-bday[data-side] .chat-head.is-me-free .chat-free-btn, html.is-bday[data-side][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #E04C8A, #B02A66); color: #FFFFFF; }
+html.is-bday[data-side] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
+html.is-bday[data-side] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
+html.is-bday[data-side] .depth .sgr { left: 54%; top: 17%; width: min(35%, 165px); }
+html.is-bday[data-side] :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/bday-her.webp") center bottom / cover no-repeat; }
+html.is-bday[data-side] .dv-front { opacity: 1; background: none; }
+html.is-bday[data-side] :is(.dv-moon, .ds-moon, .sky-link, .link-spark, .sky-b, .ds-chart) { display: none; }
+html.is-bday[data-side].is-hisday { --ih: max(100vh + 64px, 206.67vw + 132px); }
+@media (min-aspect-ratio: 1/1) { html.is-bday[data-side].is-hisday { --ih: max(100vh + 64px, 56.25vw + 36px); } }
+html.is-bday[data-side].is-hisday[data-dark] { --night: #15182C; --star: #FFC06A; --star-rgb: 255, 192, 106; --cream: #FFF6E8; --bg-top: #191D33; --bg-bottom: #101220; --ink-soft: #C3C6E2; --env: #2A3055; --env-shade: #232847; --tab-bg: rgba(16, 18, 42, .96); --dk-paper: #252A4B; --dk-deep: #1E223D; --dk-raise: #2F3660; --dk-icon-a: #373F71; --dk-icon-b: #232847; --dk-gold: #FFC06A; --dk-gold-hi: #FFD796; --dk-gold-lo: #EE9A44; --dk-gold-pale: #FFE7C4; --dk-night-rgb: 16, 18, 42; --dk-shade-rgb: 10, 11, 28; --dk-t-0b384b: #202441; --dk-t-0a3142: #1C2039; --dk-t-1b4f63: #2F355F; --dk-t-154457: #282D51; --dk-t-1b2b33: #1D213B; --dk-t-183b47: #232848; --dk-t-15333e: #1F233E; --dk-t-2e5866: #373E6F; --dk-t-22424d: #292F53; --dk-t-2a3b47: #2A3055; --dk-t-174a5e: #2B3158; --dk-t-3e9c98: #515CA4; --dk-t-1e5a73: #363D6D; --dk-t-2a6b84: #404983; --dk-t-164557: #282E52; --dk-t-10232c: #171A2E; --dk-t-10303a: #1B1F38; --dk-t-1d4a56: #2B3056; --dk-t-2e6f87: #434C88; --dk-t-1e3a44: #24294A; --dk-t-17506a: #303661; --dk-t-0b2a39: #191D33; }
+html.is-bday[data-side].is-hisday[data-dark] body { background: linear-gradient(180deg, #05081A 0, #10142F 34%, #332C50 62%, #0C0C1A 88%) fixed; }
+html.is-bday[data-side].is-hisday .feed-mark { --halo: #0E1024; background: color-mix(in srgb, var(--halo) 60%, transparent); border-radius: 999px; text-shadow: 0 0 2px var(--halo), 0 0 6px var(--halo); }
+html.is-bday[data-side].is-hisday .env-label { --halo: #0E1024; text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 8px var(--halo), 0 0 12px var(--halo); }
+html.is-bday[data-side].is-hisday .env-slot .env-meta { width: fit-content; max-width: 100%; margin-left: -7px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--halo) 80%, transparent); }
+html.is-bday[data-side].is-hisday main :is(.hint, .mk-wait) { --halo: #0E1024; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
+html.is-bday[data-side].is-hisday[data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #0E1024; }
+html.is-bday[data-side].is-hisday .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
+html.is-bday[data-side].is-hisday .chat-free-btn { border-color: color-mix(in srgb, #E8873A 60%, transparent); background: rgba(255, 253, 254, .88); color: #FFE0B0; }
+html.is-bday[data-side].is-hisday[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFE0B0 55%, transparent); background: color-mix(in srgb, #1C1E40 80%, transparent); color: #FFE0B0; }
+html.is-bday[data-side].is-hisday .chat-head.is-me-free .chat-free-btn, html.is-bday[data-side].is-hisday[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #E8873A, #B85420); color: #FFFFFF; }
+html.is-bday[data-side].is-hisday .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
+html.is-bday[data-side].is-hisday :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
+html.is-bday[data-side].is-hisday .depth .sgr { left: 54%; top: 17%; width: min(35%, 165px); }
+html.is-bday[data-side].is-hisday :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/bday-him.webp") center bottom / cover no-repeat; }
+html.is-bday[data-side].is-hisday .dv-front { opacity: 1; background: none; }
+html.is-bday[data-side].is-hisday :is(.dv-moon, .ds-moon, .sky-link, .link-spark, .sky-b, .ds-chart) { display: none; }
+html.is-bday[data-side] .bday-cake { position: absolute; display: block; right: 48px; bottom: calc(var(--ih) * .165); width: 150px; height: 110px; background: url("../art/season/cake-her.webp") center / contain no-repeat; }
+html.is-bday[data-side].is-hisday .bday-cake { background-image: url("../art/season/cake-him.webp"); }
+.depth .bday-flame { position: absolute; width: 9px; height: 17px; margin: 0 0 -2px -4.5px; border-radius: 50% 50% 48% 48% / 68% 68% 32% 32%; transform-origin: 50% 100%; background: radial-gradient(ellipse at 50% 78%, #FFFFFF 0, #FFF1B8 28%, #FFB13D 60%, rgba(255, 110, 30, .7) 100%); box-shadow: 0 0 12px 4px rgba(255, 170, 70, .45); animation: bday-flame .9s ease-in-out calc(var(--i) * -.27s) infinite alternate; transition: opacity .18s calc(var(--i) * .07s); }
+html.is-bday[data-side] .depth .sgr { left: 57%; top: 12%; width: 130px; }
+.bday-cake.is-out .bday-flame { opacity: 0; }
+@keyframes bday-flame { 0% { transform: scale(1, .92) rotate(-4deg); } 45% { transform: scale(.9, 1.1) rotate(3deg); } 100% { transform: scale(1.04, .98) rotate(5deg); } }
+.ny-fly .bday-smoke { width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: radial-gradient(circle, rgba(230, 225, 240, .8), transparent 70%); }
+.bday-balloon { position: absolute; left: 0; top: 0; background: url("../art/season/balloons.webp") 0 0 / 300% 100% no-repeat; }
+@media (min-aspect-ratio: 1/1) {
+html.is-bday[data-side] :is(.dv-mid, .ds-pic) { background-image: url("../art/season/bday-her-wide.webp"); }
+html.is-bday[data-side].is-hisday :is(.dv-mid, .ds-pic) { background-image: url("../art/season/bday-him-wide.webp"); }
+html.is-bday[data-side] .bday-cake { right: 72%; bottom: calc(var(--ih) * .13); width: 230px; height: 169px; }
+html.is-bday[data-side] .depth .sgr { left: 12%; top: 13%; width: 230px; }
+}
+html.is-still .bday-flame { animation: none; }
+html.is-covered .bday-flame { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .depth .bday-flame { animation: none; } }
+/* кінець днів народження */
 /* Глибина в нього, другий прохід: картки світліші вгорі, ніж унизу, — лежать над небом */
 [data-side="vin"] .duel-card { background: linear-gradient(180deg, #1C5B74, #113A4C); }
 [data-side="vin"] :is(.feed-bubble, .game-tile, .want, .inbox-item, .sent-item) { background-image: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 60%); }
@@ -6234,14 +6302,16 @@ html.is-autumn[data-side="vona"].is-halloween .jack { display: block; }
 [data-dark] .jack-ha { color: #FFD08A; text-shadow: 0 0 5px #24182F, 0 0 2px #24182F; }
 .witch { position: absolute; left: 0; top: 0; width: 164px; height: 127px; background: url("../art/season/witch-day.webp") center / contain no-repeat; }
 [data-dark] .witch { background-image: url("../art/season/witch-night.webp"); }
-.crane-flock, .gossamer, .love-arrow, .love-lantern { position: absolute; left: 0; top: 0; }
+.crane-flock, .love-arrow, .love-lantern { position: absolute; left: 0; top: 0; }
 .crane-flock span { position: absolute; width: 30px; height: 18px; }
 .crane-flock svg { display: block; width: 100%; height: 100%; overflow: visible; fill: #6A4A44; }
 [data-dark] .crane-flock svg { fill: #B7A2D2; }
-.gossamer { width: 130px; height: 42px; opacity: 0; }
-.gossamer path { fill: none; stroke: #FFFFFF; stroke-width: 1.1; stroke-linecap: round; }
-.gossamer .gs-low { stroke: rgba(150, 96, 50, .28); stroke-width: 2.2; }
-.gossamer .gs-shine { stroke: #FFE9A8; stroke-width: 2.4; stroke-dasharray: 7 34; }
+/* Вітрові брижі між берегом і обрієм */
+.ripples { position: absolute; left: 0; right: 0; bottom: calc(var(--ih) * .185); height: calc(var(--ih) * .22); overflow: hidden; pointer-events: none; }
+.ripples i { position: absolute; left: 0; will-change: transform; }
+.ripples b { position: absolute; inset: 0; background: url("../art/season/ripple-a.webp") center / 100% 100% no-repeat; }
+.ripples b + b { background-image: url("../art/season/ripple-b.webp"); }
+[data-dark] .ripples { opacity: .55; }
 @media (min-aspect-ratio: 1/1) {
 html.is-autumn[data-side="vona"] .dv-mid { background-image: url("../art/season/autumn-wide-day.webp"); }
 html.is-autumn[data-side="vona"][data-dark] .dv-mid { background-image: url("../art/season/autumn-wide-night.webp"); }
@@ -6290,30 +6360,30 @@ html:is(.is-still, .is-covered) .wm-leaf { animation-play-state: paused; }
 .theme-tiles.is-6 .theme-tile { min-height: 58px; }
 /* кінець осені */
 /* Весна-картина */
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) { --ih: max(100vh + 64px, 206.67vw + 132px); }
-@media (min-aspect-ratio: 1/1) { html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) { --ih: max(100vh + 64px, 56.25vw + 36px); } }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] { --night: #20152C; --star: #FFB3D1; --star-rgb: 255, 179, 209; --cream: #FFF3FA; --bg-top: #251933; --bg-bottom: #171020; --ink-soft: #D6C4EA; --env: #3E2A55; --env-shade: #342347; --tab-bg: rgba(32, 21, 56, .96); --dk-paper: #37254B; --dk-deep: #2C1E3D; --dk-raise: #462F60; --dk-icon-a: #523771; --dk-icon-b: #332347; --dk-gold: #FFB3D1; --dk-gold-hi: #FFD0E2; --dk-gold-lo: #E88DB4; --dk-gold-pale: #FFE2EE; --dk-night-rgb: 32, 21, 56; --dk-shade-rgb: 20, 13, 38; --dk-t-0b384b: #2F2041; --dk-t-0a3142: #2A1C39; --dk-t-1b4f63: #452F5F; --dk-t-154457: #3B2851; --dk-t-1b2b33: #2B1D3B; --dk-t-183b47: #352348; --dk-t-15333e: #2D1F3E; --dk-t-2e5866: #51376F; --dk-t-22424d: #3D2953; --dk-t-2a3b47: #3E2A55; --dk-t-174a5e: #402B58; --dk-t-3e9c98: #7751A4; --dk-t-1e5a73: #4F366D; --dk-t-2a6b84: #5F4083; --dk-t-164557: #3C2852; --dk-t-10232c: #21172E; --dk-t-10303a: #291B38; --dk-t-1d4a56: #3F2B56; --dk-t-2e6f87: #634388; --dk-t-1e3a44: #36244A; --dk-t-17506a: #473061; --dk-t-0b2a39: #251933; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not([data-dark]) body { background: linear-gradient(180deg, #C4DEFA 0, #E6E1F9 30%, #FFE2DC 54%, #D9D8E8 64%, #B4D6F2 86%) fixed; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] body { background: linear-gradient(180deg, #17133A 0, #2B2058 34%, #56386F 56%, #4A3468 64%, #2E2250 86%) fixed; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .feed-mark { --halo: #FDF2F8; background: color-mix(in srgb, var(--halo) 60%, transparent); border-radius: 999px; text-shadow: 0 0 2px var(--halo), 0 0 6px var(--halo); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .env-label { --halo: #FDF2F8; text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 8px var(--halo), 0 0 12px var(--halo); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .env-slot .env-meta { width: fit-content; max-width: 100%; margin-left: -7px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--halo) 80%, transparent); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) main :is(.hint, .mk-wait) { --halo: #FDF2F8; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #251A44; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .depth .sgr { left: 38%; top: 14%; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .chat-free-btn { border-color: color-mix(in srgb, #D65C8C 60%, transparent); background: rgba(255, 253, 254, .88); color: #8A2F5E; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD6E6 55%, transparent); background: color-mix(in srgb, #3A2254 80%, transparent); color: #FFD6E6; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .chat-head.is-me-free .chat-free-btn, html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #D65C8C, #A83A72); color: #FFFFFF; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .dv-mid { opacity: 1; background: url("../art/season/sakura-day.webp") center bottom / cover no-repeat; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .dv-front { background: none; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] .dv-mid { opacity: 1; background: url("../art/season/sakura-night.webp") center bottom / cover no-repeat; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] .dv-front { background: none; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) { --ih: max(100vh + 64px, 206.67vw + 132px); }
+@media (min-aspect-ratio: 1/1) { html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) { --ih: max(100vh + 64px, 56.25vw + 36px); } }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday)[data-dark] { --night: #20152C; --star: #FFB3D1; --star-rgb: 255, 179, 209; --cream: #FFF3FA; --bg-top: #251933; --bg-bottom: #171020; --ink-soft: #D6C4EA; --env: #3E2A55; --env-shade: #342347; --tab-bg: rgba(32, 21, 56, .96); --dk-paper: #37254B; --dk-deep: #2C1E3D; --dk-raise: #462F60; --dk-icon-a: #523771; --dk-icon-b: #332347; --dk-gold: #FFB3D1; --dk-gold-hi: #FFD0E2; --dk-gold-lo: #E88DB4; --dk-gold-pale: #FFE2EE; --dk-night-rgb: 32, 21, 56; --dk-shade-rgb: 20, 13, 38; --dk-t-0b384b: #2F2041; --dk-t-0a3142: #2A1C39; --dk-t-1b4f63: #452F5F; --dk-t-154457: #3B2851; --dk-t-1b2b33: #2B1D3B; --dk-t-183b47: #352348; --dk-t-15333e: #2D1F3E; --dk-t-2e5866: #51376F; --dk-t-22424d: #3D2953; --dk-t-2a3b47: #3E2A55; --dk-t-174a5e: #402B58; --dk-t-3e9c98: #7751A4; --dk-t-1e5a73: #4F366D; --dk-t-2a6b84: #5F4083; --dk-t-164557: #3C2852; --dk-t-10232c: #21172E; --dk-t-10303a: #291B38; --dk-t-1d4a56: #3F2B56; --dk-t-2e6f87: #634388; --dk-t-1e3a44: #36244A; --dk-t-17506a: #473061; --dk-t-0b2a39: #251933; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday):not([data-dark]) body { background: linear-gradient(180deg, #C4DEFA 0, #E6E1F9 30%, #FFE2DC 54%, #D9D8E8 64%, #B4D6F2 86%) fixed; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday)[data-dark] body { background: linear-gradient(180deg, #17133A 0, #2B2058 34%, #56386F 56%, #4A3468 64%, #2E2250 86%) fixed; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .feed-mark { --halo: #FDF2F8; background: color-mix(in srgb, var(--halo) 60%, transparent); border-radius: 999px; text-shadow: 0 0 2px var(--halo), 0 0 6px var(--halo); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .env-label { --halo: #FDF2F8; text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 8px var(--halo), 0 0 12px var(--halo); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .env-slot .env-meta { width: fit-content; max-width: 100%; margin-left: -7px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--halo) 80%, transparent); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) main :is(.hint, .mk-wait) { --halo: #FDF2F8; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday)[data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #251A44; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .depth .sgr { left: 38%; top: 14%; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .chat-free-btn { border-color: color-mix(in srgb, #D65C8C 60%, transparent); background: rgba(255, 253, 254, .88); color: #8A2F5E; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday)[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD6E6 55%, transparent); background: color-mix(in srgb, #3A2254 80%, transparent); color: #FFD6E6; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .chat-head.is-me-free .chat-free-btn, html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday)[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #D65C8C, #A83A72); color: #FFFFFF; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .dv-mid { opacity: 1; background: url("../art/season/sakura-day.webp") center bottom / cover no-repeat; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .dv-front { background: none; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday)[data-dark] .dv-mid { opacity: 1; background: url("../art/season/sakura-night.webp") center bottom / cover no-repeat; }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday)[data-dark] .dv-front { background: none; }
 @media (min-aspect-ratio: 1/1) {
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love) .dv-mid { background-image: url("../art/season/sakura-wide-day.webp"); }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love)[data-dark] .dv-mid { background-image: url("../art/season/sakura-wide-night.webp"); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .dv-mid { background-image: url("../art/season/sakura-wide-day.webp"); }
+html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday)[data-dark] .dv-mid { background-image: url("../art/season/sakura-wide-night.webp"); }
 }
 /* кінець весни-картини */
 /* Весною порив несе пелюстки сакури: дрібніші за листя й мʼякші */

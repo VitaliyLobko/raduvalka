@@ -43,6 +43,9 @@
       var month = 0, day = 0;
       md.forEach(function (p) { if (p.type === 'month') month = Number(p.value); if (p.type === 'day') day = Number(p.value); });
       if (season === 'auto' && month === 2 && day === 14) season = 'love';
+      // Дні народження з «Вместе» (їх кладе js/depth.js): святкова картина в обох
+      var bday = season === 'auto' ? (localStorage.getItem('radovalka:bdays') || '').split(',').indexOf(month + '-' + day) : -1;
+      if (bday >= 0) season = 'bday';
       // У нього взимку сяйво, влітку Чумацький Шлях
       if (season === 'auto' && side === 'vin') season = month === 12 || month <= 2 ? 'aurora' : month >= 6 && month <= 8 ? 'milky' : 'stars';
       if (season === 'auto') season = (month === 12 && day >= 25) || (month === 1 && day <= 14) ? 'newyear' : month === 12 || month <= 2 ? 'winter' : month === 6 ? 'lavender' : month >= 7 && month <= 8 ? 'summer' : month >= 9 && month <= 11 ? 'autumn' : 'spring';
@@ -51,6 +54,7 @@
       if (season === 'winter' || season === 'newyear') document.documentElement.classList.add('is-winter');
       if (season === 'newyear') document.documentElement.classList.add('is-newyear');
       if (season === 'love') { document.documentElement.classList.add('is-love'); document.documentElement.setAttribute('data-dark', ''); document.querySelector('meta[name="theme-color"]').content = '#120818'; }
+      if (bday >= 0) { document.documentElement.classList.add('is-bday'); if (!bday) document.documentElement.classList.add('is-hisday'); document.documentElement.setAttribute('data-dark', ''); document.querySelector('meta[name="theme-color"]').content = bday ? '#170A22' : '#070B1C'; }
     } catch (e) { /* без сховища — як раніше, тема прийде з сервера */ }
     // Сторож старту: за 12 с застосунок не піднявся (і це не замок чи PIN) — раз стираємо кеш оболонки
     // (у ньому могла лягти суміш версій) і перезавантажуємо, як Ctrl+Shift+R; удруге — напис і кнопка.

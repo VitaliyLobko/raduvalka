@@ -8,6 +8,7 @@ import { previewCookie, allFortunes } from './cookie.js';
 import { previewNewYear } from './newyear.js';
 import { previewShower, batsNow } from './depth.js';
 import { skyNow } from './skylife.js';
+import { bdayNow } from './bday.js';
 import { CATS } from './plans.js';
 import { SAME_TOPICS } from './same.js';
 import { INSTRUMENTS, SOUND_NAMES, myInstrument, playAs, soundOn, soundParts } from './sound.js';
@@ -47,7 +48,7 @@ function previewHalloween() {
   const was = { side: root.dataset.side, dark: root.hasAttribute('data-dark'), cls: root.className };
   root.dataset.side = 'vona';
   root.removeAttribute('data-dark');
-  root.classList.remove('is-aurora', 'is-milky', 'is-summer', 'is-winter', 'is-newyear', 'is-love');
+  root.classList.remove('is-aurora', 'is-milky', 'is-summer', 'is-winter', 'is-newyear', 'is-love', 'is-bday');
   root.classList.add('is-autumn', 'is-halloween');
   toast('Хэллоуин у неё — 20 секунд 🎃 Тапни по небу');
   batsNow();
@@ -64,6 +65,18 @@ function previewLove() {
   skyNow();
   toast('Фон 14 февраля — на минуту ❤️‍🔥');
   setTimeout(() => { root.classList.remove('is-love'); root.classList.add(...was); }, 60000);
+}
+
+// Проба днів народження: картина в обох однакова, тож на хвилину — просто на його половині
+function previewBday(mine) {
+  const root = document.documentElement;
+  const was = root.className;
+  root.classList.remove('is-aurora', 'is-milky', 'is-love');
+  root.classList.add('is-bday');
+  root.classList.toggle('is-hisday', mine);
+  bdayNow();
+  toast('День рождения — на минуту 🎂 Тапни по торту и шарам');
+  setTimeout(() => { root.className = was; }, 60000);
 }
 
 // Його новорічне побажання їй: до 200 знаків, зашифроване; вона отримає його в новорічній печеньці 1 січня
@@ -120,7 +133,7 @@ const SFX_GROUPS = [
   ['🥠 Печеньки и планы', [['cookieIn', 'Печенька пришла'], ['cookie', 'Разломить'], ['goldIn', 'Золотая пришла'],
     ['gold', 'Разломить золотую'], ['spin', 'Барабан'], ['pick', 'Барабан встал'], ['like', 'План: ❤️'], ['pass', 'План: ✕ или ⏳'],
     ['match', 'Совпали планы']]],
-  ['🔇 Без инструмента, у всех одинаково', [['react', 'Реакция'], ['laugh', 'Тыква хохочет'], ['love', 'Сердечки'], ['shot', 'Выстрел'], ['hit', 'Попал'],
+  ['🔇 Без инструмента, у всех одинаково', [['react', 'Реакция'], ['laugh', 'Тыква хохочет'], ['blow', 'Задули свечи'], ['pop', 'Шарик лопнул'], ['love', 'Сердечки'], ['shot', 'Выстрел'], ['hit', 'Попал'],
     ['sunk', 'Потопил'], ['note', 'Записка в кораблике'], ['bell', 'Звоночек: зовут'], ['ring', 'Звоночек: зовёшь'], ['sos', 'SOS: тревога у второго']]],
 ];
 function openSounds() {
@@ -196,6 +209,9 @@ export function openDebug() {
     aboutGroup('Первый день', aboutRow('🎬', 'Репетиция первого дня у неё', 'Открытка, тур с разрешениями, весна днём — как в первый раз. Письма и ключи остаются', () => { close(); rehearse(); })),
     aboutGroup('Хэллоуин', aboutRow('🎃', 'Показать Хэллоуин у неё', '31 октября тыква становится Джеком-фонарём, летают мыши и ведьма, привидение пугается хохота — 20 секунд', () => { close(); setTimeout(previewHalloween, 300); })),
     aboutGroup('14 февраля', aboutRow('❤️‍🔥', 'Показать День влюблённых', 'Фон, который 14 февраля будет у вас обоих, — на минуту', () => { close(); setTimeout(previewLove, 300); })),
+    aboutGroup('Дни рождения',
+      aboutRow('🔥', 'Показать твой день рождения', 'Фон, торт, шары и салют, как будет у вас обоих, — на минуту', () => { close(); setTimeout(() => previewBday(true), 300); }),
+      aboutRow('🌹', 'Показать её день рождения', 'Тоже на минуту', () => { close(); setTimeout(() => previewBday(false), 300); })),
     aboutGroup('Звездопад',
       aboutRow('🌠', 'Показать звездопад', 'Как в ночь Геминид, 13–14 декабря, — 30 секунд в твоём небе', () => { close(); setTimeout(() => previewShower(false), 300); }),
       aboutRow('💗', 'Звездопад у неё', 'Её ночное небо с розовыми звёздами — 30 секунд', () => { close(); setTimeout(() => previewShower(true), 300); })),

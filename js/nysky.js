@@ -46,7 +46,7 @@ export function santaFly() {
 }
 
 // Залп: ракета злітає з-за лісу й розсипається кулею іскор. Живе в шарах фону, під текстом
-const stage = () => document.querySelector('.depth-vona');
+export const skyBox = () => document.querySelector(html.dataset.side === 'vin' ? '.depth-vin' : '.depth-vona');
 let volleys = 0;
 function rocket(box, x, y, delay) {
   const color = COLORS[Math.floor(Math.random() * 5)];
@@ -71,7 +71,7 @@ function rocket(box, x, y, delay) {
   }
 }
 export function fireworks(points) {
-  const to = stage();
+  const to = skyBox();
   if (!to || volleys > 2 || calm()) return;
   volleys += 1;
   const box = h('span', { class: 'ny-sky', 'aria-hidden': 'true' });
@@ -83,7 +83,7 @@ export function fireworks(points) {
 
 // Удень — золоті блискітки тихо опадають
 function glitter() {
-  const to = stage();
+  const to = skyBox();
   if (!to || calm()) return;
   const box = h('span', { class: 'ny-sky', 'aria-hidden': 'true' });
   for (let i = 0; i < 26; i += 1) {

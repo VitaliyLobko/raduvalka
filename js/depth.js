@@ -7,7 +7,10 @@ import { mascotImg, firstPose, petSrc } from './icons.js';
 import { sfx } from './sound.js';
 import { skyLink } from './skylink.js';
 import { isNewYear, santaFly, fireworks, nyLoop } from './nysky.js';
-import { isLove, fireArrow, jack, tapJack, skyLifeLoop } from './skylife.js';
+import { isLove, fireArrow, jack, tapJack, ripples, loop, skyLifeLoop } from './skylife.js';
+import { isBday, cake, tapBday, bdayLoop } from './bday.js';
+import { hare, tapHare } from './hare.js';
+import { applyTheme, BDAYS } from './theme.js';
 
 const MAX = 1;
 // «Движение фона» вимикається в меню (раптом укачує): нахил, пелюстки, падаюча зірка, плями — стоять
@@ -178,6 +181,7 @@ function leafGust(y0 = innerHeight * (0.22 + Math.random() * 0.4)) {
   const snow = html.classList.contains('is-winter');
   const spring = !snow && (html.classList.contains('is-spring') || html.classList.contains('is-love'));
   const tones = !spring ? GUST : html.classList.contains('is-lavender') ? LILAC : SAKURA;
+  if (!snow && !spring) ripples(false);
   const box = h('div', { class: snow ? 'snow-whirl' : spring ? 'leaf-gust petal-gust' : 'leaf-gust', 'aria-hidden': 'true' });
   const W = innerWidth;
   for (let i = 0; i < (snow ? 26 : spring ? 24 : 16); i += 1) {
@@ -493,6 +497,9 @@ export function loveConstellation() {
 const CONFETTI = ['#F6D27A', '#F7B8D2', '#C9B6F2', '#E8473C', '#8FD3E8'];
 export function markFestive() {
   const T = DATA.together || {};
+  // Місяць-день обох — темі: святкове тло стає ще до першого кадру (index.html)
+  const days = [T.bdayVin, T.bdayVona].map((d) => (d ? d.slice(5).replace(/\b0/g, '') : '')).join();
+  try { if (DATA.together && localStorage.getItem(BDAYS) !== days) { localStorage.setItem(BDAYS, days); applyTheme(); } } catch { /* без сховища — звичайне тло */ }
   const md = new Date().toLocaleDateString('sv').slice(5);
   const today = [T.since, T.bdayVona, T.bdayVin].some((d) => d && d.slice(5) === md);
   document.documentElement.classList.toggle('is-festive', today);
@@ -761,7 +768,7 @@ let showerTimer = 0;
 export function previewShower(her = false) {
   const root = document.documentElement;
   const was = { side: root.dataset.side, dark: root.hasAttribute('data-dark'), cls: root.className };
-  if (her) { root.dataset.side = 'vona'; root.setAttribute('data-dark', ''); root.classList.remove('is-aurora', 'is-milky', 'is-love'); }
+  if (her) { root.dataset.side = 'vona'; root.setAttribute('data-dark', ''); root.classList.remove('is-aurora', 'is-milky', 'is-love', 'is-bday'); }
   showerPreview = Date.now() + 30000;
   toast('🌠 Сегодня ночью Геминиды — настоящий звездопад. Загляни на наше небо и загадай желание');
   clearTimeout(showerTimer);
@@ -875,14 +882,14 @@ export function startDepth() {
   // Її половина: плями (далеко), сердечка й хвилі (посередині), лотос і сакура (близько)
   const vona = h('div', { class: 'depth depth-vona' },
     h('i', { class: 'dv-mid' }, constellation(true), ...petals(5, 7, 0.75)),
-    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), h('span', { class: 'floater' }), h('span', { class: 'floater is-far' }), ...fireflies(7, 11), ...firLights(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'love-heart' }), jack(), h('span', { class: 'meteor meteor-vona' })),
+    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), h('span', { class: 'floater' }), h('span', { class: 'floater is-far' }), ...fireflies(7, 11), ...firLights(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'love-heart' }), cake(), jack(), h('span', { class: 'meteor meteor-vona' })),
     h('i', { class: 'dv-moon' }, moon('dv-moon')),
     h('i', { class: 'dv-garland' }, ...garland(14)),
     h('i', { class: 'dv-rain' }, ...rain(52)));
   // Його космос (без туману): Луна, далекі дрібні зірки, середні, кілька близьких великих, що мерехтять; падаючі зірки — starLoop
   const near = h('i', { class: 'ds-near' }, sky(9, 5));
   const vin = h('div', { class: 'depth depth-vin' },
-    h('i', { class: 'ds-pic' }, h('span', { class: 'sky-b' }), h('span', { class: 'link-spark' }), h('span', { class: 'love-heart' })),
+    h('i', { class: 'ds-pic' }, h('span', { class: 'sky-b' }), h('span', { class: 'link-spark' }), h('span', { class: 'love-heart' }), cake()),
     h('i', { class: 'ds-moon' }, moon('ds-moon')),
     h('i', { class: 'ds-mid' }, constellation(false)),
     near);
@@ -913,12 +920,12 @@ export function startDepth() {
     // Новий рік: сани на снігу кличуть упряжку, тап по фону — залп салюту
     const sl = isNewYear() && document.querySelector('.ny-sleigh').getBoundingClientRect();
     if (sl && e.clientX >= sl.left && e.clientX <= sl.right && e.clientY >= sl.top && e.clientY <= sl.bottom) { santaFly(); return; }
-    if (tapJack(e.clientX, e.clientY)) return;
+    if (tapJack(e.clientX, e.clientY) || tapBday(e.clientX, e.clientY) || tapHare(e.clientX, e.clientY)) return;
     const el = document.querySelector('[data-side="vona"] .depth-vona .sgr, [data-side="vin"] .depth-vin .sgr');
     const r = el?.getBoundingClientRect();
     if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) shootConstellation();
     else if (isLove()) fireArrow(e.clientX, Math.min(e.clientY, innerHeight * 0.6));
-    else if (isNewYear()) fireworks([[e.clientX, Math.min(e.clientY, innerHeight * 0.6)]]);
+    else if (isNewYear() || isBday()) fireworks([[e.clientX, Math.min(e.clientY, innerHeight * 0.6)]]);
     else if (document.documentElement.dataset.side !== 'vin' && document.documentElement.classList.contains('is-winter')) snowWhirl(e.clientX, e.clientY);
     else if (document.documentElement.dataset.side !== 'vin' && document.documentElement.classList.contains('is-summer')) gullFlock(Math.min(e.clientY, innerHeight * 0.5));
     else if (halloween()) batFlock(e.clientX, e.clientY);
@@ -930,6 +937,8 @@ export function startDepth() {
   finchLoop();
   nyLoop();
   skyLifeLoop();
+  bdayLoop();
+  loop(hare, 7000, 40000, 0.6);
   starLayer = near;
   herStars = vona.querySelector('.dv-front');
   starLoop();
