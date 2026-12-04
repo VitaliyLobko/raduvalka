@@ -641,7 +641,7 @@ function markRow(n, she) {
   }
   const text = n.kind === 'ask'
     ? (n.mine ? `💬 Спросил${DATA.side === 'vona' ? 'а' : ''}, как ${she ? 'она' : 'он'}` : `💬 ${cap(who().partner)} спрашивает, как ты`)
-    : `❤️ ${n.mine ? 'Я' : cap(who().partner)} в порядке${mood}`;
+    : `👌 ${n.mine ? 'Я' : cap(who().partner)} в порядке${mood}`;
   return h('li', { class: `feed-mark${n.mine ? ' is-mine' : ''}` }, h('span', {}, text), h('span', { class: 'feed-mark-time' }, hhmm(n.at)));
 }
 

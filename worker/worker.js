@@ -235,7 +235,7 @@ async function route(req, env, ctx, info = {}) {
   const url = new URL(req.url);
   if (!url.pathname.startsWith('/api/')) return json({ ok: true, app: 'raduvalka' });
 
-  // «❤️ Я в порядке» просто з push «Как ты?»: service worker ключа не знає — замість ключа разовий токен із того push
+  // «👌 Я в порядке» просто з push «Как ты?»: service worker ключа не знає — замість ключа разовий токен із того push
   if (req.method === 'POST' && url.pathname === '/api/checkin-ok') {
     await ensureSchema(env.DB);
     return checkinOk(req, env, ctx, info);
@@ -384,10 +384,12 @@ async function route(req, env, ctx, info = {}) {
   // «Вместе» окремо — щоб відкритий застосунок дотягував дату зустрічі без повного boot
   if (m === 'GET' && path === 'together') return json((await getDoc(env.DB, 'together')) || {});
   // Сердечко з листівки: донесли до планети другого — йому push, а в його листівці воно прилетить.
-  // heart:<side> — останнє сердечко ДЛЯ цієї сторони; не частіше ніж раз на 30 с, щоб не засипати push
+  // heart:<side> — останнє сердечко ДЛЯ цієї сторони; не частіше ніж раз на 30 с, щоб не засипати push.
+  // quick — кнопка ❤️ у шапці: у push просто «Люблю тебя», тап веде в чат
   if (path === 'together/heart') {
     if (m === 'GET') return json((await getDoc(env.DB, `heart:${side}`)) || {});
     if (m === 'POST') {
+      const { quick } = await readJson(req);
       const now = Date.now();
       const prev = await getDoc(env.DB, `heart:${other(side)}`);
       const reaches = await hasPush(env.DB, other(side));
@@ -395,7 +397,7 @@ async function route(req, env, ctx, info = {}) {
       await putDoc(env.DB, `heart:${other(side)}`, { at: now, from: side });
       // І рядок у чаті в обох: «💞 Люблю тебя!»
       await addMark(env.DB, side, 'heart', now);
-      if (reaches) notify.send(other(side), heartNote(side));
+      if (reaches) notify.send(other(side), quick ? loveNote(side) : heartNote(side));
       return json({ reaches, sent: reaches && notify.on });
     }
   }
@@ -5436,7 +5438,7 @@ function checkinNote(from, at, now, mood) {
   const late = now - at > 15 * 60 * 1000;
   const time = new Intl.DateTimeFormat('ru', { timeZone: STOCK_TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(at));
   return {
-    title: `${sender(from, 'Он отметился', 'Она отметилась')} ❤️`,
+    title: `${sender(from, 'Он отметился', 'Она отметилась')} 👌`,
     body: (late ? `В ${time}: всё хорошо` : 'Всё хорошо') + (mood ? ` ${mood}` : ''),
     tag: 'checkin',
     go: 'letter',
@@ -5450,7 +5452,7 @@ function askNote(from, token, origin) {
     body: `Нажми «Я в порядке» — ${sender(from, 'он', 'она')} узнает`,
     tag: 'ask',
     go: 'letter',
-    actions: [{ action: 'ok', title: '❤️ Я в порядке' }],
+    actions: [{ action: 'ok', title: '👌 Я в порядке' }],
     ok: { url: `${origin}/api/checkin-ok`, token },
   };
 }
@@ -5565,6 +5567,10 @@ function bellAnswerNote(from, a) {
     tag: 'bell-answer', go: 'letter',
   };
 }
+function loveNote(from) {
+  return { title: '❤️ Люблю тебя!', body: sender(from, 'Он отправил тебе сердечко', 'Она отправила тебе сердечко'), tag: 'heart', go: 'letter' };
+}
+
 function heartNote(from) {
   return { title: '💞 Сердечко', body: sender(from, 'Он отправил тебе сердечко с Юпитера', 'Она отправила тебе сердечко с Земли'), tag: 'heart', go: 'together' };
 }

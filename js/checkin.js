@@ -1,4 +1,4 @@
-// «❤️ Я в порядке»: один тап — другому push «всё хорошо», а на «Письмах» у нього видно, коли відмітились.
+// «👌 Я в порядке»: один тап — другому push «всё хорошо», а на «Письмах» у нього видно, коли відмітились.
 // Лише свіже (до двох діб) і без лічильника «давно не отмечался» — щоб кнопка не ставала обовʼязком
 import { DATA, who } from './data.js';
 import { h, toast, cap, ribbon, hhmm, dayMonth } from './ui.js';
@@ -33,7 +33,7 @@ const PULSE = `<svg class="pulse-base" viewBox="0 0 44 16" aria-hidden="true">${
 // Давня відмітка — сіра рівна лінія: видно, що блок живий, але без докору
 const FLAT = '<svg class="pulse-base" viewBox="0 0 44 16" aria-hidden="true"><polyline points="0,9 44,9"/></svg>';
 
-// Настрій до відмітки — довге натискання на ❤ (як реакції в чаті); слово — за родом того, хто відмітився
+// Настрій до відмітки — довге натискання на 👌 (як реакції в чаті); слово — за родом того, хто відмітився
 const MOODS = {
   '😊': ['хорошо', 'хорошо'], '😴': ['устал', 'устала'], '🤒': ['приболел', 'приболела'], '😔': ['грустно', 'грустно'],
   '🥰': ['скучает', 'скучает'], '🤯': ['завал', 'завал'], '🤗': ['обнимашки', 'обнимашки'], '😤': ['злится', 'злится'],
@@ -88,7 +88,7 @@ function statusLine() {
     c.asked ? h('span', { class: 'checkin-asked' }, `💬 ${she ? 'Она' : 'Он'} спрашивает, как ты:`, answerRow()) : null,
     // Моя сьогоднішня відмітка і чи її вже побачили
     c.mine && isToday(c.mine) ? h('span', { class: 'checkin-mine' },
-      `❤ ты в ${hhmm(c.mine)}${MOODS[c.mineMood] ? ` ${c.mineMood}` : ''}`,
+      `👌 ты в ${hhmm(c.mine)}${MOODS[c.mineMood] ? ` ${c.mineMood}` : ''}`,
       c.mineSeen ? h('b', {}, ` · ${she ? 'увидела' : 'увидел'} ✓`) : null) : null,
     DATA.partnerPush === false ? h('span', { class: 'checkin-nopush' }, `🔕 У ${she ? 'неё' : 'него'} выключены уведомления`) : null,
     n ? h('span', { class: 'checkin-wait' }, `📮 Ждёт связи: ${n === 1 ? 'одно письмо' : `${n} ${n < 5 ? 'письма' : 'писем'}`}`) : null);
@@ -107,7 +107,7 @@ function answerRow() {
   return row;
 }
 
-// «Как ты?»: другому push, у якому «❤️ Я в порядке» — одним тапом, не відкриваючи застосунок
+// «Как ты?»: другому push, у якому «👌 Я в порядке» — одним тапом, не відкриваючи застосунок
 function askBtn(she) {
   const btn = h('button', {
     type: 'button', class: 'checkin-ask', 'aria-label': `Спросить, как ${she ? 'она' : 'он'}`, title: 'Как ты?',
@@ -130,7 +130,7 @@ function askBtn(she) {
   return btn;
 }
 
-// Довге натискання на ❤ — вибрати настрій; після нього клік не має ще й відмітити без настрою
+// Довге натискання на 👌 — вибрати настрій; після нього клік не має ще й відмітити без настрою
 function holdForMood(btn) {
   let timer = 0;
   let held = false;
@@ -166,14 +166,41 @@ function openMoods(btn) {
   pick.style.top = `${r.top > ph + 16 ? r.top - ph - 8 : r.bottom + 8}px`;
 }
 
-const HEART_LABEL = () => `Я в порядке: один тап, и ${who().partner} узнает, что всё хорошо. Подержи — добавить настроение`;
+const OK_LABEL = () => `Я в порядке: один тап, и ${who().partner} узнает, что всё хорошо. Подержи — добавить настроение`;
 
-function checkinBtn() {
+// 👌 «Я в порядке»: та сама кнопка в блоці й у шапці
+function okBtn(cls) {
   const btn = h('button', {
-    type: 'button', class: 'checkin-btn', 'aria-label': HEART_LABEL(),
+    type: 'button', class: `ok-btn ${cls}`, 'aria-label': OK_LABEL(),
     onclick: () => { btn.disabled = true; btn.classList.add('is-beat'); checkIn(); },
-  }, h('span', { class: 'checkin-heart', html: HEART }), h('span', { class: 'checkin-label' }, 'Я в порядке'));
+  }, h('span', { class: 'ok-face', 'aria-hidden': 'true' }, '👌'));
   return holdForMood(btn);
+}
+
+// ❤️ «Люблю тебя»: один тап — другому push і рядок «💞 Люблю тебя!» у чаті (те саме сердечко, що у «Вместе»)
+function loveBtn() {
+  const partner = who().partner;
+  const btn = h('button', {
+    type: 'button', class: 'love-btn', 'aria-label': `Люблю тебя: один тап, и ${partner} узнает`, title: 'Люблю тебя',
+    onclick: async () => {
+      btn.disabled = true;
+      btn.classList.add('is-beat');
+      burst(btn, '❤️', 8);
+      try {
+        const r = await deliver('love', 'together/heart', { quick: true });
+        if (r.queued) toast('Нет связи. «Люблю тебя» уйдёт само, когда будет интернет');
+        else if (r.again) toast('Уже летит ❤️ Следующее можно через полминуты');
+        else if (!r.reaches) toast(`Отправлено ❤️ ${cap(partner)} увидит, когда откроет Радовалку`);
+        else toast(`${cap(partner)} узнает ❤️`);
+        if (!r.queued && !r.again) document.dispatchEvent(new CustomEvent('radovalka:marked'));
+      } catch {
+        toast('Не получилось — попробуй ещё раз');
+      }
+      // Дати серцю добитись
+      setTimeout(() => { btn.disabled = false; btn.classList.remove('is-beat'); }, 700);
+    },
+  }, h('span', { class: 'checkin-heart', html: HEART }));
+  return btn;
 }
 
 // Підказка про настрій — один раз, після першої звичайної відмітки
@@ -182,7 +209,7 @@ function moodTip() {
   try {
     if (localStorage.getItem(MOOD_TIP)) return '';
     localStorage.setItem(MOOD_TIP, '1');
-    return ' Подержи ❤, чтобы добавить настроение';
+    return ' Подержи 👌, чтобы добавить настроение';
   } catch { return ''; }
 }
 
@@ -197,18 +224,18 @@ export async function checkIn(mood = null) {
     // Рядок «Я в порядке» у чаті — одразу, не чекаючи живого оновлення
     if (!r.queued) document.dispatchEvent(new CustomEvent('radovalka:marked'));
     if (r.queued) toast(`Нет связи. Отметка уйдёт сама, когда будет интернет, — с временем ${hhmm(at)}`);
-    else if (r.sent) toast(`${cap(who().partner)} узнает ❤️${tip}`);
+    else if (r.sent) toast(`${cap(who().partner)} узнает 👌${tip}`);
     else if (!r.reaches) toast(`Отмечено. ${cap(who().partner)} увидит, когда откроет Радовалку`);
-    else toast(`Отмечено ❤️${tip}`);
+    else toast(`Отмечено 👌${tip}`);
   } catch {
     toast('Не получилось — попробуй ещё раз');
   }
-  // Дати серцю добитись, потім перемалювати рядок
+  // Дати значку дограти, потім перемалювати рядок
   setTimeout(paint, 700);
 }
 
 // Над заголовком «Писем»: рядок стану, під ним в один ряд «Я в порядке» і повзунок «Нужна помощь».
-// Згорнутий блок переїжджає в шапку: ❤ 🆘 ˅ праворуч від «Радовалки», стан — рядком під нею. Кожен телефон пам'ятає своє
+// Згорнутий блок переїжджає в шапку: ❤ 👌 ❓ 🆘 ˅ праворуч від «Радовалки», стан — рядком під нею. Кожен телефон пам'ятає своє
 const FOLD = 'radovalka:checkin-folded';
 const isFolded = () => { try { return localStorage.getItem(FOLD) === '1'; } catch { return false; } };
 const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
@@ -236,15 +263,6 @@ function setFold(on) {
   paintFold();
 }
 
-function topHeart() {
-  const btn = h('button', {
-    // Другий спитав «как ты?» — крапка на серці: відповідь — тап по ньому
-    type: 'button', class: `top-heart${DATA.checkins?.asked ? ' is-asked' : ''}`, 'aria-label': HEART_LABEL(),
-    onclick: () => { btn.disabled = true; btn.classList.add('is-beat'); checkIn(); },
-  }, h('span', { class: 'checkin-heart', html: HEART }));
-  return holdForMood(btn);
-}
-
 // Шапка: заповнена, поки блок згорнутий (клас .has-checkin на .top) — розгорнутий не дублює стан і кнопки.
 // Блок однаковий на всіх вкладках
 function paintTop(row = theRow()) {
@@ -261,8 +279,10 @@ function paintTop(row = theRow()) {
     theRow()?.querySelector('.sos-thumb')?.focus();
   };
   box.replaceChildren(
-    topHeart(),
-    // «Как ты?» — значком одразу праворуч від серця
+    loveBtn(),
+    // Другий спитав «как ты?» — крапка на 👌: відповідь — тап по ньому
+    okBtn(`top-ok${DATA.checkins?.asked ? ' is-asked' : ''}`),
+    // «Как ты?» — значком одразу праворуч від 👌
     askBtn(who().partner === 'она'),
     // 🆘 у шапці лише розгортає: сигнал іде тільки повзунком, щоб не натиснути випадково
     h('button', { type: 'button', class: 'top-sos', 'aria-label': 'Нужна помощь — открыть ползунок', onclick: toSos }, '🆘'),
@@ -273,7 +293,7 @@ export function checkinRow() {
   const row = h('div', { class: 'checkin-row' });
   const fold = h('button', { type: 'button', class: 'checkin-fold', html: CHEVRON, onclick: () => setFold(true) });
   // «Как ты?» — у ряду кнопок, між «Я в порядке» і повзунком SOS
-  row.append(statusLine(), h('div', { class: 'checkin-strip' }, checkinBtn(), askBtn(who().partner === 'она'), sosSlider(), fold));
+  row.append(statusLine(), h('div', { class: 'checkin-strip' }, loveBtn(), okBtn('checkin-btn'), askBtn(who().partner === 'она'), sosSlider(), fold));
   paintFold(row);
   return row;
 }
@@ -285,7 +305,7 @@ export function paint() {
   const row = theRow();
   if (!row) return;
   row.querySelector('.checkin-status').replaceWith(statusLine());
-  row.querySelector('.checkin-btn').replaceWith(checkinBtn());
+  row.querySelector('.checkin-btn').replaceWith(okBtn('checkin-btn'));
   paintTop(row);
 }
 

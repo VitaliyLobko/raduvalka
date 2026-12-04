@@ -121,7 +121,7 @@ self.addEventListener('push', (event) => {
     // Свій узор, щоб упізнати не дивлячись: гра — «тук-тук-ту-ук», решта — «ту-ту-ук» (Android 8+ може взяти узор каналу)
     ...(!note.urgent && !note.buzz && !note.silent ? { vibrate: /^(duel|same|hot|gwish)/.test(note.tag || '') ? [180, 90, 180, 90, 420] : [220, 120, 480] } : {}),
     icon: new URL('icons/icon-192.png', scope).href,
-    // «Как ты?»: кнопка «❤️ Я в порядке» прямо в сповіщенні (Android); ok — адреса й разовий токен замість ключа
+    // «Как ты?»: кнопка «👌 Я в порядке» прямо в сповіщенні (Android); ok — адреса й разовий токен замість ключа
     ...(Array.isArray(note.actions) ? { actions: note.actions.slice(0, 2) } : {}),
     data: { url: scope, go: note.go || 'letter', ok: note.ok || null },
   }));
@@ -131,7 +131,7 @@ self.addEventListener('push', (event) => {
 function answerOk(ok) {
   const icon = new URL('icons/icon-192.png', scope()).href;
   return fetch(ok.url, { method: 'POST', mode: 'no-cors', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ token: ok.token }) })
-    .then(() => self.registration.showNotification('Отмечено ❤️', { body: 'Всё хорошо — уже знает', tag: 'ask', silent: true, icon }))
+    .then(() => self.registration.showNotification('Отмечено 👌', { body: 'Всё хорошо — уже знает', tag: 'ask', silent: true, icon }))
     .catch(() => self.registration.showNotification('Не получилось отметиться', { body: 'Нет связи — открой Радовалку и нажми «Я в порядке»', tag: 'ask', icon }));
 }
 

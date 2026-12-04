@@ -110,9 +110,9 @@
 }
 [data-dark] :is(.sheet, .cp-panel) .btn-primary { background: var(--star); border-color: var(--star); color: var(--night); }
 [data-dark] .sheet ::placeholder { color: rgba(244, 230, 196, .5); }
-/* Його свої повідомлення — світліша ніч (золото з бірюзою дає болотне), «Я в порядке» — золото */
+/* Його свої повідомлення — світліша ніч (золото з бірюзою дає болотне), ❤️ «Люблю тебя» — золото */
 [data-dark] :is(.feed-row.is-mine .feed-bubble, .write-msg.is-mine) { background: color-mix(in srgb, var(--cream) 13%, var(--dk-paper, #134A5E)); }
-[data-dark] :is(.checkin-btn, .top-heart) { color: var(--night); background: linear-gradient(135deg, var(--dk-gold-hi, #F6D27A), var(--dk-gold-lo, #E3A841)); box-shadow: 0 2px 10px rgba(var(--star-rgb), .35); }
+[data-dark] .love-btn { color: var(--night); background: linear-gradient(135deg, var(--dk-gold-hi, #F6D27A), var(--dk-gold-lo, #E3A841)); box-shadow: 0 2px 10px rgba(var(--star-rgb), .35); }
 
 * { box-sizing: border-box; }
 
@@ -2962,23 +2962,28 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 .checkin-strip { display: flex; align-items: center; gap: 8px; }
 .checkin-strip .sos-slider { flex: 1; min-width: 0; height: 44px; margin: 0; padding: 3px; }
 .checkin-strip .sos-thumb { width: 36px; height: 36px; font-size: 1rem; }
-.checkin-strip .sos-label { inset: 0 8px 0 42px; font-size: .8125rem; }
-.checkin-btn {
-  flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 8px;
-  border: 0; border-radius: 999px; font: 600 .875rem/1 var(--ui); color: var(--plum); cursor: pointer;
-  background: linear-gradient(135deg, var(--powder), var(--lavender));
+.checkin-strip .sos-label { inset: 0 6px 0 40px; font-size: .8125rem; white-space: nowrap; }
+@media (max-width: 400px) { .checkin-strip .sos-label { font-size: .75rem; } }
+/* ❤️ «Люблю тебя» і 👌 «Я в порядке»: круглі, у блоці 44px, у шапці 40 */
+.love-btn, .ok-btn {
+  position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border-radius: 50%; cursor: pointer;
+}
+.love-btn {
+  border: 0; background: linear-gradient(135deg, var(--powder), var(--lavender));
   box-shadow: 0 2px 10px color-mix(in srgb, var(--powder) 55%, transparent);
 }
-.checkin-btn:disabled { cursor: default; }
-.checkin-btn:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
+.ok-btn { border: 1px solid color-mix(in srgb, var(--beat) 60%, transparent); background: transparent; font-size: 1.25rem; line-height: 1; }
+:is(.love-btn, .ok-btn):disabled { cursor: default; }
+:is(.love-btn, .ok-btn):focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
 .checkin-heart { position: relative; display: grid; place-items: center; width: 26px; height: 26px; }
 .checkin-heart svg { width: 22px; height: 22px; fill: var(--beat); animation: heartbeat 1.8s ease-in-out infinite; }
 /* Натиснула — сильніший удар і кільце, що розходиться */
 .checkin-heart::after {
   content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--beat); opacity: 0;
 }
-.checkin-btn.is-beat .checkin-heart svg { animation: heart-tap .7s ease-out; }
-.checkin-btn.is-beat .checkin-heart::after { animation: heart-ring .7s ease-out; }
+.is-beat :is(.checkin-heart svg, .ok-face) { animation: heart-tap .7s ease-out; }
+.love-btn.is-beat .checkin-heart::after { animation: heart-ring .7s ease-out; }
 /* ˄ — згорнути блок у шапку */
 .checkin-fold {
   flex: none; display: grid; place-items: center; width: 32px; height: 44px; margin-right: -4px; padding: 0;
@@ -2987,14 +2992,14 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 .checkin-fold svg, .top-fold svg { width: 18px; height: 18px; }
 .checkin-fold:focus-visible, .top-fold:focus-visible { outline: 2px solid var(--wax); outline-offset: 1px; }
 .checkin-row.is-folded { display: none; }
-/* Згорнутий — у шапці одним рядком: «Радовалка» | ❤ 🆘 «🪐 75 дн.» ˅, під ним стан */
+/* Згорнутий — у шапці одним рядком: «Радовалка» | ❤ 👌 ❓ 🆘 «🪐 75 дн.» ˅, під ним стан */
 .top { --beat: #E5486F; }
 [data-dark] .top { --beat: #FF6B8B; }
 .top-checkin, .top-status { display: none; }
 .top.has-checkin { flex-wrap: wrap; justify-content: flex-start; column-gap: 6px; row-gap: 4px; }
 .top.has-checkin .wordmark { margin-right: auto; min-width: 0; }
 .top.has-checkin .top-checkin { display: contents; }
-.top.has-checkin .top-heart { order: 1; }
+.top.has-checkin :is(.love-btn, .top-ok) { order: 1; }
 .top.has-checkin .top-sos { order: 2; }
 .top.has-checkin .together-chip { order: 3; min-height: 32px; padding: 2px 10px 2px 4px; }
 .top.has-checkin .top-fold { order: 4; }
@@ -3004,39 +3009,30 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 .top.has-checkin .chip-word { display: none; }
 @media (max-width: 374px) {
   .top.has-checkin { column-gap: 4px; }
-  .top.has-checkin :is(.top-heart, .top-sos) { width: 36px; height: 36px; }
+  .top.has-checkin :is(.love-btn, .top-ok, .top-sos) { width: 36px; height: 36px; }
   .top.has-checkin .chip-planets { display: none; }
   .top.has-checkin .together-chip { padding: 2px 10px; }
 }
 .top-status .checkin-status { margin: 0; }
 .top-status .checkin-theirs { white-space: nowrap; }
 .top-status .checkin-day { display: none; }
-.top-heart, .top-sos {
-  display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer;
-}
-.top-heart {
-  border: 0; background: linear-gradient(135deg, var(--powder), var(--lavender));
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--powder) 55%, transparent);
-}
-.top-heart:disabled { cursor: default; }
+.top-checkin :is(.love-btn, .ok-btn) { width: 40px; height: 40px; }
 .top-sos {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer;
   border: 1.5px solid color-mix(in srgb, var(--beat) 45%, transparent);
   background: color-mix(in srgb, var(--beat) 12%, transparent); font-size: 1rem;
 }
-.top-heart:focus-visible, .top-sos:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
+.top-sos:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
 .top-fold {
   display: grid; place-items: center; width: 28px; height: 40px; margin-right: -6px; padding: 0;
   border: 0; border-radius: 12px; background: none; color: var(--ink-soft); cursor: pointer;
 }
 .top-fold svg { transform: rotate(180deg); }
-.top-heart.is-beat .checkin-heart svg { animation: heart-tap .7s ease-out; }
-.top-heart.is-beat .checkin-heart::after { animation: heart-ring .7s ease-out; }
-@media (prefers-reduced-motion: reduce) { .top-heart.is-beat .checkin-heart svg, .top-heart.is-beat .checkin-heart::after { animation: none; } }
 @keyframes heartbeat { 0%, 45%, 100% { transform: scale(1); } 12% { transform: scale(1.2); } 24% { transform: scale(1); } 34% { transform: scale(1.12); } }
 @keyframes heart-tap { 0% { transform: scale(1); } 30% { transform: scale(1.45); } 100% { transform: scale(1); } }
 @keyframes heart-ring { 0% { transform: scale(.6); opacity: .8; } 100% { transform: scale(2.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .checkin-heart svg, .checkin-btn.is-beat .checkin-heart svg, .checkin-btn.is-beat .checkin-heart::after { animation: none; }
+  .checkin-heart svg, .is-beat :is(.checkin-heart svg, .ok-face), .love-btn.is-beat .checkin-heart::after { animation: none; }
   .pulse-win, .pulse-in { animation: none; }
   .pulse-win { width: 33px; }
 }
@@ -3733,13 +3729,13 @@ html.is-covered .confetti { animation-play-state: paused; }
 [data-dark] .checkin-theirs:is(.is-stale, .is-none) { background: color-mix(in srgb, var(--night) 72%, transparent); }
 .checkin-theirs:is(.is-stale, .is-none) .checkin-pulse polyline { stroke: var(--ink-soft); }
 .checkin-theirs:is(.is-stale, .is-none) .checkin-pulse .pulse-base { opacity: .5; }
-/* «Как ты?» — круглий значок 💬: на «Письмах» угорі праворуч у блоці, у шапці — праворуч від ❤ */
+/* «Как ты?» — круглий значок 💬: на «Письмах» угорі праворуч у блоці, у шапці — праворуч від 👌 */
 .checkin-ask {
   display: grid; place-items: center; flex: none; width: 34px; height: 34px; margin-left: auto; padding: 0;
   border: 1px solid color-mix(in srgb, var(--beat) 35%, transparent); border-radius: 50%;
   background: transparent; font-size: 1rem; line-height: 1; cursor: pointer;
 }
-/* У шапці значок уже біля серця — у рядку стану під нею не дублюємо */
+/* У шапці значок уже біля 👌 — у рядку стану під нею не дублюємо */
 .top-status .checkin-ask { display: none; }
 .top.has-checkin .top-checkin .checkin-ask { order: 1; width: 40px; height: 40px; margin-left: 0; }
 .checkin-ask:disabled { opacity: .5; }
@@ -3768,7 +3764,7 @@ html.is-covered .confetti { animation-play-state: paused; }
 .ask-cloud { fill: color-mix(in srgb, var(--beat) 18%, transparent); stroke: var(--beat); stroke-width: 1.6; stroke-linejoin: round; }
 .ask-q { fill: none; stroke: var(--beat); stroke-width: 1.8; stroke-linecap: round; }
 .ask-dot { fill: var(--beat); }
-/* Згорнутий блок у шапці: ❤ 💬 🆘 «Вместе» ˅ — на вузькому телефоні назва трохи менша, щоб усе влізло в рядок */
+/* Згорнутий блок у шапці: ❤ 👌 💬 🆘 «Вместе» ˅ — на вузькому телефоні назва трохи менша, щоб усе влізло в рядок */
 @media (max-width: 400px) {
   .top.has-checkin .wordmark { font-size: 1.6rem; }
   .top.has-checkin .together-chip { padding: 2px 8px; font-size: .75rem; }
@@ -3778,14 +3774,13 @@ html.is-covered .confetti { animation-play-state: paused; }
 .top-status :is(.checkin-mine, .checkin-nopush) { display: none; }
 /* Згорнутий — лише відмітка другого; решта (спрашивает, моя відмітка, сповіщення) — у розгорнутому */
 .top-status .checkin-asked { display: none; }
-.top-heart { position: relative; }
-.top-heart.is-asked::after {
+.top-ok.is-asked::after {
   content: ''; position: absolute; top: 1px; right: 1px; width: 10px; height: 10px; border-radius: 50%;
   background: #E5486F; box-shadow: 0 0 0 2px var(--paper);
 }
-[data-dark] .top-heart.is-asked::after { background: #FF6B8B; box-shadow: 0 0 0 2px var(--dk-deep, #0F4257); }
+[data-dark] .top-ok.is-asked::after { background: #FF6B8B; box-shadow: 0 0 0 2px var(--dk-deep, #0F4257); }
 /* Його тло темне: питання кремове, хмаринка й обвідка яскравіші */
-[data-dark] .checkin-ask { border-color: rgba(255, 107, 139, .7); background: rgba(255, 107, 139, .12); }
+[data-dark] :is(.checkin-ask, .ok-btn) { border-color: rgba(255, 107, 139, .7); background: rgba(255, 107, 139, .12); }
 [data-dark] .ask-cloud { fill: rgba(255, 107, 139, .3); stroke: #FF8FA8; }
 [data-dark] .ask-q { stroke: var(--cream); }
 [data-dark] .ask-dot { fill: var(--cream); }
@@ -3881,10 +3876,7 @@ html.is-covered .confetti { animation-play-state: paused; }
 .checkin-row .checkin-ask { top: 11px; }
 .checkin-row .checkin-fold { top: 10px; height: 36px; }
 /* «Как ты?» — у ряду кнопок між «Я в порядке» і SOS, заввишки як вони; угорі лишилась тільки ^ */
-/* «Я в порядке» — лише серце в кружечку (назва — в aria-label), повзунок SOS лишається широким */
 .checkin-row .checkin-strip .checkin-ask { position: relative; inset: auto; width: 44px; height: 44px; margin: 0; }
-.checkin-row .checkin-strip .checkin-btn { justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
-.checkin-row .checkin-strip .checkin-label { display: none; }
 .checkin-row .checkin-theirs { max-width: calc(100% - 40px); }
 /* Новини в чаті (план, барабан, хотілка) — крупніше, щоб читались, як повідомлення */
 .feed-news { max-width: 94%; }
@@ -3894,8 +3886,8 @@ html.is-covered .confetti { animation-play-state: paused; }
 /* Тап по кружку SOS без свайпу: кружок проїжджає вправо й вертається */
 .sos-slider.is-nudge .sos-thumb { animation: sos-nudge .9s ease-in-out; }
 @keyframes sos-nudge { 0%, 100% { transform: translateX(0); } 35% { transform: translateX(46px); } 60% { transform: translateX(0); } 78% { transform: translateX(16px); } }
-/* Спитали «как ты?» — крапка на серці м'яко пульсує, поки не відповіси */
-.top-heart.is-asked::after { animation: asked-dot 1.6s ease-in-out infinite; }
+/* Спитали «как ты?» — крапка на 👌 м'яко пульсує, поки не відповіси */
+.top-ok.is-asked::after { animation: asked-dot 1.6s ease-in-out infinite; }
 @keyframes asked-dot { 50% { transform: scale(1.35); opacity: .7; } }
 /* «Как ты?» пішло — хмаринка підстрибує */
 .checkin-ask.is-sent .ask-icon { animation: ask-hop .6s ease-out; }
@@ -3904,9 +3896,9 @@ html.is-covered .confetti { animation-play-state: paused; }
 .checkin-theirs.is-fresh { animation: theirs-flash 1.4s ease-out; }
 @keyframes theirs-flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--beat) 60%, transparent); background: color-mix(in srgb, var(--beat) 35%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
 @media (prefers-reduced-motion: reduce) {
-  .sos-slider.is-nudge .sos-thumb, .top-heart.is-asked::after, .checkin-ask.is-sent .ask-icon, .checkin-theirs.is-fresh { animation: none; }
+  .sos-slider.is-nudge .sos-thumb, .top-ok.is-asked::after, .checkin-ask.is-sent .ask-icon, .checkin-theirs.is-fresh { animation: none; }
 }
-html.is-still .top-heart.is-asked::after { animation: none; }
+html.is-still .top-ok.is-asked::after { animation: none; }
 /* Реакція — окремим рядком унизу повідомлення, а не поверх часу чи «Ответить» */
 .feed-bubble.has-react { padding-bottom: 36px; }
 .feed-bubble.has-react .feed-react { bottom: 6px; }

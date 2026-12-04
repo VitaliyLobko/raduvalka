@@ -23,8 +23,8 @@ export const waiting = () => read().filter((x) => x.side === DATA.side && x.kind
 const changed = () => document.dispatchEvent(new CustomEvent('radovalka:outbox'));
 
 function enqueue(item) {
-  // Відмітка — лише остання: дві «я в порядке» з черги нічого не додають
-  const list = read().filter((x) => !(item.kind === 'checkin' && x.kind === 'checkin' && x.side === item.side));
+  // Відмітка й «Люблю тебя» — лише останні: дві однакові з черги нічого не додають
+  const list = read().filter((x) => !(['checkin', 'love'].includes(item.kind) && x.kind === item.kind && x.side === item.side));
   write([...list, item]);
   changed();
   schedule(0);
