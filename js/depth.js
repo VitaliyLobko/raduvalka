@@ -114,12 +114,12 @@ function flies(n, seed) {
   });
 }
 // Новий рік: вогники гірлянди на пів ялинки біля лівого краю. Координати вже перераховані
-// у .dv-front: [left, bottom] у px шару (ялинка — left 30px, bottom 112px, масштаб 1.2, як у CSS). Мерехтять чотирма фазами:
+// у .dv-front: [left, bottom] у px шару (ялинка — left 49px, bottom 158px, масштаб 0.7, як у CSS). Мерехтять чотирма фазами:
 // анімація на обгортці фази, а не на кожному вогнику — кожна запущена анімація дорожчає кожен кадр інтерфейсу
-const FIR_LIGHTS = [[64,486],[76,474],[60,436],[65,441],[80,430],[95,424],[60,387],[66,394],[83,384],[100,378],[116,375],[60,338],[67,347],[85,339],[103,332],[120,327],[138,324],[60,288],[67,299],[86,292],[104,285],[124,280],[142,278],[161,275],[60,239],[68,251],[86,245],[106,238],[125,233],[144,230],[163,227],[182,226],[60,190],[68,203],[88,197],[107,191],[127,186],[146,183],[166,179],[185,178],[205,176]];
-// Вісь ялинки в px шару (left 30px + вісь 22 × 1.2); ліва половина видна лише смужкою при нахилі — дзеркалимо ближні до осі
-const FIR_AXIS = 56.4;
-const FIR_ALL = FIR_LIGHTS.concat(FIR_LIGHTS.filter(([x]) => x > FIR_AXIS + 2 && x <= 106).map(([x, y]) => [Math.round(2 * FIR_AXIS - x), y]));
+const FIR_LIGHTS = [[69,376],[76,369],[66,347],[69,350],[78,344],[87,340],[66,318],[70,322],[80,317],[90,313],[99,311],[66,290],[71,295],[81,290],[92,286],[102,283],[112,282],[66,261],[71,267],[82,263],[92,259],[104,256],[114,255],[125,253],[66,232],[71,239],[82,236],[93,232],[104,229],[116,227],[127,225],[138,224],[66,204],[71,211],[83,208],[94,204],[106,201],[117,199],[128,197],[139,196],[151,195]];
+// Вісь ялинки в px шару (left 49px + вісь 22 × 0.7); ліва половина видна лише смужкою при нахилі — дзеркалимо ближні до осі
+const FIR_AXIS = 64.4;
+const FIR_ALL = FIR_LIGHTS.concat(FIR_LIGHTS.filter(([x]) => x > FIR_AXIS + 2 && x <= 94).map(([x, y]) => [Math.round(2 * FIR_AXIS - x), y]));
 function firLights() {
   return [0, 1, 2, 3].map((ph) => {
     const g = h('span', { class: 'fir-ph' }, ...FIR_ALL.flatMap(([x, y], i) => {
@@ -131,6 +131,40 @@ function firLights() {
     g.style.cssText = `--i:${ph}`;
     return g;
   });
+}
+// Снігурі на ялинці: [left, bottom] у px шару, чи дивиться вліво
+const FINCH = `<svg viewBox="-21 -24 37 28" aria-hidden="true"><path d="M-8-6L-20 0L-18 3L-7-2Z" fill="#3A3552"/><ellipse cx="-1" cy="-9" rx="10" ry="8.5" fill="#9AA3C4"/><ellipse cx="3" cy="-8.5" rx="7.5" ry="7.5" fill="#EE5F7B"/><path d="M-11-5Q-9-14 1-12Q3-5-11-3Z" fill="#5A5F82"/><path d="M-8-6Q-3-8 1-8" stroke="#FFFFFF" stroke-width="1.5" fill="none"/><circle cx="5" cy="-17" r="5.8" fill="#332E4A"/><path d="M3-12Q9-9 10-15Q6-14 3-12Z" fill="#EE5F7B"/><path d="M10-18L14.5-16L10-14.5Z" fill="#4A4560"/><circle cx="7" cy="-18" r="1.1" fill="#FFFFFF"/></svg>`;
+const finches = [[126, 223, false], [154, 189, true]].map(([x, y, left]) => {
+  const f = h('span', { class: `finch${left ? ' is-left' : ''}`, html: FINCH });
+  f.style.cssText = `left:${x}px;bottom:${y}px`;
+  return f;
+});
+// Політ: униз-угору крилами й геть за край; за хвилину прилітає назад тією ж дорогою
+function flyFinch(f) {
+  if (reduceMotion || f.dataset.away || document.documentElement.classList.contains('is-still')) return;
+  f.dataset.away = '1';
+  f.classList.remove('is-left');
+  const way = Array.from({ length: 19 }, (_, i) => {
+    const k = i / 18;
+    return { transform: `translate(${(k * (innerWidth + 60)).toFixed(0)}px, ${(-Math.sin(k * 1.7) * innerHeight * 0.45).toFixed(0)}px) rotate(-18deg) scaleY(${i % 2 ? 0.72 : 1.08})` };
+  });
+  f.animate(way, { duration: 2200, easing: 'ease-in', fill: 'forwards' });
+  setTimeout(() => {
+    f.getAnimations().forEach((a) => a.cancel());
+    f.classList.add('is-left');
+    f.animate([...way].reverse().map((s) => ({ transform: s.transform.replace('-18deg', '8deg') })).concat({ transform: 'none' }), { duration: 2600, easing: 'ease-out' });
+    delete f.dataset.away;
+  }, 45000 + Math.random() * 30000);
+}
+// Раз на кілька секунд один із них підстрибує чи повертається
+function finchLoop() {
+  const html = document.documentElement;
+  setInterval(() => {
+    const f = finches[Math.floor(Math.random() * finches.length)];
+    if (document.hidden || f.dataset.away || html.dataset.side !== 'vona' || !html.classList.contains('is-winter') || ['is-still', 'is-covered', 'is-fx'].some((c) => html.classList.contains(c))) return;
+    if (Math.random() < 0.4) f.classList.toggle('is-left');
+    else f.animate([{ transform: 'none' }, { transform: 'translateY(-5px)' }, { transform: 'none' }], { duration: 260, iterations: 2, easing: 'ease-out' });
+  }, 7000);
 }
 // Осінній дощ: похилі краплі різної швидкості — лише transform. Шар видно, лише коли html.is-raining
 function rain(n) {
@@ -190,12 +224,12 @@ function gustLoop() {
   setTimeout(maybe, 15000);
   setInterval(maybe, 90000);
 }
-// Раз на дві хвилини кидаємо жереб: у 25 % випадків іде дощ на 40–80 с, потім за 3 с плавно вщухає
+// Раз на дві хвилини кидаємо жереб: у 25 % випадків іде дощ (узимку в неї — сніг) на 40–80 с, потім за 3 с плавно вщухає
 function rainLoop() {
   const html = document.documentElement;
   let on = false;
   setInterval(() => {
-    if (on || document.hidden || !html.classList.contains('is-autumn') || html.classList.contains('is-still') || Math.random() > 0.25) return;
+    if (on || document.hidden || !['is-autumn', 'is-winter'].some((c) => html.classList.contains(c)) || html.classList.contains('is-still') || Math.random() > 0.25) return;
     on = true;
     html.classList.add('is-raining');
     setTimeout(() => {
@@ -875,7 +909,7 @@ export function startDepth() {
   // Її половина: плями (далеко), сердечка й хвилі (посередині), лотос і сакура (близько)
   const vona = h('div', { class: 'depth depth-vona' },
     h('i', { class: 'dv-mid' }, constellation(true), ...petals(5, 7, 0.75)),
-    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), ...bees(5, 11), ...flies(3, 23), ...dragons(2, 41), ...firLights(), h('span', { class: 'meteor meteor-vona' })),
+    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), ...bees(5, 11), ...flies(3, 23), ...dragons(2, 41), ...firLights(), ...finches, h('span', { class: 'meteor meteor-vona' })),
     h('i', { class: 'dv-moon' }, moon('dv-moon')),
     h('i', { class: 'dv-garland' }, ...garland(14)),
     h('i', { class: 'dv-rain' }, ...rain(52)));
@@ -910,6 +944,9 @@ export function startDepth() {
     const mb = moonBox();
     const mr = mb?.getBoundingClientRect();
     if (mr && e.clientX >= mr.left - 12 && e.clientX <= mr.right + 12 && e.clientY >= mr.top - 12 && e.clientY <= mr.bottom + 12) { tapMoon(mb); return; }
+    // Снігур — теж із запасом: він ще менший
+    const bird = finches.find((f) => { const b = f.getBoundingClientRect(); return b.width && e.clientX >= b.left - 10 && e.clientX <= b.right + 10 && e.clientY >= b.top - 10 && e.clientY <= b.bottom + 10; });
+    if (bird) { flyFinch(bird); return; }
     const el = document.querySelector('[data-side="vona"] .depth-vona .sgr, [data-side="vin"] .depth-vin .sgr');
     const r = el?.getBoundingClientRect();
     if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) shootConstellation();
@@ -920,6 +957,7 @@ export function startDepth() {
   if (reduceMotion) return;
   rainLoop();
   gustLoop();
+  finchLoop();
   starLayer = near;
   herStars = vona.querySelector('.dv-front');
   starLoop();

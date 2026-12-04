@@ -339,12 +339,15 @@ export async function forgetFirstDay() {
   for (const k of FIRST_DAY) { try { localStorage.removeItem(`radovalka:${k}`); } catch { /* приватне вікно */ } }
 }
 
-// У неї — «Весна» й світла тема, якщо на цьому пристрої ще нічого не обрано (далі міняє в «Оформлении»). Не лише в
+// У неї — «По сезону» й світла тема, якщо на цьому пристрої ще нічого не обрано (далі міняє в «Оформлении»). Стару «Весну»,
+// яку сама Радовалка ставила до зими 2026, один раз міняємо на «По сезону». Не лише в
 // перший день: його телефон, де тур давно пройдено, у її половині показує те саме, що й у неї
 export function firstDayLook() {
   if (!her()) return;
   try {
-    if (!localStorage.getItem('radovalka:season')) localStorage.setItem('radovalka:season', 'spring');
+    const was = localStorage.getItem('radovalka:season');
+    if (!was || (was === 'spring' && !localStorage.getItem('radovalka:season-auto'))) localStorage.setItem('radovalka:season', 'auto');
+    localStorage.setItem('radovalka:season-auto', '1');
     if (!localStorage.getItem('radovalka:theme')) localStorage.setItem('radovalka:theme', 'light');
   } catch { /* приватне вікно */ }
   applyTheme();
