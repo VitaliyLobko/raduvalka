@@ -5,6 +5,7 @@ import { h, reduceMotion, sky, toast } from './ui.js';
 import { DATA } from './data.js';
 import { mascotImg, firstPose, petSrc } from './icons.js';
 import { sfx } from './sound.js';
+import { skyLink } from './skylink.js';
 
 const MAX = 1;
 // «Движение фона» вимикається в меню (раптом укачує): нахил, пелюстки, падаюча зірка, плями — стоять
@@ -884,6 +885,7 @@ export function startDepth() {
   // Обидві половини в одній обгортці; показується — своя (CSS). Зсув — не змінною на обгортці
   // (її успадковують сотні вузлів, і кожен кадр перераховував би їм стилі), а transform самих шарів
   const box = h('div', { class: 'depth-root', 'aria-hidden': 'true' }, vona, vin);
+  skyLink(vin.querySelector('.ds-pic'));
   root = box;
   // Будь-яке вікно поверх (шторка, читання, печенька, знайомство) — прикраси фону на паузу:
   // під вікном їх не видно, а рух забирав би процесор і відеокарту в самого вікна. Дивимось лише прямих дітей body
