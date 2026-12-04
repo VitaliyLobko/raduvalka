@@ -276,7 +276,7 @@ const CANNON = '<svg viewBox="0 -14 60 54" width="86" height="77" aria-hidden="t
 // Темп реакцій: числа нижче — база, кожна анімація йде на 20 % повільніше (просили спокійніше)
 const SLOW = 1.2;
 // Скільки триває кожна — щоб кілька реакцій ішли по черзі
-const DUR = { '🌌': 4600, '🧸': 3000, '😉': 2600, '🍒': 2800, '🪖': 3200, '🎁': 3000, '🤣': 2700, '🫣': 3000, '🌸': 3000, '⭐': 3200, '🎖️': 3400, '🛡️': 3000, '🚀': 3000, '🍿': 2900, '💊': 3600, '🤮': 3300, '🌈': 3200, '😏': 2600, '🪐': 2900, '🏹': 2700, '🐾': 2800, '❤️': 3400, '😍': 2500, '😂': 2300, '🥺': 2700, '🍓': 2600, '🫦': 2500, '🙏': 3000, '😎': 2700, '🫡': 3500, '🤯': 3100, '🤷': 2500, '🔥': 2600, '😴': 3000, '🤗': 2600, '😢': 3300, '🙃': 3100, '🍀': 2700, '💯': 2500, '😘': 2800, '👏': 2800, '🎉': 3000, '💪': 2700, '🙈': 2600, '👀': 2600, '😱': 3400, '🤔': 2900, '🌹': 4300, '☕': 2800, '👍': 2600, '☀️': 3200, '🌙': 3400, '😇': 3300, '🍷': 3000, '🍕': 2800, '🥶': 3000, '🥵': 2900, '🤒': 3300 };
+const DUR = { '🌌': 4600, '🧸': 3000, '😉': 2600, '🍒': 2800, '🪖': 3200, '🎁': 3000, '🤣': 2700, '🫣': 3000, '🌸': 3000, '⭐': 3200, '🎖️': 3400, '🛡️': 3000, '🚀': 3000, '🍿': 2900, '💊': 3600, '🤮': 3300, '🌈': 3200, '😏': 2600, '🪐': 2900, '🏹': 2700, '🐾': 2800, '❤️': 3400, '😍': 2500, '😂': 2300, '🥺': 2700, '🍓': 2600, '🫦': 2500, '🙏': 3000, '😎': 2700, '🫡': 3500, '🤯': 3100, '🤷': 2500, '🔥': 2600, '😴': 3000, '🤗': 2600, '😢': 3300, '🙃': 3100, '🍀': 2700, '💯': 2500, '😘': 2800, '👏': 2800, '🎉': 3000, '💪': 2700, '🙈': 2600, '👀': 2600, '😱': 3400, '🤔': 2900, '🌹': 4300, '☕': 2800, '👍': 2600, '👌': 3000, '☀️': 3200, '🌙': 3400, '😇': 3300, '🍷': 3000, '🍕': 2800, '🥶': 3000, '🥵': 2900, '🤒': 3300 };
 
 const REACT_FX = {
   // Серце двічі бʼється з ударною хвилею, потім сердечка злітають кульками
@@ -1284,6 +1284,44 @@ REACT_FX['👍'] = (el, x, y) => {
     { transform: `${C} translateY(-40px) scale(1)`, opacity: 1, offset: 0.75 }, { transform: `${C} translateY(-64px) scale(.9)`, opacity: 0 },
   ], { duration: 1500, delay: 800, easing: 'ease-out', fill: 'backwards' }));
   rise(x, y + 10, ['👍', '❤️', '👍', '💙', '👍', '💜'], 16, { delay: 900, up: 340, spread: 300, size: 1.2 });
+};
+
+// «Ок» 👌: рука вигулькує, пальці змикаються колечком із блиском — і з нього, як із рамки для мильних бульбашок,
+// вилітають бульбашки, у деяких — сердечка; наостанок «Ок!»
+REACT_FX['👌'] = (el, x, y) => {
+  big('👌', x, y + 20, [
+    { transform: 'translateY(80px) scale(.3) rotate(30deg)', opacity: 0 }, { transform: 'translateY(-10px) scale(1.15) rotate(-12deg)', opacity: 1, offset: 0.13 },
+    { transform: 'scale(1) rotate(0)', offset: 0.2 }, { transform: 'scale(.9)', offset: 0.26 }, { transform: 'scale(1.18) rotate(-6deg)', offset: 0.31 },
+    { transform: 'scale(1.04) rotate(5deg)', offset: 0.5 }, { transform: 'scale(1.06) rotate(-5deg)', offset: 0.7 },
+    { transform: 'scale(1.04) rotate(0)', opacity: 1, offset: 0.88 }, { transform: 'scale(.7)', opacity: 0 },
+  ], 3000, '6.2rem');
+  const ox = x - 12;
+  const oy = y;
+  ring(ox, oy, 860, 'is-gold');
+  twinkle('✨', ox - 34, oy - 34, '1.6rem', 840);
+  twinkle('✨', ox + 44, oy - 46, '1.2rem', 960);
+  jolt(el, [{ transform: 'none' }, { transform: 'scale(1.025)' }, { transform: 'none' }], 220, 900);
+  for (let i = 0; i < 16; i += 1) {
+    const b = shape('fx-bubble', ox, oy);
+    if (i % 3 === 0) b.textContent = ['❤️', '💗', '💛'][(i / 3) % 3];
+    const s = 0.5 + Math.random() * 0.9;
+    const dx = (Math.random() - 0.5) * 280;
+    const up = 150 + Math.random() * 190;
+    const sway = (i % 2 ? 1 : -1) * (12 + Math.random() * 16);
+    gone(b)(b.animate([
+      { transform: `${C} scale(.1)`, opacity: 0 },
+      { transform: `translate(calc(-50% + ${dx * 0.2}px), calc(-50% - ${up * 0.15}px)) scale(${s * 0.8}, ${s * 0.65})`, opacity: 1, offset: 0.16 },
+      { transform: `translate(calc(-50% + ${dx * 0.6 + sway}px), calc(-50% - ${up * 0.55}px)) scale(${s})`, opacity: 1, offset: 0.55 },
+      { transform: `translate(calc(-50% + ${dx - sway}px), calc(-50% - ${up}px)) scale(${s})`, opacity: 0.95, offset: 0.92 },
+      // Лопнула
+      { transform: `translate(calc(-50% + ${dx - sway}px), calc(-50% - ${up}px)) scale(${s * 1.5})`, opacity: 0 },
+    ], { duration: 1500 + Math.random() * 400, delay: 900 + i * 55, easing: 'ease-out', fill: 'backwards' }));
+  }
+  const say = glyphAt('Ок!', x + 70, y - 34, '1.9rem', 'fx-say');
+  gone(say)(say.animate([
+    { transform: `${C} translateY(14px) scale(.3) rotate(8deg)`, opacity: 0 }, { transform: `${C} scale(1.2) rotate(8deg)`, opacity: 1, offset: 0.18 },
+    { transform: `${C} scale(1) rotate(8deg)`, opacity: 1, offset: 0.8 }, { transform: `${C} translateY(-20px) scale(.9) rotate(8deg)`, opacity: 0 },
+  ], { duration: 1500, delay: 1000, easing: 'ease-out', fill: 'backwards' }));
 };
 
 // «Доброго ранку» ☀️: сонце сходить знизу, повільно крутиться, екран теплішає, довкола кружляють промінчики
