@@ -5697,6 +5697,8 @@ async function pushRoute(req, env, side, path) {
     await env.DB.prepare('INSERT INTO push (endpoint, side, p256dh, auth, tz, created, dev, ack) VALUES (?, ?, ?, ?, ?, ?, ?, ?) '
       + 'ON CONFLICT (endpoint) DO UPDATE SET side = excluded.side, p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz, dev = excluded.dev, ack = excluded.ack')
       .bind(endpoint, off ? `off:${side}` : side, p256dh, auth, tz, Date.now(), dev, b.ack ? 1 : null).run();
+    // Chrome телефона буває сам губить підписку й робить нову — стара лишалась би й давала зайві сповіщення
+    if (phoneOf({ dev })) await env.DB.prepare('DELETE FROM push WHERE side = ? AND dev = ? AND endpoint <> ?').bind(off ? `off:${side}` : side, dev, endpoint).run();
     if (b.diag) await pushLog(env.DB, side, { ep: endpoint.slice(-6), diag: JSON.stringify(b.diag).slice(0, 1500) });
     return json({ ok: true, off, ring: await ringOf(env.DB, side) });
   }

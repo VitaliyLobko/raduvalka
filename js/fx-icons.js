@@ -32,18 +32,6 @@ const ICONS = {
     + '<path d="M14 30c0-4 5-6 10-4 4 2 6 7 4 10-2 4-8 4-11 1s-3-5-3-7z" fill="url(#ae)"/><path d="M50 30c0-4-5-6-10-4-4 2-6 7-4 10 2 4 8 4 11 1s3-5 3-7z" fill="url(#ae)"/>'
     + '<ellipse cx="20" cy="29" rx="2.4" ry="1.5" fill="#fff" opacity=".8"/><ellipse cx="44" cy="29" rx="2.4" ry="1.5" fill="#fff" opacity=".8"/>'
     + '<path d="M28 47q4 2 8 0" stroke="#2C6A20" stroke-width="2" fill="none" stroke-linecap="round"/>' + shine(26, 13, 9, 3.5, 0.4)),
-  radio: svg(lin('wf', [[0, '#4A4F5C'], [1, '#1C1F26']], 1, 1),
-    '<rect x="38" y="3" width="5" height="16" rx="2.5" fill="#2A2E37"/>'
-    + '<rect x="16" y="14" width="32" height="46" rx="8" fill="url(#wf)"/><rect x="21" y="19" width="22" height="11" rx="3" fill="#7EE8A0"/>'
-    + '<path d="M24 25h3M29 25h3M34 25h6" stroke="#2A6A3E" stroke-width="2" stroke-linecap="round"/>'
-    + '<path d="M22 36h20M22 40h20M22 44h20M22 48h20" stroke="#0E1014" stroke-width="2" stroke-linecap="round"/>'
-    + '<circle cx="32" cy="55" r="2.4" fill="#F05A5A"/><rect x="12" y="24" width="4" height="12" rx="2" fill="#FFB020"/>'
-    + shine(25, 16, 7, 1.6, 0.35)),
-  cave: svg(rad('bf', [[0, '#8A6AB8'], [0.6, '#4A2E72'], [1, '#22123A']], 0.5, 0.4),
-    '<path d="M32 22c-4 0-6 3-7 5-6-6-14-9-22-7 4 3 5 7 4 11 3-2 7-1 9 2 1-3 4-4 7-3 1 3 4 6 9 6s8-3 9-6c3-1 6 0 7 3 2-3 6-4 9-2-1-4 0-8 4-11-8-2-16 1-22 7-1-2-3-5-7-5z" fill="url(#bf)"/>'
-    + '<path d="M27 23l-2-6 5 4zM37 23l2-6-5 4z" fill="#4A2E72"/>'
-    + '<circle cx="29" cy="29" r="2.2" fill="#FFE070"/><circle cx="35" cy="29" r="2.2" fill="#FFE070"/>'
-    + '<path d="M30 34l1 2.4 1-2.4M33 34l1 2.4 1-2.4" fill="#fff"/>' + shine(30, 25, 4, 1.4, 0.3)),
 
   hearts: svg(rad('hf', [[0, '#FFB3C8'], [0.55, '#F2436E'], [1, '#B0123E']], 0.4, 0.3),
     '<path d="M32 56C14 43 6 33 6 22 6 13 13 7 21 7c5 0 9 3 11 7 2-4 6-7 11-7 8 0 15 6 15 15 0 11-8 21-26 34z" fill="url(#hf)"/>'
