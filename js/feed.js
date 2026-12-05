@@ -988,10 +988,30 @@ const textClass = (t) => { const n = emojiOnly(t); return n ? `feed-text is-emoj
 // Лише смайли (чи наклейка) і нічого поруч — без пузиря, як є; з цитатою, вкладенням чи відповіддю — звичайний пузир
 const bareLetter = (l) => !!emojiOnly(l.text) && !l.quote && !l.media && !l.reply;
 
+// Посилання в листі: у тексті — коротко («сайт/початок шляху…»), під текстом — кнопка, що відкриває його в браузері.
+// Лише http(s); кнопка — поза кнопкою «розгорнути» (посилання всередині <button> Android відкриває через раз)
+const URL_RE = /https?:\/\/[^\s<>"«»]+[^\s<>"«».,;:!?)\]]/gi;
+const urlsOf = (t) => [...new Set(String(t || '').match(URL_RE) || [])].slice(0, 3);
+const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return 'ссылка'; } };
+function shortUrl(u) {
+  try {
+    const x = new URL(u);
+    const path = decodeURIComponent(x.pathname).replace(/\/$/, '');
+    return `${hostOf(u)}${path.length > 18 ? `${path.slice(0, 16)}…` : path}`;
+  } catch { return `${u.slice(0, 28)}…`; }
+}
+const shortText = (t) => String(t || '').replace(URL_RE, (u) => `🔗 ${shortUrl(u)}`);
+function linkChips(t) {
+  const urls = urlsOf(t);
+  return urls.length ? h('div', { class: 'feed-links' }, ...urls.map((u) => h('a', {
+    class: 'feed-link', href: u, target: '_blank', rel: 'noopener noreferrer', onclick: (e) => e.stopPropagation(),
+  }, `🔗 Открыть ${hostOf(u)}`))) : null;
+}
+
 function inBubble(l) {
   const me = who();
   const it = { type: 'in', key: l.tpl ? welcomeKey(l) : `l:${l.id}`, l };
-  const text = h('p', { class: textClass(l.text) }, l.text || '');
+  const text = h('p', { class: textClass(l.text) }, shortText(l.text));
   const full = unfolded.has(it.key);
   const bubble = h('div', { class: `feed-bubble${l.opened ? '' : ' is-new'}${full ? ' is-full' : ''}${bareLetter(l) ? ' is-bare' : ''}` });
   const body = h('button', {
@@ -1041,7 +1061,7 @@ function inBubble(l) {
   // Вкладення святкового листа — у шторці листа під текстом; тут лише рядок, що відкриває шторку
   const att = l.media ? (l.media.gone ? h('p', { class: 'sent-att' }, '📎 вложение удалено')
     : h('button', { type: 'button', class: 'sent-att feed-att-open', onclick: () => ops.open?.(l) }, `${sentAtt(l.media)} · открыть`)) : null;
-  bubble.append(...[body, att,
+  bubble.append(...[body, linkChips(l.text), att,
     l.reply ? h('p', { class: 'sent-reply' }, h('b', {}, 'Твой ответ: '), l.reply) : null,
     h('div', { class: 'feed-acts' }, ...[like, replyBtn(it), voiceReplyBtn(it)].filter(Boolean))].filter(Boolean));
   function markRead() {
@@ -1181,7 +1201,8 @@ function outBubble(l, later) {
   const acts = [peek, fix, take, l.reply ? againBtn(l.reply) : null].filter(Boolean);
   bubble.append(...[
     quoteLine(l.quote, l.created || l.at),
-    l.text ? h('p', { class: textClass(l.text), onclick: () => bubble.classList.toggle('is-open') }, l.text) : null,
+    l.text ? h('p', { class: textClass(l.text), onclick: () => bubble.classList.toggle('is-open') }, shortText(l.text)) : null,
+    linkChips(l.text),
     l.media ? h('p', { class: 'sent-att' }, l.media.gone ? '📎 вложение удалено' : sentAtt(l.media)) : null,
     h('p', { class: 'feed-meta' }, h('span', {}, `${where} · ${state}`)),
     l.reply ? h('p', { class: `sent-reply${isNew ? ' is-fresh' : ''}`, 'data-replied': l.replied || 0 },

@@ -4526,6 +4526,14 @@ function hotDeal(bank, level) {
   return keys.slice(0, HOT_N);
 }
 
+// Колекція купонів: невиконані — усі (з «Наших планов» не мають зникати), виконані — найсвіжіші до 60 разом
+function couponList(all) {
+  const byAt = (a, b) => b.at - a.at;
+  const open = all.filter((x) => !x.done);
+  const done = all.filter((x) => x.done).sort(byAt).slice(0, Math.max(0, 60 - open.length));
+  return [...open, ...done].sort(byAt);
+}
+
 async function hotRoute(req, env, side, rest, notify) {
   const db = env.DB;
   const bank = hotBank(env);
@@ -4948,7 +4956,7 @@ async function diceRoute(req, env, side, rest, notify) {
       roll: r?.id ? diceView(bank, r) : null,
       xxx: { me: !!consent[side], them: !!consent[other(side)] },
       score: { mine: list.filter((x) => x.mine).length, theirs: list.filter((x) => !x.mine).length },
-      list: [...list, ...tix, ...hots].sort((a, b) => b.at - a.at).slice(0, 60),
+      list: couponList([...list, ...tix, ...hots]),
     });
   }
   // Згода на «Без запретов» — у кожного своя

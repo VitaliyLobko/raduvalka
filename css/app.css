@@ -7189,3 +7189,10 @@ html.is-covered .meme-wrap-cover::after { animation-play-state: paused; }
 .hot-row:has(.hot-coupon) { row-gap: 4px; }
 .hot-row:has(.hot-coupon) .same-row-q { grid-row: span 2; }
 .hc-opt.hot-opt b { white-space: nowrap; font-size: .9375rem; }
+
+/* Посилання в листі: кнопка під текстом, відкривається в браузері */
+.feed-text { overflow-wrap: anywhere; }
+.feed-links { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.feed-link { display: inline-flex; align-items: center; max-width: 100%; min-height: 36px; padding: 0 12px; overflow: hidden; border: 1px solid rgba(var(--star-rgb), .6); border-radius: 999px;
+  background: rgba(var(--star-rgb), .16); color: inherit; font: 600 .875rem/1 var(--ui); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.feed-body + .feed-links { margin: 2px 16px 4px; }

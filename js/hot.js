@@ -18,9 +18,6 @@ export const HOT_LEVELS = [
   ['fire', '🌶️', 'Огонь', 'Для самых смелых фантазий'],
   ['xxx', '🔞', 'Без запретов', 'Только когда оба согласны'],
 ];
-// Колода карт, «Без запретов» і купони — поки лише тестовій парі
-const isDeck = () => document.body.classList.contains('is-test');
-const OPTS = [[2, 'Да 🔥'], [1, 'Может быть'], [0, 'Нет']];
 const MATCH = { 2: ['🔥', 'Обоим хочется'], 1: ['✨', 'Можно попробовать'] };
 const gen = () => (who().partner === 'она' ? 'её' : 'его');
 const qText = (t) => t || 'Вопрос из новой версии — обнови Радовалку';
@@ -97,31 +94,11 @@ function show(g) {
   waiting();
 }
 
-// По одному питанню: текст і три кнопки, «Назад»
-function answer(qs, onDone, back = null, level = 'hot') {
-  if (isDeck()) { deckAnswer(qs, onDone, back, level); return; }
-  const ans = [];
-  const body = open.body;
-  const step = () => {
-    const i = ans.length;
-    if (i === qs.length) { onDone(ans); return; }
-    const pick = (v) => { ans.push(v); step(); };
-    const card = h('div', { class: 'same-q hot-q' },
-      h('p', { class: 'same-progress' }, ...qs.map((_, k) => h('i', { class: k < i ? 'is-done' : k === i ? 'is-now' : '' })), h('span', {}, `${i + 1} из ${qs.length}`)),
-      h('p', { class: 'same-q-text' }, qText(qs[i])),
-      h('div', { class: 'hot-opts' }, ...OPTS.map(([v, label]) => h('button', { type: 'button', class: 'same-opt hot-opt', 'data-v': String(v), onclick: () => pick(v) }, label))));
-    const prev = i > 0 ? () => { ans.pop(); step(); } : back;
-    body.replaceChildren(...[card, prev ? h('button', { type: 'button', class: 'duel-cancel', onclick: prev }, '← Назад') : null].filter(Boolean));
-    if (!reduceMotion) card.animate([{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
-  };
-  step();
-}
-
 // Колода: карта перевертається, відповідь — кнопкою або свайпом (вправо «Да», вліво «Нет», вгору «Может быть»)
 const DECK_OPTS = [[0, 'Нет', '← влево'], [1, 'Может быть', '↑ вверх'], [2, 'Да 🔥', 'вправо →']];
 const FLY = { 2: 'translate(130%, -4%) rotate(18deg)', 0: 'translate(-130%, -4%) rotate(-18deg)', 1: 'translate(0, -125%) rotate(-1.5deg)' };
 const SWIPE = 80;
-function deckAnswer(qs, onDone, back, level) {
+function answer(qs, onDone, back = null, level = 'hot') {
   const ans = [];
   let card = null;
   let flying = false;
@@ -242,7 +219,7 @@ function result(g) {
   const hits = g.match.map((m, i) => [m, i]).filter(([m]) => m > 0).sort((a, b) => b[0] - a[0]);
   // Спільний купон «Обоим хочется» (гри нової версії): тап — карта купона, «Предъявить», «Было жарко»
   const coupon = (i) => {
-    const cp = isDeck() && g.cp?.find((c) => c.i === i);
+    const cp = g.cp?.find((c) => c.i === i);
     if (!cp) return null;
     const c = { src: 'hot', game: g.id, i, level: g.level, both: true, mine: false, text: qText(g.qs?.[i]), claimed: cp.claimed || null, done: cp.done || null, stars: cp.stars || null };
     return h('button', { type: 'button', class: `hot-coupon${c.done ? ' is-done' : ''}`, 'aria-label': 'Купон на встречу', onclick: () => couponShow(c, () => { if (open) open.state = ''; }) },
@@ -275,7 +252,7 @@ function levels() {
   const pick = (lvl) => deal(lvl);
   return [
     h('p', { class: 'hint duel-hint' }, `Отвечай честно: ${who().partner} увидит только совпадения, твои «нет» останутся при тебе.`),
-    h('div', { class: 'hot-levels' }, ...HOT_LEVELS.filter(([lvl]) => lvl !== 'xxx' || (isDeck() && open.info?.levels?.includes('xxx'))).map(([lvl, icon, name, about]) => {
+    h('div', { class: 'hot-levels' }, ...HOT_LEVELS.filter(([lvl]) => lvl !== 'xxx' || open.info?.levels?.includes('xxx')).map(([lvl, icon, name, about]) => {
       const locked = lvl === 'xxx' && open.info?.xxx !== true;
       return h('button', {
         type: 'button', class: `game-tile hot-level is-${lvl}${locked ? ' is-locked' : ''}`,
