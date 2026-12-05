@@ -206,13 +206,23 @@ async function pickTime() {
   clock.dispatchEvent(new Event('change'));
 }
 
+// Висота поля під текст. Скидаємо до auto лише коли текст коротшав — інакше на кожну літеру дві перекладки сторінки
+let grownLen = -1;
 function grow() {
   const { area } = ui;
-  area.style.height = 'auto';
-  area.style.height = `${Math.min(area.scrollHeight + 2, MAX_H)}px`;
-  area.classList.toggle('is-tall', area.scrollHeight + 2 > MAX_H);
+  const len = area.value.length;
+  if (len < grownLen || grownLen < 0) area.style.height = 'auto';
+  grownLen = len;
+  const full = area.scrollHeight + 2;
+  const px = `${Math.min(full, MAX_H)}px`;
+  if (area.style.height !== px) area.style.height = px;
+  area.classList.toggle('is-tall', full > MAX_H);
   showExpand();
 }
+// innerHTML / textContent — лише коли справді інше: paint() іде на кожну літеру, а перезапис вузлів (і картинки
+// улюбленця) щоразу коштує перекладки
+const setHtml = (el, html) => { if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } };
+const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 function showExpand() {
   if (ui) ui.expandBtn.hidden = !ui.area.classList.contains('is-tall');
 }
@@ -223,14 +233,14 @@ function paint() {
   const text = area.value.trim();
   const typing = document.activeElement === area;
   quote.hidden = !reply;
-  if (reply) quote.querySelector('.cbar-quote-text').textContent = reply.quote;
+  if (reply) setText(quote.querySelector('.cbar-quote-text'), reply.quote);
   area.setAttribute('aria-label', reply ? 'Текст ответа' : 'Текст письма');
   area.placeholder = reply ? 'Пару слов в ответ…' : 'Написать…';
   // Над полем — лише коли пишуть: у спокої рядок один, як у месенджері
   opts.hidden = !!plus || !(typing || text || reply);
   petRow.hidden = opts.hidden || !picking;
   petBtn.setAttribute('aria-expanded', String(picking));
-  petBtn.innerHTML = `<img src="${petSrc(pet)}" alt="" width="28" height="28"><span>${petName(pet)}</span>${CARET}`;
+  setHtml(petBtn, `<img src="${petSrc(pet)}" alt="" width="28" height="28"><span>${petName(pet)}</span>${CARET}`);
   petBtn.setAttribute('aria-label', `Несёт ${petName(pet)} — сменить`);
   petRow.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === pet)));
   // Свій час, що вже минув (рядок довго лежав), — назад на «сейчас»
@@ -240,15 +250,15 @@ function paint() {
   const later = when !== 'now';
   whenBtn.classList.toggle('is-on', later);
   whenBtn.setAttribute('aria-pressed', String(later));
-  whenBtn.textContent = morning ? '🌅 на утро' : when === 'time' ? `🕐 ${dayWord(atTime)}в ${hhmm(atTime)}` : '🕐 сейчас';
+  setText(whenBtn, morning ? '🌅 на утро' : when === 'time' ? `🕐 ${dayWord(atTime)}в ${hhmm(atTime)}` : '🕐 сейчас');
   whenBtn.setAttribute('aria-label', morning ? `На утро, в ${hhmm(nextMorning().getTime())}. Тап — отправить сейчас`
     : when === 'time' ? `Придёт ${dayWord(atTime)}в ${hhmm(atTime)}. Тап — отправить сейчас` : 'Сейчас. Тап — выбрать время');
   // Зі своїм часом рядок довший — «Помочь» стискається до ✨
   opts.classList.toggle('is-tight', when === 'time');
-  ui.emoBtn.innerHTML = emo ? KEYS : SMILE;
+  setHtml(ui.emoBtn, emo ? KEYS : SMILE);
   ui.emoBtn.setAttribute('aria-label', emo ? 'Клавиатура' : 'Смайлы');
   ui.emoBtn.setAttribute('aria-expanded', String(!!emo));
-  plusBtn.innerHTML = plus ? CROSS : PLUS;
+  setHtml(plusBtn, plus ? CROSS : PLUS);
   plusBtn.setAttribute('aria-label', plus ? 'Закрыть' : 'Ещё: галерея, камера, файл, гифка, игры, письмо ко времени');
   plusBtn.setAttribute('aria-expanded', String(!!plus));
   // Порожньо — 🎤 (де браузер уміє голос); є текст або йде запис — ➤ чи та сама 🎤, поки слухає
@@ -258,12 +268,12 @@ function paint() {
   act.dataset.mode = mode;
   if (mode === 'mic') {
     if (!listening) {
-      act.innerHTML = MIC;
+      setHtml(act, MIC);
       act.setAttribute('aria-label', voice ? (canDictate ? 'Тап — сказать текстом, удерживай — голосовое' : 'Удерживай — голосовое') : 'Сказать голосом');
     }
     if (voice && !typing && !plus && !emo) requestAnimationFrame(() => { if (act.isConnected) hintOnce(act); });
   } else {
-    act.innerHTML = ARROW;
+    setHtml(act, ARROW);
     act.setAttribute('aria-label', morning ? 'Отправить на утро' : when === 'time' ? `Отправить к ${hhmm(atTime)}` : 'Отправить');
     act.removeAttribute('aria-pressed');
   }
@@ -505,10 +515,23 @@ function closePlus() {
 
 // Для «Писем»: той самий рядок щоразу (вкладка перемальовується — набране не губиться)
 export function composeBar() {
-  if (!ui) build();
+  if (!ui) { build(); idle(warmOpts); }
   paint();
   requestAnimationFrame(grow);
   return ui.el;
+}
+// Перший тап по полю вперше розкладає рядок над ним (шрифт смайлів, мордочка улюбленця) — на телефоні це помітний
+// ривок разом з клавіатурою. Розкладаємо його раз невидимо заздалегідь, коли телефон нічим не зайнятий
+const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500));
+function warmOpts() {
+  const { el, opts } = ui || {};
+  if (!opts?.hidden) return;
+  if (!el.isConnected) { idle(warmOpts); return; }
+  opts.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
+  opts.hidden = false;
+  void opts.offsetWidth;
+  opts.hidden = true;
+  opts.style.cssText = '';
 }
 
 // Пішли з «Писем» — «＋» закриваємо, щоб не висіла над іншою вкладкою

@@ -7,8 +7,7 @@ import { h, toast, cap, reduceMotion } from './ui.js';
 import { burst } from './fx.js';
 import { sfx } from './sound.js';
 import { gameSheet } from './games.js';
-import { hotCardFace, hotCardBack } from './hotcard.js';
-import { couponShow } from './coupon.js';
+import { hotCardFace, hotCardBack, fitCard, cardFont } from './hotcard.js';
 
 const N = 10;
 const POLL = 3000;
@@ -65,6 +64,8 @@ export async function openHot(past = null) {
   const sh = gameSheet({ icon: '🔥', title: 'Совпадёт?', cls: 'same-sheet hot-sheet', onClose: () => { clearInterval(open?.timer); open = null; } });
   open = { body: sh.body, state: '', busy: false, timer: 0, gameId: null, pastId: past?.done ? past.id : null };
   sh.body.append(h('p', { class: 'hint duel-hint' }, 'Загружаю…'));
+  // Рукописний шрифт карт вантажимо, поки йде запит, — перша карта підганяється без очікування
+  cardFont();
   await refresh(true);
   if (open) open.timer = setInterval(() => { if (open && !open.busy && document.visibilityState === 'visible') refresh(); }, POLL);
 }
@@ -103,7 +104,7 @@ function answer(qs, onDone, back = null, level = 'hot') {
   let card = null;
   let flying = false;
   const prog = h('p', { class: 'same-progress hc-progress' });
-  const deck = h('div', { class: 'hc-deck' }, hotCardBack('is-under2'), hotCardBack('is-under'));
+  const deck = h('div', { class: 'hc-deck' }, hotCardBack('is-under2', level), hotCardBack('is-under', level));
   const opts = DECK_OPTS.map(([v, label, sub]) => h('button', {
     type: 'button', class: 'same-opt hot-opt hc-opt', 'data-v': String(v), onclick: () => pick(v),
   }, h('b', {}, label), h('small', { 'aria-hidden': 'true' }, sub)));
@@ -112,20 +113,57 @@ function answer(qs, onDone, back = null, level = 'hot') {
     if (ans.length) { ans.pop(); place(); } else back?.();
   } }, '← Назад');
   // Куди схиляється карта під пальцем — підсвічуємо ту кнопку
-  const lean = (v) => opts.forEach((b) => b.classList.toggle('is-lean', b.dataset.v === String(v)));
-  const drop = () => { if (card) { card.getAnimations().forEach((a) => a.cancel()); card.remove(); } };
+  let leaning = -1;
+  const lean = (v) => {
+    if (v === leaning) return;
+    leaning = v;
+    opts.forEach((b) => b.classList.toggle('is-lean', b.dataset.v === String(v)));
+  };
+  // Крапки прогресу будуємо раз, далі лише міняємо класи
+  const dots = qs.map(() => h('i'));
+  const count = h('span');
+  prog.append(...dots, count);
+  const drop = (el) => { if (el) { el.getAnimations().forEach((a) => a.cancel()); el.remove(); } };
+  // Наступну карту збираємо заздалегідь, невидимою під верхньою, поки читають питання: у мить відповіді
+  // лишається тільки показати її (розкладка рукописного тексту й підгін шрифту — найдорожче на слабкому телефоні)
+  let ready = null;
+  let readyAt = -1;
+  const make = (i) => hotCardFace({ level, n: String(i + 1), text: qText(qs[i]), fit: false });
+  const prepare = () => {
+    const i = ans.length + 1;
+    if (!card || i >= qs.length || readyAt === i) return;
+    drop(ready);
+    ready = make(i);
+    readyAt = i;
+    ready.classList.add('is-next');
+    deck.insertBefore(ready, card);
+    fitCard(ready);
+  };
+  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 600 }) : setTimeout(fn, 120));
   function place() {
     const i = ans.length;
-    drop();
+    drop(card);
     card = null;
-    if (i === qs.length) { onDone(ans); return; }
-    prog.replaceChildren(...qs.map((_, k) => h('i', { class: k < i ? 'is-done' : k === i ? 'is-now' : '' })), h('span', {}, `${i + 1} из ${qs.length}`));
+    if (i === qs.length) { drop(ready); ready = null; onDone(ans); return; }
+    dots.forEach((d, k) => { d.className = k < i ? 'is-done' : k === i ? 'is-now' : ''; });
+    count.textContent = `${i + 1} из ${qs.length}`;
     backBtn.hidden = !i && !back;
-    card = hotCardFace({ level, n: String(i + 1), text: qText(qs[i]) });
+    if (readyAt === i) {
+      card = ready;
+      card.classList.remove('is-next');
+    } else {
+      drop(ready);
+      card = make(i);
+      deck.append(card);
+      fitCard(card);
+    }
+    ready = null;
+    readyAt = -1;
     card.classList.add('is-top');
     swipe(card);
-    deck.append(card);
-    if (!reduceMotion) card.animate([{ transform: 'rotateY(90deg)' }, { transform: 'rotate(-1.5deg)' }], { duration: 260, easing: 'ease-out' });
+    if (reduceMotion) { idle(prepare); return; }
+    card.animate([{ transform: 'rotateY(90deg)' }, { transform: 'rotate(-1.5deg)' }], { duration: 260, easing: 'ease-out' })
+      .finished.then(() => idle(prepare), () => {});
   }
   function pick(v) {
     if (flying || !card) return;
@@ -140,6 +178,17 @@ function answer(qs, onDone, back = null, level = 'hot') {
     let id = null;
     let sx = 0;
     let sy = 0;
+    let raf = 0;
+    let mx = 0;
+    let my = 0;
+    // Рух пальця малюємо раз на кадр, а не на кожну подію
+    const paint = () => {
+      raf = 0;
+      if (id === null) return;
+      el.style.transform = `translate(${mx}px, ${my}px) rotate(${-1.5 + mx / 18}deg)`;
+      // Підказка — з пів шляху: видно, куди полетить карта
+      lean(verdict(mx, my, SWIPE / 2));
+    };
     const verdict = (dx, dy, at = SWIPE) => (dx > at ? 2 : dx < -at ? 0 : dy < -at ? 1 : -1);
     el.addEventListener('pointerdown', (e) => {
       if (flying) return;
@@ -148,15 +197,15 @@ function answer(qs, onDone, back = null, level = 'hot') {
     });
     el.addEventListener('pointermove', (e) => {
       if (e.pointerId !== id) return;
-      const dx = e.clientX - sx;
-      const dy = Math.min(0, e.clientY - sy);
-      el.style.transform = `translate(${dx}px, ${dy}px) rotate(${-1.5 + dx / 18}deg)`;
-      // Підказка — з пів шляху: видно, куди полетить карта
-      lean(verdict(dx, dy, SWIPE / 2));
+      mx = e.clientX - sx;
+      my = Math.min(0, e.clientY - sy);
+      raf ||= requestAnimationFrame(paint);
     });
     const up = (e) => {
       if (e.pointerId !== id) return;
       id = null;
+      cancelAnimationFrame(raf);
+      raf = 0;
       // Перерване торкання (pointercancel) — координати там нульові: лише повертаємо карту, без відповіді
       const v = e.type === 'pointercancel' ? -1 : verdict(e.clientX - sx, Math.min(0, e.clientY - sy));
       if (v >= 0) { pick(v); return; }
@@ -222,7 +271,7 @@ function result(g) {
     const cp = g.cp?.find((c) => c.i === i);
     if (!cp) return null;
     const c = { src: 'hot', game: g.id, i, level: g.level, both: true, mine: false, text: qText(g.qs?.[i]), claimed: cp.claimed || null, done: cp.done || null, stars: cp.stars || null };
-    return h('button', { type: 'button', class: `hot-coupon${c.done ? ' is-done' : ''}`, 'aria-label': 'Купон на встречу', onclick: () => couponShow(c, () => { if (open) open.state = ''; }) },
+    return h('button', { type: 'button', class: `hot-coupon${c.done ? ' is-done' : ''}`, 'aria-label': 'Купон на встречу', onclick: () => import('./coupon.js').then((m) => m.couponShow(c, () => { if (open) open.state = ''; })) },
       c.done ? (c.stars ? `🔥${'★'.repeat(c.stars)}` : '✓') : c.claimed ? '📩' : '💌 Купон');
   };
   const list = hits.length ? h('ul', { class: 'same-rows hot-rows' }, ...hits.map(([m, i]) => h('li', { class: `same-row is-hit hot-row is-${m}` },

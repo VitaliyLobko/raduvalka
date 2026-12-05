@@ -337,6 +337,8 @@ async function route(req, env, ctx, info = {}) {
       dice: !!diceBank(env),
       // Заготовки «🎫 Лотереи желаний» є в секреті — плитка в 18+
       ticket: !!ticketIdeas(env),
+      // «🔐 Сейф» бере ті самі заготовки ставок, що й лотерея
+      safe: !!ticketIdeas(env),
       // Ключ Claude задано — у його виборі ИИ пункт «Claude» активний
       ...(side === 'vin' ? { claude: !!env.ANTHROPIC_KEY } : {}),
       // Підпис під листами другого (doc signs: { vona, vin }), без нього — звичайне «Твой/Твоя»
@@ -478,6 +480,7 @@ async function route(req, env, ctx, info = {}) {
   if (path === 'berry' || path.startsWith('berry/')) return berryRoute(req, env, side, path.slice(5), notify);
   if (path === 'dice' || path.startsWith('dice/')) return diceRoute(req, env, side, path.slice(4), notify);
   if (path === 'ticket' || path.startsWith('ticket/')) return ticketRoute(req, env, side, path.slice(6), notify);
+  if (path === 'safe' || path.startsWith('safe/')) return safeRoute(req, env, side, path.slice(4), notify);
   if (m === 'PUT' && path === 'together') {
     const patch = pick(await readJson(req), TOGETHER_FIELDS);
     // Дні народження — лише дата або null (стерли)
@@ -2084,6 +2087,8 @@ async function feedPage(db, side, url) {
   if (url.searchParams.get('call') !== '1') marks.results = marks.results.filter((r) => r.kind !== 'call');
   // Білети «🎫 Лотерея желаний» — лише новій Радовалці
   if (url.searchParams.get('ticket') !== '1') marks.results = marks.results.filter((r) => r.kind !== 'ticket');
+  // «🔐 Сейф» — лише новій Радовалці
+  if (url.searchParams.get('safe') !== '1') marks.results = marks.results.filter((r) => r.kind !== 'safe');
   // Колесо в чаті: запрошення від другого (поки чекає) і останнє обертання — в обох
   const wheel = [];
   const inv = await todayInvite(db);
@@ -2151,6 +2156,8 @@ async function feedPage(db, side, url) {
       : r.kind === 'duel' ? { kind: 'duel', id: r.id, duel: withGwish(duelMarkView({ ...r, at: r.t }, side), wishes, side), at: r.t }
       // Білет — без розкладу клітинок, яких той, хто стирає, ще не бачив
       : r.kind === 'ticket' ? { kind: 'ticket', id: r.id, ticket: ticketView(JSON.parse(r.mood), r.side, side), at: r.t }
+      // Сейф — без коду, поки той, хто ламає, його не відкрив (mood рядка далі не йде)
+      : r.kind === 'safe' ? { kind: 'safe', id: r.id, safe: safeView(JSON.parse(r.mood), r.side, side), at: r.t }
       : r.kind === 'gwish' ? { kind: 'gwish', id: r.id, game: JSON.parse(r.mood).game, wish: gwishView(wishes.get(JSON.parse(r.mood).game), side), at: r.t }
       : r.titles
       ? { kind: r.kind, id: r.id, titles: [...r.titles].reverse(), at: r.t }
@@ -3479,7 +3486,7 @@ async function pushSeen(env, side) {
 // Що треба отримати одразу — висока терміновість: Android у сплячому режимі не притримує такі push пачкою.
 // Листи, фото й гифки, відповіді, дзвоночок і відповідь на нього, «Как ты?», «Я в порядке», сердечко, «Да, капитан», ходи в іграх
 // (і 18+: кубики, «Клубничка», «Совпадёт? 🔥»). Хотілки, плани, ❤️ на лист і конверти — звичайні, не горять
-const HIGH_TAGS = /^(letter|meme|reply|bell|bell-answer|ask|checkin|heart|captain|duel|same|hot|berry|gwish|ticket|call)/;
+const HIGH_TAGS = /^(letter|meme|reply|bell|bell-answer|ask|checkin|heart|captain|duel|same|hot|berry|gwish|ticket|safe|call)/;
 function pusher(req, env, ctx) {
   const on = !!env.VAPID_PRIVATE && req.headers.get('x-no-push') !== '1';
   return {
@@ -4948,6 +4955,10 @@ async function diceRoute(req, env, side, rest, notify) {
     const tix = (await db.prepare("SELECT side, mood, at FROM marks WHERE kind = 'ticket' ORDER BY at DESC LIMIT 40").all()).results
       .map((x) => ({ by: x.side, t: JSON.parse(x.mood), at: x.at })).filter((x) => ticketResult(x.t))
       .map(({ by, t, at }) => ({ id: t.id, src: 'ticket', mine: ticketGets(t, by) !== side, text: `🎫 ${ticketResult(t) === 'g' ? t.gift : t.owe}`, done: t.done || null, stars: t.stars || null, claimed: t.claimed || null, at }));
+    // Купони з «🔐 Сейфа»: mine — виконую я
+    const safes = (await db.prepare("SELECT side, mood, at FROM marks WHERE kind = 'safe' AND json_extract(mood, '$.result') IS NOT NULL ORDER BY at DESC LIMIT 40").all()).results
+      .map((x) => ({ by: x.side, s: JSON.parse(x.mood), at: x.at }))
+      .map(({ by, s, at }) => ({ id: s.id, src: 'safe', mine: safeGets(s, by) !== side, text: `🔐 ${s.result === 'win' ? s.win : s.lose}`, done: s.done || null, stars: s.stars || null, claimed: s.claimed || null, at }));
     // Спільні купони «🔥 Совпадёт?» (both — виконуєте вдвох; предʼявити й оцінити може будь-хто)
     const hots = (await db.prepare("SELECT mood, at FROM marks WHERE kind = 'hot' AND json_extract(mood, '$.v') = 2 ORDER BY at DESC LIMIT 20").all()).results
       .flatMap((x) => { const g = JSON.parse(x.mood); return (hotCoupons(g) || []).map((c) => ({ id: `${g.id}:${c.i}`, game: g.id, i: c.i, src: 'hot', both: true, mine: false, text: `🔥 ${g.texts?.[c.i] || ''}`, done: c.done || null, stars: c.stars || null, claimed: c.claimed || null, at: x.at })); });
@@ -4956,7 +4967,7 @@ async function diceRoute(req, env, side, rest, notify) {
       roll: r?.id ? diceView(bank, r) : null,
       xxx: { me: !!consent[side], them: !!consent[other(side)] },
       score: { mine: list.filter((x) => x.mine).length, theirs: list.filter((x) => !x.mine).length },
-      list: couponList([...list, ...tix, ...hots]),
+      list: couponList([...list, ...tix, ...safes, ...hots]),
     });
   }
   // Згода на «Без запретов» — у кожного своя
@@ -5200,6 +5211,96 @@ async function ticketRoute(req, env, side, rest, notify) {
       if (reaches) notify.send(other(side), rest === '/claim' ? diceClaimNote(side) : ticketNote(side, 'done'));
     }
     return json({ ticket: ticketView(t, by, side) });
+  }
+  throw fail(404, 'not found');
+}
+
+// ── «🔐 Сейф»: хто ховає, пише два желания (як у лотереї) і код із 4 різних картинок із 6, обирає 6/8/10 спроб.
+// Другий підбирає код: після спроби — скільки «в точку» і скільки «есть, но не там». Відкрив — виконує той, хто ховав;
+// спроби скінчились — виконує той, хто ламав. Код знають сервер і той, хто ховав; другому — лише після кінця.
+// Рядок marks kind safe (id safe-<id>, side — хто сховав), mood { id, win, lose, code, tries, guesses: [{ g, hit, near }], result }
+const SAFE_SYMBOLS = ['lips', 'fire', 'berry', 'wine', 'moon', 'heart'];
+const SAFE_LEN = 4;
+const SAFE_TRIES = [6, 8, 10];
+const safeCodeOk = (c) => Array.isArray(c) && c.length === SAFE_LEN && new Set(c).size === SAFE_LEN && c.every((x) => SAFE_SYMBOLS.includes(x));
+// Підказка «Быки и коровы»: hit — на своєму місці, near — є в коді, але не там
+function safeScore(code, g) {
+  const hit = g.filter((x, i) => code[i] === x).length;
+  return { hit, near: g.filter((x) => code.includes(x)).length - hit };
+}
+function safeView(s, by, side) {
+  const mine = by === side;
+  return {
+    id: s.id, mine, win: s.win, lose: s.lose, tries: s.tries, guesses: s.guesses, result: s.result || null,
+    // Код — тому, хто ховав; тому, хто ламає, — лише після кінця
+    code: mine || s.result ? s.code : null,
+    done: s.done || null, claimed: s.claimed || null, stars: s.stars || null,
+  };
+}
+// Купон: відкрив ('win') — отримує той, хто ламав (виконує той, хто ховав); ні ('lose') — навпаки
+const safeGets = (s, by) => (s.result === 'win' ? other(by) : by);
+const safeKey = (id) => `safe-${id}`;
+async function safeRow(db, id) {
+  const r = await db.prepare("SELECT side, mood FROM marks WHERE id = ? AND kind = 'safe'").bind(safeKey(id)).first();
+  return r ? { by: r.side, s: JSON.parse(r.mood) } : null;
+}
+async function safeRoute(req, env, side, rest, notify) {
+  const db = env.DB;
+  if (req.method !== 'POST') throw fail(404, 'not found');
+  const b = await readJson(req);
+  const reaches = await hasPush(db, other(side));
+  if (!rest) {
+    const win = clip(String(b.win || '').replace(/\s+/g, ' '), 80);
+    const lose = clip(String(b.lose || '').replace(/\s+/g, ' '), 80);
+    const tries = Number(b.tries);
+    if (!win || !lose || !SAFE_TRIES.includes(tries) || !safeCodeOk(b.code)) throw fail(400, 'safe');
+    const s = { id: newId(), win, lose, code: [...b.code], tries, guesses: [], result: null, done: null };
+    await db.prepare('INSERT INTO marks (id, side, kind, mood, at) VALUES (?, ?, ?, ?, ?)')
+      .bind(safeKey(s.id), side, 'safe', JSON.stringify(s), Date.now()).run();
+    if (reaches) notify.send(other(side), safeNote(side, 'new'));
+    return json({ safe: safeView(s, side, side) }, 201);
+  }
+  const id = String(b.id || '');
+  if (rest === '/guess') {
+    if (!safeCodeOk(b.guess)) throw fail(400, 'safe');
+    // Два швидкі «Открыть» — CAS за кількістю спроб, щоб не зарахувати зайву
+    for (let k = 0; k < 4; k += 1) {
+      const row = await safeRow(db, id);
+      if (!row) throw fail(409, 'gone');
+      const { by, s } = row;
+      if (by === side) throw fail(403, 'forbidden');
+      if (s.result) throw fail(409, 'done');
+      const was = s.guesses.length;
+      const sc = safeScore(s.code, b.guess);
+      s.guesses = [...s.guesses, { g: [...b.guess], ...sc }];
+      // Відкрив на останній спробі — теж відкрив: перемогу перевіряємо раніше, ніж кінець спроб
+      if (sc.hit === SAFE_LEN) s.result = 'win';
+      else if (s.guesses.length >= s.tries) s.result = 'lose';
+      const res = await db.prepare("UPDATE marks SET mood = ? WHERE id = ? AND json_array_length(json_extract(mood, '$.guesses')) = ?")
+        .bind(JSON.stringify(s), safeKey(id), was).run();
+      if (!res.meta?.changes) continue;
+      if (s.result && reaches) notify.send(other(side), safeNote(side, s.result));
+      return json({ safe: safeView(s, by, side) });
+    }
+    throw fail(409, 'busy');
+  }
+  // Купон, як у лотереї: той, хто отримує, предʼявляє і ставить «🔥 Было жарко» (1–5)
+  if (rest === '/claim' || rest === '/done') {
+    const row = await safeRow(db, id);
+    if (!row) throw fail(409, 'gone');
+    const { by, s } = row;
+    if (!s.result) throw fail(409, 'open');
+    if (safeGets(s, by) !== side) throw fail(403, 'forbidden');
+    if (!s.done) {
+      if (rest === '/claim') s.claimed = new Date().toISOString();
+      else {
+        s.done = Date.now();
+        if (Number.isInteger(b.stars) && b.stars >= 1 && b.stars <= 5) s.stars = b.stars;
+      }
+      await db.prepare('UPDATE marks SET mood = ? WHERE id = ?').bind(JSON.stringify(s), safeKey(id)).run();
+      if (reaches) notify.send(other(side), rest === '/claim' ? diceClaimNote(side) : safeNote(side, 'done'));
+    }
+    return json({ safe: safeView(s, by, side) });
   }
   throw fail(404, 'not found');
 }
@@ -5958,6 +6059,12 @@ function dicePickNote(from) {
   return { tag: 'gwish', go: 'letter', title: '🃏 Джокер в купоне', body: sender(from, 'Он выбрал, как именно — посмотри', 'Она выбрала, как именно — посмотри') };
 }
 // «🎫 Лотерея желаний»: без текстів желаний — їх видно лише в чаті
+function safeNote(from, what) {
+  if (what === 'new') return { tag: 'safe', go: 'letter', title: '🔐 Сейф', body: sender(from, 'Он спрятал для тебя сейф — подбери код', 'Она спрятала для тебя сейф — подбери код') };
+  if (what === 'win') return { tag: 'safe', go: 'letter', title: '🔓 Сейф открыт', body: sender(from, 'Он подобрал код к твоему сейфу', 'Она подобрала код к твоему сейфу') };
+  if (what === 'lose') return { tag: 'safe', go: 'letter', title: '🔐 Сейф устоял', body: sender(from, 'Ему не хватило попыток — сейф не открылся', 'Ей не хватило попыток — сейф не открылся') };
+  return { tag: 'safe', go: 'letter', title: '🔐 Купон использован', body: sender(from, 'Он отметил купон из сейфа: исполнено ✓', 'Она отметила купон из сейфа: исполнено ✓') };
+}
 function ticketNote(from, what) {
   if (what === 'new') return { tag: 'ticket', go: 'letter', title: '🎫 Лотерейный билет', body: sender(from, 'Он прислал тебе билет — сотри три клетки и узнай, кому повезло', 'Она прислала тебе билет — сотри три клетки и узнай, кому повезло') };
   if (what === 'counter') return { tag: 'ticket', go: 'letter', title: '🎫 Встречное предложение', body: sender(from, 'Он предлагает свою замену в билете — посмотри', 'Она предлагает свою замену в билете — посмотри') };

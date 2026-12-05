@@ -2,11 +2,12 @@
 // Другий стирає будь-які 3 клітинки: чого відкрилось більше, те й випало. Клітинку сервер відкриває, щойно її почали
 // стирати; при 1:1 третя — «решающая» (стукіт серця). Випало — «Исполнено ✓» ставить той, кому виконали
 import { who } from './data.js';
-import { get, send } from './api.js';
+import { send } from './api.js';
 import { h, toast, reduceMotion, cap } from './ui.js';
 import { burst } from './fx.js';
 import { sfx } from './sound.js';
 import { gameSheet } from './games.js';
+import { stakeEditor } from './stakes.js';
 
 const CELLS = 6;
 const PICK = 3;
@@ -16,9 +17,6 @@ const CHANCE = [0, 0, 20, 50, 80, 100, 100];
 // Який білет — за тим, скільки під 🎁
 const MOOD = ['', 'должок наверняка 😈', 'хитро 😏', 'честно ⚖️', 'щедро 😊', 'чистый подарок 🎁'];
 const odds = (n) => `шанс подарка ${CHANCE[n]}% — ${MOOD[n]}`;
-// Рівні заготовок — як у «🎲 Кубиках»; самі тексти — у секреті воркера (GET ticket/ideas)
-const LEVELS = [['soft', '💗', 'Нежно'], ['hot', '🔥', 'Горячо'], ['fire', '🌶️', 'Огонь'], ['xxx', '🔞', 'Без запретов']];
-const ideasCache = {};
 
 const partner = () => who().partner;
 const toThem = () => (partner() === 'она' ? 'ей' : 'ему');
@@ -28,24 +26,14 @@ const She = () => cap(partner());
 export function openTicket() {
   let n = 3;
   let busy = false;
-  let level = 'hot';
-  let both = false;
   const sh = gameSheet({ icon: '🎫', title: 'Лотерея желаний', cls: 'tk-sheet' });
-  // Ставка: заголовок «хто виграв → хто робить», поле, заготовки
-  const field = (kind, label, ph) => {
-    const input = h('input', { type: 'text', class: 'duel-own tk-input', maxlength: '80', placeholder: ph, 'aria-label': label });
-    const chips = h('div', { class: 'tk-ideas' });
-    input.addEventListener('input', () => sync());
-    // Стрілка й затухання справа — видно, що заготовки гортаються; в кінці стрічки зникають
-    const more = h('button', { type: 'button', class: 'tk-more', 'aria-label': 'Ещё варианты', onclick: (e) => { e.preventDefault(); chips.scrollBy({ left: chips.clientWidth * 0.7, behavior: 'smooth' }); } }, '›');
-    const edge = () => { const on = chips.scrollWidth - chips.clientWidth - chips.scrollLeft > 4; chips.classList.toggle('is-more', on); more.hidden = !on; };
-    chips.addEventListener('scroll', edge, { passive: true });
-    const wrap = h('div', { class: 'tk-ideas-wrap' }, chips, more);
-    return { input, chips, edge, el: h('label', { class: `tk-field tk-block is-${kind}` }, h('span', { class: 'tk-field-label' }, label), input, wrap) };
-  };
-  const gift = field('g', `🎁 Повезёт ${toThem()} → делаешь ты`, 'Своё или выбери ниже');
-  const owe = field('o', `🙏 Повезёт тебе → делает ${partner()}`, 'Своё или выбери ниже');
-  const levels = h('div', { class: 'tk-levels', role: 'group', 'aria-label': 'Заготовки' });
+  // Ставка: рівні заготовок і два поля «хто виграв → хто робить»
+  const { levels, gift, owe, ready } = stakeEditor({
+    gift: [`🎁 Повезёт ${toThem()} → делаешь ты`, 'Своё или выбери ниже'],
+    owe: [`🙏 Повезёт тебе → делает ${partner()}`, 'Своё или выбери ниже'],
+    onInput: () => sync(),
+    alive: () => sh.body.isConnected,
+  });
   const cells = h('div', { class: 'tk-mix', role: 'group', 'aria-label': 'Сколько клеток с подарком' });
   const oddsEl = h('p', { class: 'tk-odds' });
   const go = h('button', { type: 'button', class: 'btn btn-primary duel-go tk-send', onclick: submit }, `🎫 Отправить билет ${toThem()}`);
@@ -56,36 +44,7 @@ export function openTicket() {
     }, i < n ? ICON.g : ICON.o)));
     oddsEl.textContent = `🎁 ${n} · 🙏 ${CELLS - n}: ${odds(n)}`;
   }
-  // Рівні: 🔞 — під замком, поки обоє не погодились (галочка в «Кубиках»)
-  function paintLevels() {
-    levels.replaceChildren(...LEVELS.map(([k, icon, name]) => h('button', {
-      type: 'button', class: 'tk-level', 'aria-pressed': String(k === level), 'aria-label': name,
-      onclick: () => {
-        if (k === 'xxx' && !both) { toast('🔞 Откроется, когда согласитесь оба — галочка в «Кубиках»'); return; }
-        if (k !== level) { level = k; paintLevels(); ideas(); }
-      },
-    }, k === 'xxx' && !both ? '🔒' : icon, h('span', {}, name))));
-  }
-  // Заготовки рівня — під обома полями; тап — вписати
-  async function ideas() {
-    const want = level;
-    let list = ideasCache[want];
-    if (!list) {
-      try {
-        const r = await get(`ticket/ideas?level=${want}`);
-        both = !!(r.xxx?.me && r.xxx?.them);
-        list = ideasCache[want] = r.ideas;
-      } catch { list = []; }
-    }
-    if (want !== level || !sh.body.isConnected) return;
-    const fill = (f, arr) => f.chips.replaceChildren(...arr.map((t) => h('button', { type: 'button', class: 'tk-idea', onclick: () => { f.input.value = t; sync(); } }, t)));
-    fill(gift, list);
-    fill(owe, [...list].reverse());
-    gift.chips.scrollLeft = 0; owe.chips.scrollLeft = 0;
-    gift.edge(); owe.edge();
-    paintLevels();
-  }
-  function sync() { go.disabled = busy || !gift.input.value.trim() || !owe.input.value.trim(); }
+  function sync() { go.disabled = busy || !ready(); }
   async function submit() {
     if (go.disabled) return;
     busy = true; sync();
@@ -102,7 +61,7 @@ export function openTicket() {
     gift.el, owe.el,
     h('div', { class: 'tk-block' }, h('span', { class: 'tk-field-label' }, 'Сколько клеток с 🎁 — твоя щедрость'), cells, oddsEl),
     go);
-  paint(); paintLevels(); sync(); ideas();
+  paint(); sync();
 }
 
 // Хто виконує і для кого — з погляду цього телефона

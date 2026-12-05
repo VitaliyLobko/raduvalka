@@ -56,6 +56,12 @@ export const GAME_ICONS = {
     <rect class="gi-tk-cell" x="12" y="21" width="12" height="16" rx="2" fill="#fff"/>${heart(18, 30, 0.75, 'gi-heart-a')}
     <rect class="gi-tk-cell" x="26" y="21" width="12" height="16" rx="2" fill="#fff"/><path class="gi-star" d="M32 24l1.4 3 3 1.4-3 1.4-1.4 3-1.4-3-3-1.4 3-1.4z"/>
     <rect class="gi-jig-up" x="40" y="21" width="12" height="16" rx="2" fill="#E0A93A"/><path class="gi-tk-scratch" d="M42 33l8-8" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>`),
+  // Дверця сейфа з кодовим диском, у диску — серце
+  safe: svg(`
+    <rect class="gi-tk" x="8" y="10" width="48" height="44" rx="6" fill="#C9B6F2"/><rect class="gi-tk-cell" x="13" y="15" width="38" height="34" rx="4" fill="#fff"/>
+    <circle class="gi-jig-up" cx="32" cy="32" r="11" fill="#E0A93A"/>${heart(32, 33, 0.9, 'gi-heart-a')}
+    <path class="gi-tk" d="M32 18v3M32 43v3M18 32h3M43 32h3" stroke="#C9B6F2" stroke-width="2" stroke-linecap="round"/>
+    <rect class="gi-jig-up" x="14" y="54" width="8" height="4" rx="1" fill="#E0A93A"/><rect class="gi-jig-up" x="42" y="54" width="8" height="4" rx="1" fill="#E0A93A"/>`),
   // Два сердечка одне на одному й іскорка — «совпало»
   same: svg(`
     ${heart(25, 34, 3.4, 'gi-heart-a')}${heart(39, 36, 3.4, 'gi-heart-b')}

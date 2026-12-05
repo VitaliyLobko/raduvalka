@@ -1,4 +1,4 @@
-// Купон на зустріч з «🎫 Лотереи» і «🔥 Совпадёт?» на весь екран: карта, чий хід, «Предъявить» і «Было жарко» (1–5).
+// Купон на зустріч з «🎫 Лотереи», «🔐 Сейфа» і «🔥 Совпадёт?» на весь екран: карта, чий хід, «Предъявить» і «Было жарко» (1–5).
 // Лотерея: предʼявляє й оцінює той, кому виконують (mine — виконую я). «Совпадёт?»: купон спільний (both) — будь-хто
 import { who } from './data.js';
 import { send } from './api.js';
@@ -20,11 +20,12 @@ export function couponTip(c) {
 // Запит за джерелом купона
 function call(c, act, stars) {
   if (c.src === 'hot') return send('hot/coupon', 'POST', { id: c.game, i: c.i, act, ...(stars ? { stars } : {}) }).then((r) => r.coupon);
+  if (c.src === 'safe') return send(`safe/${act}`, 'POST', { id: c.id, ...(stars ? { stars } : {}) }).then((r) => ({ claimed: r.safe.claimed, done: r.safe.done, stars: r.safe.stars }));
   return send(`ticket/${act}`, 'POST', { id: c.id, ...(stars ? { stars } : {}) }).then((r) => ({ claimed: r.ticket.claimed, done: r.ticket.done, stars: r.ticket.stars }));
 }
 
 export function couponShow(c, onChange = () => {}) {
-  const text = String(c.text || '').replace(/^(🔥|🎫)\s*/, '');
+  const text = String(c.text || '').replace(/^(🔥|🎫|🔐)\s*/, '');
   const can = !c.done && (c.both || !c.mine);
   const tip = h('p', { class: 'cp-tip' }, couponTip(c));
   const face = hotCardFace({ level: c.level || 'hot', label: c.both ? 'ОБЩИЙ КУПОН' : 'КУПОН', text });

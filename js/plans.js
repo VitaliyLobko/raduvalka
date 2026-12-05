@@ -537,10 +537,10 @@ function couponsBlock(screen) {
     const partner = who().partner;
     const openOnes = list.filter((c) => !c.done);
     const done = list.filter((c) => c.done);
-    // Купони «🎫 Лотереи» й «🔥 Совпадёт?» — свій екран (свої запити); кубикові — повтор кидка
+    // Купони «🎫 Лотереи», «🔐 Сейфа» й «🔥 Совпадёт?» — свій екран (свої запити); кубикові — повтор кидка
     const row = (c) => h('button', { type: 'button', class: `plan-coupon${c.done ? ' is-done' : ''}`, onclick: async () => {
       const after = () => { if (alive(screen)) renderPlans(screen); };
-      if (c.src === 'hot' || c.src === 'ticket') { (await import('./coupon.js')).couponShow(c, after); return; }
+      if (c.src === 'hot' || c.src === 'ticket' || c.src === 'safe') { (await import('./coupon.js')).couponShow(c, after); return; }
       const { diceShow } = await import('./dice.js');
       diceShow(c, () => { if (alive(screen)) renderPlans(screen); }, { id: c.id });
     } },

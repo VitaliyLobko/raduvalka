@@ -42,6 +42,8 @@ const adultGames = (go) => [
   DATA.dice ? ['🎲', 'Кубики', 'Три кубика: что, где и как. Выпавшее — купон на встречу', go(() => openDice()), 'dice'] : null,
   // «🎫 Лотерея желаний» — відкрита обом з 0.7.78
   DATA.ticket ? ['🎫', 'Лотерея желаний', 'Подарок и должок под золотом: сотри 3 клетки из 6 — кому повезёт', go(() => import('./ticket.js').then((x) => x.openTicket())), 'ticket'] : null,
+  // «🔐 Сейф» — відкритий обом з 0.7.81
+  DATA.safe ? ['🔐', 'Сейф', 'Спрячь желание за кодом из 4 картинок: откроет — делаешь ты, не успеет — делает другой', go(() => import('./safe.js').then((x) => x.openSafe())), 'safe'] : null,
 ].filter(Boolean);
 
 export function openGames() {
@@ -75,7 +77,7 @@ export function openGames() {
     adult ? h('button', { type: 'button', class: 'game-tile adult-door', onclick: go(openAdult) },
       h('span', { class: 'game-tile-icon game-icon', 'aria-hidden': 'true', html: GAME_ICONS.adult }),
       h('span', { class: 'game-tile-text' }, h('b', {}, 'Для двоих', h('span', { class: 'game-tile-adult' }, '18+')),
-        h('span', {}, `${adult === 1 ? 'Игра' : `${adult} игры`} только для вас: откровенно и на встречу`)),
+        h('span', {}, `${adult === 1 ? 'Игра' : `${adult} ${adult < 5 ? 'игры' : 'игр'}`} только для вас: откровенно и на встречу`)),
       h('span', { class: 'adult-door-arrow', 'aria-hidden': 'true' }, '›')) : null,
   ].filter(Boolean));
 }
