@@ -335,6 +335,8 @@ async function route(req, env, ctx, info = {}) {
       berry: !!berryBank(env),
       // Грані «🎲 Кубиков» є в секреті — плитка гри
       dice: !!diceBank(env),
+      // Заготовки «🎫 Лотереи желаний» є в секреті — плитка в 18+
+      ticket: !!ticketIdeas(env),
       // Ключ Claude задано — у його виборі ИИ пункт «Claude» активний
       ...(side === 'vin' ? { claude: !!env.ANTHROPIC_KEY } : {}),
       // Підпис під листами другого (doc signs: { vona, vin }), без нього — звичайне «Твой/Твоя»
@@ -475,6 +477,7 @@ async function route(req, env, ctx, info = {}) {
   if (path === 'hot' || path.startsWith('hot/')) return hotRoute(req, env, side, path.slice(3), notify);
   if (path === 'berry' || path.startsWith('berry/')) return berryRoute(req, env, side, path.slice(5), notify);
   if (path === 'dice' || path.startsWith('dice/')) return diceRoute(req, env, side, path.slice(4), notify);
+  if (path === 'ticket' || path.startsWith('ticket/')) return ticketRoute(req, env, side, path.slice(6), notify);
   if (m === 'PUT' && path === 'together') {
     const patch = pick(await readJson(req), TOGETHER_FIELDS);
     // Дні народження — лише дата або null (стерли)
@@ -2079,6 +2082,8 @@ async function feedPage(db, side, url) {
   if (!berryOk) marks.results = marks.results.filter((r) => r.kind !== 'berry');
   // Рядки дзвінків — лише новій Радовалці (стара показала б їх як невідому новину)
   if (url.searchParams.get('call') !== '1') marks.results = marks.results.filter((r) => r.kind !== 'call');
+  // Білети «🎫 Лотерея желаний» — лише новій Радовалці
+  if (url.searchParams.get('ticket') !== '1') marks.results = marks.results.filter((r) => r.kind !== 'ticket');
   // Колесо в чаті: запрошення від другого (поки чекає) і останнє обертання — в обох
   const wheel = [];
   const inv = await todayInvite(db);
@@ -2144,6 +2149,8 @@ async function feedPage(db, side, url) {
       : r.kind === 'hot' ? { kind: 'hot', id: r.id, hot: hotView({ ...JSON.parse(r.mood), at: r.t }, null, side), at: r.t }
       : r.kind === 'same' ? { kind: 'same', id: r.id, same: sameMarkView(r, side), at: r.t }
       : r.kind === 'duel' ? { kind: 'duel', id: r.id, duel: withGwish(duelMarkView({ ...r, at: r.t }, side), wishes, side), at: r.t }
+      // Білет — без розкладу клітинок, яких той, хто стирає, ще не бачив
+      : r.kind === 'ticket' ? { kind: 'ticket', id: r.id, ticket: ticketView(JSON.parse(r.mood), r.side, side), at: r.t }
       : r.kind === 'gwish' ? { kind: 'gwish', id: r.id, game: JSON.parse(r.mood).game, wish: gwishView(wishes.get(JSON.parse(r.mood).game), side), at: r.t }
       : r.titles
       ? { kind: r.kind, id: r.id, titles: [...r.titles].reverse(), at: r.t }
@@ -3472,7 +3479,7 @@ async function pushSeen(env, side) {
 // Що треба отримати одразу — висока терміновість: Android у сплячому режимі не притримує такі push пачкою.
 // Листи, фото й гифки, відповіді, дзвоночок і відповідь на нього, «Как ты?», «Я в порядке», сердечко, «Да, капитан», ходи в іграх
 // (і 18+: кубики, «Клубничка», «Совпадёт? 🔥»). Хотілки, плани, ❤️ на лист і конверти — звичайні, не горять
-const HIGH_TAGS = /^(letter|meme|reply|bell|bell-answer|ask|checkin|heart|captain|duel|same|hot|berry|gwish|call)/;
+const HIGH_TAGS = /^(letter|meme|reply|bell|bell-answer|ask|checkin|heart|captain|duel|same|hot|berry|gwish|ticket|call)/;
 function pusher(req, env, ctx) {
   const on = !!env.VAPID_PRIVATE && req.headers.get('x-no-push') !== '1';
   return {
@@ -4879,12 +4886,16 @@ async function diceRoute(req, env, side, rest, notify) {
     const r = await getDoc(db, key);
     const rows = (await db.prepare("SELECT side, mood, at FROM marks WHERE kind = 'gwish' AND json_extract(mood, '$.src') = 'dice' ORDER BY at DESC LIMIT 40").all()).results;
     // Купон цілком — щоб відкрити його й з «Планов» (повтор кидка, торг, «Было жарко»)
+    // Купони з «🎫 Лотереи желаний» — у тій самій колекції: mine — виконую я (як у кубиках дарувальник)
+    const tix = (await db.prepare("SELECT side, mood, at FROM marks WHERE kind = 'ticket' ORDER BY at DESC LIMIT 40").all()).results
+      .map((x) => ({ by: x.side, t: JSON.parse(x.mood), at: x.at })).filter((x) => ticketResult(x.t))
+      .map(({ by, t, at }) => ({ id: t.id, src: 'ticket', mine: ticketGets(t, by) !== side, text: `🎫 ${ticketResult(t) === 'g' ? t.gift : t.owe}`, done: t.done || null, stars: t.stars || null, claimed: t.claimed || null, at }));
     const list = rows.map((x) => { const v = JSON.parse(x.mood); return { id: v.game, mine: x.side === side, text: v.text, icons: v.icons, texts: v.texts || null, level: v.level || null, done: v.done || null, stars: v.stars || null, lock: !!v.lock, haggled: v.haggled ?? null, canHaggle: !v.lock && v.haggled == null && Array.isArray(v.faces), claimed: v.claimed || null, ...pickView(v, x.side === side), at: x.at }; });
     return json({
       roll: r?.id ? diceView(bank, r) : null,
       xxx: { me: !!consent[side], them: !!consent[other(side)] },
       score: { mine: list.filter((x) => x.mine).length, theirs: list.filter((x) => !x.mine).length },
-      list,
+      list: [...list, ...tix].sort((a, b) => b.at - a.at).slice(0, 40),
     });
   }
   // Згода на «Без запретов» — у кожного своя
@@ -4983,6 +4994,122 @@ async function diceRoute(req, env, side, rest, notify) {
   if (rest === '/drop') {
     await db.prepare('DELETE FROM docs WHERE k = ?').bind(key).run();
     return json({ ok: true });
+  }
+  throw fail(404, 'not found');
+}
+
+// ── «🎫 Лотерея желаний»: хто дарує білет, пише два желания — 🎁 що зробить сам і 🙏 що зробить другий — і скільки
+// з 6 клітинок під 🎁 (1–5). Другий стирає будь-які 3 клітинки: чого відкрилось більше, те й випало.
+// Розклад знають сервер і дарувальник; той, хто стирає, дізнається клітинку, лише коли почав її стирати.
+// Рядок marks kind ticket (id ticket-<id>, side — хто подарував), mood { id, gift, owe, cells: 'g'|'o' × 6, open: [номери], done }
+const TICKET_CELLS = 6;
+// Заготовки желаний за рівнями — секрет TICKET (JSON { soft|hot|fire|xxx: [текст, …] }), у репозиторії їх нема.
+// xxx — лише коли обоє дали згоду «Без запретов» (та сама, що в «🎲 Кубиках», doc dice-xxx)
+const TICKET_LEVELS = ['soft', 'hot', 'fire', 'xxx'];
+let ticketCache = null;
+function ticketIdeas(env) {
+  if (ticketCache === null) {
+    try {
+      const b = JSON.parse(env.TICKET || 'null');
+      ticketCache = b && TICKET_LEVELS.every((l) => Array.isArray(b[l]) && b[l].length && b[l].every((t) => typeof t === 'string' && t && t.length <= 60)) ? b : false;
+    } catch { ticketCache = false; }
+  }
+  return ticketCache || null;
+}
+const TICKET_PICK = 3;
+// 'g' — відкрилось більше 🎁 (виконує дарувальник), 'o' — більше 🙏 (виконує той, хто стирав); поки не стерто 3 — null
+function ticketResult(t) {
+  if (t.open.length < TICKET_PICK) return null;
+  return t.open.filter((i) => t.cells[i] === 'g').length * 2 > TICKET_PICK ? 'g' : 'o';
+}
+function ticketView(t, by, side) {
+  const mine = by === side;
+  const result = ticketResult(t);
+  return {
+    id: t.id, mine, gift: t.gift, owe: t.owe, gifts: t.cells.filter((c) => c === 'g').length, open: t.open,
+    // Дарувальнику — увесь розклад; тому, хто стирає, — лише відкриті, а після результату всі
+    cells: mine || result ? t.cells : t.cells.map((c, i) => (t.open.includes(i) ? c : null)),
+    result, done: t.done || null, claimed: t.claimed || null, stars: t.stars || null,
+  };
+}
+// Купон із білета: хто отримує (предʼявляє, ставить зірки) — випало 🎁 — той, хто стирав; 🙏 — дарувальник
+const ticketGets = (t, by) => (ticketResult(t) === 'g' ? other(by) : by);
+const ticketKey = (id) => `ticket-${id}`;
+async function ticketRow(db, id) {
+  const r = await db.prepare("SELECT side, mood FROM marks WHERE id = ? AND kind = 'ticket'").bind(ticketKey(id)).first();
+  return r ? { by: r.side, t: JSON.parse(r.mood) } : null;
+}
+async function ticketRoute(req, env, side, rest, notify) {
+  const db = env.DB;
+  if (req.method === 'GET' && rest === '/ideas') {
+    const ideas = ticketIdeas(env);
+    if (!ideas) throw fail(503, 'ticket');
+    const level = new URL(req.url).searchParams.get('level') || '';
+    if (!TICKET_LEVELS.includes(level)) throw fail(400, 'ticket');
+    const consent = (await getDoc(db, 'dice-xxx')) || {};
+    const both = !!(consent.vin && consent.vona);
+    if (level === 'xxx' && !both) throw fail(403, 'consent');
+    return json({ level, ideas: ideas[level], xxx: { me: !!consent[side], them: !!consent[other(side)] } });
+  }
+  if (req.method !== 'POST') throw fail(404, 'not found');
+  const b = await readJson(req);
+  const reaches = await hasPush(db, other(side));
+  if (!rest) {
+    const gift = clip(String(b.gift || '').replace(/\s+/g, ' '), 80);
+    const owe = clip(String(b.owe || '').replace(/\s+/g, ' '), 80);
+    const n = Number(b.gifts);
+    if (!gift || !owe || !Number.isInteger(n) || n < 1 || n >= TICKET_CELLS) throw fail(400, 'ticket');
+    const cells = Array.from({ length: TICKET_CELLS }, (_, i) => (i < n ? 'g' : 'o'));
+    for (let i = cells.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [cells[i], cells[j]] = [cells[j], cells[i]];
+    }
+    const t = { id: newId(), gift, owe, cells, open: [], done: null };
+    await db.prepare('INSERT INTO marks (id, side, kind, mood, at) VALUES (?, ?, ?, ?, ?)')
+      .bind(ticketKey(t.id), side, 'ticket', JSON.stringify(t), Date.now()).run();
+    if (reaches) notify.send(other(side), ticketNote(side, 'new'));
+    return json({ ticket: ticketView(t, side, side) }, 201);
+  }
+  const id = String(b.id || '');
+  if (rest === '/scratch') {
+    // Стирає лише той, кому подарували; та сама клітинка вдруге нічого не міняє.
+    // Два швидкі дотики до різних клітинок — CAS за довжиною open, щоб не відкрилось більше трьох
+    const cell = Number(b.cell);
+    if (!Number.isInteger(cell) || cell < 0 || cell >= TICKET_CELLS) throw fail(400, 'ticket');
+    for (let k = 0; k < 4; k += 1) {
+      const row = await ticketRow(db, id);
+      if (!row) throw fail(409, 'gone');
+      const { by, t } = row;
+      if (by === side) throw fail(403, 'forbidden');
+      if (t.open.includes(cell)) return json({ ticket: ticketView(t, by, side) });
+      if (t.open.length >= TICKET_PICK) throw fail(409, 'done');
+      const was = t.open.length;
+      t.open = [...t.open, cell];
+      const res = await db.prepare("UPDATE marks SET mood = ? WHERE id = ? AND json_array_length(json_extract(mood, '$.open')) = ?")
+        .bind(JSON.stringify(t), ticketKey(id), was).run();
+      if (!res.meta?.changes) continue;
+      if (t.open.length === TICKET_PICK && reaches) notify.send(other(side), ticketNote(side, 'scratched'));
+      return json({ ticket: ticketView(t, by, side) });
+    }
+    throw fail(409, 'busy');
+  }
+  // Випало — купон, як у «🎲 Кубиках»: той, хто отримує, предʼявляє (push «Пора исполнять») і ставить «🔥 Было жарко» (1–5)
+  if (rest === '/claim' || rest === '/done') {
+    const row = await ticketRow(db, id);
+    if (!row) throw fail(409, 'gone');
+    const { by, t } = row;
+    if (!ticketResult(t)) throw fail(409, 'open');
+    if (ticketGets(t, by) !== side) throw fail(403, 'forbidden');
+    if (!t.done) {
+      if (rest === '/claim') t.claimed = new Date().toISOString();
+      else {
+        t.done = Date.now();
+        if (Number.isInteger(b.stars) && b.stars >= 1 && b.stars <= 5) t.stars = b.stars;
+      }
+      await db.prepare('UPDATE marks SET mood = ? WHERE id = ?').bind(JSON.stringify(t), ticketKey(id)).run();
+      if (reaches) notify.send(other(side), rest === '/claim' ? diceClaimNote(side) : ticketNote(side, 'done'));
+    }
+    return json({ ticket: ticketView(t, by, side) });
   }
   throw fail(404, 'not found');
 }
@@ -5739,6 +5866,12 @@ function diceHaggleNote(from) {
 }
 function dicePickNote(from) {
   return { tag: 'gwish', go: 'letter', title: '🃏 Джокер в купоне', body: sender(from, 'Он выбрал, как именно — посмотри', 'Она выбрала, как именно — посмотри') };
+}
+// «🎫 Лотерея желаний»: без текстів желаний — їх видно лише в чаті
+function ticketNote(from, what) {
+  if (what === 'new') return { tag: 'ticket', go: 'letter', title: '🎫 Лотерейный билет', body: sender(from, 'Он прислал тебе билет — сотри три клетки и узнай, кому повезло', 'Она прислала тебе билет — сотри три клетки и узнай, кому повезло') };
+  if (what === 'scratched') return { tag: 'ticket', go: 'letter', title: '🎫 Билет стёрт', body: sender(from, 'Он стёр твой билет — посмотри, кому повезло', 'Она стёрла твой билет — посмотри, кому повезло') };
+  return { tag: 'ticket', go: 'letter', title: '🎫 Купон использован', body: sender(from, 'Он отметил купон из билета: исполнено ✓', 'Она отметила купон из билета: исполнено ✓') };
 }
 function diceNote(from) {
   return { tag: 'gwish', go: 'letter', title: '🎲 Купон на встречу', body: sender(from, 'Он выкинул тебе купон — посмотри', 'Она выкинула тебе купон — посмотри') };

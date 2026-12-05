@@ -7003,3 +7003,55 @@ html.is-covered .meme-wrap-cover::after { animation-play-state: paused; }
 .jig-tag { position: absolute; left: 3px; right: 3px; bottom: 3px; padding: 2px 3px; border-radius: 6px; background: rgba(42, 23, 48, .75); color: #fff; font: 600 .625rem/1.2 var(--ui); text-align: center; }
 .jig-done { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #7FE0A0; color: #14532D; font: 700 .75rem/1 var(--ui); }
 .jig-gallery { width: 100%; min-height: 44px; margin-top: 12px; }
+/* «🎟 Лотерея желаний»: збирання білета, картка в чаті, екран стирання */
+.gi-tk { fill: var(--gi-soft); }
+.gi-tk-cell { fill: var(--gi-paper); }
+.tk-about { margin: 0 0 2px; }
+.tk-field { display: grid; gap: 4px; }
+.tk-field-label { margin: 6px 0 0; color: var(--ink-soft); font-size: .875rem; font-weight: 700; }
+.tk-ideas { display: flex; gap: 6px; padding-bottom: 2px; overflow-x: auto; scrollbar-width: none; }
+.tk-ideas::-webkit-scrollbar { display: none; }
+.tk-idea { flex: none; min-height: 32px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--plum) 30%, transparent); border-radius: 999px; background: transparent; color: var(--ink); font: .8125rem/1 var(--ui); white-space: nowrap; cursor: pointer; }
+.tk-mix { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.tk-mix-cell { min-height: 44px; border: 1.5px solid color-mix(in srgb, var(--plum) 30%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--paper) 80%, transparent); font-size: 1.25rem; cursor: pointer; }
+.tk-mix-cell.is-gift { border-color: #E0A93A; background: color-mix(in srgb, #FFE9A8 60%, transparent); }
+.tk-odds { margin: 2px 0 0; color: var(--plum); font-size: .875rem; font-weight: 600; text-align: center; }
+[data-dark] .tk-idea { border-color: color-mix(in srgb, var(--star) 40%, transparent); color: var(--cream); }
+[data-dark] .tk-mix-cell { border-color: color-mix(in srgb, var(--star) 35%, transparent); background: rgba(255, 255, 255, .06); }
+[data-dark] .tk-mix-cell.is-gift { border-color: var(--star); background: rgba(224, 169, 58, .22); }
+[data-dark] .tk-odds { color: var(--star); }
+.tk-stakes { display: grid; gap: 2px; font-size: .9375rem; }
+.tk-mini { display: flex; justify-content: center; gap: 4px; margin: 4px 0 2px; }
+.tk-mini-cell { display: grid; place-items: center; width: 26px; height: 24px; border-radius: 6px; background: color-mix(in srgb, var(--plum) 12%, transparent); font-size: .8125rem; opacity: .45; }
+.tk-mini-cell.is-open { box-shadow: inset 0 0 0 1.5px #E0A93A; background: color-mix(in srgb, #FFE9A8 55%, transparent); opacity: 1; }
+.tk-mini-cell.is-foil { background: linear-gradient(135deg, #C8952C, #FBE08A 50%, #B9852A); opacity: 1; }
+.tk-back { padding: 5px 12px; border: 1px solid color-mix(in srgb, var(--plum) 35%, transparent); border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+[data-dark] .tk-back { border-color: color-mix(in srgb, var(--star) 45%, transparent); }
+.tk-view { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; overflow-y: auto; background: radial-gradient(circle at 50% 30%, #4A2545, #1C0F22 70%); color: #FFF3E0; text-align: center; }
+.tk-title { margin: 0; padding: 0 44px; font-size: 1.125rem; font-weight: 700; }
+.tk-view-stakes { margin: 0; color: #F3E6FF; }
+.tk-count { margin: 0; color: #E6D9F0; font-size: .875rem; }
+.tk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; box-sizing: border-box; width: min(100%, 360px); padding: 12px; border-radius: 18px; background: linear-gradient(160deg, #FFF8EC, #F7E3F0); box-shadow: 0 0 0 2px #E0A93A, 0 14px 30px rgba(0, 0, 0, .45); }
+.tk-cell { position: relative; display: grid; place-items: center; overflow: hidden; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1.5px rgba(74, 37, 69, .15); touch-action: none; user-select: none; -webkit-user-select: none; }
+.tk-cell.is-g { background: linear-gradient(160deg, #FFF1C2, #FFD86B); }
+.tk-cell.is-o { background: linear-gradient(160deg, #EDE4FF, #C9B6F2); }
+.tk-cell.is-rest { opacity: .45; filter: saturate(.6); }
+.tk-under { font-size: 2.6rem; line-height: 1; }
+.tk-foil { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+.tk-note { min-height: 1.4em; margin: 0; color: #E6D9F0; font-size: .9375rem; }
+.tk-view.is-decisive .tk-note { color: #FF8FB4; font-weight: 700; }
+.tk-result { display: grid; justify-items: center; gap: 6px; }
+.tk-result[hidden] { display: none; }
+.tk-verdict { margin: 0; color: #C9B6F2; font-size: 1.5rem; font-weight: 800; }
+.tk-verdict.is-win { color: #FFD86B; }
+.tk-wish { margin: 0; color: #fff; font: 1.6rem/1.15 var(--hand); }
+.tk-who { margin: 0; color: #E6D9F0; font-size: .9375rem; }
+.tk-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
+.tk-levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tk-level { display: grid; justify-items: center; gap: 1px; min-height: 44px; padding: 4px 2px; border: 1.5px solid color-mix(in srgb, var(--plum) 25%, transparent); border-radius: 12px; background: transparent; color: var(--ink); font: 1.0625rem/1.1 var(--ui); cursor: pointer; }
+.tk-level span { font-size: .6875rem; font-weight: 600; color: var(--ink-soft); }
+.tk-level[aria-pressed="true"] { border-color: var(--wax); background: color-mix(in srgb, var(--wax) 14%, transparent); }
+[data-dark] .tk-level { border-color: color-mix(in srgb, var(--star) 35%, transparent); color: var(--cream); }
+[data-dark] .tk-level[aria-pressed="true"] { border-color: var(--star); background: rgba(224, 169, 58, .18); }
+.tk-peek { padding: 4px 0; border: 0; background: none; color: var(--plum); font-size: 1.15rem; cursor: pointer; }
+[data-dark] .tk-peek { color: var(--star); }

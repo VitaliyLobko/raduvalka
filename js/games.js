@@ -40,6 +40,8 @@ const adultGames = (go) => [
   DATA.hot ? ['🔥', 'Совпадёт? 🔥', 'Вопросы только для вас двоих: видно лишь то, что хочется обоим', go(() => openHot()), 'hot'] : null,
   DATA.berry ? ['🍓', 'Клубничка', 'Викторина: кто знает больше, тот загадывает желание на встречу', go(() => openBerry()), 'berry'] : null,
   DATA.dice ? ['🎲', 'Кубики', 'Три кубика: что, где и как. Выпавшее — купон на встречу', go(() => openDice()), 'dice'] : null,
+  // Поки що лише тестовій парі (плашка «ТЕСТ»)
+  DATA.ticket && document.body.classList.contains('is-test') ? ['🎫', 'Лотерея желаний', 'Подарок и должок под золотом: сотри 3 клетки из 6 — кому повезёт', go(() => import('./ticket.js').then((x) => x.openTicket())), 'ticket'] : null,
 ].filter(Boolean);
 
 export function openGames() {

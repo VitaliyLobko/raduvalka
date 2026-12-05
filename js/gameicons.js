@@ -50,6 +50,12 @@ export const GAME_ICONS = {
     <g class="gi-he-fill" fill="#3E8FE0"><rect x="8" y="34" width="22" height="22" rx="3"/><circle cx="19" cy="33" r="4.5"/></g>
     <g class="gi-she-fill" fill="#E5486F"><rect x="34" y="34" width="22" height="22" rx="3"/><circle cx="33" cy="45" r="4.5"/></g>
     <g class="gi-jig-up" fill="#E0A93A" transform="rotate(12 47 18)"><rect x="36" y="6" width="22" height="22" rx="3"/><circle cx="47" cy="29" r="4.5"/></g>`),
+  // Лотерейний білет із зубчиками: дві клітинки стерті (🎁 і 🙏), одна ще під золотом
+  ticket: svg(`
+    <path class="gi-tk" d="M6 18a4 4 0 0 1 4-4h44a4 4 0 0 1 4 4v6a5 5 0 0 0 0 10v6a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4v-6a5 5 0 0 0 0-10z" fill="#C9B6F2"/>
+    <rect class="gi-tk-cell" x="12" y="21" width="12" height="16" rx="2" fill="#fff"/>${heart(18, 30, 0.75, 'gi-heart-a')}
+    <rect class="gi-tk-cell" x="26" y="21" width="12" height="16" rx="2" fill="#fff"/><path class="gi-star" d="M32 24l1.4 3 3 1.4-3 1.4-1.4 3-1.4-3-3-1.4 3-1.4z"/>
+    <rect class="gi-jig-up" x="40" y="21" width="12" height="16" rx="2" fill="#E0A93A"/><path class="gi-tk-scratch" d="M42 33l8-8" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>`),
   // Два сердечка одне на одному й іскорка — «совпало»
   same: svg(`
     ${heart(25, 34, 3.4, 'gi-heart-a')}${heart(39, 36, 3.4, 'gi-heart-b')}

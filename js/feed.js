@@ -14,6 +14,7 @@ import { moodWord } from './checkin.js';
 import { ask } from './ask.js';
 import { freeMe, saveFree, paintFree } from './free.js';
 import { duelCard, duelSig, openDuel, gwishCard, duelKind } from './duel.js';
+import { ticketCard } from './ticket.js';
 import { sameCard, sameSig, openSame } from './same.js';
 import { hotCard, hotSig, openHot } from './hot.js';
 import { berryCard, berrySig, openBerry } from './berry.js';
@@ -161,7 +162,7 @@ function merge(p, older = false) {
 
 function load() {
   if (!loading) {
-    loading = get('feed?berry=1&call=1')
+    loading = get('feed?berry=1&call=1&ticket=1')
       .then((p) => {
         merge(p);
         stale = false;
@@ -178,7 +179,7 @@ async function showMore(btn, have) {
     btn.disabled = true;
     btn.textContent = 'Загружаю…';
     try {
-      merge(await get(`feed?before=${page.horizon}&berry=1&call=1`), true);
+      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1`), true);
     } catch {
       btn.disabled = false;
       btn.textContent = 'Показать раньше';
@@ -589,6 +590,8 @@ function newsRow(n) {
   if (n.kind === 'hot') return gameRow(n, n.hot, hotCard(n.hot, () => openHot(n.hot)), 'hot/cancel');
   if (n.kind === 'berry') return gameRow(n, n.berry, berryCard(n.berry, () => openBerry(n.berry)), 'berry/cancel');
   // «🎁 Желание» з гри «на желание»: висить, поки не відмітять «Исполнено ✓»
+  // «🎫 Лотерея желаний»: білет — стерти, що випало, «Исполнено ✓»
+  if (n.kind === 'ticket') return h('li', { class: 'feed-news feed-duel' }, ticketCard(n));
   if (n.kind === 'gwish') return h('li', { class: 'feed-news feed-duel', hidden: !n.wish }, n.wish ? gwishCard(n) : null);
   // «Подарено»: хто подарив і що; тап — у «Хотелки»
   if (n.kind === 'gifted') {
@@ -860,7 +863,7 @@ async function toQuoted(q, at) {
   // Не підвантажене — гортаємо історію з сервера, поки не знайдеться (не більше кількох сторінок)
   for (let i = 0; !found && page.more && i < 6; i += 1) {
     try {
-      merge(await get(`feed?before=${page.horizon}&berry=1&call=1`), true);
+      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1`), true);
     } catch {
       toast('Не загрузилось — нет связи');
       return;
@@ -920,7 +923,7 @@ export const feedHasMore = () => !!page?.more;
 // Наступна (старіша) сторінка з сервера — пошук іде по всій історії
 export async function loadOlderLetters() {
   if (!page?.more) return;
-  merge(await get(`feed?before=${page.horizon}&berry=1&call=1`), true);
+  merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1`), true);
 }
 export function jumpToLetter(key) {
   const found = items().find((it) => it.key === key);
