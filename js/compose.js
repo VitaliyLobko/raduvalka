@@ -141,9 +141,17 @@ function build() {
   });
   // Кутики «на весь екран», а не ⤢ — щоб не плутати зі стрілою «Отправить» поруч
   expandBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
-  const row = h('div', { class: 'cbar-row' }, plusBtn, h('label', { class: 'cbar-field' }, emoBtn, area, expandBtn), act);
-  const el = h('div', { class: 'cbar', role: 'group', 'aria-label': 'Новое письмо' }, quote, petRow, opts, row, clock);
-  ui = { el, area, act, plusBtn, emoBtn, quote, petBtn, whenBtn, petRow, opts, clock, expandBtn };
+  // ✕ у полі справа знизу — стерти все набране; «Вернуть» у плашці, якщо тапнули випадково
+  const clearBtn = h('button', {
+    type: 'button', class: 'cbar-clear', hidden: true, 'aria-label': 'Стереть текст', title: 'Стереть', html: CROSS, ...keep,
+    onclick: () => clearText(),
+  });
+  const side = h('span', { class: 'cbar-side' }, expandBtn, clearBtn);
+  // Набране не губиться (чернетка в телефоні) — кажемо про це, коли клавіатуру сховали, а текст лишився
+  const note = h('p', { class: 'cbar-note', hidden: true }, '✓ Черновик сохранён');
+  const row = h('div', { class: 'cbar-row' }, plusBtn, h('label', { class: 'cbar-field' }, emoBtn, area, side), act);
+  const el = h('div', { class: 'cbar', role: 'group', 'aria-label': 'Новое письмо' }, quote, note, petRow, opts, row, clock);
+  ui = { el, area, act, plusBtn, emoBtn, quote, petBtn, whenBtn, petRow, opts, clock, expandBtn, clearBtn, note };
 
   area.addEventListener('input', () => { if (!reply) draft.set(area.value); grow(); paint(); });
   // Клавіатура на телефоні — нижні вкладки ховаються, місце переписці (лише на дотиковому екрані: на ноутбуці вони не заважають)
@@ -221,14 +229,35 @@ function grow() {
   const px = `${Math.min(full, max)}px`;
   if (area.style.height !== px) area.style.height = px;
   area.classList.toggle('is-tall', full > max);
+  // Рядків у тексті: висоту поля вже щойно порахували, тож висота рядка — без зайвої перекладки
+  const lh = parseFloat(getComputedStyle(area).lineHeight) || 27.5;
+  ui.lines = Math.round((full - 2) / lh);
   showExpand();
+}
+
+// Стерти все набране; «Вернуть» — назад (а якщо вже почали нове — старе стає перед ним)
+function clearText() {
+  const { area } = ui;
+  const was = area.value;
+  if (!was) return;
+  area.value = '';
+  area.dispatchEvent(new Event('input'));
+  toast('Текст стёрт', {
+    label: 'Вернуть',
+    run: () => {
+      const now = ui.area.value;
+      ui.area.value = now ? `${was}\n${now}` : was;
+      ui.area.dispatchEvent(new Event('input'));
+    },
+  });
 }
 // innerHTML / textContent — лише коли справді інше: paint() іде на кожну літеру, а перезапис вузлів (і картинки
 // улюбленця) щоразу коштує перекладки
 const setHtml = (el, html) => { if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } };
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+// ⛶ — уже з третього рядка: довгий лист зручніше дописувати на весь екран, не чекаючи, поки поле впреться в межу
 function showExpand() {
-  if (ui) ui.expandBtn.hidden = !ui.area.classList.contains('is-tall');
+  if (ui) ui.expandBtn.hidden = !(ui.lines >= 3 || ui.area.classList.contains('is-tall'));
 }
 
 function paint() {
@@ -243,6 +272,9 @@ function paint() {
   // Над полем — лише коли пишуть: у спокої рядок один, як у месенджері
   opts.hidden = !!plus || !(typing || text || reply);
   petRow.hidden = opts.hidden || !picking;
+  ui.clearBtn.hidden = !area.value;
+  // Відповідь у чернетку не йде (draft лише для листа) — там і не обіцяємо
+  ui.note.hidden = typing || !text || !!reply || !!plus || !!emo;
   petBtn.setAttribute('aria-expanded', String(picking));
   setHtml(petBtn, `<img src="${petSrc(pet)}" alt="" width="28" height="28"><span>${petName(pet)}</span>${CARET}`);
   petBtn.setAttribute('aria-label', `Несёт ${petName(pet)} — сменить`);
