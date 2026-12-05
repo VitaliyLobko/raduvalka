@@ -1,5 +1,5 @@
 // «🔐 Сейф»: хто ховає, пише дві ставки (як у лотереї), задає код із 4 різних картинок із 6 і скільки спроб (6/8/10).
-// Другий підбирає код: після спроби — золоті вогники «в точку» і срібні «есть, но не там». Відкрив — виконує той, хто
+// Другий підбирає код: після спроби над кожною картинкою лампочка: золота «на своём месте», біла «есть, но не там», тьмяна «нет». Відкрив — виконує той, хто
 // ховав; не встиг — виконує той, хто ламав. Остання спроба — «решающая» (стукіт серця, дверця тремтить)
 import { who } from './data.js';
 import { send } from './api.js';
@@ -30,23 +30,45 @@ const ofThem = () => (partner() === 'она' ? 'неё' : 'него');
 const She = () => cap(partner());
 const did = (verb) => `${verb}${partner() === 'она' ? 'а' : ''}`;
 
-// Віконце коду з 4 гнізд і шість клавіш: картинка в коді не повторюється — набрана гасне
-function codePad(onChange) {
-  let code = [];
-  const slots = Array.from({ length: LEN }, () => h('span', { class: 'sf-slot' }));
-  const keys = KEYS.map((k) => h('button', { type: 'button', class: 'sf-key', 'aria-label': NAMES[k], html: icon(k), onclick: () => { if (code.length < LEN && !code.includes(k)) { code = [...code, k]; paint(); sfx('tock'); } } }));
-  const erase = () => { code = code.slice(0, -1); paint(); };
+// Віконце коду з 4 гнізд і шість клавіш: картинка в коді не повторюється. Картинка стає в перше порожнє гніздо;
+// тап по гнізду чи по вже набраній клавіші — прибрати її, щоб поставити іншу. editable — чи можна зараз набирати
+function codePad(onChange, editable = () => true) {
+  let code = Array(LEN).fill(null);
+  const filled = () => code.filter(Boolean);
+  const set = (i, k) => { code = code.map((x, j) => (j === i ? k : x)); paint(); sfx('tock'); };
+  const slots = code.map((_, i) => h('button', { type: 'button', class: 'sf-slot', onclick: () => { if (editable() && code[i]) set(i, null); } }));
+  const keys = KEYS.map((k) => h('button', {
+    type: 'button', class: 'sf-key', 'aria-label': NAMES[k], html: icon(k),
+    onclick: () => {
+      if (!editable()) return;
+      const at = code.indexOf(k);
+      if (at >= 0) set(at, null);
+      else if (code.includes(null)) set(code.indexOf(null), k);
+    },
+  }));
+  // «Стереть» — остання набрана картинка
+  const erase = () => { const i = code.findLastIndex(Boolean); if (i >= 0) set(i, null); };
   function paint() {
-    slots.forEach((s, i) => { s.innerHTML = code[i] ? icon(code[i]) : ''; s.classList.toggle('is-now', i === code.length); });
-    keys.forEach((b, i) => { b.disabled = code.includes(KEYS[i]) || code.length >= LEN; });
-    onChange(code);
+    const now = code.indexOf(null);
+    slots.forEach((s, i) => {
+      s.innerHTML = code[i] ? icon(code[i]) : '';
+      s.classList.toggle('is-now', i === now);
+      s.setAttribute('aria-label', code[i] ? `${i + 1}: ${NAMES[code[i]]} — убрать` : `${i + 1}: пусто`);
+    });
+    keys.forEach((b, i) => {
+      const used = code.includes(KEYS[i]);
+      b.classList.toggle('is-used', used);
+      b.setAttribute('aria-pressed', String(used));
+      b.disabled = !used && now < 0;
+    });
+    onChange(filled());
   }
   return {
     slots: h('div', { class: 'sf-slots' }, ...slots),
     keys: h('div', { class: 'sf-keys' }, ...keys),
     erase,
-    get: () => code,
-    clear: () => { code = []; paint(); },
+    get: filled,
+    clear: () => { code = Array(LEN).fill(null); paint(); },
     paint,
   };
 }
@@ -103,10 +125,13 @@ export function openSafe() {
   paintTries(); pad.paint(); step(1);
 }
 
-// Вогники підказки: золоті — «в точку», срібні — «есть, но не там», порожні — мимо
-const pips = (hit, near) => h('span', { class: 'sf-pips', 'aria-label': `в точку ${hit}, есть, но не там ${near}` },
-  ...Array.from({ length: LEN }, (_, i) => h('i', { class: `sf-pip${i < hit ? ' is-hit' : i < hit + near ? ' is-near' : ''}` })));
-const logRow = (g, n) => h('li', { class: 'sf-row' }, h('i', {}, String(n)), ...g.g.map((k) => h('span', { html: icon(k) })), pips(g.hit, g.near));
+// Лампочка над кожною картинкою спроби: золота — на своєму місці, біла — є, але не там, тьмяна — такої нема.
+// m — з сервера ('h'/'n'/'o' по позиціях)
+const LAMP = { h: 'is-hit', n: 'is-near', o: 'is-off' };
+const lamp = (cls) => `<i class="sf-lamp ${cls}"></i>`;
+const SAY = { h: 'на своём месте', n: 'есть, но не там', o: 'нет в коде' };
+const logRow = (g, n) => h('li', { class: 'sf-row' }, h('i', {}, String(n)),
+  ...g.g.map((k, i) => h('span', { class: 'sf-cell', 'aria-label': `${NAMES[k]} — ${SAY[g.m?.[i]] || ''}`, html: icon(k) + lamp(LAMP[g.m?.[i]] || 'is-off') })));
 // Хто що робить — з погляду цього телефона
 const winWho = (s) => (s.mine ? 'делаешь ты' : `делает ${partner()}`);
 const loseWho = (s) => (s.mine ? `делает ${partner()}` : 'делаешь ты');
@@ -121,7 +146,7 @@ export function crackSafe(s, onChange = () => {}) {
     h('li', {}, h('span', { html: icon('heart') }), h('div', {}, h('small', {}, s.mine ? `Откроет → ${winWho(s)}` : `Откроешь → ${winWho(s)}`), h('b', {}, s.win))),
     h('li', { class: 'is-lose' }, h('span', { html: icon('moon') }), h('div', {}, h('small', {}, s.mine ? `Не успеет → ${loseWho(s)}` : `Не успеешь → ${loseWho(s)}`), h('b', {}, s.lose))));
   const cracking = () => !s.mine && !s.result;
-  const pad = codePad((code) => { open.disabled = busy || code.length < LEN; });
+  const pad = codePad((code) => { open.disabled = busy || code.length < LEN; }, () => cracking() && !busy);
   const tryN = h('b');
   const tryOf = h('b', {}, String(s.tries));
   const dial = h('span', { class: 'sf-dial', 'aria-hidden': 'true' });
@@ -133,7 +158,8 @@ export function crackSafe(s, onChange = () => {}) {
   const doorWrap = h('div', { class: 'sf-door-wrap' }, vault, door);
   const log = h('ol', { class: 'sf-log' });
   const note = h('p', { class: 'sf-note' });
-  const legend = h('p', { class: 'sf-legend' }, h('span', {}, h('i', { class: 'sf-pip is-hit' }), 'в точку'), h('span', {}, h('i', { class: 'sf-pip is-near' }), 'есть, но не там'));
+  const legend = h('div', { class: 'sf-legend' },
+    h('p', {}, ...['h', 'n', 'o'].map((m) => h('span', { html: lamp(LAMP[m]) + SAY[m] }))));
   let busy = false;
   const open = h('button', { type: 'button', class: 'btn btn-primary sf-open', onclick: guess }, 'Открыть сейф');
   const act = h('div', { class: 'sf-act' }, h('button', { type: 'button', class: 'btn', onclick: () => pad.erase() }, 'Стереть'), open);
@@ -154,7 +180,7 @@ export function crackSafe(s, onChange = () => {}) {
     if (!cracking()) showCode();
     note.textContent = s.result ? ''
       : s.mine ? (n ? `⏳ ${She()} подбирает код: ${n} из ${s.tries}` : `⏳ Ждём, когда ${partner()} начнёт подбирать`)
-        : last ? '💓 Последняя попытка — решающая' : n ? '' : '4 разные картинки по порядку. После попытки — подсказка';
+        : last ? '💓 Последняя попытка — решающая' : n ? '' : '4 разные картинки по порядку. Тап по картинке в окошке — убрать';
     note.hidden = !note.textContent;
   }
   paint();
@@ -181,9 +207,9 @@ export function crackSafe(s, onChange = () => {}) {
       busy = false;
       pad.clear();
       paint();
-      // Вогники нової спроби спалахують по одному
+      // Лічильники нової спроби спалахують по одному
       const row = log.lastElementChild;
-      row?.querySelectorAll('.sf-pip').forEach((p, i) => play(p, [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.4)', opacity: 1 }, { transform: 'scale(1)' }], { duration: 260, delay: 120 + i * 140, fill: 'backwards' }));
+      row?.querySelectorAll('.sf-lamp').forEach((p, i) => play(p, [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.4)', opacity: 1 }, { transform: 'scale(1)' }], { duration: 260, delay: 120 + i * 140, fill: 'backwards' }));
       navigator.vibrate?.(15);
       document.dispatchEvent(new CustomEvent('radovalka:marked'));
       if (s.result) setTimeout(() => finish(true), 700);

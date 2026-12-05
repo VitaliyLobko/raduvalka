@@ -5228,10 +5228,13 @@ function safeScore(code, g) {
   const hit = g.filter((x, i) => code[i] === x).length;
   return { hit, near: g.filter((x) => code.includes(x)).length - hit };
 }
+// Підказка по кожній картинці спроби: h — на своєму місці, n — є, але не там, o — нема в коді
+const safeMarks = (code, g) => g.map((x, i) => (code[i] === x ? 'h' : code.includes(x) ? 'n' : 'o')).join('');
 function safeView(s, by, side) {
   const mine = by === side;
   return {
-    id: s.id, mine, win: s.win, lose: s.lose, tries: s.tries, guesses: s.guesses, result: s.result || null,
+    id: s.id, mine, win: s.win, lose: s.lose, tries: s.tries, result: s.result || null,
+    guesses: s.guesses.map((x) => ({ ...x, m: safeMarks(s.code, x.g) })),
     // Код — тому, хто ховав; тому, хто ламає, — лише після кінця
     code: mine || s.result ? s.code : null,
     done: s.done || null, claimed: s.claimed || null, stars: s.stars || null,
