@@ -185,7 +185,7 @@ function build() {
   const note = h('p', { class: 'cbar-note', hidden: true }, '✓ Черновик сохранён');
   const row = h('div', { class: 'cbar-row' }, plusBtn, h('label', { class: 'cbar-field' }, emoBtn, area, side), act);
   const el = h('div', { class: 'cbar', role: 'group', 'aria-label': 'Новое письмо' }, quote, note, petRow, opts, fmtRow, row, clock);
-  ui = { el, area, act, plusBtn, emoBtn, quote, petBtn, whenBtn, petRow, opts, fmtRow, kit, clock, expandBtn, clearBtn, note };
+  ui = { el, area, row, act, plusBtn, emoBtn, quote, petBtn, whenBtn, petRow, opts, fmtRow, kit, clock, expandBtn, clearBtn, note };
 
   area.addEventListener('input', () => { if (reply) replyDraft.set(reply, area.value); else draft.set(area.value); grow(); paint(); });
   // Клавіатура на телефоні — нижні вкладки ховаються, місце переписці (лише на дотиковому екрані: на ноутбуці вони не заважають)
@@ -259,6 +259,16 @@ let grownLen = -1;
 function grow() {
   const { area } = ui;
   const len = area.value.length;
+  // Порожнє — завжди один рядок. Інакше висоту давала підказка «Написать…»: на вузькому екрані (крупний шрифт системи)
+  // вона, поки ✕ ще поруч, переносилась на другий рядок — і після стирання лишались два порожні рядки
+  if (!len) {
+    if (area.style.height) area.style.height = '';
+    area.classList.remove('is-tall');
+    grownLen = 0;
+    ui.lines = 1;
+    showExpand();
+    return;
+  }
   if (len < grownLen || grownLen < 0) area.style.height = 'auto';
   grownLen = len;
   const max = Math.max(56, Math.min(MAX_H, Math.round(innerHeight * 0.26)));
@@ -270,6 +280,17 @@ function grow() {
   const lh = parseFloat(getComputedStyle(area).lineHeight) || 27.5;
   ui.lines = Math.round((full - 2) / lh);
   showExpand();
+  keepInView();
+}
+
+// Над перепискою високі блоки (SOS, «Я в порядке», прохання про сповіщення) не влазять разом з полем над клавіатурою —
+// гортається вся сторінка, і кожен новий рядок зсував низ поля під клавіатуру. Пишемо — долистуємо, щоб рядок було видно
+function keepInView() {
+  if (!document.body.classList.contains('is-typing')) return;
+  const vv = window.visualViewport;
+  const bottom = vv ? vv.offsetTop + vv.height : innerHeight;
+  // Гортає той, хто гортається (у «Письмах» це body), з відступом scroll-margin-bottom
+  if (ui.row.getBoundingClientRect().bottom > bottom) ui.row.scrollIntoView({ block: 'nearest' });
 }
 
 // Виділили текст пальцем — ряд оформлення відкривається сам і зникає разом з виділенням (якщо не пишеш у режимі)

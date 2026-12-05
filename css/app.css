@@ -3296,7 +3296,7 @@ html[data-side="vona"][data-dark] .feed-env.is-festive { background: linear-grad
 
 /* Рядок «Написать…» під чатом — як у месенджері: ＋, поле, 🎤 або ➤; над ним, поки пишуть, — хто несе, коли, «Помочь» */
 .cbar { flex: none; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-.cbar-row { display: flex; align-items: flex-end; gap: 8px; }
+.cbar-row { display: flex; align-items: flex-end; gap: 8px; scroll-margin-bottom: 8px; }
 .cbar-plus-btn, .cbar-act {
   flex: none; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border-radius: 50%;
   cursor: pointer; -webkit-tap-highlight-color: transparent;
