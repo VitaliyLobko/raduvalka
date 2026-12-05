@@ -3419,6 +3419,45 @@ body.is-plus .screen.is-chat { padding-bottom: calc(var(--tabs-h, 84px) + var(--
   background: color-mix(in srgb, var(--paper) 88%, transparent); color: var(--ink-soft); font: 400 .8125rem/1.3 var(--ui);
 }
 .cbar-note[hidden] { display: none; }
+/* «Aa» — ряд оформлення замість чипів: Ж, З, 🪙 і ✕ назад; натиснута — пишеш у цьому режимі */
+.cbar-fmt { display: flex; gap: 6px; }
+.cbar-fmt[hidden] { display: none; }
+.cbar-fmt .cbar-chip { justify-content: center; min-width: 48px; font-size: 1.0625rem; }
+.cbar-fmt [data-m="*"] { font-weight: 800; }
+.cbar-fmt [data-m="~"] { text-decoration: line-through; text-decoration-thickness: 2px; }
+.cbar-fmt [aria-pressed="true"] { border-color: var(--wax); background: color-mix(in srgb, var(--wax) 18%, var(--paper)); color: var(--wax); }
+.cbar-fmt-x { margin-left: auto; }
+.cbar-fmt-x svg { width: 18px; height: 18px; }
+.cbar-aa { min-width: 44px; justify-content: center; font-weight: 700; }
+
+/* Розмітка листа (js/rich.js): *жирний*, ~закреслений~, ||стирашка|| */
+.rich-b { font-weight: 700; }
+.rich-s { text-decoration-thickness: 2px; }
+.rich-x {
+  position: relative; display: inline-block; max-width: 100%; box-sizing: border-box; padding: 0 5px; border-radius: 7px;
+  white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+/* Закрите: золото, текст під ним невидимий (і не виділяється); тремо — золото малює canvas, текст під ним */
+.rich-x.is-shut {
+  min-width: 2.6em; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: linear-gradient(135deg, #A8761E, #F3CF6A 25%, #C8952C 50%, #FBE08A 72%, #C99634);
+  box-shadow: inset 0 0 0 1px rgba(120, 80, 10, .35), 0 1px 3px rgba(60, 35, 0, .3);
+}
+.rich-x.is-shut .rich-x-v { visibility: hidden; }
+.rich-x.is-shut::after {
+  content: '✨'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font: 400 .8em/1 var(--ui);
+  pointer-events: none;
+}
+.rich-x.is-rubbing { background: none; box-shadow: none; }
+.rich-x.is-rubbing .rich-x-v { visibility: visible; }
+.rich-x.is-rubbing::after { display: none; }
+.rich-x-foil { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; touch-action: none; }
+/* Відкрите (тап — скопіювати): у неї — золотава підкладка, у свого — пунктир (видно, що там стирашка) */
+.rich-x.is-open { background: color-mix(in srgb, #F3CF6A 32%, transparent); }
+.rich-x.is-mine { background: color-mix(in srgb, #F3CF6A 16%, transparent); outline: 1.5px dashed #C8952C; outline-offset: -1.5px; }
+.rich-x.is-fresh { animation: rich-pop .5s ease-out; }
+@keyframes rich-pop { 40% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .rich-x.is-fresh { animation: none; } }
 .cbar-expand:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
 .cbar-emo-btn[aria-expanded="true"] { color: var(--plum); }
 .cbar-emo-btn:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; border-radius: 8px; }

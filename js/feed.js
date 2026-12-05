@@ -24,6 +24,7 @@ import { loveConstellation } from './depth.js';
 import { voiceCard, isVoice, voiceSecs, mmss, holdToRecord, canRecord } from './voicemsg.js';
 import { MIC } from './voice.js';
 import { LOCKED_TEXT } from './seal.js';
+import { rich, plain } from './rich.js';
 
 const SWIPE = 70;
 // Від краю екрана Android гортає «Назад» — там свайп не починаємо
@@ -102,12 +103,13 @@ export function recentThread(n = 6) {
   const now = Date.now();
   const w = ops.welcome?.();
   if (w?.opened) c.push({ at: w.at, text: w.text, mine: false });
+  // Без міток і без скритого: переписку бачить «Помочь» (ИИ) і велике вікно — коду там не місце
   for (const l of cache?.inbox || []) {
-    if (l.opened && l.text) c.push({ at: l.at, text: l.text, mine: false });
+    if (l.opened && l.text) c.push({ at: l.at, text: plain(l.text), mine: false });
     if (l.reply) c.push({ at: l.replied || l.at, text: l.reply, mine: true });
   }
   for (const l of cache?.sent || []) {
-    if (l.text && ['now', 'morning', 'date'].includes(l.kind) && l.at <= now) c.push({ at: l.at, text: l.text, mine: true });
+    if (l.text && ['now', 'morning', 'date'].includes(l.kind) && l.at <= now) c.push({ at: l.at, text: plain(l.text), mine: true });
     if (l.reply) c.push({ at: l.replied || l.at, text: l.reply, mine: false });
   }
   for (const m of DATA.memes || []) {
@@ -849,15 +851,16 @@ function quoteLine(q, at) {
   return h('span', {
     class: 'feed-quote', role: 'button', tabindex: '0', 'aria-label': `Перейти к сообщению: ${q}`,
     onclick: go, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } },
-  }, h('span', { class: 'feed-quote-mark', 'aria-hidden': 'true' }, '↩ '), q);
+  }, h('span', { class: 'feed-quote-mark', 'aria-hidden': 'true' }, '↩ '), plain(q));
 }
 
 // Цитата — лише текст (до 300 знаків і «…»), тож шукаємо найновіше повідомлення з таким текстом, написане раніше за відповідь
 const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
-const saidIn = (it) => (it.type === 'meme' ? memeSaid(it.m) : it.l?.text || '');
+// Цитату беруть з тексту без міток (plain) — і порівнюємо так само; plain(plain(x)) === plain(x)
+const saidIn = (it) => (it.type === 'meme' ? memeSaid(it.m) : plain(it.l?.text || ''));
 const writtenAt = (it) => (it.type === 'meme' ? it.m.created : it.l?.created || it.at);
 function quoted(q, at) {
-  const want = norm(q);
+  const want = norm(plain(q));
   const head = want.endsWith('…') ? want.slice(0, -1) : null;
   return items().find((it) => ['in', 'out', 'meme'].includes(it.type) && writtenAt(it) < at
     && (norm(saidIn(it)) === want || (head && norm(saidIn(it)).startsWith(head)))) || null;
@@ -907,7 +910,8 @@ function searchText(it) {
   const { l } = it;
   // Конверти (записки й заготовки) — ні; «🔒 Зашифровано» (не той ключ) — теж
   if (l.kind === 'env' || l.tpl || (it.type === 'in' && sealed(l)) || l.text === LOCKED_TEXT) return '';
-  return l.text || '';
+  // Скрите під стирашкою пошуком не дістати
+  return plain(l.text || '');
 }
 export function findInLetters(q) {
   const want = foldCase(q);
@@ -956,7 +960,7 @@ function voiceReplyBtn(it) {
     onTap: () => toast('Удерживай 🎤 и говори — уйдёт голосовым ответом'),
     onSend: async ({ file, d, w }) => {
       const meme = it.type === 'meme';
-      const q = meme ? memeSaid(it.m) : (it.l.text || '');
+      const q = meme ? memeSaid(it.m) : plain(it.l.text || '');
       const { sendFile } = await import('./files.js');
       return sendFile(file, () => {
         // Відповіла на лист — значить, прочитала
@@ -1015,7 +1019,7 @@ function linkChips(t) {
 function inBubble(l) {
   const me = who();
   const it = { type: 'in', key: l.tpl ? welcomeKey(l) : `l:${l.id}`, l };
-  const text = h('p', { class: textClass(l.text) }, shortText(l.text));
+  const text = h('p', { class: textClass(l.text) }, ...rich(l.text, { id: l.tpl ? null : l.id, map: shortText }));
   const full = unfolded.has(it.key);
   const bubble = h('div', { class: `feed-bubble${l.opened ? '' : ' is-new'}${full ? ' is-full' : ''}${bareLetter(l) ? ' is-bare' : ''}` });
   const body = h('button', {
@@ -1065,7 +1069,7 @@ function inBubble(l) {
   // Вкладення святкового листа — у шторці листа під текстом; тут лише рядок, що відкриває шторку
   const att = l.media ? (l.media.gone ? h('p', { class: 'sent-att' }, '📎 вложение удалено')
     : h('button', { type: 'button', class: 'sent-att feed-att-open', onclick: () => ops.open?.(l) }, `${sentAtt(l.media)} · открыть`)) : null;
-  bubble.append(...[body, linkChips(l.text), att,
+  bubble.append(...[body, linkChips(plain(l.text)), att,
     l.reply ? h('p', { class: 'sent-reply' }, h('b', {}, 'Твой ответ: '), l.reply) : null,
     h('div', { class: 'feed-acts' }, ...[like, replyBtn(it), voiceReplyBtn(it)].filter(Boolean))].filter(Boolean));
   function markRead() {
@@ -1074,7 +1078,7 @@ function inBubble(l) {
     bubble.querySelector('.inbox-new')?.remove();
     send(`letters/${l.id}`, 'PUT', { opened: true }).catch(() => {});
     fresh();
-    openFx(bubble, l.text);
+    openFx(bubble, plain(l.text));
   }
   // Смайли без пузиря нема що розкривати (і «Открывать письма сразу»): прочитано, щойно показались на відкритому екрані,
   // ефект — тоді ж
@@ -1135,7 +1139,7 @@ function openHere(l, env) {
     fresh();
     // Щойно розкритий лист уже на місці конверта — ефект від нього
     const row = [...document.querySelectorAll('.feed-row')].find((x) => x.dataset.key === key);
-    openFx(row?.querySelector('.feed-bubble'), l.text);
+    openFx(row?.querySelector('.feed-bubble'), plain(l.text));
   };
   if (reduceMotion) { done(); return; }
   env.classList.add('is-opening');
@@ -1205,8 +1209,8 @@ function outBubble(l, later) {
   const acts = [peek, fix, take, l.reply ? againBtn(l.reply) : null].filter(Boolean);
   bubble.append(...[
     quoteLine(l.quote, l.created || l.at),
-    l.text ? h('p', { class: textClass(l.text), onclick: () => bubble.classList.toggle('is-open') }, shortText(l.text)) : null,
-    linkChips(l.text),
+    l.text ? h('p', { class: textClass(l.text), onclick: () => bubble.classList.toggle('is-open') }, ...rich(l.text, { mine: true, map: shortText })) : null,
+    linkChips(plain(l.text)),
     l.media ? h('p', { class: 'sent-att' }, l.media.gone ? '📎 вложение удалено' : sentAtt(l.media)) : null,
     h('p', { class: 'feed-meta' }, h('span', {}, `${where} · ${state}`)),
     l.reply ? h('p', { class: `sent-reply${isNew ? ' is-fresh' : ''}`, 'data-replied': l.replied || 0 },
@@ -1370,7 +1374,8 @@ function openReplyFor(it) {
   // Привітальний — без відправника: відповідь іде звичайним листом, це робить app.js
   if (target.tpl) { ops.reply?.(it.l); return; }
   const meme = it.type === 'meme';
-  const quote = meme ? memeSaid(it.m) : (it.l.text || '');
+  // Цитата — без міток і без скритого (вона висить над рядком і йде в лист відкритим текстом)
+  const quote = meme ? memeSaid(it.m) : plain(it.l.text || '');
   // Відповіла на лист — значить, прочитала
   const sent = meme || it.l.opened ? null : () => {
     liveLetter(it.l).opened = true;

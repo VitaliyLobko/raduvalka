@@ -48,6 +48,12 @@ let plus = null;
 // Панель смайлів (на місці клавіатури) і де стояла каретка, коли клавіатура сховалась
 let emo = null;
 let caret = null;
+// Ряд оформлення: fmt — відкритий; fmtAuto — відкрився сам від виділення (зникне з ним);
+// active — мітка, якою зараз пишеш (Ж натиснули без виділення: курсор між парою міток)
+const FMT = [['*', 'Ж', 'Жирный'], ['~', 'З', 'Зачеркнуть'], ['||', '🪙', 'Под стирашку']];
+let fmt = false;
+let fmtAuto = false;
+let active = null;
 
 // Кнопки над полем не забирають фокус: клавіатура не ховається, рядок не стрибає
 const keep = { onmousedown: (e) => e.preventDefault() };
@@ -131,7 +137,21 @@ function build() {
       html: `<img src="${petSrc(k)}" alt="${petName(k)}" width="40" height="40">`,
       onclick: () => { pet = k; petPicked = true; picking = false; paint(); },
     })));
-  const opts = h('div', { class: 'cbar-opts' }, ...[pets.length > 1 ? petBtn : null, whenBtn, helpBtn].filter(Boolean));
+  // «Aa» — ряд оформлення: Ж, З, 🪙 (js/rich.js показує). Виділили текст пальцем — ряд відкривається сам
+  const aaBtn = h('button', {
+    type: 'button', class: 'cbar-chip cbar-aa', 'aria-label': 'Оформление: жирный, зачёркнутый, стирашка', ...keep,
+    onclick: () => { fmt = true; paint(); },
+  }, 'Aa');
+  const opts = h('div', { class: 'cbar-opts' }, ...[pets.length > 1 ? petBtn : null, whenBtn, helpBtn, aaBtn].filter(Boolean));
+  const fmtRow = h('div', { class: 'cbar-fmt', role: 'toolbar', 'aria-label': 'Оформление', hidden: true },
+    ...FMT.map(([m, label, name]) => h('button', {
+      type: 'button', class: 'cbar-chip', 'data-m': m, 'aria-label': name, 'aria-pressed': 'false', ...keep,
+      onclick: () => applyMark(m),
+    }, label)),
+    h('button', {
+      type: 'button', class: 'cbar-chip cbar-fmt-x', 'aria-label': 'Закрыть оформление', html: CROSS, ...keep,
+      onclick: () => { fmt = false; fmtAuto = false; paint(); },
+    }));
   // 😊 у полі зліва, як у месенджері: тап — смайли замість клавіатури, ще тап (⌨) — назад до клавіатури
   const emoBtn = h('button', { type: 'button', class: 'cbar-emo-btn', 'aria-expanded': 'false', ...keep, onclick: () => (emo ? closeEmoji(true) : openEmoji()) });
   // ⤢ у полі справа зверху — лише коли текст уже не вміщається: те саме, але у великому вікні
@@ -150,8 +170,8 @@ function build() {
   // Набране не губиться (чернетка в телефоні) — кажемо про це, коли клавіатуру сховали, а текст лишився
   const note = h('p', { class: 'cbar-note', hidden: true }, '✓ Черновик сохранён');
   const row = h('div', { class: 'cbar-row' }, plusBtn, h('label', { class: 'cbar-field' }, emoBtn, area, side), act);
-  const el = h('div', { class: 'cbar', role: 'group', 'aria-label': 'Новое письмо' }, quote, note, petRow, opts, row, clock);
-  ui = { el, area, act, plusBtn, emoBtn, quote, petBtn, whenBtn, petRow, opts, clock, expandBtn, clearBtn, note };
+  const el = h('div', { class: 'cbar', role: 'group', 'aria-label': 'Новое письмо' }, quote, note, petRow, opts, fmtRow, row, clock);
+  ui = { el, area, act, plusBtn, emoBtn, quote, petBtn, whenBtn, petRow, opts, fmtRow, clock, expandBtn, clearBtn, note };
 
   area.addEventListener('input', () => { if (!reply) draft.set(area.value); grow(); paint(); });
   // Клавіатура на телефоні — нижні вкладки ховаються, місце переписці (лише на дотиковому екрані: на ноутбуці вони не заважають)
@@ -160,10 +180,18 @@ function build() {
     caret = [area.selectionStart, area.selectionEnd];
     document.body.classList.remove('is-typing');
     picking = false;
+    fmt = false;
+    fmtAuto = false;
+    active = null;
     paint();
   });
-  // На ноутбуці Ctrl+Enter — відправити; Enter — новий рядок, як і на телефоні
-  area.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendText(); } });
+  // На ноутбуці Ctrl+Enter — відправити; Enter — новий рядок, як і на телефоні.
+  // Пишеш жирним і тиснеш Enter — спершу закриваємо жирне (мітки діють у межах рядка), потім новий рядок
+  area.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); sendText(); return; }
+    if (activeHere()) leaveMark();
+  });
   act.addEventListener('click', () => {
     if (act.dataset.mode !== 'mic') sendText();
     else if (canDictate) listen(area, act, () => paint());
@@ -235,6 +263,98 @@ function grow() {
   showExpand();
 }
 
+// ── Оформлення: одна кнопка на три випадки ──
+// 1) є виділення — обгорнути його (вже обгорнуте цією міткою — зняти);
+// 2) курсор у слові (не в самому кінці тексту) — обгорнути все слово;
+// 3) інакше — пара міток і курсор між ними: пишеш у цьому режимі, ще тап — вийти
+const WORD = /[\p{L}\p{N}_'’-]/u;
+function wordAt(v, p) {
+  if (p >= v.length) return null;
+  if (!(p > 0 && WORD.test(v[p - 1])) && !WORD.test(v[p])) return null;
+  let s = p;
+  let t = p;
+  while (s > 0 && WORD.test(v[s - 1])) s -= 1;
+  while (t < v.length && WORD.test(v[t])) t += 1;
+  return [s, t];
+}
+// Замінити шматок і поставити виділення; далі — той самий шлях, що й набір (чернетка, висота, ➤)
+function edit(s, t, text, a, b = a) {
+  const { area } = ui;
+  area.setRangeText(text, s, t);
+  area.setSelectionRange(a, b);
+  area.dispatchEvent(new Event('input'));
+}
+// Курсор стоїть перед закриваючою міткою активного режиму
+function activeHere() {
+  const { area } = ui;
+  const p = area.selectionStart;
+  return !!active && p === area.selectionEnd && area.value.slice(p, p + active.length) === active;
+}
+// Вийти з режиму: курсор за закриваючу мітку; нічого не написали — пару прибрати
+function leaveMark() {
+  const { area } = ui;
+  const p = area.selectionStart;
+  const L = active.length;
+  if (area.value.slice(p - L, p) === active) edit(p - L, p + L, '', p - L);
+  else area.setSelectionRange(p + L, p + L);
+  active = null;
+  fmtSync();
+}
+function applyMark(m) {
+  const { area } = ui;
+  if (document.activeElement !== area) {
+    area.focus();
+    if (caret) area.setSelectionRange(caret[0], caret[1]);
+  }
+  const v = area.value;
+  const L = m.length;
+  let s = area.selectionStart;
+  let t = area.selectionEnd;
+  if (s === t && active === m && activeHere()) { leaveMark(); return; }
+  if (s === t) {
+    const w = wordAt(v, s);
+    if (!w) {
+      // Інша мітка була активна — спершу вийти з неї
+      if (active && activeHere()) { leaveMark(); s = area.selectionStart; }
+      // Мітка, прилипла до букви («ок*x*»), не спрацює — тоді пробіл перед нею
+      const gap = s > 0 && WORD.test(area.value[s - 1]) ? ' ' : '';
+      edit(s, s, gap + m + m, s + gap.length + L);
+      active = m;
+      fmtSync();
+      return;
+    }
+    [s, t] = w;
+  }
+  while (s < t && /\s/.test(v[s])) s += 1;
+  while (t > s && /\s/.test(v[t - 1])) t -= 1;
+  if (s === t) return;
+  // Уже обгорнуте — зняти (мітки зовні виділення чи з краю всередині)
+  if (v.slice(s - L, s) === m && v.slice(t, t + L) === m) { edit(s - L, t + L, v.slice(s, t), s - L, t - L); return; }
+  if (t - s > 2 * L && v.slice(s, s + L) === m && v.slice(t - L, t) === m) { edit(s, t, v.slice(s + L, t - L), s, t - 2 * L); return; }
+  // Кілька рядків — кожен окремо (мітки діють у межах рядка)
+  const part = v.slice(s, t);
+  if (part.includes('\n')) {
+    const out = part.split('\n').map((line) => line.replace(/^(\s*)(.*?)(\s*)$/, (x, a, core, b) => (core ? `${a}${m}${core}${m}${b}` : x))).join('\n');
+    edit(s, t, out, s, s + out.length);
+    return;
+  }
+  edit(s, t, m + part + m, s + L, t + L);
+}
+// Виділення зʼявилось чи зникло, курсор пішов з режиму — оновити ряд (дешево: paint лише коли міняється видимість)
+function fmtSync() {
+  if (!ui) return;
+  const { area, fmtRow } = ui;
+  const typing = document.activeElement === area;
+  if (active && !activeHere()) active = null;
+  const sel = typing && area.selectionStart !== area.selectionEnd;
+  let changed = false;
+  if (sel && !fmt) { fmt = true; fmtAuto = true; changed = true; }
+  if (!sel && fmtAuto && !active) { fmt = false; fmtAuto = false; changed = true; }
+  if (changed) { paint(); return; }
+  if (!fmtRow.hidden) fmtRow.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === active)));
+}
+document.addEventListener('selectionchange', () => { if (ui && document.activeElement === ui.area) fmtSync(); });
+
 // Стерти все набране; «Вернуть» — назад (а якщо вже почали нове — старе стає перед ним)
 function clearText() {
   const { area } = ui;
@@ -269,8 +389,12 @@ function paint() {
   if (reply) setText(quote.querySelector('.cbar-quote-text'), reply.quote);
   area.setAttribute('aria-label', reply ? 'Текст ответа' : 'Текст письма');
   area.placeholder = reply ? 'Пару слов в ответ…' : 'Написать…';
-  // Над полем — лише коли пишуть: у спокої рядок один, як у месенджері
-  opts.hidden = !!plus || !(typing || text || reply);
+  // Над полем — лише коли пишуть: у спокої рядок один, як у месенджері. Ряд оформлення стає на місце чипів
+  const above = !plus && !!(typing || text || reply);
+  const fmtOn = above && fmt && typing;
+  opts.hidden = !above || fmtOn;
+  ui.fmtRow.hidden = !fmtOn;
+  if (fmtOn) ui.fmtRow.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === active)));
   petRow.hidden = opts.hidden || !picking;
   ui.clearBtn.hidden = !area.value;
   // Відповідь у чернетку не йде (draft лише для листа) — там і не обіцяємо
@@ -314,7 +438,7 @@ function paint() {
     act.removeAttribute('aria-pressed');
   }
   act.classList.toggle('is-empty', mode === 'send' && !text);
-  el.classList.toggle('is-active', !opts.hidden || !!emo);
+  el.classList.toggle('is-active', above || !!emo);
 }
 
 // quiet — «🤫 Тихо»: у неї без звуку й вібрації

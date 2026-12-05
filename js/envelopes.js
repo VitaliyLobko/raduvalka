@@ -4,6 +4,7 @@ import { DATA, who } from './data.js';
 import { save, send } from './api.js';
 import { mascotImg, petName, petFor, petLine } from './icons.js';
 import { h, toast, cap, waxSeal, reduceMotion, signLine, ENV_POCKET, SAGITTARIUS_GLYPH } from './ui.js';
+import { rich } from './rich.js';
 
 // Скільки листів уже прочитано в кожному конверті: { hard: 1 } — зберігається на сервері
 const seen = () => (DATA.mine.seen ||= {});
@@ -208,7 +209,7 @@ function openCard(screen, env) {
     h('article', { class: 'letter' },
       h('p', { class: 'letter-kind' }, `${env.emoji} Открой, когда ${env.label}`),
       slot,
-      text ? h('p', { class: 'letter-text' }, text) : null,
+      text ? h('p', { class: 'letter-text' }, ...rich(text, { id: note.id ?? null })) : null,
       below,
       signLine(DATA.partnerSign, me.from)),
     h('div', { class: 'actions' },
@@ -279,7 +280,7 @@ function readAgain(screen, env, note) {
     h('article', { class: 'letter' },
       h('p', { class: 'letter-kind' }, `${env.emoji} Открой, когда ${env.label}`),
       slot,
-      text ? h('p', { class: 'letter-text' }, text) : null,
+      text ? h('p', { class: 'letter-text' }, ...rich(text, { id: note.id ?? null })) : null,
       below,
       signLine(DATA.partnerSign, me.from)),
     h('div', { class: 'actions' },

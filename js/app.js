@@ -9,6 +9,7 @@ import { mascotImg, petName, petFor, petLine, loadPets, firstPose, letterPose } 
 import { openWrite, prewarmWrite } from './write.js';
 import { US, HER, HIS } from './usphoto.js';
 import { composeBar, composeReply, composeFocus, composeLeave } from './compose.js';
+import { rich, plain } from './rich.js';
 import { letterFeed, chatTitle, refreshFeed, invalidateFeed, feedFresh, findLetter, feedLoaded, redrawFeed, feedToLatest, autoOpen, setAutoOpen } from './feed.js';
 import { renderWishes, loadWishes, wishFromShare, linkIn, markWishes, forgetFreshWishes } from './wishes.js';
 import { h, toast, cap, reduceMotion, aboutGroup, aboutRow, aboutRowBody, waxSeal, SAGITTARIUS_GLYPH, signLine, ENV_POCKET as POCKET, hhmm } from './ui.js';
@@ -276,7 +277,11 @@ function fillLetter() {
   sheet.box.replaceChildren(...[
     ...head,
     h('article', { class: `letter${festive(l) ? ' is-special' : ''}` },
-      ...[...(() => { const [top, under] = letterAttach(l); return [top, l.text ? h('p', { class: 'letter-text' }, l.text) : null, under]; })(),
+      ...[...(() => {
+        const [top, under] = letterAttach(l);
+        // sheet.view — свій лист (глянути, як відкриє друга): скрите видно на підкладці
+        return [top, l.text ? h('p', { class: 'letter-text' }, ...rich(l.text, { id: l.tpl ? null : l.id, mine: !!sheet.view })) : null, under];
+      })(),
         sheet.view ? signLine(DATA.mySign, SIDES[DATA.side === 'vin' ? 'vona' : 'vin'].from) : signLine(DATA.partnerSign, who().from)].filter(Boolean)),
     sheet.view ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn btn-primary', onclick: closeLetter }, 'Закрыть')) : null,
     sheet.view ? null : h('div', { class: 'actions' },
@@ -326,8 +331,9 @@ function openReply(t) {
   const l = target.tpl ? welcomeLetter() : findLetter(target.id);
   if (!l) return;
   closeLetter();
+  const said = plain(l.text);
   composeReply({
-    quote: l.text.length > 300 ? `${l.text.slice(0, 300)}…` : l.text,
+    quote: said.length > 300 ? `${said.slice(0, 300)}…` : said,
     on: 'letter',
     // Відповідь — нове повідомлення (його надсилає рядок); тут лише «прочитано»
     sent: () => {
