@@ -31,14 +31,20 @@ export function openTicket() {
   let level = 'hot';
   let both = false;
   const sh = gameSheet({ icon: '🎫', title: 'Лотерея желаний', cls: 'tk-sheet' });
-  const field = (label, ph) => {
+  // Ставка: заголовок «хто виграв → хто робить», поле, заготовки
+  const field = (kind, label, ph) => {
     const input = h('input', { type: 'text', class: 'duel-own tk-input', maxlength: '80', placeholder: ph, 'aria-label': label });
     const chips = h('div', { class: 'tk-ideas' });
     input.addEventListener('input', () => sync());
-    return { input, chips, el: h('label', { class: 'tk-field' }, h('span', { class: 'tk-field-label' }, label), input, chips) };
+    // Стрілка й затухання справа — видно, що заготовки гортаються; в кінці стрічки зникають
+    const more = h('button', { type: 'button', class: 'tk-more', 'aria-label': 'Ещё варианты', onclick: (e) => { e.preventDefault(); chips.scrollBy({ left: chips.clientWidth * 0.7, behavior: 'smooth' }); } }, '›');
+    const edge = () => { const on = chips.scrollWidth - chips.clientWidth - chips.scrollLeft > 4; chips.classList.toggle('is-more', on); more.hidden = !on; };
+    chips.addEventListener('scroll', edge, { passive: true });
+    const wrap = h('div', { class: 'tk-ideas-wrap' }, chips, more);
+    return { input, chips, edge, el: h('label', { class: `tk-field tk-block is-${kind}` }, h('span', { class: 'tk-field-label' }, label), input, wrap) };
   };
-  const gift = field('🎁 Что сделаю я', 'Своё или выбери ниже');
-  const owe = field('🙏 Что сделаешь ты', 'Своё или выбери ниже');
+  const gift = field('g', `🎁 Повезёт ${toThem()} → делаешь ты`, 'Своё или выбери ниже');
+  const owe = field('o', `🙏 Повезёт тебе → делает ${partner()}`, 'Своё или выбери ниже');
   const levels = h('div', { class: 'tk-levels', role: 'group', 'aria-label': 'Заготовки' });
   const cells = h('div', { class: 'tk-mix', role: 'group', 'aria-label': 'Сколько клеток с подарком' });
   const oddsEl = h('p', { class: 'tk-odds' });
@@ -76,6 +82,7 @@ export function openTicket() {
     fill(gift, list);
     fill(owe, [...list].reverse());
     gift.chips.scrollLeft = 0; owe.chips.scrollLeft = 0;
+    gift.edge(); owe.edge();
     paintLevels();
   }
   function sync() { go.disabled = busy || !gift.input.value.trim() || !owe.input.value.trim(); }
@@ -90,14 +97,26 @@ export function openTicket() {
     } catch { toast('Не отправилось — нет связи'); busy = false; sync(); }
   }
   sh.body.append(
-    h('p', { class: 'hint duel-hint tk-about' }, `Напиши, что сделаешь ты 🎁 и что ${partner()} 🙏. ${She()} сотрёт 3 клетки из 6: больше 🎁 — делаешь ты, больше 🙏 — ${partner()}.`),
-    levels, gift.el, owe.el,
-    h('p', { class: 'tk-field-label' }, 'Сколько клеток с подарком'), cells, oddsEl, go);
+    h('p', { class: 'tk-about' }, `${She()} сотрёт 3 клетки из 6. Больше 🎁 — повезло ${toThem()}, больше 🙏 — тебе`),
+    levels,
+    gift.el, owe.el,
+    h('div', { class: 'tk-block' }, h('span', { class: 'tk-field-label' }, 'Сколько клеток с 🎁 — твоя щедрость'), cells, oddsEl),
+    go);
   paint(); paintLevels(); sync(); ideas();
 }
 
 // Хто виконує і для кого — з погляду цього телефона
 const whoDoes = (t, kind) => ((kind === 'g') === t.mine ? 'делаешь ты' : `делает ${partner()}`);
+// Підпис ставки через результат: кому повезло → хто робить
+const stakeWho = (t, kind) => (t.mine
+  ? (kind === 'g' ? `Повезёт ${toThem()} → делаешь ты` : `Повезёт тебе → делает ${partner()}`)
+  : (kind === 'g' ? `Выиграешь → делает ${partner()}` : `Проиграешь → делаешь ты`));
+// Що випало — з погляду цього телефона
+const verdict = (t) => ((t.result === 'g') !== t.mine ? `🎉 Повезло тебе → ${whoDoes(t, t.result)}` : (t.mine ? `Повезло ${toThem()} → делаешь ты` : `Не повезло → делаешь ты`));
+// Рядок ставки: значок, текст, а під ним — хто виграв і хто робить
+const stakeRow = (t, kind) => h('div', { class: `tk-row is-${kind}` },
+  h('span', { class: 'tk-row-ic', 'aria-hidden': 'true' }, ICON[kind]),
+  h('span', { class: 'tk-row-main' }, h('span', { class: 'tk-row-text' }, wishOf(t, kind)), h('span', { class: 'tk-row-who' }, stakeWho(t, kind))));
 const wishOf = (t, kind) => (kind === 'g' ? t.gift : t.owe);
 // Ставить «Исполнено ✓» той, кому виконали
 const getsIt = (t) => t.result && (t.result === 'g') !== t.mine;
@@ -116,21 +135,17 @@ export function ticketCard(n) {
   let form = false;
   const did = (verb) => `${verb}${partner() === 'она' ? 'а' : ''}`;
   const btn = (cls, text, onclick, primary = false) => h('button', { type: 'button', class: `${primary ? 'duel-card-go' : 'tk-btn'} ${cls}`, onclick }, text);
-  const row = (kind, text, who) => h('div', { class: `tk-row is-${kind}` },
-    h('span', { class: 'tk-row-ic', 'aria-hidden': 'true' }, ICON[kind]),
-    h('span', { class: 'tk-row-text' }, text),
-    h('span', { class: 'tk-row-who' }, who));
   // Що на кону: результат, ставки чи заміна, яку запропонували
   const body = () => {
     if (!shown) return btn('tk-peek', t.result ? '👁 Что выпало' : '👁 Что на кону', () => { shown = true; paint(); });
     if (t.result) {
       return h('div', { class: `tk-win is-${t.result}` },
         h('span', { class: 'tk-win-text' }, `${ICON[t.result]} ${wishOf(t, t.result)}`),
-        h('span', { class: 'tk-row-who' }, whoDoes(t, t.result)));
+        h('span', { class: 'tk-row-who' }, verdict(t)));
     }
     return h('div', { class: 'tk-rows' },
-      row('g', t.gift, whoDoes(t, 'g')),
-      row('o', t.owe, whoDoes(t, 'o')),
+      stakeRow(t, 'g'),
+      stakeRow(t, 'o'),
       t.counter && !t.declined ? h('div', { class: 'tk-counter' }, `🔄 Вместо: «${t.counter.owe}»`) : null);
   };
   // Стан одним рядком і кнопки — за тим, чий хід
@@ -213,9 +228,7 @@ export function scratchTicket(t, onChange = () => {}) {
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   const view = h('div', { class: 'tk-view', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Лотерейный билет' },
     h('p', { class: 'tk-title' }, `🎫 Билет от ${partner() === 'она' ? 'неё' : 'него'}`),
-    h('p', { class: 'tk-stakes tk-view-stakes' },
-      h('span', {}, `🎁 ${t.gift} — ${whoDoes(t, 'g')}`),
-      h('span', {}, `🙏 ${t.owe} — ${whoDoes(t, 'o')}`)),
+    h('div', { class: 'tk-rows tk-view-stakes' }, stakeRow(t, 'g'), stakeRow(t, 'o')),
     h('p', { class: 'tk-count' }, `Под клетками 🎁 ×${t.gifts} · 🙏 ×${CELLS - t.gifts}: ${odds(t.gifts)}`),
     grid, note, result,
     h('button', { type: 'button', class: 'photo-view-close', 'aria-label': 'Закрыть', onclick: () => close() }, '✕'));
@@ -230,7 +243,7 @@ export function scratchTicket(t, onChange = () => {}) {
   const say = () => {
     if (t.result) return;
     const left = PICK - started.size;
-    note.textContent = left === PICK ? 'Сотри любые 3: больше 🎁 — повезло тебе, больше 🙏 — должок' : left > 0 ? `Осталось стереть: ${left}` : 'Дотри последнюю…';
+    note.textContent = left === PICK ? 'Сотри любые 3: больше 🎁 — выиграешь, больше 🙏 — проиграешь' : left > 0 ? `Осталось стереть: ${left}` : 'Дотри последнюю…';
   };
   // Клітинки: під золотом — значок (відомий, коли сервер відповів)
   const cells = Array.from({ length: CELLS }, (_, i) => {

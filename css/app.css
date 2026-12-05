@@ -6475,20 +6475,20 @@ button.dice-die.is-big:active { transform: scale(.94); }
 .dice-show .dice-show-close { background: #e8c06a; color: #3a0a1f; border-color: #e8c06a; }
 
 /* Ігри 18+ (Кубики, «Совпадёт? 🔥», «🍓 Клубничка») — той самий вишневий оксамит із золотом, що й «Для двоих» */
-:is(.dice-sheet, .hot-sheet, .berry-sheet) {
+:is(.dice-sheet, .hot-sheet, .berry-sheet, .tk-sheet) {
   --plum: #FBE9D0; --ink-soft: rgba(251, 233, 208, .72); --lavender: rgba(232, 192, 106, .35); --paper: #3A0A1F; --chip: rgba(255, 255, 255, .08);
   background: radial-gradient(120% 70% at 50% 0%, #6B1236 0%, #3A0A1F 55%, #22050F 100%);
 }
-:is(.dice-sheet, .hot-sheet, .berry-sheet) .sheet-inner { color: #FBE9D0; }
-:is(.dice-sheet, .hot-sheet, .berry-sheet) .duel-head h2 { color: #F3CD85; }
-:is(.dice-sheet, .hot-sheet, .berry-sheet) .sheet-close { background: rgba(255, 255, 255, .1); color: #FBE9D0; }
-:is(.dice-sheet, .hot-sheet, .berry-sheet) :is(.duel-block, .mk-chip, .same-row, .hot-level, .game-tile) {
+:is(.dice-sheet, .hot-sheet, .berry-sheet, .tk-sheet) .sheet-inner { color: #FBE9D0; }
+:is(.dice-sheet, .hot-sheet, .berry-sheet, .tk-sheet) .duel-head h2 { color: #F3CD85; }
+:is(.dice-sheet, .hot-sheet, .berry-sheet, .tk-sheet) .sheet-close { background: rgba(255, 255, 255, .1); color: #FBE9D0; }
+:is(.dice-sheet, .hot-sheet, .berry-sheet, .tk-sheet) :is(.duel-block, .mk-chip, .same-row, .hot-level, .game-tile) {
   background: rgba(255, 255, 255, .06); color: #FBE9D0; border-color: rgba(232, 192, 106, .45);
 }
-:is(.dice-sheet, .hot-sheet, .berry-sheet) .game-tile-text b { color: #F3CD85; }
-:is(.dice-sheet, .hot-sheet, .berry-sheet) .btn-primary { background: #E8C06A; color: #3A0A1F; border-color: #E8C06A; }
-:is(.dice-sheet, .hot-sheet, .berry-sheet) .btn:not(.btn-primary) { background: rgba(255, 255, 255, .08); color: #FBE9D0; border-color: rgba(232, 192, 106, .45); }
-:is(.dice-sheet, .hot-sheet, .berry-sheet) .hint { color: rgba(251, 233, 208, .78); }
+:is(.dice-sheet, .hot-sheet, .berry-sheet, .tk-sheet) .game-tile-text b { color: #F3CD85; }
+:is(.dice-sheet, .hot-sheet, .berry-sheet, .tk-sheet) .btn-primary { background: #E8C06A; color: #3A0A1F; border-color: #E8C06A; }
+:is(.dice-sheet, .hot-sheet, .berry-sheet, .tk-sheet) .btn:not(.btn-primary) { background: rgba(255, 255, 255, .08); color: #FBE9D0; border-color: rgba(232, 192, 106, .45); }
+:is(.dice-sheet, .hot-sheet, .berry-sheet, .tk-sheet) .hint { color: rgba(251, 233, 208, .78); }
 
 /* Рівень «Без запретов»: ще темніше й червоніше; замкнений — приглушений */
 .dice-stage.is-xxx { --glow: #ff1744; background: radial-gradient(120% 90% at 50% 0%, #7a0a22 0%, #3d0512 55%, #1a0207 100%); }
@@ -7089,3 +7089,46 @@ html.is-covered .meme-wrap-cover::after { animation-play-state: paused; }
 .tk-stars { flex-wrap: wrap; }
 .tk-stars .dice-stars-label { flex-basis: 100%; margin: 0; text-align: center; }
 [data-dark] .tk-mini-cell { background: rgba(255, 255, 255, .08); }
+/* «🎫 Лотерея желаний» у 18+: вишневий оксамит і золото, як у «Кубиках»; збирання — блоками */
+.tk-row { grid-template-columns: 28px 1fr; }
+.tk-row-main { display: grid; gap: 1px; min-width: 0; }
+.tk-row-who { white-space: normal; }
+.tk-sheet .duel-body { display: grid; gap: 10px; }
+.tk-sheet .tk-about { margin: 0; color: rgba(251, 233, 208, .82); font-size: .875rem; text-align: center; }
+.tk-sheet .tk-block { display: grid; gap: 6px; padding: 10px 12px; border-radius: 16px; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(232, 192, 106, .3); }
+.tk-sheet .tk-block.is-g { box-shadow: inset 0 0 0 1px rgba(232, 192, 106, .6); background: linear-gradient(135deg, rgba(232, 192, 106, .16), rgba(255, 255, 255, .04)); }
+.tk-sheet .tk-block.is-o { box-shadow: inset 0 0 0 1px rgba(201, 182, 242, .45); background: linear-gradient(135deg, rgba(201, 182, 242, .14), rgba(255, 255, 255, .04)); }
+.tk-sheet .tk-field-label { margin: 0; color: #F3CD85; font-size: .8125rem; font-weight: 700; }
+.tk-sheet .tk-input { min-height: 44px; border-color: rgba(232, 192, 106, .45); background: rgba(0, 0, 0, .22); color: #FBE9D0; }
+.tk-sheet .tk-input::placeholder { color: rgba(251, 233, 208, .5); }
+.tk-sheet .tk-idea { border-color: rgba(232, 192, 106, .4); background: rgba(255, 255, 255, .06); color: #FBE9D0; }
+.tk-sheet .tk-level { border-color: rgba(232, 192, 106, .4); background: rgba(255, 255, 255, .06); color: #FBE9D0; }
+.tk-sheet .tk-level span { color: rgba(251, 233, 208, .75); }
+.tk-sheet .tk-level[aria-pressed="true"] { border-color: #E8C06A; background: #E8C06A; color: #3A0A1F; }
+.tk-sheet .tk-level[aria-pressed="true"] span { color: #3A0A1F; }
+.tk-sheet .tk-mix-cell { border-color: rgba(201, 182, 242, .4); background: rgba(201, 182, 242, .1); }
+.tk-sheet .tk-mix-cell.is-gift { border-color: #E8C06A; background: rgba(232, 192, 106, .28); }
+.tk-sheet .tk-odds { color: #F3CD85; }
+.tk-sheet .tk-send { margin-top: 0; }
+.tk-view { background: radial-gradient(120% 70% at 50% 0%, #6B1236 0%, #3A0A1F 55%, #22050F 100%); color: #FBE9D0; }
+.tk-view .tk-title { color: #F3CD85; }
+.tk-view .tk-view-stakes { width: min(100%, 360px); }
+.tk-view .tk-row { color: #FBE9D0; }
+.tk-view .tk-row.is-g { background: rgba(232, 192, 106, .18); box-shadow: inset 0 0 0 1px rgba(232, 192, 106, .5); }
+.tk-view .tk-row.is-o { background: rgba(201, 182, 242, .14); box-shadow: inset 0 0 0 1px rgba(201, 182, 242, .4); }
+.tk-view .tk-row-who { color: rgba(251, 233, 208, .75); }
+.tk-view .tk-acts .btn-primary { background: #E8C06A; color: #3A0A1F; border-color: #E8C06A; }
+.tk-view .tk-acts .btn:not(.btn-primary) { background: rgba(255, 255, 255, .08); color: #FBE9D0; border-color: rgba(232, 192, 106, .45); }
+.tk-sheet .duel-body { gap: 8px; }
+.tk-sheet .tk-block { gap: 5px; padding: 8px 10px; }
+.tk-sheet .tk-levels { gap: 6px; }
+.tk-sheet .tk-level { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; padding: 2px 4px; font-size: 1rem; }
+.tk-sheet .tk-level span { font-size: .6875rem; line-height: 1.05; }
+.tk-sheet .tk-input { min-height: 42px; padding-top: 6px; padding-bottom: 6px; }
+.tk-sheet .tk-idea { min-height: 30px; }
+.tk-sheet .tk-mix-cell { min-height: 40px; }
+.tk-ideas-wrap { position: relative; min-width: 0; }
+.tk-ideas.is-more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent calc(100% - 8px)); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent calc(100% - 8px)); }
+.tk-more { position: absolute; top: 50%; right: -4px; display: grid; place-items: center; width: 32px; height: 32px; margin-top: -16px; padding: 0 0 2px 2px; border: 1px solid color-mix(in srgb, var(--plum) 35%, transparent); border-radius: 50%; background: var(--card, #fff); color: var(--plum); font: 700 1.25rem/1 var(--ui); cursor: pointer; }
+.tk-more[hidden] { display: none; }
+.tk-sheet .tk-more { border-color: rgba(232, 192, 106, .55); background: #3a1630; color: #E8C06A; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
