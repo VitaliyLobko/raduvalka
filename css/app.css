@@ -3386,7 +3386,13 @@ body.is-plus .screen.is-chat { padding-bottom: calc(var(--tabs-h, 84px) + var(--
   /* З клавіатурою переписка поступається місцем полю: інакше її мінімум виштовхував рядок «Написать…» під клавіатуру.
      Місця вдосталь — вона й так бере весь залишок (flex: 1); мінімум 0 важить лише на низькому вікні */
   body.is-typing .screen.is-chat .feed-box { min-height: 0; }
+  /* Як у WhatsApp: поки пишеш — над полем лише переписка, сторінка не гортається і поле не стрибає.
+     «Я в порядке» і прохання про сповіщення вертаються, щойно клавіатура сховалась; живий сигнал SOS лишається */
+  body.is-typing .screen.is-chat > :is(.checkin-row, .push-ask-slot) { display: none; }
 }
+/* Новий рядок додається плавно; висоту між буквами не чіпаємо (grow), тож анімація лише на зміну рядків */
+.cbar-text { transition: height .12s ease-out; }
+@media (prefers-reduced-motion: reduce) { .cbar-text { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .cbar-plus { animation: none; } .cbar-act.is-listening { animation: none; } }
 
 /* 😊 у полі зліва; відкрито — ⌨ (назад до клавіатури) */

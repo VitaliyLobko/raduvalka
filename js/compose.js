@@ -188,6 +188,8 @@ function build() {
   ui = { el, area, row, act, plusBtn, emoBtn, quote, petBtn, whenBtn, petRow, opts, fmtRow, kit, clock, expandBtn, clearBtn, note };
 
   area.addEventListener('input', () => { if (reply) replyDraft.set(reply, area.value); else draft.set(area.value); grow(); paint(); });
+  // Рядок додався плавно — низ поля остаточно на місці лише тепер
+  area.addEventListener('transitionend', (e) => { if (e.propertyName === 'height') keepInView(); });
   // Клавіатура на телефоні — нижні вкладки ховаються, місце переписці (лише на дотиковому екрані: на ноутбуці вони не заважають)
   area.addEventListener('focus', () => { closePlus(); closeEmoji(); document.body.classList.add('is-typing'); paint(); });
   area.addEventListener('blur', () => {
@@ -274,9 +276,11 @@ function grow() {
   grownLen = len;
   const max = Math.max(56, Math.min(MAX_H, Math.round(innerHeight * 0.26)));
   // Без скидання scrollHeight не менший за саме поле: +2 запасу на кожну літеру роздували його вгору.
-  // Запас додаємо, лише коли текст справді не влазить (новий рядок) або висоту щойно міряли з нуля
+  // Запас додаємо, лише коли текст справді не влазить (новий рядок) або висоту щойно міряли з нуля.
+  // Порівнюємо з заданою висотою, а не clientHeight: поки рядок плавно додається, поле ще нижче за неї
   const sh = area.scrollHeight;
-  const full = reset || sh > area.clientHeight ? sh + 2 : area.clientHeight;
+  const set = parseFloat(area.style.height) || area.clientHeight;
+  const full = reset || sh > set ? sh + 2 : set;
   const px = `${Math.min(full, max)}px`;
   if (area.style.height !== px) area.style.height = px;
   area.classList.toggle('is-tall', full > max);
