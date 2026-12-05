@@ -7423,7 +7423,9 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .tr-read.is-old { opacity: .6; cursor: pointer; }
 .tr-read.is-old p { font-size: 1.15rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .tr-spread.is-reading .tr-card, .tr-spread.is-reading .tr-slot { width: 80px; }
-.tr-spread.is-reading .tr-place:has(.tr-face) { cursor: pointer; }
+.tr-spread.is-reading .tr-place:has(.tr-face), .tr-place.is-next { cursor: pointer; }
+.tr-place.is-next:focus-visible { outline: 2px solid #F3CD85; outline-offset: 3px; border-radius: 12px; }
+.tr-place.is-next:active .tr-card { scale: .96; }
 .tr-place.is-full small { color: #F3CD85; }
 .tr-read small { font: 600 .875rem/1.2 var(--ui); color: rgba(251, 233, 208, .65); }
 .tr-read p { margin: 0; font: 400 1.375rem/1.2 'Marck Script', cursive; color: #FBE9D0; }

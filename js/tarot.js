@@ -168,15 +168,21 @@ export function playTarot(t, onChange = () => {}) {
     const k = t.cards.length;
     const now = picking() ? t.taken.length : k < t.taken.length ? k : -1;
     sub.replaceChildren(
-      picking() ? `Вытяни ${t.n} ${cardsWord(t.n)}` : !reader() ? `Для ${ofThem()}` : k < t.n ? 'Открывай по одной' : 'Карты сказали своё',
+      picking() ? `Вытяни ${t.n} ${cardsWord(t.n)}` : !reader() ? `Для ${ofThem()}` : k < t.n ? 'Тапни по карте, чтобы открыть' : 'Карты сказали своё',
       h('span', { class: 'tr-lvl' }, LEVEL[t.level] || ''));
     // Повністю — одне тлумачення: щойно відкрите або те, на яке тапнули (карта чи рядок); решта — в один рядок
     const full = focus >= 0 && focus < k ? focus : k - 1;
     const show = (i) => () => { focus = i; paint(); };
     spreadEl.className = `tr-spread is-n${t.n}${k ? ' is-reading' : ''}`;
-    spreadEl.replaceChildren(...places.map((label, i) => h('div', { class: `tr-place${i === now ? ' is-now' : ''}${t.cards[i] && i === full && k > 1 ? ' is-full' : ''}`, onclick: t.cards[i] ? show(i) : null },
-      t.cards[i] ? faceEl(t.cards[i].arc) : i < t.taken.length ? backEl(i === now && reader() ? 'is-glow' : '') : h('div', { class: 'tr-slot' }),
-      h('small', {}, label))));
+    // Наступну карту відкриває тап по ній самій (як кнопка «Открыть»); відкриту — показує її тлумачення
+    const nextAt = (i) => reader() && !picking() && i === k && i < t.taken.length;
+    spreadEl.replaceChildren(...places.map((label, i) => h('div', {
+      class: `tr-place${i === now ? ' is-now' : ''}${t.cards[i] && i === full && k > 1 ? ' is-full' : ''}${nextAt(i) ? ' is-next' : ''}`,
+      onclick: t.cards[i] ? show(i) : nextAt(i) ? openNext : null,
+      ...(nextAt(i) ? { role: 'button', tabindex: '0', 'aria-label': `Открыть «${label}»`, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNext(); } } } : {}),
+    },
+    t.cards[i] ? faceEl(t.cards[i].arc) : i < t.taken.length ? backEl(i === now && reader() ? 'is-glow' : '') : h('div', { class: 'tr-slot' }),
+    h('small', {}, label))));
     fan.el.hidden = !picking();
     hint.hidden = !picking();
     if (picking()) fan.paint();
