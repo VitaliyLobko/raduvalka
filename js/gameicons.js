@@ -62,6 +62,12 @@ export const GAME_ICONS = {
     <circle class="gi-jig-up" cx="32" cy="32" r="11" fill="#E0A93A"/>${heart(32, 33, 0.9, 'gi-heart-a')}
     <path class="gi-tk" d="M32 18v3M32 43v3M18 32h3M43 32h3" stroke="#C9B6F2" stroke-width="2" stroke-linecap="round"/>
     <rect class="gi-jig-up" x="14" y="54" width="8" height="4" rx="1" fill="#E0A93A"/><rect class="gi-jig-up" x="42" y="54" width="8" height="4" rx="1" fill="#E0A93A"/>`),
+  // Дві карти таро віялом: задня — сорочка, на передній — місяць і серце
+  tarot: svg(`
+    <rect class="gi-tk" x="9" y="13" width="26" height="40" rx="4" fill="#C9B6F2" transform="rotate(-14 22 33)"/>
+    <g transform="rotate(10 40 32)"><rect class="gi-jig-up" x="26" y="10" width="28" height="44" rx="4" fill="#E0A93A"/>
+    <rect class="gi-tk-cell" x="29" y="13" width="22" height="38" rx="3" fill="#fff"/>
+    <path class="gi-tk" d="M43 18a8 8 0 1 0 0 16 10 10 0 0 1 0-16z" fill="#C9B6F2"/>${heart(40, 42, 0.8, 'gi-heart-a')}</g>`),
   // Два сердечка одне на одному й іскорка — «совпало»
   same: svg(`
     ${heart(25, 34, 3.4, 'gi-heart-a')}${heart(39, 36, 3.4, 'gi-heart-b')}

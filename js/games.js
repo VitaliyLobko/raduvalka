@@ -37,15 +37,15 @@ const gameTile = (live, icon, name, about, onclick, kind, adult = false) => h('b
   h('span', { class: 'game-tile-text' }, h('b', {}, name, adult ? h('span', { class: 'game-tile-adult', title: 'Только для взрослых' }, '18+') : null, kind ? (live[kind] = h('span', { class: 'game-tile-live', hidden: true })) : null), h('span', {}, about)));
 // Ігри 18+ — ті, чиї тексти є в секретах воркера
 const adultGames = (go) => [
-  DATA.hot ? ['🔥', 'Совпадёт? 🔥', 'Вопросы только для вас двоих: видно лишь то, что хочется обоим', go(() => openHot()), 'hot'] : null,
-  DATA.berry ? ['🍓', 'Клубничка', 'Викторина: кто знает больше, тот загадывает желание на встречу', go(() => openBerry()), 'berry'] : null,
-  DATA.dice ? ['🎲', 'Кубики', 'Три кубика: что, где и как. Выпавшее — купон на встречу', go(() => openDice()), 'dice'] : null,
+  DATA.hot ? ['🔥', 'Совпадёт?', 'Видно лишь то, что хочется обоим', go(() => openHot()), 'hot'] : null,
+  DATA.berry ? ['🍓', 'Клубничка', 'Кто знает больше, тот загадывает желание', go(() => openBerry()), 'berry'] : null,
+  DATA.dice ? ['🎲', 'Кубики', 'Что, где и как. Выпавшее — купон на встречу', go(() => openDice()), 'dice'] : null,
   // «🎫 Лотерея желаний» — відкрита обом з 0.7.78
-  DATA.ticket ? ['🎫', 'Лотерея желаний', 'Подарок и должок под золотом: сотри 3 клетки из 6 — кому повезёт', go(() => import('./ticket.js').then((x) => x.openTicket())), 'ticket'] : null,
+  DATA.ticket ? ['🎫', 'Лотерея желаний', 'Сотри 3 клетки из 6: подарок или должок', go(() => import('./ticket.js').then((x) => x.openTicket())), 'ticket'] : null,
   // «🔐 Сейф» — відкритий обом з 0.7.81
-  DATA.safe ? ['🔐', 'Сейф', 'Спрячь желание за кодом из 4 картинок: откроет — делаешь ты, не успеет — делает другой', go(() => import('./safe.js').then((x) => x.openSafe())), 'safe'] : null,
+  DATA.safe ? ['🔐', 'Сейф', 'Желание за кодом из 4 картинок: откроешь вовремя?', go(() => import('./safe.js').then((x) => x.openSafe())), 'safe'] : null,
   // «🔮 Таро» — поки лише тестовій парі (тексти в секретах лише тестового воркера)
-  DATA.tarot ? ['🔮', 'Таро страсти', 'Разложи карты: другой тянет из веера, и карты расскажут, что сулит вечер', go(() => import('./tarot.js').then((x) => x.openTarot())), 'tarot'] : null,
+  DATA.tarot ? ['🔮', 'Таро страсти', 'Карты из веера расскажут, что сулит вечер', go(() => import('./tarot.js').then((x) => x.openTarot())), 'tarot'] : null,
 ].filter(Boolean);
 
 export function openGames() {
@@ -90,6 +90,6 @@ export function openAdult() {
   const sh = gameSheet({ icon: '🔒', title: 'Для двоих', cls: 'games-sheet adult-sheet' });
   sh.body.append(
     h('p', { class: 'adult-note' }, 'Только для вас двоих. Что выпадет и что загадаете — видите лишь вы.'),
-    ...adultGames(go).map(([icon, name, about, onclick, kind]) => gameTile({}, icon, name, about, onclick, kind)),
+    h('div', { class: 'adult-grid' }, ...adultGames(go).map(([icon, name, about, onclick, kind]) => gameTile({}, icon, name, about, onclick, kind))),
     h('button', { type: 'button', class: 'duel-cancel adult-back', onclick: go(openGames) }, '← Все игры'));
 }

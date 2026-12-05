@@ -142,7 +142,12 @@ function fanEl(taken, onLift, onTake) {
 // Екран розкладу — обом: тому, кому гадають, — віяло, «Открыть», реакція; тому, хто гадає, — що вже вийшло
 export function playTarot(t, onChange = () => {}) {
   const anims = new Set();
-  const sh = gameSheet({ icon: '🔮', title: spreadTitle(t), cls: 'tk-sheet tr-sheet', onClose: () => anims.forEach((a) => a.cancel()) });
+  let stage = null;
+  let focus = -1;
+  const sh = gameSheet({
+    icon: '🔮', title: spreadTitle(t), cls: 'tk-sheet tr-sheet',
+    onClose: () => { anims.forEach((a) => a.cancel()); stage?.remove(); stage = null; },
+  });
   const play = (el, kf, opt) => { if (reduceMotion || !el) return null; const a = el.animate(kf, opt); anims.add(a); a.finished.then(() => anims.delete(a), () => anims.delete(a)); return a; };
   const places = PLACES[t.spread] || [];
   const reader = () => !t.mine;
@@ -165,14 +170,18 @@ export function playTarot(t, onChange = () => {}) {
     sub.replaceChildren(
       picking() ? `Вытяни ${t.n} ${cardsWord(t.n)}` : !reader() ? `Для ${ofThem()}` : k < t.n ? 'Открывай по одной' : 'Карты сказали своё',
       h('span', { class: 'tr-lvl' }, LEVEL[t.level] || ''));
-    spreadEl.replaceChildren(...places.map((label, i) => h('div', { class: `tr-place${i === now ? ' is-now' : ''}` },
+    // Повністю — одне тлумачення: щойно відкрите або те, на яке тапнули (карта чи рядок); решта — в один рядок
+    const full = focus >= 0 && focus < k ? focus : k - 1;
+    const show = (i) => () => { focus = i; paint(); };
+    spreadEl.className = `tr-spread is-n${t.n}${k ? ' is-reading' : ''}`;
+    spreadEl.replaceChildren(...places.map((label, i) => h('div', { class: `tr-place${i === now ? ' is-now' : ''}${t.cards[i] && i === full && k > 1 ? ' is-full' : ''}`, onclick: t.cards[i] ? show(i) : null },
       t.cards[i] ? faceEl(t.cards[i].arc) : i < t.taken.length ? backEl(i === now && reader() ? 'is-glow' : '') : h('div', { class: 'tr-slot' }),
       h('small', {}, label))));
     fan.el.hidden = !picking();
     hint.hidden = !picking();
     if (picking()) fan.paint();
-    // Тлумачення: найсвіжіше — зверху, попередні — тьмяніше
-    reads.replaceChildren(...t.cards.map((c, i) => h('div', { class: `tr-read${i < k - 1 ? ' is-old' : ''}` },
+    // Тлумачення: найсвіжіше — зверху
+    reads.replaceChildren(...t.cards.map((c, i) => h('div', { class: `tr-read${i !== full ? ' is-old' : ''}`, onclick: i !== full ? show(i) : null },
       h('small', {}, `${places[i]} · ${ARCANA[c.arc]?.[0]} ${ARCANA[c.arc]?.[1]}`), h('p', {}, c.text))).reverse());
     act.replaceChildren(...actions());
   }
@@ -228,14 +237,50 @@ export function playTarot(t, onChange = () => {}) {
     const back = slots()[k];
     const flip = play(back, [{ transform: 'rotateY(0)' }, { transform: 'rotateY(90deg)' }], { duration: 220, easing: 'ease-in' });
     const ok = await call('open', {});
+    focus = -1;
     await flip?.finished.catch(() => {});
     paint();
     if (!ok) return;
     const face = slots()[k];
-    play(face, [{ transform: 'rotateY(-90deg)' }, { transform: 'rotateY(0)' }], { duration: 260, easing: 'ease-out' });
-    sfx('spin');
-    navigator.vibrate?.(12);
-    if (t.cards.length === t.n) burst(spreadEl, '✨', 8);
+    if (!(await reveal(face, t.cards[k].arc))) {
+      play(face, [{ transform: 'rotateY(-90deg)' }, { transform: 'rotateY(0)' }], { duration: 260, easing: 'ease-out' });
+      sfx('spin');
+      navigator.vibrate?.(12);
+    }
+    if (t.cards.length === t.n && sh.body.isConnected) burst(spreadEl, '✨', 8);
+  }
+  // Відкрита карта виринає зі свого місця крупно посеред екрана, трохи стоїть (тап — далі) і лягає назад.
+  // false — без анімації (зменшений рух)
+  async function reveal(slot, arc) {
+    if (reduceMotion || !slot) return false;
+    const r = slot.getBoundingClientRect();
+    const w = Math.round(Math.min(240, innerWidth * 0.66, (innerHeight - 120) * 0.6));
+    const card = faceEl(arc, 'tr-big');
+    card.style.width = `${w}px`;
+    card.style.borderRadius = `${Math.round(w * 0.1)}px`;
+    let skip;
+    const skipped = new Promise((ok) => { skip = ok; });
+    const dim = h('div', { class: 'tr-stage-dim' });
+    stage = h('div', { class: 'tr-stage', 'aria-hidden': 'true', onclick: () => skip() }, dim, card);
+    document.body.append(stage);
+    const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
+    await Promise.race([card.querySelector('img')?.decode().catch(() => {}), wait(600)]);
+    if (!stage) return true;
+    const c = card.getBoundingClientRect();
+    const small = `translate(${r.left + r.width / 2 - (c.left + c.width / 2)}px, ${r.top + r.height / 2 - (c.top + c.height / 2)}px) scale(${r.width / c.width})`;
+    slot.style.visibility = 'hidden';
+    play(dim, [{ opacity: 0 }, { opacity: 1 }], { duration: 320, fill: 'forwards' });
+    const grow = play(card, [{ transform: `${small} rotateY(-90deg)` }, { transform: 'none' }], { duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    setTimeout(() => { sfx('spin'); navigator.vibrate?.(12); }, 180);
+    await grow?.finished.catch(() => {});
+    await Promise.race([skipped, wait(1700)]);
+    if (!stage) return true;
+    play(dim, [{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: 'forwards' });
+    await play(card, [{ transform: 'none' }, { transform: small }], { duration: 420, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' })?.finished.catch(() => {});
+    slot.style.visibility = '';
+    stage?.remove();
+    stage = null;
+    return true;
   }
   async function react(r) {
     if (busy) return;
