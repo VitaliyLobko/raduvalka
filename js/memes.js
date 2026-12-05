@@ -323,6 +323,19 @@ export async function sendPhotos(files, done, re = null) {
   toast(`${petName(key) || 'Почтальон'} ${isShe(key) ? 'понесла' : 'понёс'} фото: ${n} ➶`);
 }
 
+// Одне фото з галереї для пазла вдвох — у чат звичайним фото, без редактора: { id, src } або null (тост уже показано)
+export async function sendPhotoFor(file) {
+  let blob;
+  try { blob = await prepare(file, MAX_SIDE, false); } catch (e) { toast(prepareError(e)); return null; }
+  try {
+    const meme = await send('memes', 'POST', { type: blob.type, data: await toBase64(blob), caption: null, style: null });
+    const src = URL.createObjectURL(blob);
+    urls.set(meme.id, src);
+    DATA.memes = [meme, ...(DATA.memes || [])];
+    return { id: meme.id, src };
+  } catch (e) { toast(sendError(e)); return null; }
+}
+
 // Сюди ж прийде файл із «Поделиться» і листівка з конструктора
 // re — { quote, on }: фото у відповідь на повідомлення
 export async function composeMeme(file, done, re = null) {

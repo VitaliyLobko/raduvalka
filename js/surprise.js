@@ -387,10 +387,20 @@ export async function openSurprise(m, src, onSolved) {
 }
 
 // Картини Радовалки для пазла вдвох: повні сцени (не однотонні — у морі й снігу всі шматочки однакові)
-const ART = ['autumn-day', 'sakura-day', 'lavender-night', 'his-aurora-a', 'newyear-night', 'his-milky', 'love-b',
-  'autumn-night', 'sakura-night', 'his-aurora-b', 'lavender-day', 'newyear-day'];
+// Прев'ю для вибору — art/puzzle/<назва>.webp (180x240, та сама середина 3:4)
+const ART = [['autumn-day', 'Осень днём'], ['sakura-day', 'Сакура'], ['lavender-night', 'Лаванда ночью'], ['his-aurora-a', 'Северное сияние'],
+  ['newyear-night', 'Новогодняя ночь'], ['his-milky', 'Млечный путь'], ['love-b', 'Огненная луна'], ['autumn-night', 'Осень ночью'],
+  ['sakura-night', 'Сакура ночью'], ['his-aurora-b', 'Сияние над горами'], ['lavender-day', 'Лаванда днём'], ['newyear-day', 'Новогодний день']];
 // Картина дня — однакова в обох телефонах
-export const artOfDay = (d = new Date()) => ART[Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5) % ART.length];
+export const artOfDay = (d = new Date()) => ART[Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5) % ART.length][0];
+// Які картини вже збирали (на цьому телефоні) — у виборі з ✓
+const DONE = 'radovalka:jig-done';
+const doneArt = () => { try { return JSON.parse(localStorage.getItem(DONE)) || []; } catch { return []; } };
+const markArt = (name) => {
+  const d = doneArt();
+  if (d.includes(name)) return;
+  try { localStorage.setItem(DONE, JSON.stringify([...d, name])); } catch { /* приватне вікно */ }
+};
 // Сцена висока й вузька (екран телефона) — для пазла беремо середину 3:4
 async function artImg(name) {
   const full = await loadImg(`art/season/${name}.webp`);
@@ -410,7 +420,34 @@ export async function togetherPuzzle(kind, ref, src = null) {
   let img; let r;
   try { [img, r] = await Promise.all([src ? loadImg(src) : picFor(kind, ref), liveBoard(id)]); } catch { toast('Не загрузилось — нет связи'); return; }
   const board = r?.duo?.at ? r.duo : null;
-  puzzle(img, () => {}, { id, board, invite: true, big: true, call: !board });
+  puzzle(img, () => { if (kind === 'art') markArt(ref); }, { id, board, invite: true, big: true, call: !board });
+}
+
+// «Игры → Пазл вместе»: вибір картини (картина дня першою) чи свого фото з галереї — воно йде в чат звичайним фото
+export async function openJigsaw() {
+  const { gameSheet } = await import('./games.js');
+  const sh = gameSheet({ icon: '🧩', title: 'Пазл вместе', cls: 'jig-sheet' });
+  const today = artOfDay();
+  const done = doneArt();
+  const order = [...ART.filter(([n]) => n === today), ...ART.filter(([n]) => n !== today)];
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    sh.close();
+    const r = await (await import('./memes.js')).sendPhotoFor(f);
+    if (r) togetherPuzzle('photo', r.id, r.src);
+  });
+  sh.body.append(
+    h('p', { class: 'jig-hint' }, 'Выбери картинку — второму придёт приглашение собирать вместе'),
+    h('div', { class: 'jig-grid' }, ...order.map(([n, title]) => h('button', {
+      type: 'button', class: 'jig-pic', 'aria-label': `${title}${n === today ? ', картина дня' : ''}${done.includes(n) ? ', уже собирали' : ''}`,
+      onclick: () => { sh.close(); togetherPuzzle('art', n); },
+    }, h('img', { src: `art/puzzle/${n}.webp`, alt: '', width: 180, height: 240, decoding: 'async' }),
+    n === today ? h('span', { class: 'jig-tag', 'aria-hidden': 'true' }, 'Картина дня') : null,
+    done.includes(n) ? h('span', { class: 'jig-done', 'aria-hidden': 'true' }, '✓') : null))),
+    h('button', { type: 'button', class: 'btn jig-gallery', onclick: () => file.click() }, '📷 Своё фото из галереи'),
+    file);
 }
 
 // Другий кличе: зайти до тієї самої дошки. duo — { id, kind, ref } із pulse
@@ -420,5 +457,6 @@ export async function joinDuo(duo, onSolved = () => {}) {
   try { [r, img] = await Promise.all([get(`duo?id=${encodeURIComponent(duo.id)}`), picFor(duo.kind, duo.ref)]); } catch { toast('Не загрузилось — нет связи'); return; }
   if (!r.duo?.at) { toast(r.solved ? 'Пазл уже собран 🧩' : 'Совместная сборка уже закончилась'); return; }
   // Фото чи картину може кликати й той, хто зайшов, — якщо другий вийде
-  puzzle(img, onSolved, { id: duo.id, board: r.duo, invite: duo.kind !== 'wrap' });
+  const solved = (s, together) => { if (duo.kind === 'art') markArt(duo.ref); onSolved(s, together); };
+  puzzle(img, solved, { id: duo.id, board: r.duo, invite: duo.kind !== 'wrap' });
 }

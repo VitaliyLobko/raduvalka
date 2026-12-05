@@ -6995,3 +6995,11 @@ html.is-covered .meme-wrap-cover::after { animation-play-state: paused; }
 .sp-peek-btn { flex: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .sp-peek-btn.is-on { border-color: #F7D774; background: rgba(247, 215, 116, .3); }
 .sp-peek { pointer-events: none; }
+.jig-hint { margin: 0 0 10px; color: var(--ink-soft); font-size: .875rem; }
+.jig-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.jig-pic { position: relative; padding: 0; border: 0; border-radius: 10px; overflow: hidden; aspect-ratio: 3 / 4; background: rgba(0, 0, 0, .08); cursor: pointer; }
+.jig-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.jig-pic:focus-visible { outline: 3px solid var(--powder); outline-offset: 2px; }
+.jig-tag { position: absolute; left: 3px; right: 3px; bottom: 3px; padding: 2px 3px; border-radius: 6px; background: rgba(42, 23, 48, .75); color: #fff; font: 600 .625rem/1.2 var(--ui); text-align: center; }
+.jig-done { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #7FE0A0; color: #14532D; font: 700 .75rem/1 var(--ui); }
+.jig-gallery { width: 100%; min-height: 44px; margin-top: 12px; }
