@@ -269,10 +269,14 @@ function grow() {
     showExpand();
     return;
   }
-  if (len < grownLen || grownLen < 0) area.style.height = 'auto';
+  const reset = len < grownLen || grownLen < 0;
+  if (reset) area.style.height = 'auto';
   grownLen = len;
   const max = Math.max(56, Math.min(MAX_H, Math.round(innerHeight * 0.26)));
-  const full = area.scrollHeight + 2;
+  // Без скидання scrollHeight не менший за саме поле: +2 запасу на кожну літеру роздували його вгору.
+  // Запас додаємо, лише коли текст справді не влазить (новий рядок) або висоту щойно міряли з нуля
+  const sh = area.scrollHeight;
+  const full = reset || sh > area.clientHeight ? sh + 2 : area.clientHeight;
   const px = `${Math.min(full, max)}px`;
   if (area.style.height !== px) area.style.height = px;
   area.classList.toggle('is-tall', full > max);
