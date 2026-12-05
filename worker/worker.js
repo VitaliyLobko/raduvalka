@@ -164,6 +164,11 @@ const MIGRATIONS = [
   // Запас (cron щодесять хвилин) і листи в конверти — свої
   'CREATE INDEX IF NOT EXISTS letters_kind ON letters (kind, src, dst)',
   'CREATE INDEX IF NOT EXISTS letters_env ON letters (dst, kind, created)',
+  // Фото-сюрприз: 'puzzle' — прийде пазлом, 'scratch' — під золотим шаром; solved — за скільки секунд отримувач відкрив
+  'ALTER TABLE memes ADD COLUMN wrap TEXT',
+  'ALTER TABLE memes ADD COLUMN solved INTEGER',
+  // Пазл зібрали вдвох (запрошення «Позвать»): 1
+  'ALTER TABLE memes ADD COLUMN duo INTEGER',
 ];
 
 // Текстовий ИИ (листи, мемчики, плани, бажання). Qwen 3.8 обрано порівнянням 24.11: природніша російська й 1–4 с;
@@ -259,7 +264,7 @@ async function route(req, env, ctx, info = {}) {
   info.path = path;
 
   if (m === 'GET' && path === 'pulse') {
-    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free] = await Promise.all([
+    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo] = await Promise.all([
       getDoc(env.DB, `pulse:${side}`),
       hasPush(env.DB, other(side)),
       // «Нужна помощь» — окрема мітка: телефон малює її одразу, навіть коли решта оновлення чекає
@@ -273,9 +278,10 @@ async function route(req, env, ctx, info = {}) {
       // Видеозвонок: дзвонить другий — телефон покаже вхідний
       liveCall(env, notify),
       freeOf(env.DB, side),
+      getDoc(env.DB, 'duo'),
     ]);
     return json({ v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0,
-      call: ringingFor(call, side), free });
+      call: ringingFor(call, side), free, duo: duoBrief(duo) });
   }
 
   if (path === 'push-key' || path === 'push' || path === 'push-test' || path === 'push-got' || path === 'push-seen') return pushRoute(req, env, side, path);
@@ -319,6 +325,8 @@ async function route(req, env, ctx, info = {}) {
       arrow: (await getDoc(env.DB, `arrow:${side}`))?.at || 0,
       // Видеозвонок, що дзвонить саме зараз (відкрили зі сповіщення) — { id, at } або null
       call: ringingFor(await liveCall(env, notify), side),
+      // Спільний пазл, куди кличуть (чи куди я вже кликала): { id, by, inv } або null
+      duo: duoBrief(await getDoc(env.DB, 'duo')),
       // Сховище файлів підключене — телефон показує «📎 Файл»
       files: !!env.FILES,
       // Набір питань «🔥 Совпадёт?» є в секретах — телефон показує плитку
@@ -379,6 +387,7 @@ async function route(req, env, ctx, info = {}) {
   if (path === 'us-photo') return usPhotoRoute(req, env, side, 'us', null);
   const album = /^(us|her|his)-photos(?:\/(.*))?$/.exec(path);
   if (album) return usPhotoRoute(req, env, side, album[1], album[2] || '');
+  if (path === 'duo' || path.startsWith('duo/')) return duoRoute(req, env.DB, side, path.slice(4), notify);
   if (path === 'memes' || path.startsWith('memes/')) return memesRoute(req, env.DB, side, path.slice(6), notify, env.FILES);
   if (m === 'POST' && path === 'meme-ideas') return memeIdeas(req, env, side);
   if (m === 'POST' && path === 'letter-ideas') return letterIdeas(req, env, side);
@@ -606,7 +615,7 @@ async function imgVersions(db, mascots) {
 // Мітка змін для живого оновлення: відкрита Радовалка раз на 15 с питає її й дотягує свіже, коли змінилась.
 // Ставиться після кожного запису й перед кожним push (так і cron). Підписка на push, ШІ-підказки й розбір
 // посилань нічого спільного не міняють — інакше два відкриті телефони будили б один одного без кінця
-const QUIET = /^(seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/restart|call\/reanswer|call\/usage)$/;
+const QUIET = /^(seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/restart|call\/reanswer|call\/usage|duo(\/(move|pick|leave))?)$/;
 async function bumpPulse(db, sides) {
   const now = Date.now();
   await Promise.all(sides.map((s) => putDoc(db, `pulse:${s}`, now)));
@@ -667,10 +676,11 @@ async function memesRoute(req, db, side, rest, notify, files) {
       reaction: null,
       stick: null,
       mascot: await mascotOf(db, body.mascot),
+      wrap: null,
     };
     const insertMeme = () => db.prepare(
-      'INSERT INTO memes (id, src, dst, img, url, caption, style, quote, created, reaction, stick, mascot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).bind(meme.id, meme.src, meme.dst, meme.img, meme.url, meme.caption, meme.caption ? meme.style : null, meme.quote, meme.created, null, meme.stick, meme.mascot);
+      'INSERT INTO memes (id, src, dst, img, url, caption, style, quote, created, reaction, stick, mascot, wrap) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(meme.id, meme.src, meme.dst, meme.img, meme.url, meme.caption, meme.caption ? meme.style : null, meme.quote, meme.created, null, meme.stick, meme.mascot, meme.wrap);
 
     // Наклейка-улюбленець окремим повідомленням: лише код однієї наклейки, без файла (фото улюбленців є на обох телефонах)
     if (body.sticker != null) {
@@ -699,12 +709,13 @@ async function memesRoute(req, db, side, rest, notify, files) {
     if (!MEME_TYPES.test(type)) throw fail(415, 'type');
     if (!data || data.length > MAX_B64 || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw fail(413, 'size');
     meme.img = `m-${id}`;
+    meme.wrap = WRAPS.includes(body.wrap) ? body.wrap : null;
     await db.batch([
       db.prepare('INSERT INTO imgs (name, type, data, updated) VALUES (?, ?, ?, ?)')
         .bind(meme.img, type, data, meme.created),
       insertMeme(),
     ]);
-    notify.send(meme.dst, meme.quote ? replyNote(side, quoteOn(body), 'photo') : memeNote(side));
+    notify.send(meme.dst, meme.wrap ? wrapNote(side, meme.wrap) : meme.quote ? replyNote(side, quoteOn(body), 'photo') : memeNote(side));
     return json(view(meme, side), 201);
   }
 
@@ -729,6 +740,17 @@ async function memesRoute(req, db, side, rest, notify, files) {
     return new Response(obj.body, {
       headers: { 'content-type': 'application/octet-stream', 'cache-control': 'private, max-age=31536000, immutable' },
     });
+  }
+
+  // Сюрприз відкрито: лише отримувач і лише раз; s — за скільки секунд зібрав пазл чи стер шар
+  if (m === 'POST' && sub === 'solved') {
+    if (meme.dst !== side || !meme.wrap) throw fail(403, 'forbidden');
+    if (meme.solved) return json(view(meme, side));
+    const s = Math.min(86400, Math.max(1, Math.round(Number((await readJson(req)).s) || 1)));
+    await db.prepare('UPDATE memes SET solved = ? WHERE id = ? AND solved IS NULL').bind(s, id).run();
+    await dropDuo(db, id);
+    notify.send(meme.src, solvedNote(side, meme.wrap, s));
+    return json(view({ ...meme, solved: s }, side));
   }
 
   // Реакцію й відповідь ставить лише отримувач; null — зняти. Лише поля із запиту:
@@ -759,7 +781,144 @@ async function memesRoute(req, db, side, rest, notify, files) {
       ...(meme.img ? [db.prepare('DELETE FROM imgs WHERE name = ?').bind(meme.img)] : []),
     ]);
     if (meme.file && files) await files.delete(`f-${id}`);
+    await dropDuo(db, id);
     return json({ ok: true });
+  }
+
+  throw fail(404, 'not found');
+}
+
+// ── «🧩 Собрать вместе»: один кличе другого — обоє бачать одну дошку й міняють шматочки.
+// Що збирають (id = `${kind}:${ref}`): wrap — фото-сюрприз (кличе лише отримувач, поки не зібрано; «зібрано» пишеться
+// у фото); photo — будь-яке фото з чату; art — картина Радовалки (ref — назва файлу в art/season).
+// Дошка — один doc 'duo' на двох (новий поклик замінює старий): { id, kind, ref, at, cols, rows, n, t0, inv, by }.
+// at[slot] — номер шматочка; n — лічильник ходів (запис лише якщо n не змінилось — два ходи разом не губляться).
+// Присутність і вибраний шматочок — окремо, duo-seen:<side> { id, at, pick }: їх пишуть частіше, дошку це не чіпає
+const DUO_ID = /^(wrap|photo):([\w-]{1,40})$|^(art):([a-z0-9-]{1,40})$/;
+const duoBrief = (d) => (d?.id && !d.done ? { id: d.id, kind: d.kind, ref: d.ref, by: d.by, inv: d.inv } : null);
+const duoBoard = (d) => ({ id: d.id, kind: d.kind, ref: d.ref, at: d.at, cols: d.cols, rows: d.rows, n: d.n, el: Math.max(0, Math.round((Date.now() - d.t0) / 1000)), by: d.by });
+async function dropDuo(db, memeId) {
+  await db.prepare("DELETE FROM docs WHERE k = 'duo' AND json_extract(v, '$.ref') = ? AND json_extract(v, '$.kind') != 'art'").bind(memeId).run();
+}
+async function duoSeen(db, side, id, pick, force) {
+  const k = `duo-seen:${side}`;
+  const prev = await getDoc(db, k);
+  const now = Date.now();
+  const p = pick === undefined ? (prev?.id === id ? prev.pick : -1) : pick;
+  if (force || prev?.id !== id || prev.pick !== p || now - (prev.at || 0) > 4000) await putDoc(db, k, { id, at: now, pick: p });
+}
+async function duoThem(db, side, id) {
+  const t = await getDoc(db, `duo-seen:${other(side)}`);
+  const here = t?.id === id && Date.now() - (t.at || 0) < DUO_HERE;
+  return { here, pick: here && Number.isInteger(t.pick) ? t.pick : -1 };
+}
+const DUO_HERE = 9000;
+// Що це за дошка: kind і ref із id; для фото — сам рядок чату (і чи можна його збирати цьому боку)
+async function duoTarget(db, side, id) {
+  const m = DUO_ID.exec(String(id || ''));
+  if (!m) throw fail(400, 'id');
+  const kind = m[1] || m[3];
+  const ref = m[2] || m[4];
+  if (kind === 'art') return { kind, ref, meme: null };
+  const meme = await db.prepare('SELECT * FROM memes WHERE id = ?').bind(ref).first();
+  if (!meme || (meme.src !== side && meme.dst !== side)) throw fail(404, 'not found');
+  return { kind, ref, meme };
+}
+async function duoRoute(req, db, side, act, notify) {
+  const m = req.method;
+  const url = new URL(req.url);
+  const b = m === 'POST' ? await readJson(req) : {};
+  const id = m === 'GET' ? url.searchParams.get('id') : b.id;
+  const { kind, ref, meme } = await duoTarget(db, side, id);
+  const doc = await getDoc(db, 'duo');
+  // Зібрана дошка лишається з done, поки новий поклик її не замінить: другий телефон дізнається, що зібрано, а не «пропало»
+  const live = doc?.id === id && !doc.done ? doc : null;
+  const done = doc?.id === id && doc.done ? doc : null;
+  // Дошки вже нема: зібрали (вдвох чи сама) — телефон покаже «собрано», інакше просто вийде з режиму вдвох
+  const gone = () => json(done ? { duo: null, solved: done.done, together: !!done.together }
+    : { duo: null, solved: kind === 'wrap' ? meme.solved || null : null, together: kind === 'wrap' && !!meme.duo });
+
+  if (m === 'GET' && !act) {
+    if (!live) return gone();
+    await duoSeen(db, side, id);
+    const n = Number(url.searchParams.get('n'));
+    const them = await duoThem(db, side, id);
+    // Дошка не змінилась — лише присутність другого
+    return json(live.n === n ? { duo: { n: live.n }, them } : { duo: duoBoard(live), them });
+  }
+
+  // Поклик; дошка — та, що зараз у мене на екрані (сюрприз почали збирати самі — від того місця)
+  if (m === 'POST' && !act) {
+    if (kind === 'wrap') {
+      if (meme.dst !== side || meme.wrap !== 'puzzle') throw fail(403, 'forbidden');
+      if (meme.solved) return gone();
+    }
+    // Фото з чату — лише звичайне: не гифка, не файл, не наклейка; закритий сюрприз — не раніше, ніж відкриють
+    if (kind === 'photo' && (!meme.img || meme.gone || meme.url || meme.file || meme.stick || (meme.wrap && !meme.solved))) throw fail(403, 'forbidden');
+    const cols = Number(b.cols); const rows = Number(b.rows);
+    const at = Array.isArray(b.at) ? b.at.map(Number) : [];
+    const ok = cols >= 3 && cols <= 6 && rows >= 3 && rows <= 6 && at.length === cols * rows
+      && [...at].sort((x, y) => x - y).every((v, i) => v === i);
+    if (!ok) throw fail(400, 'board');
+    const now = Date.now();
+    // Кличе вдруге (та сама дошка) — дошку лишаємо, нагадування не частіше хвилини
+    const next = live
+      ? { ...live, inv: now - live.inv > 60e3 ? now : live.inv, by: side }
+      : { id, kind, ref, at, cols, rows, n: 1, t0: now - Math.min(86400, Math.max(0, Number(b.s) || 0)) * 1000, inv: now, by: side };
+    await putDoc(db, 'duo', next);
+    await duoSeen(db, side, id, -1, true);
+    if (!live || next.inv !== live.inv) notify.send(other(side), duoNote(side, kind));
+    return json({ duo: duoBoard(next), them: await duoThem(db, side, id) });
+  }
+
+  if (m === 'POST' && act === 'pick') {
+    if (!live) return gone();
+    const p = Number(b.p);
+    await duoSeen(db, side, id, Number.isInteger(p) && p >= 0 && p < live.at.length ? p : -1, true);
+    return json({ ok: true });
+  }
+
+  if (m === 'POST' && act === 'leave') {
+    await putDoc(db, `duo-seen:${side}`, { id, at: 0, pick: -1 });
+    return json({ ok: true });
+  }
+
+  // Хід: поміняти місцями шматочки p і q (за номерами, не за місцями — хід другого між ними не збиває).
+  // Шматочок, що вже на своєму місці, не рухається. Запис — лише якщо дошку тим часом не змінили, інакше ще раз
+  if (m === 'POST' && act === 'move') {
+    const p = Number(b.p); const q = Number(b.q);
+    for (let tries = 0; tries < 4; tries += 1) {
+      const cur = tries ? await getDoc(db, 'duo') : live;
+      if (cur?.id !== id || cur.done) return tries ? json({ duo: null, solved: cur?.done || null, together: !!cur?.together }) : gone();
+      const a = cur.at.indexOf(p); const c = cur.at.indexOf(q);
+      if (!Number.isInteger(p) || !Number.isInteger(q) || p === q || a < 0 || c < 0 || a === p || c === q) {
+        return json({ duo: duoBoard(cur), them: await duoThem(db, side, id), refused: true });
+      }
+      const at = [...cur.at];
+      [at[a], at[c]] = [at[c], at[a]];
+      const next = { ...cur, at, n: cur.n + 1 };
+      // Цей хід збирає: час — від першого погляду; «вдвох» — лише якщо другий хоч раз заходив
+      const s = Math.min(86400, Math.max(1, Math.round((Date.now() - cur.t0) / 1000)));
+      const helper = other(cur.by);
+      const solved = at.every((v, i) => v === i);
+      if (solved) Object.assign(next, { done: s, together: side === helper || (await getDoc(db, `duo-seen:${helper}`))?.id === id });
+      const res = await db.prepare("UPDATE docs SET v = ?, updated = ? WHERE k = 'duo' AND json_extract(v, '$.id') = ? AND json_extract(v, '$.n') = ?")
+        .bind(JSON.stringify(next), Date.now(), id, cur.n).run();
+      if (!res.meta?.changes) continue;
+      await duoSeen(db, side, id, -1);
+      if (solved) {
+        const { together } = next;
+        // Сюрприз — у фото «зібрано», стрічку будимо обом; не прийшов — йому звичайне «собрала твой пазл»
+        if (kind === 'wrap') {
+          await db.prepare('UPDATE memes SET solved = ?, duo = ? WHERE id = ? AND solved IS NULL').bind(s, together ? 1 : null, ref).run();
+          await bumpPulse(db, SIDES);
+          if (!together) notify.send(meme.src, solvedNote(cur.by, 'puzzle', s));
+        }
+        return json({ duo: null, solved: s, together, at });
+      }
+      return json({ duo: duoBoard(next), them: await duoThem(db, side, id) });
+    }
+    throw fail(409, 'busy');
   }
 
   throw fail(404, 'not found');
@@ -2003,6 +2162,7 @@ function view(r, side) {
     id: r.id, mine: r.src === side, url: r.url || null, caption: r.caption, style: r.style || null, quote: r.quote || null,
     created: r.created, reaction: r.reaction,
     reply: r.reply || null, replied: r.replied || null, gone: r.gone || null, stick: r.stick || null, mascot: r.mascot || null,
+    wrap: r.wrap || null, solved: r.solved || null, duo: r.duo ? 1 : null,
     ...(r.file ? { file: JSON.parse(r.file) } : {}),
   };
 }
@@ -3339,6 +3499,23 @@ function letterNote(kind, pet) {
 const sender = (side, he, she) => (side === 'vin' ? he : she);
 function memeNote(from, gif) {
   return { title: gif ? 'Тебе гифка 🎞' : 'Тебе фото 📷', body: sender(from, 'Он прислал — открой', 'Она прислала — открой'), tag: 'meme' };
+}
+// Фото-сюрприз: що саме — без самого фото; і «відкрито» — тому, хто надіслав
+const WRAPS = ['puzzle', 'scratch'];
+function wrapNote(from, wrap) {
+  return wrap === 'puzzle'
+    ? { title: 'Тебе пазл 🧩', body: sender(from, 'Он прислал фото кусочками — собери', 'Она прислала фото кусочками — собери'), tag: 'meme' }
+    : { title: 'Тебе стирашка 🪙', body: sender(from, 'Он спрятал фото под золотом — сотри', 'Она спрятала фото под золотом — сотри'), tag: 'meme' };
+}
+function solvedNote(from, wrap, s) {
+  const took = s < 60 ? `${s} с` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return wrap === 'puzzle'
+    ? { title: `${sender(from, 'Он собрал', 'Она собрала')} твой пазл 🧩`, body: `За ${took}`, tag: 'reply' }
+    : { title: `${sender(from, 'Он стёр', 'Она стёрла')} золото 🪙`, body: 'Фото открыто', tag: 'reply' };
+}
+function duoNote(from, kind) {
+  const what = kind === 'art' ? 'картину' : kind === 'photo' ? 'фото' : 'пазл';
+  return { title: `Собираем ${what} вместе? 🧩`, body: sender(from, 'Он зовёт собирать — открой Радовалку', 'Она зовёт собирать — открой Радовалку'), tag: 'duo' };
 }
 function stickerNote(from) {
   return { title: 'Тебе наклейка 🐾', body: sender(from, 'Он прислал — открой', 'Она прислала — открой'), tag: 'meme' };

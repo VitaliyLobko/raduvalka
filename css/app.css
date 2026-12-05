@@ -6947,3 +6947,51 @@ body.is-test::before {
 .chat-head.is-their-free .chat-free-btn::before { width: 12px; height: 12px; margin: 0; vertical-align: middle; }
 [data-dark] .chat-free-note { color: #7BE3A4; }
 .chat-free-note:empty { display: none; }
+/* Фото-сюрприз: кнопка в редакторі, закрите фото в чаті, пазл і стирашка (js/surprise.js) */
+.ph-wrap { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: rgba(255, 255, 255, .86); font-size: 1.375rem; line-height: 1; cursor: pointer; }
+.ph-wrap.is-on { border-color: #F2B53A; background: #FFF4D6; box-shadow: 0 0 0 3px rgba(242, 181, 58, .3); }
+[data-dark] .ph-wrap { background: rgba(255, 255, 255, .14); }
+[data-dark] .ph-wrap.is-on { background: rgba(242, 181, 58, .22); }
+.meme-wrap { overflow: hidden; min-width: 200px; min-height: 150px; border-radius: 16px; }
+.meme-wrap img { filter: blur(14px) saturate(1.2); transform: scale(1.12); }
+.meme-wrap.is-loaded img { visibility: visible; }
+.meme-wrap-cover { position: absolute; inset: 0; }
+.meme-wrap.is-puzzle .meme-wrap-cover { background: linear-gradient(90deg, transparent calc(33.3% - 1px), rgba(255, 255, 255, .75) 0 calc(33.3% + 1px), transparent 0 calc(66.6% - 1px), rgba(255, 255, 255, .75) 0 calc(66.6% + 1px), transparent 0), linear-gradient(transparent calc(33.3% - 1px), rgba(255, 255, 255, .75) 0 calc(33.3% + 1px), transparent 0 calc(66.6% - 1px), rgba(255, 255, 255, .75) 0 calc(66.6% + 1px), transparent 0); }
+.meme-wrap.is-scratch .meme-wrap-cover { background: radial-gradient(circle at 30% 25%, rgba(255, 250, 220, .7), transparent 30%), linear-gradient(135deg, #A8761E, #F3CF6A 25%, #C8952C 45%, #FBE08A 65%, #B9852A 85%, #E9C15A); }
+.meme-wrap.is-scratch .meme-wrap-cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, .55) 50%, transparent 60%) -150% 0 / 200% 100% no-repeat; animation: wrap-shine 3.2s ease-in-out infinite; }
+@keyframes wrap-shine { 60%, 100% { background-position: 250% 0; } }
+html.is-covered .meme-wrap-cover::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .meme-wrap-cover::after { animation: none; } }
+.meme-wrap-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 999px; background: rgba(42, 23, 48, .72); color: #fff; font: 700 .9375rem/1.2 inherit; white-space: nowrap; }
+.sp-view { display: flex; align-items: center; justify-content: center; cursor: default; flex-direction: column; gap: 14px; padding: 16px 12px; background: rgba(18, 10, 24, .94); }
+.sp-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; max-width: 720px; padding-right: 52px; box-sizing: border-box; color: #FFF3E0; font-size: 1.0625rem; }
+.sp-clock { font-variant-numeric: tabular-nums; color: #F7D774; font-weight: 700; }
+.sp-stage { position: relative; flex: none; border-radius: 14px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sp-tile { position: absolute; left: 0; top: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55); background-repeat: no-repeat; cursor: grab; transition: box-shadow .25s; }
+.sp-tile.is-right { box-shadow: inset 0 0 0 2px rgba(127, 224, 160, .9); cursor: default; }
+.sp-tile.is-drag { z-index: 2; box-shadow: 0 10px 24px rgba(0, 0, 0, .5), inset 0 0 0 2px #fff; cursor: grabbing; }
+.sp-tile.is-pick { z-index: 1; box-shadow: inset 0 0 0 3px #F7D774; }
+.sp-stage.is-done .sp-tile { box-shadow: none; transition: box-shadow .5s; }
+.sp-pic { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sp-foil { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+.sp-note { margin: 0; max-width: 340px; color: #E6D9F0; font-size: .9375rem; text-align: center; }
+.sp-burst { position: fixed; inset: 0; z-index: 400; pointer-events: none; }
+.sp-burst b, .sp-dust { position: fixed; left: 0; top: 0; width: 8px; height: 8px; margin: -4px; border-radius: 2px; pointer-events: none; }
+.sp-dust { z-index: 400; border-radius: 50%; background: #F7D774; box-shadow: 0 0 6px #FFB020; }
+.sp-whole { position: absolute; inset: 0; z-index: 3; }
+.sp-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-tools { display: flex; flex: none; align-items: center; gap: 10px; }
+.sp-duo, .sp-peek-btn { min-height: 36px; padding: 0 12px; border: 1px solid rgba(255, 243, 224, .45); border-radius: 999px; background: rgba(255, 255, 255, .1); color: #FFF3E0; font: 600 .875rem/1 inherit; white-space: nowrap; cursor: pointer; }
+.sp-duo[data-state="call"] { border-color: #F7D774; background: rgba(247, 215, 116, .18); }
+.sp-duo[data-state="here"] { border-color: #8FD0FF; background: rgba(143, 208, 255, .18); }
+.sp-duo:disabled { cursor: default; }
+.sp-tile.is-their { z-index: 1; box-shadow: inset 0 0 0 3px #8FD0FF, 0 0 14px rgba(143, 208, 255, .6); }
+.sp-tile.is-their::after { content: '✋'; position: absolute; right: 4px; top: 2px; font-size: 1.125rem; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
+.feed-full-acts { justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.gi-jig-a { fill: var(--gi-soft); }
+.gi-he-fill { fill: var(--gi-he); }
+.gi-she-fill { fill: var(--gi-she); }
+.gi-jig-up { fill: var(--gi-gold); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .25)); }
+.sp-peek-btn { flex: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sp-peek-btn.is-on { border-color: #F7D774; background: rgba(247, 215, 116, .3); }
+.sp-peek { pointer-events: none; }

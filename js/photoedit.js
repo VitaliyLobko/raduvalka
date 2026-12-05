@@ -522,7 +522,7 @@ function shapeOf(kind, x, y, s, color = '#ffffff') {
 
 // blob — уже стиснуте фото (prepare); send(out, caption) — надіслати (кидає помилку — вікно лишається);
 // fail(e) — текст помилки; image() — зменшене фото для ШІ-підписів; cancel() — закрили хрестиком, нічого не надіславши
-export async function photoEditor(blob, { send, fail, image, label = 'Отправить', cancel }) {
+export async function photoEditor(blob, { send, fail, image, label = 'Отправить', cancel, surprise = false }) {
   let base;
   try { base = await createImageBitmap(blob); } catch { toast('Эту картинку открыть не получилось'); return; }
 
@@ -1379,6 +1379,20 @@ export async function photoEditor(blob, { send, fail, image, label = 'Отпра
   // Не «Отправить» (у лист — прикласти): словами й скріпкою, щоб не плутати зі стрілкою відправки
   const go = label === 'Отправить' ? h('button', { type: 'button', class: 'ph-send', 'aria-label': label, title: label, html: ARROW })
     : h('button', { type: 'button', class: 'ph-send is-attach' }, label === 'Прикрепить' ? '📎 ' : null, label);
+  // Сюрприз (лише в чаті): як відкриється в другого — одразу, пазлом чи під золотим шаром
+  const WRAPS = [['', '🎁', 'Откроется сразу'], ['puzzle', '🧩', 'Придёт пазлом — соберёт, чтобы увидеть'], ['scratch', '🪙', 'Придёт под золотом — сотрёт пальцем']];
+  let wrapAt = 0;
+  const wrapBtn = surprise ? h('button', {
+    type: 'button', class: 'ph-wrap', 'aria-label': 'Как откроется: сразу', title: 'Сюрприз',
+    onclick: () => {
+      wrapAt = (wrapAt + 1) % WRAPS.length;
+      const [v, icon, say] = WRAPS[wrapAt];
+      wrapBtn.textContent = icon;
+      wrapBtn.classList.toggle('is-on', !!v);
+      wrapBtn.setAttribute('aria-label', `Как откроется: ${say}`);
+      toast(say);
+    },
+  }, '🎁') : null;
   go.addEventListener('click', async () => {
     if (go.disabled) return;
     go.disabled = true;
@@ -1431,7 +1445,7 @@ export async function photoEditor(blob, { send, fail, image, label = 'Отпра
         if (!out) throw new Error('encode');
       }
       // Підпис на фото чи в рамці вже впечений — текстом іде лише «Под фото» без рамки
-      await send(out, look === 'below' && !polaroid() ? caption.value.trim() : '');
+      await send(out, look === 'below' && !polaroid() ? caption.value.trim() : '', WRAPS[wrapAt][0]);
       close();
     } catch (e) {
       go.disabled = false;
@@ -1443,7 +1457,7 @@ export async function photoEditor(blob, { send, fail, image, label = 'Отпра
     belowLine,
     style.el,
     helper.el,
-    h('div', { class: 'ph-send-row' }, caption, go));
+    h('div', { class: 'ph-send-row' }, caption, wrapBtn, go));
   const close = () => {
     ro.disconnect();
     base.close?.();

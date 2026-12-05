@@ -338,14 +338,15 @@ export async function composeMeme(file, done, re = null) {
   photoEditor(blob, {
     image: once(() => aiPhoto(blob)),
     fail: sendError,
-    // out — те саме фото або вже з підписом / наклейками / малюнком; підпис текстом — лише «Под фото»
-    send: async (out, caption) => {
-      const meme = await send('memes', 'POST', { type: out.type, data: await toBase64(out), caption, style: null, ...re });
+    surprise: true,
+    // out — те саме фото або вже з підписом / наклейками / малюнком; підпис текстом — лише «Под фото»; wrap — сюрприз
+    send: async (out, caption, wrap) => {
+      const meme = await send('memes', 'POST', { type: out.type, data: await toBase64(out), caption, style: null, ...(wrap ? { wrap } : {}), ...re });
       urls.set(meme.id, URL.createObjectURL(out));
       DATA.memes = [meme, ...(DATA.memes || [])];
       sfx('sent');
       const key = DATA.mascots[re?.mascot] ? re.mascot : pet();
-      toast(`${petName(key) || 'Почтальон'} ${isShe(key) ? 'понесла' : 'понёс'} фото ➶`);
+      toast(`${petName(key) || 'Почтальон'} ${isShe(key) ? 'понесла' : 'понёс'} ${wrap === 'puzzle' ? 'пазл' : wrap ? 'стирашку' : 'фото'} ➶`);
       done?.();
     },
   });

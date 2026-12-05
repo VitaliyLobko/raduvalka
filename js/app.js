@@ -1074,6 +1074,8 @@ async function start() {
   arrowArrived(DATA.arrow);
   // Дзвонять саме зараз (відкрили Радовалку, поки дзвонить)
   if (DATA.call) import('./call.js').then((m) => m.incoming(DATA.call)).catch(() => {});
+  // Кличуть до пазла вдвох (відкрили зі сповіщення)
+  if (DATA.duo) import('./duo.js').then((m) => m.duoArrived(DATA.duo)).catch(() => {});
   drawChip();
   loadWishes().then(markWishes).catch(() => {});
   loadPlans().then(markPlans).catch(() => {});

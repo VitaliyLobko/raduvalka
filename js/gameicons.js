@@ -44,6 +44,12 @@ export const GAME_ICONS = {
     <g class="gi-paw"><ellipse cx="45.5" cy="21" rx="4.3" ry="3.6"/><circle cx="40.6" cy="15.6" r="1.9"/><circle cx="44" cy="12.6" r="1.9"/><circle cx="47.4" cy="12.6" r="1.9"/><circle cx="50.6" cy="15.6" r="1.9"/></g>
     <g class="gi-paw"><ellipse cx="18.5" cy="48" rx="4.3" ry="3.6"/><circle cx="13.6" cy="42.6" r="1.9"/><circle cx="17" cy="39.6" r="1.9"/><circle cx="20.4" cy="39.6" r="1.9"/><circle cx="23.6" cy="42.6" r="1.9"/></g>
     <path class="gi-card-dot" d="M18.5 18.5h.01M45.5 45.5h.01"/>`),
+  // Чотири шматочки пазла: його й її кольору, четвертий — золотий, піднятий над рештою
+  jig: svg(`
+    <g class="gi-jig-a" fill="#C9B6F2"><rect x="8" y="8" width="22" height="22" rx="3"/><circle cx="31" cy="19" r="4.5"/></g>
+    <g class="gi-he-fill" fill="#3E8FE0"><rect x="8" y="34" width="22" height="22" rx="3"/><circle cx="19" cy="33" r="4.5"/></g>
+    <g class="gi-she-fill" fill="#E5486F"><rect x="34" y="34" width="22" height="22" rx="3"/><circle cx="33" cy="45" r="4.5"/></g>
+    <g class="gi-jig-up" fill="#E0A93A" transform="rotate(12 47 18)"><rect x="36" y="6" width="22" height="22" rx="3"/><circle cx="47" cy="29" r="4.5"/></g>`),
   // Два сердечка одне на одному й іскорка — «совпало»
   same: svg(`
     ${heart(25, 34, 3.4, 'gi-heart-a')}${heart(39, 36, 3.4, 'gi-heart-b')}

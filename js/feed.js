@@ -1249,6 +1249,7 @@ function memeBubble(m) {
     })
     : m.file ? fileCard(m) : m.gone && !m.url
     ? h('p', { class: 'meme-gone' }, '🖼 Фото удалено, чтобы освободить место')
+    : shut(m) ? wrapCard(m)
     : h('button', {
       type: 'button', class: 'meme-img feed-pic', 'data-id': m.id, 'data-url': m.url || '', 'aria-label': 'Открыть на весь экран',
       onclick: () => showMeme(m, pic),
@@ -1257,6 +1258,10 @@ function memeBubble(m) {
   let acts;
   if (m.mine) {
     acts = [
+      // Кличе зібрати мій пазл удвох — зайти й звідси (картку могли закрити)
+      m.wrap === 'puzzle' && !m.solved && DATA.duo?.id === `wrap:${m.id}`
+        ? h('button', { type: 'button', class: 'feed-act', 'aria-label': 'Собирать пазл вместе', onclick: () => import('./surprise.js').then((x) => x.joinDuo(DATA.duo, draw)) }, '👫')
+        : null,
       m.reply ? againBtn(m.reply) : null,
       h('button', { type: 'button', class: 'feed-act', 'aria-label': 'Удалить у обоих', onclick: () => removeMeme(m) }, '🗑'),
     ];
@@ -1281,10 +1286,44 @@ function memeBubble(m) {
     m.caption && !m.style ? h('p', { class: 'meme-cap' }, m.caption) : null,
     replyLine,
     h('div', { class: 'feed-acts' },
-      h('span', { class: 'feed-meta' }, `${isVoice(m) ? '🎤' : m.file ? '📎' : '🖼'} ${hhmm(m.created)}`, newMark(!m.mine && isNew)),
+      h('span', { class: 'feed-meta' }, `${isVoice(m) ? '🎤' : m.file ? '📎' : m.wrap ? WRAP_ICON[m.wrap] : '🖼'} ${hhmm(m.created)}${wrapState(m)}`, newMark(!m.mine && isNew)),
       ...acts));
 }
 
+
+// Фото-сюрприз: у другого закрите, доки не збере пазл чи не зітре золото; у мене — чи вже відкрито
+const WRAP_ICON = { puzzle: '🧩', scratch: '🪙' };
+const shut = (m) => !m.mine && m.wrap && !m.solved && !m.url && !m.file;
+const tookWord = (s) => (s < 60 ? `${s} с` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+function wrapState(m) {
+  if (!m.mine || !m.wrap) return '';
+  const she = who().partner === 'она';
+  if (!m.solved) return DATA.duo?.id === `wrap:${m.id}` ? ' · зовёт собирать' : ' · ещё закрыто';
+  if (m.duo) return ` · собрали вместе за ${tookWord(m.solved)}`;
+  return m.wrap === 'puzzle' ? ` · ${she ? 'собрала' : 'собрал'} за ${tookWord(m.solved)}` : ` · ${she ? 'стёрла' : 'стёр'}`;
+}
+function wrapCard(m) {
+  const puzzle = m.wrap === 'puzzle';
+  const card = h('button', {
+    type: 'button', class: `meme-img feed-pic meme-wrap is-${m.wrap}`, 'data-id': m.id, 'data-url': '',
+    'aria-label': puzzle ? 'Пазл: собери, чтобы увидеть фото' : 'Стирашка: сотри золото, чтобы увидеть фото',
+    onclick: async () => {
+      const img = card.querySelector('img');
+      let src = img.src;
+      try { src ||= await memeUrl(m.id); } catch { toast('Не загрузилось — нет связи'); return; }
+      const { openSurprise } = await import('./surprise.js');
+      openSurprise(m, src, async (s, together) => {
+        m.solved = s;
+        // Удвох «зібрано» вже записав сервер
+        if (together) m.duo = 1;
+        else try { Object.assign(m, await send(`memes/${m.id}/solved`, 'POST', { s })); } catch { /* відкрито в мене; другому дійде з наступним разом */ }
+        draw();
+      }).catch(() => toast('Эту картинку открыть не получилось'));
+    },
+  }, h('img', { alt: '' }), h('span', { class: 'meme-wrap-cover', 'aria-hidden': 'true' }),
+  h('span', { class: 'meme-wrap-label' }, puzzle ? '🧩 Собери пазл' : '🪙 Сотри золото'));
+  return card;
+}
 
 async function removeMeme(m) {
   if (!await ask({ title: `Удалить ${isSticker(m) ? 'эту наклейку' : m.url ? 'эту гифку' : isVoice(m) ? 'это голосовое' : m.file ? 'этот файл' : 'это фото'} у обоих?`, yes: 'Удалить', say: 'deleteMeme' })) return;
@@ -1327,10 +1366,16 @@ function showMeme(m, pic) {
   const view = h('div', { class: 'photo-view feed-full', role: 'dialog', 'aria-modal': 'true', 'aria-label': memeWord(m), onclick: close },
     h('div', { class: 'feed-full-frame' }, ...shown),
     m.caption && !m.style ? h('p', { class: 'feed-full-cap' }, m.caption) : null,
-    h('button', {
-      type: 'button', class: 'feed-full-save', 'aria-label': `Сохранить ${m.url ? 'гифку' : 'фото'} на устройство`,
-      onclick: (e) => { e.stopPropagation(); saveMeme(m, el); },
-    }, '⬇ Сохранить'),
+    h('div', { class: 'feed-full-acts' },
+      h('button', {
+        type: 'button', class: 'feed-full-save', 'aria-label': `Сохранить ${m.url ? 'гифку' : 'фото'} на устройство`,
+        onclick: (e) => { e.stopPropagation(); saveMeme(m, el); },
+      }, '⬇ Сохранить'),
+      // Звичайне фото (не гифка й не закритий сюрприз) — пазлом удвох
+      !m.url && !m.file && !(m.wrap && !m.solved) && el?.tagName === 'IMG' ? h('button', {
+        type: 'button', class: 'feed-full-save', 'aria-label': 'Собрать это фото пазлом вместе',
+        onclick: (e) => { e.stopPropagation(); close(); import('./surprise.js').then((x) => x.togetherPuzzle('photo', m.id, src)); },
+      }, '🧩 Пазл вдвоём') : null),
     h('button', { type: 'button', class: 'photo-view-close', 'aria-label': 'Закрыть' }, '✕'));
   document.addEventListener('keydown', onKey);
   document.body.append(view);
