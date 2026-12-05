@@ -3383,6 +3383,9 @@ body.is-plus .screen.is-chat { padding-bottom: calc(var(--tabs-h, 84px) + var(--
 @media (pointer: coarse) {
   body.is-typing .tabs { display: none; }
   body.is-typing .screen.is-chat { padding-bottom: 8px; }
+  /* З клавіатурою переписка поступається місцем полю: інакше її мінімум виштовхував рядок «Написать…» під клавіатуру.
+     Місця вдосталь — вона й так бере весь залишок (flex: 1); мінімум 0 важить лише на низькому вікні */
+  body.is-typing .screen.is-chat .feed-box { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .cbar-plus { animation: none; } .cbar-act.is-listening { animation: none; } }
 

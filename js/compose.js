@@ -29,6 +29,8 @@ let ui = null;
 let tallest = innerHeight;
 let shrunk = false;
 addEventListener('resize', () => {
+  // Межа висоти поля залежить від вікна: клавіатура вискочила чи сховалась — перерахувати
+  if (ui) grow();
   if (!document.body.classList.contains('is-typing')) { tallest = innerHeight; shrunk = false; return; }
   if (innerHeight < tallest * 0.8) shrunk = true;
   else if (shrunk && innerHeight > tallest * 0.9) { shrunk = false; ui?.area?.blur(); }
@@ -206,17 +208,19 @@ async function pickTime() {
   clock.dispatchEvent(new Event('change'));
 }
 
-// Висота поля під текст. Скидаємо до auto лише коли текст коротшав — інакше на кожну літеру дві перекладки сторінки
+// Висота поля під текст. Скидаємо до auto лише коли текст коротшав — інакше на кожну літеру дві перекладки сторінки.
+// Межа — не більше чверті вікна: з клавіатурою вікно низьке, і високе поле виштовхувало свій низ під клавіатуру
 let grownLen = -1;
 function grow() {
   const { area } = ui;
   const len = area.value.length;
   if (len < grownLen || grownLen < 0) area.style.height = 'auto';
   grownLen = len;
+  const max = Math.max(56, Math.min(MAX_H, Math.round(innerHeight * 0.26)));
   const full = area.scrollHeight + 2;
-  const px = `${Math.min(full, MAX_H)}px`;
+  const px = `${Math.min(full, max)}px`;
   if (area.style.height !== px) area.style.height = px;
-  area.classList.toggle('is-tall', full > MAX_H);
+  area.classList.toggle('is-tall', full > max);
   showExpand();
 }
 // innerHTML / textContent — лише коли справді інше: paint() іде на кожну літеру, а перезапис вузлів (і картинки
