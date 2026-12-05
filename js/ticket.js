@@ -107,61 +107,97 @@ const miniCells = (t) => h('span', { class: 'tk-mini', 'aria-hidden': 'true' }, 
   class: `tk-mini-cell${t.open.includes(i) ? ' is-open' : ''}${c ? '' : ' is-foil'}`,
 }, c ? ICON[c] : '')));
 
-// Картка білета в чаті
+// Картка білета в чаті: шапка з шансом, ставки рядками «значок · що · хто», стан, кнопки.
+// Тексти — за «👁» (18+, телефон можуть побачити інші)
 export function ticketCard(n) {
   const t = n.ticket;
   const card = h('div', { class: 'duel-card tk-card' });
   let shown = false;
+  let form = false;
+  const did = (verb) => `${verb}${partner() === 'она' ? 'а' : ''}`;
+  const btn = (cls, text, onclick, primary = false) => h('button', { type: 'button', class: `${primary ? 'duel-card-go' : 'tk-btn'} ${cls}`, onclick }, text);
+  const row = (kind, text, who) => h('div', { class: `tk-row is-${kind}` },
+    h('span', { class: 'tk-row-ic', 'aria-hidden': 'true' }, ICON[kind]),
+    h('span', { class: 'tk-row-text' }, text),
+    h('span', { class: 'tk-row-who' }, who));
+  // Що на кону: результат, ставки чи заміна, яку запропонували
+  const body = () => {
+    if (!shown) return btn('tk-peek', t.result ? '👁 Что выпало' : '👁 Что на кону', () => { shown = true; paint(); });
+    if (t.result) {
+      return h('div', { class: `tk-win is-${t.result}` },
+        h('span', { class: 'tk-win-text' }, `${ICON[t.result]} ${wishOf(t, t.result)}`),
+        h('span', { class: 'tk-row-who' }, whoDoes(t, t.result)));
+    }
+    return h('div', { class: 'tk-rows' },
+      row('g', t.gift, whoDoes(t, 'g')),
+      row('o', t.owe, whoDoes(t, 'o')),
+      t.counter && !t.declined ? h('div', { class: 'tk-counter' }, `🔄 Вместо: «${t.counter.owe}»`) : null);
+  };
+  // Стан одним рядком і кнопки — за тим, чий хід
+  const state = () => {
+    const P = She();
+    if (t.declined) return [t.counter ? `🙅 Замена не принята — билет закрыт` : `🙅 ${t.mine ? `${P} ${partner() === 'она' ? 'отказалась' : 'отказался'}` : `Ты ${partner() === 'она' ? 'отказался' : 'отказалась'}`} от билета`,
+      !t.mine ? [btn('tk-back', '🎫 Ответный билет', openTicket)] : []];
+    if (t.done) return [`🔥 Было жарко${t.stars ? ` ${'★'.repeat(t.stars)}${'☆'.repeat(5 - t.stars)}` : ' ✓'}`, !t.mine ? [btn('tk-back', '🎫 Ответный билет', openTicket)] : []];
+    if (t.result && getsIt(t)) {
+      return [t.claimed ? '📩 Предъявлено. Когда исполнят — поставь звёзды' : 'Твой купон 😏 Предъяви здесь или на встрече',
+        [btn('tk-claim', `📩 ${t.claimed ? 'Напомнить' : 'Предъявить'} ${toThem()}`, claim, true)], true];
+    }
+    if (t.result) return [t.claimed ? `📩 ${P} ${did('предъявил')} купон. Твой ход: исполни 😏` : `⏳ Ждём, когда ${partner()} предъявит. Исполняешь ты`,
+      !t.mine ? [btn('tk-back', '🎫 Ответный билет', openTicket)] : []];
+    if (t.counter) {
+      return t.mine ? [`🔄 ${P} ${did('предложил')} замену`, [btn('tk-yes', '✅ Принять', () => answer(true), true), btn('tk-no', '❌ Нет', () => answer(false))]]
+        : ['⏳ Ждём ответа на твою замену', []];
+    }
+    if (t.mine) return [`⏳ Ждём, когда ${partner()} сотрёт · ${t.open.length}/${PICK}`, []];
+    return [t.open.length ? `Стёрто ${t.open.length}/${PICK}` : 'Сотри 3 клетки из 6 — кому повезёт?',
+      [btn('tk-go', t.open.length ? '🪙 Стирать дальше' : '🪙 Стереть', () => scratchTicket(t, update), true),
+        t.open.length ? null : btn('tk-decline', '🙅 Не подходит', () => { form = true; shown = true; paint(); })]];
+  };
+  // «Не подходит»: запропонувати заміну своєму 🙏 чи просто відмовитись
+  const declineForm = () => {
+    const input = h('input', { type: 'text', class: 'duel-own tk-counter-input', maxlength: '80', placeholder: 'Давай лучше… (вместо твоего 🙏)', 'aria-label': 'Своя замена' });
+    const offer = btn('tk-offer', '🔄 Предложить', () => decline(input.value), true);
+    offer.disabled = true;
+    input.addEventListener('input', () => { offer.disabled = !input.value.trim(); });
+    return h('div', { class: 'tk-form' }, input,
+      h('div', { class: 'tk-actions' }, offer, btn('tk-refuse', '🙅 Просто отказаться', () => decline(''))),
+      btn('tk-cancel', '← Назад', () => { form = false; paint(); }));
+  };
   const paint = () => {
-    const turn = (!t.mine && !t.result) || (getsIt(t) && !t.done);
-    card.className = `duel-card tk-card${t.done ? ' is-done' : turn ? ' is-turn' : ''}`;
-    const head = t.mine ? `🎫 Твой билет ${toThem()}` : `🎫 ${She()} дарит тебе билет`;
-    const res = t.result ? h('span', { class: 'duel-card-topic tk-card-result' }, `${ICON[t.result]} ${wishOf(t, t.result)}`) : null;
-    let foot;
-    const sheDid = (verb) => `${She()} ${verb}${partner() === 'она' ? 'а' : ''}`;
-    if (t.done) foot = h('span', { class: 'duel-card-state' }, `🔥 Было жарко${t.stars ? ` ${'★'.repeat(t.stars)}${'☆'.repeat(5 - t.stars)}` : ' ✓'}`);
-    else if (t.result && getsIt(t)) {
-      // Мій купон: предʼявити (push «Пора исполнять») і, коли виконано, — зірки
-      foot = [h('span', { class: 'duel-card-state tk-step' }, t.claimed ? '📩 Предъявлено. Когда исполнят — поставь звёзды' : 'Твой купон 😏 Предъяви здесь или на встрече'),
-        h('button', { type: 'button', class: 'duel-card-go tk-claim', onclick: claim }, `📩 ${t.claimed ? 'Напомнить' : 'Предъявить'} ${toThem()}`),
-        h('span', { class: 'dice-stars', role: 'group', 'aria-label': 'Было жарко — оцени' },
-          h('span', { class: 'dice-stars-label' }, '🔥 Было жарко?'),
-          ...[1, 2, 3, 4, 5].map((k) => h('button', { type: 'button', class: 'dice-star', 'aria-label': `${k} из 5`, onclick: (e) => done(e, k) }, '★')))];
-    } else if (t.result) {
-      foot = h('span', { class: 'duel-card-state tk-step' }, t.claimed ? `📩 ${sheDid('предъявил')} купон. Твой ход: исполни 😏` : `⏳ Ждём, когда ${partner()} предъявит. Исполняешь ты`);
-    } else if (t.mine) foot = h('span', { class: 'duel-card-state' }, `Ждём, когда ${partner()} сотрёт · ${t.open.length}/${PICK}`);
-    else foot = h('button', { type: 'button', class: 'duel-card-go tk-go', onclick: () => scratchTicket(t, update) }, t.open.length ? `🪙 Стирать дальше · ${t.open.length}/${PICK}` : '🪙 Стереть');
+    const [text, acts = [], stars = false] = state();
+    const turn = !t.declined && !t.done && ((!t.mine && !t.result && !t.counter) || (t.mine && t.counter) || getsIt(t));
+    card.className = `duel-card tk-card${t.done || t.declined ? ' is-done' : turn ? ' is-turn' : ''}`;
     card.replaceChildren(...[
-      h('span', { class: 'duel-card-head' }, head),
-      !shown ? h('button', { type: 'button', class: 'duel-card-topic tk-peek', onclick: () => { shown = true; paint(); } }, t.result ? '👁 Что выпало' : '👁 Что на кону')
-        : res || h('span', { class: 'tk-stakes' },
-          h('span', {}, `🎁 ${t.gift} — ${whoDoes(t, 'g')}`),
-          h('span', {}, `🙏 ${t.owe} — ${whoDoes(t, 'o')}`)),
+      h('div', { class: 'tk-card-top' },
+        h('span', { class: 'duel-card-head' }, t.mine ? `🎫 Твой билет ${toThem()}` : `🎫 ${She()} дарит тебе билет`),
+        h('span', { class: 'tk-chance', title: 'Шанс подарка' }, `🎁 ${CHANCE[t.gifts]}%`)),
+      body(),
       miniCells(t),
-      h('span', { class: 'duel-card-foot' }, ...[foot].flat().filter(Boolean),
-        !t.mine && t.result ? h('button', { type: 'button', class: 'tk-back', onclick: openTicket }, '🎫 Ответный билет') : null),
+      form ? declineForm() : h('p', { class: 'tk-status' }, text),
+      !form && acts.filter(Boolean).length ? h('div', { class: 'tk-actions' }, ...acts.filter(Boolean)) : null,
+      !form && stars ? h('div', { class: 'dice-stars tk-stars', role: 'group', 'aria-label': 'Было жарко — оцени' },
+        h('span', { class: 'dice-stars-label' }, '🔥 Было жарко?'),
+        ...[1, 2, 3, 4, 5].map((k) => h('button', { type: 'button', class: 'dice-star', 'aria-label': `${k} из 5`, onclick: (e) => done(e, k) }, '★'))) : null,
     ].filter(Boolean));
   };
   function update(nt) { Object.assign(t, nt); paint(); }
-  async function done(e, stars) {
-    const btn = e.currentTarget; btn.disabled = true;
+  // Запит із кнопки: вимкнути її на час запиту; успіх — оновити картку
+  async function act(e, path, body, ok, fx) {
+    const b = e?.currentTarget; if (b) b.disabled = true;
     try {
-      const r = await send('ticket/done', 'POST', { id: t.id, stars });
+      const r = await send(`ticket/${path}`, 'POST', { id: t.id, ...body });
+      form = false;
       update(r.ticket);
-      burst(card, '🔥', 10);
-      toast(`🔥 ${'★'.repeat(stars)} — ${partner()} узнает`);
+      if (fx) burst(card, fx, 10);
+      if (ok) toast(ok);
       document.dispatchEvent(new CustomEvent('radovalka:marked'));
-    } catch { btn.disabled = false; toast('Не отметилось — нет связи'); }
+    } catch { if (b) b.disabled = false; toast('Не получилось — нет связи'); }
   }
-  async function claim(e) {
-    const btn = e.currentTarget; btn.disabled = true;
-    try {
-      const r = await send('ticket/claim', 'POST', { id: t.id });
-      update(r.ticket);
-      burst(card, '💌', 10);
-      toast(`📩 Отправлено — ${partner()} получит уведомление`);
-    } catch { btn.disabled = false; toast('Не отправилось — нет связи'); }
-  }
+  const done = (e, stars) => act(e, 'done', { stars }, `🔥 ${'★'.repeat(stars)} — ${partner()} узнает`, '🔥');
+  const claim = (e) => act(e, 'claim', {}, `📩 Отправлено — ${partner()} получит уведомление`, '💌');
+  const answer = (ok) => act(null, 'answer', { ok }, ok ? '✅ Принято — можно стирать' : 'Билет закрыт', ok ? '✨' : null);
+  const decline = (owe) => act(null, 'decline', { owe }, owe ? `🔄 Замена у ${partner() === 'она' ? 'неё' : 'него'}` : '🙅 Отказ отправлен', null);
   paint();
   return card;
 }

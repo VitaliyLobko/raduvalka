@@ -5030,6 +5030,7 @@ function ticketView(t, by, side) {
     // Дарувальнику — увесь розклад; тому, хто стирає, — лише відкриті, а після результату всі
     cells: mine || result ? t.cells : t.cells.map((c, i) => (t.open.includes(i) ? c : null)),
     result, done: t.done || null, claimed: t.claimed || null, stars: t.stars || null,
+    declined: t.declined || null, counter: t.counter || null,
   };
 }
 // Купон із білета: хто отримує (предʼявляє, ставить зірки) — випало 🎁 — той, хто стирав; 🙏 — дарувальник
@@ -5082,6 +5083,8 @@ async function ticketRoute(req, env, side, rest, notify) {
       const { by, t } = row;
       if (by === side) throw fail(403, 'forbidden');
       if (t.open.includes(cell)) return json({ ticket: ticketView(t, by, side) });
+      // Відмовились чи чекають відповіді на заміну — стирати не можна
+      if (t.declined || t.counter) throw fail(409, 'paused');
       if (t.open.length >= TICKET_PICK) throw fail(409, 'done');
       const was = t.open.length;
       t.open = [...t.open, cell];
@@ -5092,6 +5095,32 @@ async function ticketRoute(req, env, side, rest, notify) {
       return json({ ticket: ticketView(t, by, side) });
     }
     throw fail(409, 'busy');
+  }
+  // «🙅 Не подходит»: поки нічого не стерто, той, кому подарували, відмовляється або пропонує заміну своєму 🙏
+  if (rest === '/decline') {
+    const row = await ticketRow(db, id);
+    if (!row) throw fail(409, 'gone');
+    const { by, t } = row;
+    if (by === side) throw fail(403, 'forbidden');
+    if (t.open.length || t.declined || t.counter) throw fail(409, 'decline');
+    const owe = clip(String(b.owe || '').replace(/\s+/g, ' '), 80);
+    if (owe) t.counter = { owe, at: Date.now() };
+    else t.declined = Date.now();
+    await db.prepare('UPDATE marks SET mood = ? WHERE id = ?').bind(JSON.stringify(t), ticketKey(id)).run();
+    if (reaches) notify.send(other(side), ticketNote(side, owe ? 'counter' : 'declined'));
+    return json({ ticket: ticketView(t, by, side) });
+  }
+  // Дарувальник на заміну: ok — 🙏 стає запропонованим, можна стирати; ні — білет закрито
+  if (rest === '/answer') {
+    const row = await ticketRow(db, id);
+    if (!row) throw fail(409, 'gone');
+    const { by, t } = row;
+    if (by !== side) throw fail(403, 'forbidden');
+    if (!t.counter || t.declined) throw fail(409, 'answer');
+    if (b.ok) { t.owe = t.counter.owe; t.counter = null; } else t.declined = Date.now();
+    await db.prepare('UPDATE marks SET mood = ? WHERE id = ?').bind(JSON.stringify(t), ticketKey(id)).run();
+    if (reaches) notify.send(other(side), ticketNote(side, b.ok ? 'accepted' : 'rejected'));
+    return json({ ticket: ticketView(t, by, side) });
   }
   // Випало — купон, як у «🎲 Кубиках»: той, хто отримує, предʼявляє (push «Пора исполнять») і ставить «🔥 Было жарко» (1–5)
   if (rest === '/claim' || rest === '/done') {
@@ -5870,6 +5899,10 @@ function dicePickNote(from) {
 // «🎫 Лотерея желаний»: без текстів желаний — їх видно лише в чаті
 function ticketNote(from, what) {
   if (what === 'new') return { tag: 'ticket', go: 'letter', title: '🎫 Лотерейный билет', body: sender(from, 'Он прислал тебе билет — сотри три клетки и узнай, кому повезло', 'Она прислала тебе билет — сотри три клетки и узнай, кому повезло') };
+  if (what === 'counter') return { tag: 'ticket', go: 'letter', title: '🎫 Встречное предложение', body: sender(from, 'Он предлагает свою замену в билете — посмотри', 'Она предлагает свою замену в билете — посмотри') };
+  if (what === 'declined') return { tag: 'ticket', go: 'letter', title: '🎫 Билет не подошёл', body: sender(from, 'Он отказался от билета', 'Она отказалась от билета') };
+  if (what === 'accepted') return { tag: 'ticket', go: 'letter', title: '🎫 Замена принята', body: sender(from, 'Он согласился — можно стирать', 'Она согласилась — можно стирать') };
+  if (what === 'rejected') return { tag: 'ticket', go: 'letter', title: '🎫 Замена не принята', body: sender(from, 'Он не согласился — билет закрыт', 'Она не согласилась — билет закрыт') };
   if (what === 'scratched') return { tag: 'ticket', go: 'letter', title: '🎫 Билет стёрт', body: sender(from, 'Он стёр твой билет — посмотри, кому повезло', 'Она стёрла твой билет — посмотри, кому повезло') };
   return { tag: 'ticket', go: 'letter', title: '🎫 Купон использован', body: sender(from, 'Он отметил купон из билета: исполнено ✓', 'Она отметила купон из билета: исполнено ✓') };
 }

@@ -7055,3 +7055,37 @@ html.is-covered .meme-wrap-cover::after { animation-play-state: paused; }
 [data-dark] .tk-level[aria-pressed="true"] { border-color: var(--star); background: rgba(224, 169, 58, .18); }
 .tk-peek { padding: 4px 0; border: 0; background: none; color: var(--plum); font-size: 1.15rem; cursor: pointer; }
 [data-dark] .tk-peek { color: var(--star); }
+/* Картка білета: шапка з шансом, ставки рядками, стан і кнопки окремо */
+.tk-card { gap: 8px; border-top: 4px solid #E0A93A; }
+.tk-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+.tk-chance { flex: none; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, #FFE9A8 75%, transparent); color: #6B4A00; font-size: .75rem; font-weight: 700; }
+.tk-rows { display: grid; gap: 6px; }
+.tk-row { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; text-align: left; }
+.tk-row.is-g, .tk-win.is-g { background: color-mix(in srgb, #FFE9A8 50%, transparent); }
+.tk-row.is-o, .tk-win.is-o { background: color-mix(in srgb, #C9B6F2 32%, transparent); }
+.tk-row-ic { font-size: 1.2rem; text-align: center; }
+.tk-row-text { font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.tk-row-who { color: var(--ink-soft); font-size: .75rem; white-space: nowrap; }
+.tk-win { display: grid; justify-items: center; gap: 2px; padding: 8px 10px; border-radius: 12px; }
+.tk-win-text { font: 1.35rem/1.15 var(--hand); text-align: center; }
+.tk-counter { padding: 6px 10px; border: 1.5px dashed var(--wax); border-radius: 12px; font-size: .875rem; font-weight: 600; }
+.tk-status { margin: 0; color: var(--ink-soft); font-size: .875rem; font-weight: 600; }
+.tk-card.is-done .tk-status { color: var(--plum); }
+.tk-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.tk-btn { min-height: 36px; padding: 5px 14px; border: 1px solid color-mix(in srgb, var(--plum) 35%, transparent); border-radius: 999px; background: transparent; color: inherit; font: 600 .875rem/1.1 var(--ui); cursor: pointer; }
+.tk-actions .duel-card-go { min-height: 36px; border: 0; font: 600 .875rem/1.1 var(--ui); cursor: pointer; }
+.tk-actions .duel-card-go:disabled, .tk-btn:disabled { opacity: .5; cursor: default; }
+.tk-btn.tk-peek { justify-self: center; min-height: 40px; border: 0; color: var(--plum); font: 1.2rem/1.1 var(--hand); }
+.tk-btn.tk-cancel { justify-self: center; min-height: 32px; border: 0; color: var(--ink-soft); }
+.tk-form { display: grid; gap: 8px; }
+.tk-stars { justify-content: center; flex-wrap: nowrap; }
+.tk-stars .dice-star { width: 30px; height: 34px; font-size: 1.35rem; }
+[data-dark] .tk-row.is-g, [data-dark] .tk-win.is-g { background: rgba(224, 169, 58, .18); }
+[data-dark] .tk-row.is-o, [data-dark] .tk-win.is-o { background: rgba(201, 182, 242, .14); }
+[data-dark] .tk-chance { background: rgba(224, 169, 58, .25); color: var(--dk-gold-pale, #FFE7A0); }
+[data-dark] .tk-btn { border-color: color-mix(in srgb, var(--star) 45%, transparent); }
+[data-dark] .tk-btn.tk-peek, [data-dark] .tk-card.is-done .tk-status { color: var(--star); }
+[data-dark] .tk-card { border-top-color: var(--star); }
+.tk-stars { flex-wrap: wrap; }
+.tk-stars .dice-stars-label { flex-basis: 100%; margin: 0; text-align: center; }
+[data-dark] .tk-mini-cell { background: rgba(255, 255, 255, .08); }
