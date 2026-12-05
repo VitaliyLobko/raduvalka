@@ -169,6 +169,9 @@ const MIGRATIONS = [
   'ALTER TABLE memes ADD COLUMN solved INTEGER',
   // Пазл зібрали вдвох (запрошення «Позвать»): 1
   'ALTER TABLE memes ADD COLUMN duo INTEGER',
+  // Стирашка в тексті листа (||код||): коли отримувач уперше стер — відправник бачить «🪙 стёрла», а на іншому
+  // пристрої отримувача стерте вже відкрите
+  'ALTER TABLE letters ADD COLUMN scratched INTEGER',
 ];
 
 // Текстовий ИИ (листи, мемчики, плани, бажання). Qwen 3.8 обрано порівнянням 24.11: природніша російська й 1–4 с;
@@ -1730,7 +1733,7 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
   // Надіслані мною — з тим, що вже сталося на тому боці
   if (m === 'GET' && rest === 'sent') {
     const { results } = await db.prepare(
-      "SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, stocked, media FROM letters WHERE src = ? AND kind NOT IN ('stock', 'tpl') "
+      "SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, stocked, scratched, media FROM letters WHERE src = ? AND kind NOT IN ('stock', 'tpl') "
         + 'ORDER BY created DESC LIMIT 60',
     ).bind(side).all();
     return json(results.map((r) => ({ ...r, opened: !!r.opened, liked: !!r.liked, media: mediaOf(r) })));
@@ -1764,12 +1767,12 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
   // «Мне»: усі отримані листи з застосунку, чий час настав
   if (m === 'GET' && rest === 'inbox') {
     const { results } = await db.prepare(
-      "SELECT id, kind, text, quote, at, mascot, opened, liked, reply, media FROM letters WHERE dst = ? AND at <= ? "
+      "SELECT id, kind, text, quote, at, mascot, opened, liked, reply, scratched, media FROM letters WHERE dst = ? AND at <= ? "
         + "AND kind IN ('now', 'morning', 'date') ORDER BY at DESC LIMIT 60",
     ).bind(side, Date.now()).all();
     return json(results.map((r) => ({
       id: r.id, kind: r.kind, text: r.text, quote: r.quote || null, at: r.at, mascot: r.mascot,
-      opened: !!r.opened, liked: !!r.liked, reply: r.reply, reaction: r.reaction || null, media: mediaOf(r),
+      opened: !!r.opened, liked: !!r.liked, reply: r.reply, reaction: r.reaction || null, scratched: r.scratched || null, media: mediaOf(r),
     })));
   }
 
@@ -1894,6 +1897,8 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
     const sets = [];
     const args = [];
     if (b.opened) { sets.push('opened = COALESCE(opened, ?)'); args.push(Date.now()); }
+    // Стерла стирашку — лише перший раз і без push (відправник побачить у чаті)
+    if (b.scratched) { sets.push('scratched = COALESCE(scratched, ?)'); args.push(Date.now()); }
     if ('liked' in b) { sets.push('liked = ?'); args.push(b.liked ? 1 : 0); }
     if ('reaction' in b) {
       if (b.reaction !== null && !REACTIONS.includes(b.reaction)) throw fail(400, 'reaction');
@@ -2065,10 +2070,10 @@ async function feedPage(db, side, url) {
   const take = n + 1;
   const sentAt = "CASE WHEN kind = 'env' THEN created ELSE at END";
   const [inbox, sent, memes, news, marks, gifted, aiIdeas] = await Promise.all([
-    db.prepare('SELECT id, kind, text, quote, at, mascot, opened, liked, reply, reaction, media, at AS t FROM letters '
+    db.prepare('SELECT id, kind, text, quote, at, mascot, opened, liked, reply, reaction, scratched, media, at AS t FROM letters '
       + "WHERE dst = ? AND at <= ? AND at < ? AND kind IN ('now', 'morning', 'date') "
       + 'ORDER BY at DESC LIMIT ?').bind(side, Date.now(), before, take).all(),
-    db.prepare(`SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, reaction, stocked, media, ${sentAt} AS t `
+    db.prepare(`SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, reaction, stocked, scratched, media, ${sentAt} AS t `
       + `FROM letters WHERE src = ? AND kind NOT IN ('stock', 'tpl') AND ${sentAt} < ? ORDER BY t DESC LIMIT ?`).bind(side, before, take).all(),
     db.prepare('SELECT *, created AS t FROM memes WHERE (src = ? OR dst = ?) AND created < ? ORDER BY created DESC LIMIT ?')
       .bind(side, side, before, take).all(),
@@ -2145,7 +2150,7 @@ async function feedPage(db, side, url) {
   return {
     inbox: of('in').map((r) => ({
       id: r.id, kind: r.kind, text: r.text, quote: r.quote || null, at: r.at, mascot: r.mascot,
-      opened: !!r.opened, liked: !!r.liked, reply: r.reply, reaction: r.reaction || null, media: mediaOf(r),
+      opened: !!r.opened, liked: !!r.liked, reply: r.reply, reaction: r.reaction || null, scratched: r.scratched || null, media: mediaOf(r),
     })),
     sent: of('out').map(({ t, ...r }) => ({ ...r, opened: !!r.opened, liked: !!r.liked, media: mediaOf(r) })),
     memes: of('meme').map((r) => view(r, side)),

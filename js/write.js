@@ -12,6 +12,7 @@ import { recentThread } from './feed.js';
 import { writeDecor } from './depth.js';
 import { openGames } from './games.js';
 import { newCid } from './outbox.js';
+import { fmtKit } from './fmt.js';
 
 const DRAFT = 'radovalka:draft';
 const MORNING_HOUR = 8;
@@ -499,6 +500,8 @@ export function openWrite(preset = {}) {
       split?.bar,
       envCard,
       tools,
+      // Ж / З / 🪙 — над полем, ті самі, що в рядку «Написать…» (js/fmt.js)
+      h('div', { class: 'write-fmt', role: 'toolbar', 'aria-label': 'Оформление' }, ...fmtKit(area).buttons('mk-chip')),
       area,
       attBox,
       h('div', { class: 'write-dock' }, ...[

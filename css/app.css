@@ -3423,9 +3423,12 @@ body.is-plus .screen.is-chat { padding-bottom: calc(var(--tabs-h, 84px) + var(--
 .cbar-fmt { display: flex; gap: 6px; }
 .cbar-fmt[hidden] { display: none; }
 .cbar-fmt .cbar-chip { justify-content: center; min-width: 48px; font-size: 1.0625rem; }
-.cbar-fmt [data-m="*"] { font-weight: 800; }
-.cbar-fmt [data-m="~"] { text-decoration: line-through; text-decoration-thickness: 2px; }
-.cbar-fmt [aria-pressed="true"] { border-color: var(--wax); background: color-mix(in srgb, var(--wax) 18%, var(--paper)); color: var(--wax); }
+/* Те саме у великому вікні — рядком над полем */
+.write-fmt { display: flex; gap: 6px; margin: -4px 0 8px; }
+.write-fmt .mk-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 38px; padding: 0 10px; font-size: 1rem; }
+:is(.cbar-fmt, .write-fmt) [data-m="*"] { font-weight: 800; }
+:is(.cbar-fmt, .write-fmt) [data-m="~"] { text-decoration: line-through; text-decoration-thickness: 2px; }
+:is(.cbar-fmt, .write-fmt) [aria-pressed="true"] { border-color: var(--wax); background: color-mix(in srgb, var(--wax) 18%, var(--paper)); color: var(--wax); }
 .cbar-fmt-x { margin-left: auto; }
 .cbar-fmt-x svg { width: 18px; height: 18px; }
 .cbar-aa { min-width: 44px; justify-content: center; font-weight: 700; }

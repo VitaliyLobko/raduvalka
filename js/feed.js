@@ -24,7 +24,7 @@ import { loveConstellation } from './depth.js';
 import { voiceCard, isVoice, voiceSecs, mmss, holdToRecord, canRecord } from './voicemsg.js';
 import { MIC } from './voice.js';
 import { LOCKED_TEXT } from './seal.js';
-import { rich, plain } from './rich.js';
+import { rich, plain, scratchOf } from './rich.js';
 
 const SWIPE = 70;
 // Від краю екрана Android гортає «Назад» — там свайп не починаємо
@@ -1019,7 +1019,9 @@ function linkChips(t) {
 function inBubble(l) {
   const me = who();
   const it = { type: 'in', key: l.tpl ? welcomeKey(l) : `l:${l.id}`, l };
-  const text = h('p', { class: textClass(l.text) }, ...rich(l.text, { id: l.tpl ? null : l.id, map: shortText }));
+  const text = h('p', { class: textClass(l.text) }, ...rich(l.text, {
+    id: l.tpl ? null : l.id, open: !!l.scratched, onScratch: scratchOf(liveLetter(l)), map: shortText,
+  }));
   const full = unfolded.has(it.key);
   const bubble = h('div', { class: `feed-bubble${l.opened ? '' : ' is-new'}${full ? ' is-full' : ''}${bareLetter(l) ? ' is-bare' : ''}` });
   const body = h('button', {
@@ -1165,6 +1167,8 @@ function outBubble(l, later) {
   else if (l.kind === 'date' && later) state = `🎂 ждёт · ${dayMonth(l.at)} в ${hhmm(l.at)}`;
   else if (l.opened) state = `${me.partnerOpened} ✓${l.liked ? ' · ❤️' : ''}`;
   else state = l.kind === 'env' ? 'лежит в конверте' : `ещё не ${me.partnerOpened}`;
+  // Стирашку в тексті стерли — коли
+  if (l.scratched) state += ` · 🪙 ${me.partner === 'она' ? 'стёрла' : 'стёр'} в ${hhmm(l.scratched)}`;
 
   const bubble = h('div', { class: `feed-bubble${l.kind !== 'env' && bareLetter(l) ? ' is-bare' : ''}` });
   const take = l.opened ? null : h('button', {

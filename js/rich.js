@@ -3,6 +3,7 @@
 // підказки ИИ і кнопки посилань: там замість нього 🪙 (plain)
 import { h, toast, reduceMotion } from './ui.js';
 import { sfx } from './sound.js';
+import { send } from './api.js';
 
 export const COIN = '🪙';
 const SECRET = /\|\|(.+?)\|\|/g;
@@ -58,15 +59,27 @@ function remember(k) {
   try { localStorage.setItem(KEY, JSON.stringify([...s].slice(-400))); } catch { /* приватне вікно — лише до перезапуску */ }
 }
 
+// Отриманий лист (чи записка конверта { id, text }): стерла — сказати серверу раз, відправник побачить «🪙 стёрла»
+export const scratchOf = (l) => () => {
+  if (!l?.id || l.tpl || l.scratched) return;
+  l.scratched = Date.now();
+  send(`letters/${l.id}`, 'PUT', { scratched: true }).catch(() => { l.scratched = null; });
+};
+
 // Вузли для показу. id — лист (щоб стерте лишалось стертим); mine — свій лист: скрите видно, на пунктирній підкладці.
+// open — уже стерто (сервер памʼятає: стерла на іншому пристрої); onScratch — щойно стерли (сказати серверу).
 // map — що зробити зі звичайним текстом (у стрічці — скоротити посилання)
-export function rich(text, { id = null, mine = false, map = (s) => s } = {}) {
+export function rich(text, { id = null, mine = false, open = false, onScratch = null, map = (s) => s } = {}) {
   const s = String(text || '');
   if (!MAYBE.test(s)) return [map(s)];
   let n = 0;
   const walk = (ts) => ts.map((x) => {
     if (x.t === 'text') return map(x.v);
-    if (x.t === 'x') { n += 1; return secret(x.v, id != null ? `${id}:${n}` : null, mine); }
+    if (x.t === 'x') {
+      n += 1;
+      const k = id != null ? `${id}:${n}` : null;
+      return open && !mine ? openSecret(x.v, false) : secret(x.v, k, mine, onScratch);
+    }
     return h(x.t, { class: `rich-${x.t}` }, ...walk(x.kids));
   });
   return walk(parse(s));
@@ -88,7 +101,7 @@ function openSecret(v, mine, quiet = 0) {
   }, v);
 }
 
-function secret(v, k, mine) {
+function secret(v, k, mine, onScratch) {
   if (mine || (k && openSet().has(k))) return openSecret(v, mine);
   // Сам текст — під золотом і невидимий (visibility: виділенням чи копіюванням його не дістати)
   const box = h('span', { class: 'rich-x is-shut', role: 'button', tabindex: '0', 'aria-label': 'Стирашка: потри пальцем, чтобы увидеть' },
@@ -102,6 +115,7 @@ function secret(v, k, mine) {
     if (gone) return;
     gone = true;
     if (k) remember(k);
+    onScratch?.();
     sfx('pair');
     const fresh = openSecret(v, false, 600);
     fresh.classList.add('is-fresh');
