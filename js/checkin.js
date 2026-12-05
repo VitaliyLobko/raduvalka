@@ -199,7 +199,7 @@ function loveBtn() {
       // Дати серцю добитись
       setTimeout(() => { btn.disabled = false; btn.classList.remove('is-beat'); }, 700);
     },
-  }, h('span', { class: 'checkin-heart', html: HEART }));
+  }, h('span', { class: 'checkin-heart', html: `<i class="ch-beat">${HEART}</i>` }));
   return btn;
 }
 

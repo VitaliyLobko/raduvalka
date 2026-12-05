@@ -59,7 +59,8 @@ function petals(n, seed, size) {
   let s = seed;
   const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
   return Array.from({ length: n }, () => {
-    const p = h('span', { class: 'petal', html: PETAL + FLAKE + LEAF });
+    // Гойдання — на HTML-обгортці: анімацію самого <svg> Chrome рахує на процесорі щокадру
+    const p = h('span', { class: 'petal', html: `<i class="petal-in">${PETAL}${FLAKE}${LEAF}</i>` });
     // Знесення — один із 4 готових варіантів: змінна в ключових кадрах коштувала б перерахунку стилю щокадру
     const d = 14 + rnd() * 12;
     p.style.cssText = `left:${(rnd() * 100).toFixed(1)}%;--d:${d.toFixed(1)}s;--delay:${(-rnd() * d).toFixed(1)}s;`

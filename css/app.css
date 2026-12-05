@@ -176,7 +176,9 @@ body {
   height: calc(16px * var(--s, 1));
   animation: petal-fall var(--d, 18s) linear infinite var(--delay, 0s);
 }
-.petal svg { display: block; width: 100%; height: 100%; fill: var(--tone, #F7B8D2); opacity: .85; animation: petal-sway calc(var(--d, 18s) / 5) ease-in-out infinite alternate; }
+/* Гойдання — на обгортці .petal-in (HTML): анімацію на <svg> Chrome рахує на процесорі щокадру, на HTML — віддає відеокарті */
+.petal-in { display: block; width: 100%; height: 100%; animation: petal-sway calc(var(--d, 18s) / 5) ease-in-out infinite alternate; }
+.petal svg { display: block; width: 100%; height: 100%; fill: var(--tone, #F7B8D2); opacity: .85; }
 @keyframes petal-fall { to { transform: translate3d(var(--drift, -60px), 110vh, 0); } }
 @keyframes petal-fall-0 { to { transform: translate3d(-50px, 110vh, 0); } }
 @keyframes petal-fall-1 { to { transform: translate3d(-70px, 110vh, 0); } }
@@ -184,7 +186,7 @@ body {
 @keyframes petal-fall-3 { to { transform: translate3d(-110px, 110vh, 0); } }
 @keyframes petal-sway { from { transform: translateX(-14px) rotate(-35deg); } to { transform: translateX(14px) rotate(40deg); } }
 @media (prefers-reduced-motion: reduce) { .petal { display: none; } }
-html.is-covered :is(.petal, .petal svg) { animation-play-state: paused; }
+html.is-covered :is(.petal, .petal-in) { animation-play-state: paused; }
 /* Перемикач у меню: доріжка з кружечком */
 .about-toggle { position: relative; flex: none; width: 44px; height: 26px; border-radius: 13px; background: var(--chip); transition: background .2s; }
 .about-toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .2s; }
@@ -656,10 +658,10 @@ main h2.title::before { content: ""; position: absolute; inset: -10px -26px -8px
 
 @keyframes rise { from { transform: translateY(100%); } }
 /* Вікно на весь екран закриває все: безкінечні прикраси під ним стоять і не забирають процесор у самого вікна */
-html.is-covered :is(.sky i, .spin-e, .spin-c, .spin-j, .travel-heart svg, .swipe-hint-hand, .pulse-win, .pulse-in, .checkin-heart svg, .feed-env-go::after),
+html.is-covered :is(.sky i, .spin-e, .spin-c, .spin-j, .travel-heart svg, .swipe-hint-hand, .pulse-win, .pulse-in, .ch-beat, .feed-env-go::after),
 html.is-covered .meteor { animation-play-state: paused; }
 /* Але те, що в самому вікні («Вместе» з планетами, знайомство), — рухається */
-html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-j, .travel-heart svg, .checkin-heart svg, .swipe-hint-hand) { animation-play-state: running; }
+html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-j, .travel-heart svg, .ch-beat, .swipe-hint-hand) { animation-play-state: running; }
 /* Прогрів першого «Написать…»: у полі зору (інакше браузер не малює), але невидимо й на один кадр */
 .write-warm { position: fixed; inset: 0; z-index: -1; opacity: .01; pointer-events: none; overflow: hidden; }
 .write-warm .sheet { animation: none; }
@@ -1220,6 +1222,7 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
 .wm-ico { display: inline-flex; flex: none; width: .92em; height: .92em; transform-origin: 50% 55%; }
 .wm-ico svg { width: 100%; height: 100%; overflow: visible; fill: color-mix(in srgb, currentColor 16%, transparent);
   stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.wm-ico > span { width: 100%; height: 100%; }
 .wm-ico .wm-core { fill: currentColor; stroke: none; }
 .wm-ico .wm-ring { fill: none; }
 .wm-ico .wm-ball { fill: color-mix(in srgb, currentColor 16%, var(--night)); }
@@ -2974,12 +2977,13 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 :is(.love-btn, .ok-btn):disabled { cursor: default; }
 :is(.love-btn, .ok-btn):focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
 .checkin-heart { position: relative; display: grid; place-items: center; width: 26px; height: 26px; }
-.checkin-heart svg { width: 22px; height: 22px; fill: var(--beat); animation: heartbeat 1.8s ease-in-out infinite; }
+.checkin-heart svg { width: 22px; height: 22px; fill: var(--beat); }
+.ch-beat { display: grid; place-items: center; animation: heartbeat 1.8s ease-in-out infinite; }
 /* Натиснула — сильніший удар і кільце, що розходиться */
 .checkin-heart::after {
   content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--beat); opacity: 0;
 }
-.is-beat :is(.checkin-heart svg, .ok-face) { animation: heart-tap .7s ease-out; }
+.is-beat :is(.checkin-heart .ch-beat, .ok-face) { animation: heart-tap .7s ease-out; }
 .love-btn.is-beat .checkin-heart::after { animation: heart-ring .7s ease-out; }
 /* ˄ — згорнути блок у шапку */
 .checkin-fold {
@@ -3029,7 +3033,7 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 @keyframes heart-tap { 0% { transform: scale(1); } 30% { transform: scale(1.45); } 100% { transform: scale(1); } }
 @keyframes heart-ring { 0% { transform: scale(.6); opacity: .8; } 100% { transform: scale(2.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .checkin-heart svg, .is-beat :is(.checkin-heart svg, .ok-face), .love-btn.is-beat .checkin-heart::after { animation: none; }
+  .ch-beat, .is-beat :is(.checkin-heart .ch-beat, .ok-face), .love-btn.is-beat .checkin-heart::after { animation: none; }
   .pulse-win, .pulse-in { animation: none; }
   .pulse-win { width: 33px; }
 }
@@ -5928,7 +5932,8 @@ html.is-winter .dv-rain span { width: calc(2px + var(--o, .5) * 7px); height: ca
 html.is-winter[data-dark] .dv-rain span { background: #F4EEFB; }
 .petal .flake { display: none; }
 html.is-winter[data-side="vona"] .petal svg:first-child { display: none; }
-html.is-winter[data-side="vona"] .petal .flake { display: block; fill: none; stroke: #8D79D2; opacity: .85; animation-name: flake-sway; }
+html.is-winter[data-side="vona"] .petal .flake { display: block; fill: none; stroke: #8D79D2; opacity: .85; }
+html.is-winter[data-side="vona"] .petal-in { animation-name: flake-sway; }
 html.is-winter[data-side="vona"][data-dark] .petal .flake { stroke: #F4EEFB; opacity: .8; }
 @keyframes flake-sway { from { transform: translateX(-10px) rotate(-30deg); } to { transform: translateX(10px) rotate(60deg); } }
 /* Значок у шапці: зимою сніжинка повільно крутиться */
@@ -6185,7 +6190,8 @@ html.is-still .firefly { display: none; }
 @media (prefers-reduced-motion: reduce) { .floater, .firefly { animation: none !important; } }
 /* Пелюстки: над лавандою — бузкові, біля моря їх немає */
 html.is-summer[data-side="vona"] .petal { display: none; }
-html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .petal svg { fill: #B493EA; animation: none; }
+html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .petal svg { fill: #B493EA; }
+html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .petal-in { animation: none; }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .dv-mid .petal, html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn)[data-dark] .petal { display: none; }
 /* Чайки: зграйка перелітає небо (js/depth.js) */
 .gull-flock { position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
@@ -6328,7 +6334,8 @@ html.is-autumn[data-side="vona"] .dv-front, html.is-autumn[data-side="vona"][dat
 /* Замість пелюсток — кленові листки чотирьох кольорів, кружляють ширше */
 .petal .leaf { display: none; }
 html.is-autumn[data-side="vona"] .petal svg:first-child { display: none; }
-html.is-autumn[data-side="vona"] .petal .leaf { display: block; fill: var(--leaf, #E8743B); opacity: .9; animation-name: leaf-flutter; }
+html.is-autumn[data-side="vona"] .petal .leaf { display: block; fill: var(--leaf, #E8743B); opacity: .9; }
+html.is-autumn[data-side="vona"] .petal-in { animation-name: leaf-flutter; }
 html.is-autumn[data-side="vona"] .petal:nth-child(4n + 1) { --leaf: #D9462E; }
 html.is-autumn[data-side="vona"] .petal:nth-child(4n + 2) { --leaf: #F2B13C; }
 html.is-autumn[data-side="vona"] .petal:nth-child(4n + 3) { --leaf: #B8562B; }
@@ -6958,8 +6965,10 @@ body.is-test::before {
 .meme-wrap-cover { position: absolute; inset: 0; }
 .meme-wrap.is-puzzle .meme-wrap-cover { background: linear-gradient(90deg, transparent calc(33.3% - 1px), rgba(255, 255, 255, .75) 0 calc(33.3% + 1px), transparent 0 calc(66.6% - 1px), rgba(255, 255, 255, .75) 0 calc(66.6% + 1px), transparent 0), linear-gradient(transparent calc(33.3% - 1px), rgba(255, 255, 255, .75) 0 calc(33.3% + 1px), transparent 0 calc(66.6% - 1px), rgba(255, 255, 255, .75) 0 calc(66.6% + 1px), transparent 0); }
 .meme-wrap.is-scratch .meme-wrap-cover { background: radial-gradient(circle at 30% 25%, rgba(255, 250, 220, .7), transparent 30%), linear-gradient(135deg, #A8761E, #F3CF6A 25%, #C8952C 45%, #FBE08A 65%, #B9852A 85%, #E9C15A); }
-.meme-wrap.is-scratch .meme-wrap-cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, .55) 50%, transparent 60%) -150% 0 / 200% 100% no-repeat; animation: wrap-shine 3.2s ease-in-out infinite; }
-@keyframes wrap-shine { 60%, 100% { background-position: 250% 0; } }
+/* Відблиск їде через transform (відеокарта), а не background-position (перемальовка щокадру) */
+.meme-wrap.is-scratch .meme-wrap-cover { overflow: hidden; }
+.meme-wrap.is-scratch .meme-wrap-cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, .55) 50%, transparent 60%); transform: translateX(-100%); animation: wrap-shine 3.2s ease-in-out infinite; }
+@keyframes wrap-shine { 60%, 100% { transform: translateX(100%); } }
 html.is-covered .meme-wrap-cover::after { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .meme-wrap-cover::after { animation: none; } }
 .meme-wrap-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 999px; background: rgba(42, 23, 48, .72); color: #fff; font: 700 .9375rem/1.2 inherit; white-space: nowrap; }
@@ -7099,8 +7108,8 @@ html.is-covered .meme-wrap-cover::after { animation-play-state: paused; }
 .tk-sheet .tk-block.is-g { box-shadow: inset 0 0 0 1px rgba(232, 192, 106, .6); background: linear-gradient(135deg, rgba(232, 192, 106, .16), rgba(255, 255, 255, .04)); }
 .tk-sheet .tk-block.is-o { box-shadow: inset 0 0 0 1px rgba(201, 182, 242, .45); background: linear-gradient(135deg, rgba(201, 182, 242, .14), rgba(255, 255, 255, .04)); }
 .tk-sheet .tk-field-label { margin: 0; color: #F3CD85; font-size: .8125rem; font-weight: 700; }
-.tk-sheet .tk-input { min-height: 44px; border-color: rgba(232, 192, 106, .45); background: rgba(0, 0, 0, .22); color: #FBE9D0; }
-.tk-sheet .tk-input::placeholder { color: rgba(251, 233, 208, .5); }
+.tk-sheet input.tk-input { min-height: 44px; border-color: rgba(232, 192, 106, .45); background: rgba(0, 0, 0, .22); color: #FBE9D0; }
+.tk-sheet input.tk-input::placeholder { color: rgba(251, 233, 208, .5); }
 .tk-sheet .tk-idea { border-color: rgba(232, 192, 106, .4); background: rgba(255, 255, 255, .06); color: #FBE9D0; }
 .tk-sheet .tk-level { border-color: rgba(232, 192, 106, .4); background: rgba(255, 255, 255, .06); color: #FBE9D0; }
 .tk-sheet .tk-level span { color: rgba(251, 233, 208, .75); }
@@ -7124,7 +7133,7 @@ html.is-covered .meme-wrap-cover::after { animation-play-state: paused; }
 .tk-sheet .tk-levels { gap: 6px; }
 .tk-sheet .tk-level { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; padding: 2px 4px; font-size: 1rem; }
 .tk-sheet .tk-level span { font-size: .6875rem; line-height: 1.05; }
-.tk-sheet .tk-input { min-height: 42px; padding-top: 6px; padding-bottom: 6px; }
+.tk-sheet input.tk-input { min-height: 42px; padding-top: 6px; padding-bottom: 6px; }
 .tk-sheet .tk-idea { min-height: 30px; }
 .tk-sheet .tk-mix-cell { min-height: 40px; }
 .tk-ideas-wrap { position: relative; min-width: 0; }
