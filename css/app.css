@@ -7132,3 +7132,60 @@ html.is-covered .meme-wrap-cover::after { animation-play-state: paused; }
 .tk-more { position: absolute; top: 50%; right: -4px; display: grid; place-items: center; width: 32px; height: 32px; margin-top: -16px; padding: 0 0 2px 2px; border: 1px solid color-mix(in srgb, var(--plum) 35%, transparent); border-radius: 50%; background: var(--card, #fff); color: var(--plum); font: 700 1.25rem/1 var(--ui); cursor: pointer; }
 .tk-more[hidden] { display: none; }
 .tk-sheet .tk-more { border-color: rgba(232, 192, 106, .55); background: #3a1630; color: #E8C06A; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+
+/* «🔥 Совпадёт?» — карти: лице слонової кістки з золотою рамкою й мереживом, «Без запретов» — чорна вишня; рубашка — оксамит */
+.hc-card { position: relative; height: min(372px, calc(100dvh - 300px)); aspect-ratio: 258 / 372; border-radius: 18px; overflow: hidden; }
+.hc-face { background: radial-gradient(130% 100% at 50% 0%, #FFF8EC 0%, #F8E7CF 70%, #EFD4B4 100%); color: #5A0F2E; box-shadow: 0 18px 40px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .4); }
+.hc-face::before { content: ''; position: absolute; inset: 9px; border: 1.5px solid #C99A3E; border-radius: 12px; pointer-events: none; }
+.hc-face::after { content: ''; position: absolute; inset: 14px; border: .75px solid rgba(201, 154, 62, .6); border-radius: 9px; pointer-events: none; }
+.hc-lace { position: absolute; left: 0; right: 0; height: 16px; background: radial-gradient(circle at 8px -2px, transparent 6px, rgba(201, 154, 62, .55) 6.5px, rgba(201, 154, 62, .55) 7.5px, transparent 8px) 0 0 / 16px 16px repeat-x; }
+.hc-lace.is-top { top: 16px; }
+.hc-lace.is-bot { bottom: 16px; transform: scaleY(-1); }
+.hc-idx { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 700 1.25rem/1 'Playfair Display', serif; color: #8E1A3E; }
+.hc-idx.is-tl { top: 24px; left: 24px; }
+.hc-idx.is-br { bottom: 24px; right: 24px; transform: rotate(180deg); }
+.hc-lvl { position: absolute; top: 30px; left: 0; right: 0; text-align: center; font: 700 .6875rem/1 var(--ui); letter-spacing: .14em; color: #B0813A; }
+.hc-text { position: absolute; inset: 16% 10% 23%; display: grid; place-items: center; text-align: center; font: 400 28px/1.2 'Marck Script', cursive; text-wrap: balance; }
+.hc-kiss { position: absolute; left: 50%; bottom: 10.5%; width: 64px; margin-left: -32px; transform: rotate(-8deg); line-height: 0; }
+.hc-kiss svg { fill: #C2154A; opacity: .7; }
+.hc-face.is-xxx { background: radial-gradient(130% 100% at 50% 0%, #4d0a22 0%, #2a0512 70%, #16020a 100%); color: #F3CD85; }
+.hc-face.is-xxx::before { border-color: #E8C06A; }
+.hc-face.is-xxx::after { border-color: rgba(232, 192, 106, .5); }
+.hc-face.is-xxx .hc-lace { filter: brightness(1.35); }
+.hc-face.is-xxx :is(.hc-idx, .hc-lvl) { color: #E8C06A; }
+.hc-face.is-xxx .hc-kiss svg { fill: #ff2d55; opacity: .8; }
+.hc-back { background: repeating-linear-gradient(45deg, rgba(232, 192, 106, .1) 0 1px, transparent 1px 22px), repeating-linear-gradient(-45deg, rgba(232, 192, 106, .1) 0 1px, transparent 1px 22px), radial-gradient(120% 90% at 50% 20%, #8c1840 0%, #4a0b24 60%, #2a0613 100%);
+  box-shadow: inset 0 0 0 7px #2a0613, inset 0 0 0 8.5px #E8C06A, inset 0 0 0 11px #2a0613, inset 0 0 0 12px rgba(232, 192, 106, .6), 0 14px 30px rgba(0, 0, 0, .5); }
+.hc-medal { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 112px; height: 112px; margin: -56px 0 0 -56px; border: 1.5px solid #E8C06A; border-radius: 50%; background: radial-gradient(#5a0d2c, #33071a); box-shadow: 0 0 0 5px rgba(232, 192, 106, .15); color: #E8C06A; }
+
+/* Колода: дві рубашки віялом під верхньою картою */
+.hc-deck { position: relative; display: grid; place-items: center; min-height: min(392px, calc(100dvh - 280px)); perspective: 900px; }
+.hc-deck > .hc-card { grid-area: 1 / 1; }
+.hc-back.is-under { transform: rotate(-7deg) translate(-14px, 8px); }
+.hc-back.is-under2 { transform: rotate(5deg) translate(12px, 6px); }
+.hc-face.is-top { transform: rotate(-1.5deg); touch-action: none; cursor: grab; user-select: none; }
+.hc-progress { margin: 0; }
+.hc-opts { grid-template-columns: 1fr 1.15fr 1fr; }
+.hc-opt.hot-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 54px; border-radius: 16px; font: 600 1rem/1.1 var(--ui); transition: transform .15s; }
+.hc-opt small { font: 400 .6875rem/1 var(--ui); opacity: .72; }
+.hot-sheet .hc-opt[data-v="0"] { background: rgba(255, 255, 255, .06); border: 1px solid rgba(251, 233, 208, .25); color: rgba(251, 233, 208, .85); }
+.hot-sheet .hc-opt[data-v="1"] { background: linear-gradient(180deg, #ECE6EE, #BDB3C2); border: 1px solid #fff; color: #3A0A1F; }
+.hot-sheet .hc-opt[data-v="2"] { background: linear-gradient(180deg, #F6D58E, #D9A441); border: 1px solid #FBE3A6; color: #3A0A1F; box-shadow: 0 0 18px rgba(232, 192, 106, .45); }
+.hc-opt.is-lean { transform: scale(1.08); }
+
+/* Купон «Обоим хочется» у підсумку */
+.hot-row .hot-coupon { grid-column: 2; justify-self: end; min-height: 32px; padding: 0 10px; border: 1px solid rgba(232, 192, 106, .6); border-radius: 999px; background: rgba(232, 192, 106, .15); color: #F3CD85; font: 600 .8125rem/1 var(--ui); cursor: pointer; }
+.hot-row .hot-coupon.is-done { border-color: transparent; background: none; }
+
+/* Купон на весь екран: карта, чий хід, «Предъявить», зірки */
+.cp-show { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px 16px; perspective: 900px;
+  background: radial-gradient(120% 70% at 50% 0%, #6B1236 0%, #3A0A1F 55%, #22050F 100%); color: #FBE9D0; }
+.cp-show .hc-card { height: min(372px, calc(100dvh - 300px)); }
+.cp-head { margin: 0; font: 700 1.75rem/1 var(--hand); color: #F3CD85; }
+.cp-tip { margin: 0; max-width: 320px; text-align: center; font-size: .9375rem; color: rgba(251, 233, 208, .85); }
+.cp-show .btn { width: min(328px, 100%); }
+.cp-show .btn-primary { background: #E8C06A; color: #3A0A1F; border-color: #E8C06A; }
+.cp-show .cp-close { background: rgba(255, 255, 255, .08); color: #FBE9D0; border-color: rgba(232, 192, 106, .45); }
+.hot-row:has(.hot-coupon) { row-gap: 4px; }
+.hot-row:has(.hot-coupon) .same-row-q { grid-row: span 2; }
+.hc-opt.hot-opt b { white-space: nowrap; font-size: .9375rem; }

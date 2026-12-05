@@ -4451,7 +4451,9 @@ async function sameRoute(req, db, side, rest, notify) {
 // крім збігів: обидва «да» — 2, «да» + «может» — 1, решта — 0. Тексти питань — у секретах воркера (HOT_SOFT,
 // HOT_HOT, HOT_FIRE — JSON { ключ: текст }), у публічному репозиторії лише ключі. doc hot — гра,
 // docs hot:<side> — відповіді; кінець — рядок marks kind hot лише зі збігами, відповіді стираються
-const HOT_LEVELS = { soft: 'HOT_SOFT', hot: 'HOT_HOT', fire: 'HOT_FIRE' };
+const HOT_LEVELS = { soft: 'HOT_SOFT', hot: 'HOT_HOT', fire: 'HOT_FIRE', xxx: 'HOT_XXX' };
+// «Без запретов» (HOT_XXX) — необовʼязковий: без секрету гра йде з трьома рівнями
+const HOT_MUST = ['soft', 'hot', 'fire'];
 const HOT_N = 10;
 let hotCache = null;
 function hotBank(env) {
@@ -4459,10 +4461,18 @@ function hotBank(env) {
     try {
       const out = {};
       for (const [lvl, name] of Object.entries(HOT_LEVELS)) out[lvl] = env[name] ? JSON.parse(env[name]) : null;
-      hotCache = Object.values(out).every((x) => x && Object.keys(x).length >= HOT_N) ? out : false;
+      if (out.xxx && Object.keys(out.xxx).length < HOT_N) out.xxx = null;
+      hotCache = HOT_MUST.every((l) => out[l] && Object.keys(out[l]).length >= HOT_N) ? out : false;
     } catch { hotCache = false; }
   }
   return hotCache || null;
+}
+const hotLevelOk = (bank, level) => Object.hasOwn(HOT_LEVELS, level) && !!bank[level];
+// Купони — лише з ігор нової версії (v 2): «Обоим хочется» (збіг 2) стає спільним купоном на зустріч.
+// Текст заморожено в рядку гри (texts), стан купона — cp[i] { claimed, done, stars }
+function hotCoupons(g) {
+  if (g.v !== 2) return null;
+  return g.match.map((m, i) => [m, i]).filter(([m]) => m === 2).map(([, i]) => ({ i, ...(g.cp?.[i] || {}) }));
 }
 const hotMatch = (a, b) => (a === 2 && b === 2 ? 2 : Math.min(a, b) === 1 && Math.max(a, b) === 2 ? 1 : 0);
 function hotAns(a) {
@@ -4490,12 +4500,13 @@ function hotView(g, ans, side, bank = null) {
     at: g.at,
     level: g.level,
     n: g.qs.length,
-    ...(bank ? { qs: g.qs.map((k) => bank[g.level]?.[k] || '') } : {}),
+    ...(bank ? { qs: g.texts || g.qs.map((k) => bank[g.level]?.[k] || '') } : {}),
     me: done ? null : me,
     theirDone: done || !!ans?.[other(side)],
     done,
     match,
     hits: done ? match.filter((x) => x > 0).length : null,
+    cp: done ? hotCoupons(g) : null,
   };
 }
 async function lastHot(db, side, bank = null) {
@@ -4521,14 +4532,28 @@ async function hotRoute(req, env, side, rest, notify) {
   if (!bank) throw fail(503, 'hot');
   const m = req.method;
   const now = Date.now();
+  // Згода «Без запретов» — та сама, що в «🎲 Кубиках» (doc dice-xxx): рівень xxx — лише коли обоє ввімкнули
+  const consent = (await getDoc(db, 'dice-xxx')) || {};
+  const xxx = !!(consent.vona && consent.vin);
+  const xxxOk = (level) => level !== 'xxx' || xxx;
   if (m === 'GET' && !rest) {
     const g = await getDoc(db, 'hot');
-    return json({ hot: g?.id ? hotView(g, await hotAnswers(db, g.id), side, bank) : null, last: await lastHot(db, side, bank) });
+    // past — дограна гра з чату (її купони); не знайшли — null
+    const pastId = new URL(req.url).searchParams.get('past');
+    const pastRow = pastId ? await db.prepare("SELECT mood, at FROM marks WHERE id = ? AND kind = 'hot'").bind(`hot-${pastId}`).first() : null;
+    return json({
+      hot: g?.id ? hotView(g, await hotAnswers(db, g.id), side, bank) : null,
+      last: await lastHot(db, side, bank),
+      past: pastRow ? hotView({ ...JSON.parse(pastRow.mood), at: pastRow.at }, null, side, bank) : null,
+      levels: Object.keys(HOT_LEVELS).filter((l) => bank[l]),
+      xxx,
+    });
   }
   // Роздача питань для виклику: ключі й тексти, гра ще не почалась
   if (m === 'GET' && rest === '/deal') {
     const level = new URL(req.url).searchParams.get('level');
-    if (!HOT_LEVELS[level]) throw fail(400, 'hot');
+    if (!hotLevelOk(bank, level)) throw fail(400, 'hot');
+    if (!xxxOk(level)) throw fail(403, 'consent');
     const keys = hotDeal(bank, level);
     return json({ level, keys, qs: keys.map((k) => bank[level][k]) });
   }
@@ -4536,8 +4561,9 @@ async function hotRoute(req, env, side, rest, notify) {
   const reaches = await hasPush(db, other(side));
   if (m === 'POST' && !rest) {
     const level = String(b.level || '');
-    if (!HOT_LEVELS[level] || !Array.isArray(b.qs) || b.qs.length !== HOT_N
+    if (!hotLevelOk(bank, level) || !Array.isArray(b.qs) || b.qs.length !== HOT_N
       || new Set(b.qs).size !== HOT_N || !b.qs.every((k) => typeof k === 'string' && Object.hasOwn(bank[level], k))) throw fail(400, 'hot');
+    if (!xxxOk(level)) throw fail(403, 'consent');
     const ans = hotAns(b.ans);
     const prev = await getDoc(db, 'hot');
     if (prev?.id && now - prev.at < SAME_STALE) throw fail(409, 'busy');
@@ -4557,7 +4583,9 @@ async function hotRoute(req, env, side, rest, notify) {
     if (!all.vona || !all.vin) return json({ hot: hotView(g, all, side, bank), reaches });
     // Обидва відповіли: лишаємо тільки збіги, самі відповіді стираємо
     const match = all.vona.ans.map((x, i) => hotMatch(x, all.vin.ans[i]));
-    const end = { id: g.id, by: g.by, level: g.level, qs: g.qs, match };
+    // Тексти збігів заморожуємо: купон не зникне, якщо питання в банку переписали
+    const texts = g.qs.map((k, i) => (match[i] > 0 ? bank[g.level]?.[k] || '' : null));
+    const end = { id: g.id, by: g.by, level: g.level, qs: g.qs, match, v: 2, texts, cp: {} };
     await db.prepare('INSERT OR IGNORE INTO marks (id, side, kind, mood, at) VALUES (?, ?, ?, ?, ?)')
       .bind(`hot-${g.id}`, g.by, 'hot', JSON.stringify(end), now).run();
     await dropHot(db, g.id);
@@ -4567,6 +4595,28 @@ async function hotRoute(req, env, side, rest, notify) {
   if (m === 'POST' && rest === '/cancel') {
     if (g?.id && g.id === b.id) await dropHot(db, g.id);
     return json({ ok: true });
+  }
+  // Спільний купон «Обоим хочется»: предʼявити (push «Пора исполнять») і «Было жарко» (1–5) — будь-хто з двох
+  if (m === 'POST' && rest === '/coupon') {
+    const key = `hot-${String(b.id || '')}`;
+    const row = await db.prepare("SELECT mood FROM marks WHERE id = ? AND kind = 'hot'").bind(key).first();
+    if (!row) throw fail(409, 'gone');
+    const end = JSON.parse(row.mood);
+    const i = Number(b.i);
+    if (end.v !== 2 || !Number.isInteger(i) || end.match[i] !== 2) throw fail(400, 'coupon');
+    if (b.act !== 'claim' && b.act !== 'done') throw fail(400, 'coupon');
+    const c = { ...(end.cp?.[i] || {}) };
+    if (!c.done) {
+      if (b.act === 'claim') c.claimed = new Date().toISOString();
+      else {
+        c.done = Date.now();
+        if (Number.isInteger(b.stars) && b.stars >= 1 && b.stars <= 5) c.stars = b.stars;
+      }
+      end.cp = { ...(end.cp || {}), [i]: c };
+      await db.prepare('UPDATE marks SET mood = ? WHERE id = ?').bind(JSON.stringify(end), key).run();
+      if (reaches) notify.send(other(side), hotNote(side, b.act === 'claim' ? 'claim' : 'used'));
+    }
+    return json({ coupon: { i, ...c } });
   }
   throw fail(404, 'not found');
 }
@@ -4890,12 +4940,15 @@ async function diceRoute(req, env, side, rest, notify) {
     const tix = (await db.prepare("SELECT side, mood, at FROM marks WHERE kind = 'ticket' ORDER BY at DESC LIMIT 40").all()).results
       .map((x) => ({ by: x.side, t: JSON.parse(x.mood), at: x.at })).filter((x) => ticketResult(x.t))
       .map(({ by, t, at }) => ({ id: t.id, src: 'ticket', mine: ticketGets(t, by) !== side, text: `🎫 ${ticketResult(t) === 'g' ? t.gift : t.owe}`, done: t.done || null, stars: t.stars || null, claimed: t.claimed || null, at }));
+    // Спільні купони «🔥 Совпадёт?» (both — виконуєте вдвох; предʼявити й оцінити може будь-хто)
+    const hots = (await db.prepare("SELECT mood, at FROM marks WHERE kind = 'hot' AND json_extract(mood, '$.v') = 2 ORDER BY at DESC LIMIT 20").all()).results
+      .flatMap((x) => { const g = JSON.parse(x.mood); return (hotCoupons(g) || []).map((c) => ({ id: `${g.id}:${c.i}`, game: g.id, i: c.i, src: 'hot', both: true, mine: false, text: `🔥 ${g.texts?.[c.i] || ''}`, done: c.done || null, stars: c.stars || null, claimed: c.claimed || null, at: x.at })); });
     const list = rows.map((x) => { const v = JSON.parse(x.mood); return { id: v.game, mine: x.side === side, text: v.text, icons: v.icons, texts: v.texts || null, level: v.level || null, done: v.done || null, stars: v.stars || null, lock: !!v.lock, haggled: v.haggled ?? null, canHaggle: !v.lock && v.haggled == null && Array.isArray(v.faces), claimed: v.claimed || null, ...pickView(v, x.side === side), at: x.at }; });
     return json({
       roll: r?.id ? diceView(bank, r) : null,
       xxx: { me: !!consent[side], them: !!consent[other(side)] },
       score: { mine: list.filter((x) => x.mine).length, theirs: list.filter((x) => !x.mine).length },
-      list: [...list, ...tix].sort((a, b) => b.at - a.at).slice(0, 40),
+      list: [...list, ...tix, ...hots].sort((a, b) => b.at - a.at).slice(0, 60),
     });
   }
   // Згода на «Без запретов» — у кожного своя
@@ -5919,6 +5972,9 @@ function berryNote(from, what) {
 function hotNote(from, what) {
   const base = { tag: 'hot', go: 'hot', title: '🔥 Только для вас двоих' };
   if (what === 'start') return { ...base, body: sender(from, 'Он ответил на вопросы — теперь ты', 'Она ответила на вопросы — теперь ты') };
+  // Купон — без тексту бажання: сповіщення бачать на заблокованому екрані
+  if (what === 'claim') return { tag: 'gwish', go: 'letter', title: '📩 Купон предъявлен', body: sender(from, 'Он предъявляет ваш общий купон 😏 Пора исполнять', 'Она предъявляет ваш общий купон 😏 Пора исполнять') };
+  if (what === 'used') return { tag: 'gwish', go: 'letter', title: '🔥 Купон исполнен', body: sender(from, 'Он отметил ваш общий купон — было жарко', 'Она отметила ваш общий купон — было жарко') };
   return { ...base, body: 'Ответы открылись — посмотри, где совпало' };
 }
 

@@ -7,6 +7,8 @@ import { h, toast, cap, reduceMotion } from './ui.js';
 import { burst } from './fx.js';
 import { sfx } from './sound.js';
 import { gameSheet } from './games.js';
+import { hotCardFace, hotCardBack } from './hotcard.js';
+import { couponShow } from './coupon.js';
 
 const N = 10;
 const POLL = 3000;
@@ -14,7 +16,10 @@ export const HOT_LEVELS = [
   ['soft', '💗', 'Нежно', 'Объятия, поцелуи, вечер вдвоём'],
   ['hot', '🔥', 'Горячо', 'Посмелее и пооткровеннее'],
   ['fire', '🌶️', 'Огонь', 'Для самых смелых фантазий'],
+  ['xxx', '🔞', 'Без запретов', 'Только когда оба согласны'],
 ];
+// Колода карт, «Без запретов» і купони — поки лише тестовій парі
+const isDeck = () => document.body.classList.contains('is-test');
 const OPTS = [[2, 'Да 🔥'], [1, 'Может быть'], [0, 'Нет']];
 const MATCH = { 2: ['🔥', 'Обоим хочется'], 1: ['✨', 'Можно попробовать'] };
 const gen = () => (who().partner === 'она' ? 'её' : 'его');
@@ -69,29 +74,32 @@ export async function openHot(past = null) {
 
 async function refresh(first = false) {
   let r;
-  try { r = await get('hot'); } catch (e) {
+  try { r = await get(open.pastId ? `hot?past=${encodeURIComponent(open.pastId)}` : 'hot'); } catch (e) {
     if (first && open) open.body.replaceChildren(h('p', { class: 'hint duel-hint' }, e.status === 503 ? 'Эта игра пока недоступна' : 'Нет связи — игра откроется, когда появится интернет'));
     return;
   }
   if (!open || open.busy) return;
+  open.info = r;
   const state = JSON.stringify(r);
   if (state === open.state) return;
   open.state = state;
   // Відкрили дограну з чату — її підсумок, поки не натиснуть «Сыграть ещё»; не бачене — теж спершу підсумок
   const last = r.last && (r.last.id === open.pastId || !sawEnd(r.last) || r.last.id === open.gameId) ? r.last : null;
-  show(open.pastId && last ? last : r.hot || last);
+  // Старша гра з чату — сервер віддає її окремо (past), щоб відкрились і її купони
+  show((open.pastId && r.past) || (open.pastId && last ? last : r.hot || last));
 }
 
 function show(g) {
   open.gameId = g ? g.id : null;
   if (!g) { open.body.replaceChildren(...levels()); return; }
   if (g.done) { result(g); return; }
-  if (!g.me) { answer(g.qs, (ans) => reply(g, ans)); return; }
+  if (!g.me) { answer(g.qs, (ans) => reply(g, ans), null, g.level); return; }
   waiting();
 }
 
 // По одному питанню: текст і три кнопки, «Назад»
-function answer(qs, onDone, back = null) {
+function answer(qs, onDone, back = null, level = 'hot') {
+  if (isDeck()) { deckAnswer(qs, onDone, back, level); return; }
   const ans = [];
   const body = open.body;
   const step = () => {
@@ -107,6 +115,84 @@ function answer(qs, onDone, back = null) {
     if (!reduceMotion) card.animate([{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
   };
   step();
+}
+
+// Колода: карта перевертається, відповідь — кнопкою або свайпом (вправо «Да», вліво «Нет», вгору «Может быть»)
+const DECK_OPTS = [[0, 'Нет', '← влево'], [1, 'Может быть', '↑ вверх'], [2, 'Да 🔥', 'вправо →']];
+const FLY = { 2: 'translate(130%, -4%) rotate(18deg)', 0: 'translate(-130%, -4%) rotate(-18deg)', 1: 'translate(0, -125%) rotate(-1.5deg)' };
+const SWIPE = 80;
+function deckAnswer(qs, onDone, back, level) {
+  const ans = [];
+  let card = null;
+  let flying = false;
+  const prog = h('p', { class: 'same-progress hc-progress' });
+  const deck = h('div', { class: 'hc-deck' }, hotCardBack('is-under2'), hotCardBack('is-under'));
+  const opts = DECK_OPTS.map(([v, label, sub]) => h('button', {
+    type: 'button', class: 'same-opt hot-opt hc-opt', 'data-v': String(v), onclick: () => pick(v),
+  }, h('b', {}, label), h('small', { 'aria-hidden': 'true' }, sub)));
+  const backBtn = h('button', { type: 'button', class: 'duel-cancel', onclick: () => {
+    if (flying) return;
+    if (ans.length) { ans.pop(); place(); } else back?.();
+  } }, '← Назад');
+  // Куди схиляється карта під пальцем — підсвічуємо ту кнопку
+  const lean = (v) => opts.forEach((b) => b.classList.toggle('is-lean', b.dataset.v === String(v)));
+  const drop = () => { if (card) { card.getAnimations().forEach((a) => a.cancel()); card.remove(); } };
+  function place() {
+    const i = ans.length;
+    drop();
+    card = null;
+    if (i === qs.length) { onDone(ans); return; }
+    prog.replaceChildren(...qs.map((_, k) => h('i', { class: k < i ? 'is-done' : k === i ? 'is-now' : '' })), h('span', {}, `${i + 1} из ${qs.length}`));
+    backBtn.hidden = !i && !back;
+    card = hotCardFace({ level, n: String(i + 1), text: qText(qs[i]) });
+    card.classList.add('is-top');
+    swipe(card);
+    deck.append(card);
+    if (!reduceMotion) card.animate([{ transform: 'rotateY(90deg)' }, { transform: 'rotate(-1.5deg)' }], { duration: 260, easing: 'ease-out' });
+  }
+  function pick(v) {
+    if (flying || !card) return;
+    flying = true;
+    lean(-1);
+    const go = () => { flying = false; ans.push(v); place(); };
+    if (reduceMotion) { go(); return; }
+    const from = card.style.transform || 'rotate(-1.5deg)';
+    card.animate([{ transform: from, opacity: 1 }, { transform: FLY[v], opacity: 0 }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).finished.then(go, go);
+  }
+  function swipe(el) {
+    let id = null;
+    let sx = 0;
+    let sy = 0;
+    const verdict = (dx, dy, at = SWIPE) => (dx > at ? 2 : dx < -at ? 0 : dy < -at ? 1 : -1);
+    el.addEventListener('pointerdown', (e) => {
+      if (flying) return;
+      id = e.pointerId; sx = e.clientX; sy = e.clientY;
+      el.setPointerCapture(id);
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      const dx = e.clientX - sx;
+      const dy = Math.min(0, e.clientY - sy);
+      el.style.transform = `translate(${dx}px, ${dy}px) rotate(${-1.5 + dx / 18}deg)`;
+      // Підказка — з пів шляху: видно, куди полетить карта
+      lean(verdict(dx, dy, SWIPE / 2));
+    });
+    const up = (e) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      // Перерване торкання (pointercancel) — координати там нульові: лише повертаємо карту, без відповіді
+      const v = e.type === 'pointercancel' ? -1 : verdict(e.clientX - sx, Math.min(0, e.clientY - sy));
+      if (v >= 0) { pick(v); return; }
+      lean(-1);
+      const from = el.style.transform;
+      el.style.transform = '';
+      if (from && !reduceMotion) el.animate([{ transform: from }, { transform: 'rotate(-1.5deg)' }], { duration: 200, easing: 'ease-out' });
+    };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  }
+  open.body.replaceChildren(prog, deck, h('div', { class: 'hot-opts hc-opts' }, ...opts), backBtn);
+  place();
 }
 
 const sending = () => open.body.replaceChildren(h('p', { class: 'hint duel-hint' }, 'Отправляю…'));
@@ -154,9 +240,18 @@ function result(g) {
   const fresh = !sawEnd(g);
   const big = h('p', { class: 'same-score' }, h('small', {}, 'Совпало'), h('b', {}, String(g.hits)), ` из ${g.n}`);
   const hits = g.match.map((m, i) => [m, i]).filter(([m]) => m > 0).sort((a, b) => b[0] - a[0]);
+  // Спільний купон «Обоим хочется» (гри нової версії): тап — карта купона, «Предъявить», «Было жарко»
+  const coupon = (i) => {
+    const cp = isDeck() && g.cp?.find((c) => c.i === i);
+    if (!cp) return null;
+    const c = { src: 'hot', game: g.id, i, level: g.level, both: true, mine: false, text: qText(g.qs?.[i]), claimed: cp.claimed || null, done: cp.done || null, stars: cp.stars || null };
+    return h('button', { type: 'button', class: `hot-coupon${c.done ? ' is-done' : ''}`, 'aria-label': 'Купон на встречу', onclick: () => couponShow(c, () => { if (open) open.state = ''; }) },
+      c.done ? (c.stars ? `🔥${'★'.repeat(c.stars)}` : '✓') : c.claimed ? '📩' : '💌 Купон');
+  };
   const list = hits.length ? h('ul', { class: 'same-rows hot-rows' }, ...hits.map(([m, i]) => h('li', { class: `same-row is-hit hot-row is-${m}` },
     h('span', { class: 'same-row-q' }, qText(g.qs?.[i])),
-    h('span', { class: 'hot-tag' }, `${MATCH[m][0]} ${MATCH[m][1]}`))))
+    h('span', { class: 'hot-tag' }, `${MATCH[m][0]} ${MATCH[m][1]}`),
+    m === 2 ? coupon(i) : null)))
     : h('p', { class: 'hint duel-hint' }, 'Ни одного совпадения. Зато никто не узнал чужих «нет» 🤫');
   open.body.replaceChildren(
     h('div', { class: 'duel-arena same-result' }, big, h('p', { class: 'duel-status is-final' }, verdict(g.hits))),
@@ -180,9 +275,13 @@ function levels() {
   const pick = (lvl) => deal(lvl);
   return [
     h('p', { class: 'hint duel-hint' }, `Отвечай честно: ${who().partner} увидит только совпадения, твои «нет» останутся при тебе.`),
-    h('div', { class: 'hot-levels' }, ...HOT_LEVELS.map(([lvl, icon, name, about]) => h('button', {
-      type: 'button', class: `game-tile hot-level is-${lvl}`, onclick: () => pick(lvl),
-    }, h('span', { class: 'game-tile-icon', 'aria-hidden': 'true' }, icon), h('span', { class: 'game-tile-text' }, h('b', {}, name), h('span', {}, about))))),
+    h('div', { class: 'hot-levels' }, ...HOT_LEVELS.filter(([lvl]) => lvl !== 'xxx' || (isDeck() && open.info?.levels?.includes('xxx'))).map(([lvl, icon, name, about]) => {
+      const locked = lvl === 'xxx' && open.info?.xxx !== true;
+      return h('button', {
+        type: 'button', class: `game-tile hot-level is-${lvl}${locked ? ' is-locked' : ''}`,
+        onclick: () => (locked ? toast('«Без запретов» откроется, когда вы оба включите согласие — галочка в «🎲 Кубиках»') : pick(lvl)),
+      }, h('span', { class: 'game-tile-icon', 'aria-hidden': 'true' }, locked ? '🔒' : icon), h('span', { class: 'game-tile-text' }, h('b', {}, name), h('span', {}, about)));
+    })),
   ];
 }
 
@@ -191,10 +290,10 @@ async function deal(level) {
   open.busy = true;
   open.body.replaceChildren(h('p', { class: 'hint duel-hint' }, 'Подбираю вопросы…'));
   let r;
-  try { r = await get(`hot/deal?level=${level}`); } catch {
+  try { r = await get(`hot/deal?level=${level}`); } catch (e) {
     if (!open) return;
     open.busy = false;
-    toast('Вопросы не загрузились — нет связи');
+    toast(e.status === 403 ? '«Без запретов» откроется, когда вы оба включите согласие' : 'Вопросы не загрузились — нет связи');
     open.body.replaceChildren(...levels());
     return;
   }
@@ -208,7 +307,7 @@ async function deal(level) {
     h('p', { class: 'hint duel-hint' }, `Сначала твои ответы, потом — ${gen()}. Откроются только совпадения.`),
     h('button', {
       type: 'button', class: 'btn btn-primary duel-go',
-      onclick: () => answer(r.qs, (ans) => start(level, r.keys, ans), () => open.body.replaceChildren(...view)),
+      onclick: () => answer(r.qs, (ans) => start(level, r.keys, ans), () => open.body.replaceChildren(...view), level),
     }, 'Ответить на вопросы'),
     h('button', { type: 'button', class: 'duel-cancel', onclick: toLevels }, '← Другой уровень'),
   ];

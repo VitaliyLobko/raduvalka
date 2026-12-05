@@ -75,7 +75,7 @@ function collection() {
   const list = (open.info?.list || []).slice(0, 20);
   open.body.replaceChildren(
     h('p', { class: 'dice-coll-head' }, `💌 Наша коллекция · ${(open.info?.list || []).length}`),
-    h('div', { class: 'dice-coll' }, ...list.map((c) => h('p', { class: `dice-coll-row${c.done ? ' is-done' : ''}` }, h('span', {}, c.mine ? 'от тебя' : `от ${partner === 'она' ? 'неё' : 'него'}`), ' ', c.text,
+    h('div', { class: 'dice-coll' }, ...list.map((c) => h('p', { class: `dice-coll-row${c.done ? ' is-done' : ''}` }, h('span', {}, c.both ? 'вместе' : c.mine ? 'от тебя' : `от ${partner === 'она' ? 'неё' : 'него'}`), ' ', c.text,
       c.done ? h('b', {}, c.stars ? ` 🔥${'★'.repeat(c.stars)}` : ' ✓') : null))),
     h('button', { type: 'button', class: 'duel-cancel', onclick: levels }, '← Назад'));
 }
