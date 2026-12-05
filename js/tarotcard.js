@@ -1,0 +1,45 @@
+// Картка «🔮 Таро» в чаті: хто кому розклав, мініатюри місць, стан і кнопка за тим, чий хід. Тексти — лише на екрані розкладу
+import { who } from './data.js';
+import { h, toast, cap } from './ui.js';
+import { LEVEL, REACT, spreadTitle, tarotHead, faceEl, backEl } from './tarotart.js';
+
+const partner = () => who().partner;
+const did = (verb) => `${verb}${partner() === 'она' ? 'а' : ''}`;
+const game = (fn) => import('./tarot.js').then(fn).catch(() => toast('Не открылось — обнови Радовалку'));
+
+export function tarotCard(n) {
+  const t = n.tarot;
+  const card = h('div', { class: 'duel-card tk-card tr-feed' });
+  const update = (nt) => { Object.assign(t, nt); paint(); };
+  const view = () => game((m) => m.playTarot(t, update));
+  const btn = (text, primary = false) => h('button', { type: 'button', class: primary ? 'duel-card-go' : 'tk-btn', onclick: view }, text);
+  function state() {
+    const k = t.cards.length;
+    const P = cap(partner());
+    if (!t.mine) {
+      if (t.taken.length < t.n) return [t.taken.length ? `Вытянуто ${t.taken.length} из ${t.n}` : `${spreadTitle(t)} · ${LEVEL[t.level] || ''}`, btn(t.taken.length ? '🔮 Тянуть дальше' : '🔮 Тянуть карты', true)];
+      if (k < t.n) return ['Карты на столе — открывай по одной', btn('🔮 Открыть', true)];
+      if (!t.react) return ['Все карты открыты — что скажешь?', btn('🔮 Ответить', true)];
+      return [`Твой ответ: ${REACT[t.react]}`, btn('👀 Расклад')];
+    }
+    if (t.react) return [`${P}: ${REACT[t.react]}`, btn('👀 Расклад')];
+    if (k === t.n) return [`${P} ${did('открыл')} все карты`, btn('👀 Расклад')];
+    if (t.taken.length < t.n) return [t.taken.length ? `⏳ ${P} тянет карты: ${t.taken.length} из ${t.n}` : `⏳ Ждём, когда ${partner()} вытянет карты`, btn('👀 Расклад')];
+    return [`⏳ ${P} открывает карты: ${k} из ${t.n}`, btn('👀 Расклад')];
+  }
+  // Мініатюри: відкрита — лице, взята — сорочка, вільне місце — пунктир
+  const minis = () => h('div', { class: 'tr-minis', 'aria-hidden': 'true' },
+    ...Array.from({ length: t.n }, (_, i) => (t.cards[i] ? faceEl(t.cards[i].arc, 'is-mini') : i < t.taken.length ? backEl('is-mini') : h('div', { class: 'tr-slot is-mini' }))));
+  function paint() {
+    const [text, go] = state();
+    const turn = !t.mine && !t.react;
+    card.className = `duel-card tk-card tr-feed${turn ? ' is-turn' : t.react ? ' is-done' : ''}`;
+    card.replaceChildren(
+      h('div', { class: 'tk-card-top' }, h('span', { class: 'duel-card-head' }, tarotHead(t))),
+      minis(),
+      h('p', { class: 'tk-status' }, text),
+      h('div', { class: 'tk-actions' }, go));
+  }
+  paint();
+  return card;
+}
