@@ -36,6 +36,7 @@ import { applyTextSize, textSizePanel } from './textsize.js';
 import { applyTheme, themePanel } from './theme.js';
 import { checkinRow, checkIn, paint as paintCheckin } from './checkin.js';
 import { sosBox, loadSos, sosCheck, sosSlider } from './sos.js';
+import { placeBox, loadPlace } from './place.js';
 import { startDepth, isStill, setStill } from './depth.js';
 import { setSwap, swapRow } from './swap.js';
 import { maybeCookie } from './cookie.js';
@@ -353,7 +354,7 @@ function render() {
   chip.classList.add('is-off');
   // Чужий сигнал SOS і блок «Я в порядке» — однакові на всіх вкладках: на «Письмах» — у самому екрані (чат під ним), на інших — над екраном,
   // щоб вкладка, перемальовуючи себе, його не стирала
-  checkinSlot.replaceChildren(...(tab === 'letter' ? [] : [sosBox(), checkinRow()]));
+  checkinSlot.replaceChildren(...(tab === 'letter' ? [] : [sosBox(), placeBox(), checkinRow()]));
   // «Письма» — екран без прокрутки сторінки: гортається лише чат, блок «Я в порядке + SOS» завжди на місці
   const chat = tab === 'letter';
   screen.classList.toggle('is-chat', chat);
@@ -363,7 +364,7 @@ function render() {
   if (tab === 'letter') {
     renderLetter();
     // Першим на екрані, над «Письмами»: сигнал «Нужна помощь» (якщо є), потім блок «Я в порядке» з повзунком допомоги
-    screen.prepend(...[sosBox(), checkinRow()].filter(Boolean));
+    screen.prepend(...[sosBox(), placeBox(), checkinRow()].filter(Boolean));
   }
   else if (tab === 'envelopes') renderEnvelopes(screen);
   else if (tab === 'plans') {
@@ -674,6 +675,7 @@ function refreshAll() {
   setTimeout(maybeCookie, 1500);
   refreshLetter();
   loadSos();
+  loadPlace();
   // Конверти: нові записки — до наступного заходу на вкладку; відкритий екран не чіпаємо, щоб не збити читання.
   // Крапка на марці — одразу
   get('envelopes').then((list) => { if (Array.isArray(list)) { DATA.envelopes = list; markEnvelopes(); } }).catch(() => {});
@@ -1146,6 +1148,7 @@ async function start() {
     slider?.classList.add('is-called');
   }
   loadSos();
+  loadPlace();
   sealOld();
   // Пристрої (тест-пара й локально): записати цей чи попросити доступ (dev/docs/e2e-keys-plan.md)
   if (devicesOn()) import('./devices.js').then((d) => d.devicesBoot()).catch(() => {});

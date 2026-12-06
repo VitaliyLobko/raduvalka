@@ -274,7 +274,7 @@ async function route(req, env, ctx, info = {}) {
   info.path = path;
 
   if (m === 'GET' && path === 'pulse') {
-    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo] = await Promise.all([
+    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place] = await Promise.all([
       getDoc(env.DB, `pulse:${side}`),
       hasPush(env.DB, other(side)),
       // «Нужна помощь» — окрема мітка: телефон малює її одразу, навіть коли решта оновлення чекає
@@ -289,9 +289,11 @@ async function route(req, env, ctx, info = {}) {
       liveCall(env, notify),
       freeOf(env.DB, side),
       getDoc(env.DB, 'duo'),
+      // «Где я» — мітка змін роздачі місця будь-кого з двох (старт, точка, стоп)
+      env.DB.prepare("SELECT MAX(updated) u FROM docs WHERE k IN ('place:vona', 'place:vin')").first('u'),
     ]);
     return json({ v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0,
-      call: ringingFor(call, side), free, duo: duoBrief(duo) });
+      call: ringingFor(call, side), free, duo: duoBrief(duo), place: place || 0 });
   }
 
   if (path === 'push-key' || path === 'push' || path === 'push-test' || path === 'push-got' || path === 'push-seen') return pushRoute(req, env, side, path);
@@ -384,6 +386,7 @@ async function route(req, env, ctx, info = {}) {
   if (m === 'POST' && path === 'checkin/seen') return checkinSeen(req, env.DB, side);
   if (m === 'POST' && path === 'checkin/ask') return checkinAsk(req, env.DB, side, notify);
   if (path === 'sos' || path.startsWith('sos/')) return sosRoute(req, env.DB, side, path, notify);
+  if (path === 'place') return placeRoute(req, env.DB, side, notify);
   if (m === 'GET' && path === 'envelopes') return json(await myEnvelopes(env.DB, side));
   // own=1 — і його листи з «Написать» (0.4.192+); старий телефон їх не бачить: його кнопки адресують записку позицією
   if (m === 'GET' && path === 'envelopes/theirs') return json(await theirTemplates(env.DB, side, url.searchParams.get('own') === '1'));
@@ -5782,6 +5785,55 @@ async function checkinOk(req, env, ctx, info) {
     return saveCheckin(env.DB, side, Date.now(), null, pusher(req, env, ctx));
   }
   throw fail(404, 'token');
+}
+
+// «Где я»: doc place:<side> — роздача місця на час (dev/docs/place-share-plan.md). Місце — лише «e1.» (сервер
+// координат не бачить), без push і без boot. Стоп — запис зі stopped (мітка updated міняється → у другого картка йде)
+const PLACE_MINS = [15, 60, 180, 480];
+const PLACE_DEV = /^[a-z0-9]{8,32}$/;
+const placeLive = (p, now = Date.now()) => !!p && !p.stopped && now < p.until;
+const placeView = (p, now = Date.now()) => (placeLive(p, now)
+  ? { started: p.started, until: p.until, dev: p.dev, by: p.by || null, loc: p.loc || null, at: p.at || null } : null);
+function placeNote(from, mins) {
+  const span = mins < 60 ? `${mins} мин` : `${mins / 60} ч`;
+  return { title: '📍 Место', body: `${sender(from, 'Он делится', 'Она делится')} местом на ${span}. Открой Радовалку`, tag: 'place', go: 'letter' };
+}
+
+async function placeRoute(req, db, side, notify) {
+  const m = req.method;
+  const key = `place:${side}`;
+  const now = Date.now();
+  if (m === 'GET') {
+    const [mine, theirs] = await Promise.all([getDoc(db, key), getDoc(db, `place:${other(side)}`)]);
+    return json({ mine: placeView(mine, now), theirs: placeView(theirs, now) });
+  }
+  if (m === 'POST') {
+    const b = await readJson(req);
+    const mins = Number(b.mins);
+    if (!PLACE_MINS.includes(mins)) throw fail(400, 'mins');
+    if (!PLACE_DEV.test(String(b.dev || ''))) throw fail(400, 'dev');
+    const p = { started: now, until: now + mins * 60_000, mins, dev: b.dev, by: null, loc: null, at: null, stopped: null };
+    await putDoc(db, key, p);
+    return json({ place: placeView(p, now) }, 201);
+  }
+  const cur = await getDoc(db, key);
+  if (m === 'PUT') {
+    const b = await readJson(req);
+    // Стоп, вийшов строк чи це вже інша роздача — той, хто шле, зупиняється
+    if (!placeLive(cur, now) || Number(b.started) !== cur.started) throw fail(409, 'stopped');
+    const loc = String(b.loc || '');
+    if (!loc.startsWith('e1.') || loc.length > 600) throw fail(400, 'loc');
+    const first = !cur.at;
+    await putDoc(db, key, { ...cur, loc, at: now, by: b.by === 'dialer' ? 'dialer' : 'app' });
+    // Push — з першою точкою (роздача справді пішла), без координат
+    if (first) notify.send(other(side), placeNote(side, cur.mins));
+    return json({ until: cur.until });
+  }
+  if (m === 'DELETE') {
+    if (cur && !cur.stopped) await putDoc(db, key, { ...cur, loc: null, at: null, stopped: now });
+    return json({ ok: true });
+  }
+  throw fail(405, 'method');
 }
 
 // «Нужна помощь»: doc sos:<side> — останній сигнал цієї половини; голос — рядок imgs sos-<side>.

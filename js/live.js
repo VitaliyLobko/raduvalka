@@ -4,6 +4,7 @@ import { DATA } from './data.js';
 import { get, send, isOffline } from './api.js';
 import { closeRead } from './push.js';
 import { loadSos } from './sos.js';
+import { loadPlace } from './place.js';
 import { bellArrived, bellAnswered } from './bell.js';
 import { setSwap } from './swap.js';
 import { arrowArrived } from './depth.js';
@@ -21,6 +22,7 @@ function tick() {
 }
 let seen = 0;
 let sosSeen = 0;
+let placeSeen;
 let swapAt = 0;
 let busy = false;
 let waiting = false;
@@ -52,13 +54,15 @@ export async function check() {
   last = Date.now();
   try {
     // Мітку питаємо й тоді, коли оновлення чекає, — інакше «Нужна помощь» не дійшла б, поки відкрито лист
-    const { v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo } = await get('pulse');
+    const { v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place } = await get('pulse');
     if (partnerPush !== DATA.partnerPush) {
       DATA.partnerPush = partnerPush;
       document.dispatchEvent(new CustomEvent('radovalka:partner-push'));
     }
     // «Нужна помощь» малюємо одразу — навіть коли решта чекає, поки дочитають чи допишуть
     if (sos && sos !== sosSeen) { sosSeen = sos; loadSos(); }
+    // «Где я»: старт, нова точка чи стоп — одразу (стоп теж міняє мітку, тож порівнюємо без перевірки на істинність)
+    if (place !== undefined && place !== placeSeen) { const first = placeSeen === undefined; placeSeen = place; if (!first) loadPlace(); }
     // «🔔 Звоночек» — теж одразу
     if (bell) bellArrived(bell);
     // Відповідь на мій дзвоночок («Иду» / «Чуть позже»)

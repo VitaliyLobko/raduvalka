@@ -14,7 +14,7 @@ const PLACE_EVERY = 30_000;
 const PLACE_MOVE = 25;
 const PLACE_FOR = 30 * 60_000;
 // Відстань між двома точками в метрах (гаверсинус)
-function metres(a, b) {
+export function metres(a, b) {
   const R = 6371000;
   const rad = (d) => (d * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);
@@ -22,11 +22,11 @@ function metres(a, b) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
-const ago = (ms) => {
+export const ago = (ms) => {
   const min = Math.round((Date.now() - ms) / 60000);
   return min < 1 ? 'только что' : min < 60 ? `${min} мин назад` : `в ${hhmm(ms)}`;
 };
-const mapUrl = (s) => `https://www.google.com/maps?q=${s.lat},${s.lon}`;
+export const mapUrl = (s) => `https://www.google.com/maps?q=${s.lat},${s.lon}`;
 // Місце шифрується одним рядком loc (JSON) — телефон його вже розшифрував; старі сигнали — відкриті lat/lon
 function place(s) {
   if (s.lat != null || !s.loc) return s;

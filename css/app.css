@@ -7608,3 +7608,26 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .dev-ok { flex: none; min-height: 40px; padding: 0 14px; }
 .dev-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
 .dev-actions .btn { min-height: 46px; padding: 0 8px; font-size: 1rem; white-space: nowrap; }
+/* «Где я»: картка над перепискою (поруч із SOS), спокійна блакитна; шторка зі строками 2×2 */
+.place-box:empty { display: none; }
+.place-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; margin: 0 0 10px; padding: 10px 12px 10px 16px; border-radius: 20px; background: #E3F0FB; color: #173A5A; border: 1px solid #7FB3E0; }
+.place-card p { grid-column: 1; margin: 0; line-height: 1.3; }
+.place-title { font-size: 1rem; font-weight: 700; }
+.place-meta { font-size: .875rem; opacity: .85; }
+.place-warn { color: #8A4B00; opacity: 1; }
+.place-card.is-stale { border-color: #E8A33D; }
+.place-card .btn { grid-column: 2; grid-row: 1 / span 3; min-height: 44px; padding: 0 14px; color: inherit; text-decoration: none; white-space: nowrap; }
+.place-card.is-mine { background: color-mix(in srgb, #E3F0FB 70%, transparent); }
+[data-dark] .place-card { background: #16344D; color: #E3F0FB; border-color: #3E79A8; }
+[data-dark] .place-warn { color: #F5C77A; }
+.place-sheet { margin-top: 0; padding: 22px 18px 20px; }
+.place-sheet .title { margin: 0 0 6px; font: 700 1.5rem/1.15 var(--hand); }
+.place-sub { margin: 6px 0 14px; font-size: .9375rem; line-height: 1.4; }
+.place-spans { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.place-spans .btn, .place-sheet .place-stop { min-height: 48px; justify-content: center; font-size: 1rem; }
+[data-dark] .place-sheet { background: var(--dk-raise, #1d5469); color: #fff; }
+/* Значок-SVG у плитці «＋» (метка «Место») — розміром як емодзі сусідніх плиток; та сама метка в заголовках */
+.cbar-svg { display: grid; place-items: center; width: 1em; height: 1em; }
+.cbar-svg svg { width: 100%; height: 100%; }
+.place-pin { display: inline-block; width: 1.15em; height: 1.15em; margin-right: .3em; vertical-align: -.2em; }
+.place-pin svg { display: block; width: 100%; height: 100%; }

@@ -8,7 +8,8 @@ import { DATA } from './data.js';
 import { deliver } from './outbox.js';
 import { petName, petSrc, petFor } from './icons.js';
 import { h, toast, hideToast, ARROW, hhmm, dayWord as dayName } from './ui.js';
-import { send } from './api.js';
+import { send, placeOn } from './api.js';
+import { PIN, openPlace } from './place.js';
 import { composeMeme, composeGif, sendSticker, sendPhotos } from './memes.js';
 import { openGifs } from './maker.js';
 import { openGames } from './games.js';
@@ -563,7 +564,8 @@ function openPlus() {
   const filePicker = input({ accept: FILE_ACCEPT }, asFile);
   const fileTile = (el, icon, label) => h('label', { class: 'cbar-tile' }, el, h('span', { 'aria-hidden': 'true' }, icon), label);
   const tile = (icon, label, onclick, cls = '') => h('button', { type: 'button', class: `cbar-tile${cls}`, onclick },
-    h('span', { 'aria-hidden': 'true' }, icon), label);
+    // Значок — емодзі або готовий SVG (рядок із «<»)
+    icon.startsWith('<') ? h('span', { 'aria-hidden': 'true', class: 'cbar-svg', html: icon }) : h('span', { 'aria-hidden': 'true' }, icon), label);
   // Шість плиток у ряд — підписи дрібніші, щоб «Галерея» не вилазила за плитку
   const row = (list) => { const tiles = list.filter(Boolean); return h('div', { class: `cbar-tiles${tiles.length > 5 ? ' is-6' : ''}` }, ...tiles); };
   const envs = DATA.partnerEnvelopes || [];
@@ -583,7 +585,10 @@ function openPlus() {
       tile('🕐', 'Ко времени', () => pickTime(), ' is-special'),
       envs.length ? tile('✉️', 'В конверт', () => big({ where: 'env' }), ' is-special') : null,
       reply ? null : tile('🎉', 'Праздничное', () => big({ festive: true }), ' is-special'),
-    ].filter(Boolean)));
+    ].filter(Boolean)),
+    // «Где я» — поки лише тестова пара (dev/docs/place-share-plan.md)
+    ...(placeOn() && !reply ? [h('p', { class: 'cbar-plus-label' }, 'Поделиться'),
+      h('div', { class: 'cbar-tiles' }, tile(PIN, 'Место', () => { closePlus(); openPlace(); }, ' is-special'))] : []));
   plus = panel;
   document.body.append(panel);
   document.body.classList.add('is-plus');
