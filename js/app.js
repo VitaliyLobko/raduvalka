@@ -1,6 +1,6 @@
 // Старт: ключ → дані з сервера → екрани; без ключа — замок
 import { DATA, SIDES, who } from './data.js';
-import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer, devicesOn } from './api.js';
+import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer, devicesOn, placeOn } from './api.js';
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
@@ -36,7 +36,7 @@ import { applyTextSize, textSizePanel } from './textsize.js';
 import { applyTheme, themePanel } from './theme.js';
 import { checkinRow, checkIn, paint as paintCheckin } from './checkin.js';
 import { sosBox, loadSos, sosCheck, sosSlider } from './sos.js';
-import { placeBox, loadPlace } from './place.js';
+import { placeBox, loadPlace, openPlace, PIN } from './place.js';
 import { startDepth, isStill, setStill } from './depth.js';
 import { setSwap, swapRow } from './swap.js';
 import { maybeCookie } from './cookie.js';
@@ -949,7 +949,11 @@ function openAbout(showNews, warm) {
           close();
           try { (await import('./devices.js')).openDevices(); } catch { toast('Не открылось — обнови Радовалку'); }
         }) : null,
-      aboutRow('🆘', 'Проверить «Нужна помощь»', 'Разрешить место и микрофон заранее', sosCheck)),
+      aboutRow('🆘', 'Проверить «Нужна помощь»', 'Разрешить место и микрофон заранее', sosCheck),
+      placeOn() ? aboutRow(h('span', { class: 'place-pin', html: PIN }), 'Поделиться местом', 'От 15 минут до 8 часов, остановить — когда угодно', () => {
+        close();
+        openPlace();
+      }) : null),
     // Лише на його половині: печеньки, ідеї, питання — окремою шторкою (модуль вантажиться за потреби)
     DATA.side === 'vin' ? aboutGroup('Только у тебя',
       aiPicker(),

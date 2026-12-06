@@ -45,8 +45,9 @@ function trialOn(flag) {
 }
 // Пристрої (dev/docs/e2e-keys-plan.md): без прапорця записаний секретом пристрій показав би вікно привязки решті тестів
 export const devicesOn = () => trialOn('radovalka:devices');
-// «Место» (dev/docs/place-share-plan.md) — для справжньої пари після перевірки фону через Звонилку на телефонах
-export const placeOn = () => trialOn('radovalka:place');
+// «Место» (dev/docs/place-share-plan.md) — у всіх; локально лише з прапорцем свого тесту: рядок «Поделиться» в «＋»
+// зсунув би плитки решти тестів
+export const placeOn = () => !['127.0.0.1', 'localhost'].includes(location.hostname) || trialOn('radovalka:place');
 
 export function getKey() {
   try {
