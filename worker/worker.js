@@ -409,6 +409,7 @@ async function route(req, env, ctx, info = {}) {
   if (m === 'POST' && path === 'meme-ideas') return memeIdeas(req, env, side);
   if (m === 'POST' && path === 'letter-ideas') return letterIdeas(req, env, side);
   if (m === 'POST' && path === 'wish-from-url') return wishFromUrl(req, env);
+  if (m === 'POST' && path === 'transcribe') return transcribe(req, env);
   if (m === 'POST' && path === 'wish-image') return wishImage(req);
   if (m === 'GET' && path === 'gifs') return gifSearch(url, env);
   if (path === 'gif-favs') return gifFavs(req, env.DB, side);
@@ -1426,6 +1427,28 @@ const WISH_PROMPT = [
   'Бери только то, что написано на странице, ничего не выдумывай. Нечего сказать — пустая строка.',
   'Страница не про товар — title пустой.',
 ].join('\n');
+
+// Голосове → текст лише на прохання людини (кнопка на голосовому): телефон сам розшифровує файл і шле звук сюди.
+// Ні звук, ні текст тут не зберігаються — відповідь іде тільки тому, хто питав
+const MAX_SPEECH = 8 * 1024 * 1024;
+async function transcribe(req, env) {
+  if (!env.AI) throw fail(503, 'ai');
+  if (!/^audio\//.test(req.headers.get('content-type') || '')) throw fail(415, 'type');
+  if (Number(req.headers.get('content-length')) > MAX_SPEECH) throw fail(413, 'size');
+  const buf = new Uint8Array(await req.arrayBuffer());
+  if (!buf.byteLength || buf.byteLength > MAX_SPEECH) throw fail(413, 'size');
+  let bin = '';
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  let out;
+  try {
+    out = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: btoa(bin), vad_filter: true });
+  } catch (e) {
+    // Лише причина й розмір — ні звуку, ні тексту в журналі
+    console.log('transcribe failed', buf.byteLength, String(e?.message || e).slice(0, 200));
+    throw fail(502, 'ai');
+  }
+  return json({ text: String(out?.text || '').trim(), lang: out?.transcription_info?.language || '' });
+}
 
 /**
  * POST wish-from-url { url } або { text, url? } → { title, price, note, link, image }.

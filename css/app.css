@@ -5882,7 +5882,7 @@ html.is-still :is(.wm-sakura, .wm-planet > g, .wm-planet .wm-star), html.is-cove
 @keyframes vr-up { 50% { transform: translateY(-4px); } }
 
 /* Голосове в чаті: ▶, хвиля (тап — перемотати), час і крапка «не слухали», швидкість, ⬇ */
-.voice-card { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 10px 12px 2px; }
+.voice-card { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 10px 12px 2px; }
 .vc-play { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--plum); color: #fff; cursor: pointer; }
 [data-dark] .vc-play { background: var(--star); color: var(--night); }
 .vc-play svg { width: 22px; height: 22px; }
@@ -5896,9 +5896,16 @@ html.is-still :is(.wm-sakura, .wm-planet > g, .wm-planet .wm-star), html.is-cove
 .vc-speed { flex: none; min-width: 40px; height: 28px; padding: 0 6px; border: 0; border-radius: 14px; background: var(--chip); color: inherit; font: 700 .8125rem var(--ui); cursor: pointer; }
 .vc-dl { flex: none; display: grid; place-items: center; width: 30px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--ink-soft); cursor: pointer; }
 .vc-dl svg { width: 18px; height: 18px; }
+.vc-say { flex: none; display: grid; place-items: center; width: 30px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--ink-soft); cursor: pointer; }
+.vc-say svg { width: 19px; height: 19px; }
+.vc-say[aria-expanded="true"] { color: var(--wax); }
+.voice-card.is-saying .vc-say { animation: vr-blink .9s ease-in-out infinite; }
+.vc-said { flex: 1 0 100%; margin: 0 0 2px; font-size: .9375rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vc-said.is-empty { color: var(--ink-soft); font-style: italic; }
+.vc-said[hidden] { display: none; }
 .voice-card.is-gone { min-width: 0; }
 .vc-gone { color: var(--ink-soft); font-size: .875rem; font-style: italic; }
-@media (prefers-reduced-motion: reduce) { .vr-dot, .vr-lock i, .voice-card.is-loading .vc-play { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .vr-dot, .vr-lock i, .voice-card.is-loading .vc-play, .voice-card.is-saying .vc-say { animation: none; } }
 /* «🎲 Кубики»: три кубики в ряд (что · где · как), під кожним — що випало; купон — фразою під ними */
 .dice-block { gap: 12px; }
 .dice-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; align-items: start; }

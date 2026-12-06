@@ -2,6 +2,7 @@
 // без пальця: 🗑 чи ➤). Будь-який збій (дзвінок, згорнули застосунок, межа в 5 хвилин) не відправляє, а зупиняє запис
 // і лишає 🗑 / ➤. Не пішло через мережу — запис лишається, ➤ ще раз
 import { h, toast } from './ui.js';
+import { seal, open } from './seal.js';
 
 export const canRecord = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 // Формат запису — спільний для голосових, листів і «Нужна помощь»
@@ -269,15 +270,28 @@ function markHeard(side, id) {
   all.add(id);
   try { localStorage.setItem(heardKey(side), JSON.stringify([...all].slice(-300))); } catch { /* приватне вікно */ }
 }
+// Текст голосових — лише на цьому телефоні й запечатаний, як і решта збереженої переписки
+const SAID = 'radovalka:said';
+function saidAll() { try { return JSON.parse(localStorage.getItem(SAID)) || {}; } catch { return {}; } }
+async function saidGet(id) { const v = saidAll()[id]; return v == null ? null : open(v); }
+async function saidPut(id, text) {
+  const all = saidAll();
+  delete all[id];
+  all[id] = await seal(text);
+  const ids = Object.keys(all);
+  for (const k of ids.slice(0, Math.max(0, ids.length - 200))) delete all[k];
+  try { localStorage.setItem(SAID, JSON.stringify(all)); } catch { /* приватне вікно — до перезапуску */ }
+}
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>';
 const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+const TEXT = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h16M4 16h9"/><path d="M16 20l2.5-6 2.5 6M17 18.2h3"/></svg>';
 // Грає лише одне голосове: нове зупиняє попереднє; запис (radovalka:mic) зупиняє будь-яке
 let playing = null;
 document.addEventListener('radovalka:mic', () => playing?.pause());
 
-// load() → Promise<Blob> (стягнути й розшифрувати); save() — «Скачать»
-export function voiceCard(m, { side, load, save }) {
+// load() → Promise<Blob> (стягнути й розшифрувати); save() — «Скачать»; said(blob) → { text } — «Текст» (не задано — кнопки нема)
+export function voiceCard(m, { side, load, save, said = null }) {
   const f = m.file;
   const secs = voiceSecs(f);
   if (m.gone) return h('div', { class: 'voice-card is-gone' }, h('span', { class: 'vc-gone' }, `🎤 Голосовое ${secs ? mmss(secs) : ''} удалено, чтобы освободить место`));
@@ -288,10 +302,45 @@ export function voiceCard(m, { side, load, save }) {
   const time = h('span', { class: 'vc-time' }, mmss(secs));
   const speed = h('button', { type: 'button', class: 'vc-speed', 'aria-label': 'Скорость' }, `${speedNow()}×`);
   const dl = h('button', { type: 'button', class: 'vc-dl', 'aria-label': 'Скачать голосовое', html: DOWN, onclick: (e) => { e.stopPropagation(); save(); } });
-  const card = h('div', { class: `voice-card${fresh ? ' is-fresh' : ''}` }, btn, h('span', { class: 'vc-main' }, wave, h('span', { class: 'vc-row' }, time, fresh ? h('span', { class: 'vc-dot', 'aria-label': 'не прослушано' }) : null)), speed, dl);
+  const out = h('p', { class: 'vc-said', hidden: true, 'aria-live': 'polite' });
+  const say = said ? h('button', { type: 'button', class: 'vc-say', 'aria-label': 'Текст голосового', 'aria-expanded': 'false', html: TEXT }) : null;
+  const card = h('div', { class: `voice-card${fresh ? ' is-fresh' : ''}` }, btn, h('span', { class: 'vc-main' }, wave, h('span', { class: 'vc-row' }, time, fresh ? h('span', { class: 'vc-dot', 'aria-label': 'не прослушано' }) : null)), speed, say, dl, out);
   let audio = null;
   let url = null;
   let busy = false;
+  // Файл стягуємо раз — і для прослуховування, і для тексту
+  let blob = null;
+  const getBlob = async () => { blob ||= load().catch((e) => { blob = null; throw e; }); return blob; };
+  const show = (text) => {
+    out.textContent = text || 'Слов не разобрать';
+    out.classList.toggle('is-empty', !text);
+    out.hidden = false;
+    say?.setAttribute('aria-expanded', 'true');
+  };
+  if (say) {
+    // Уже розпізнавали на цьому телефоні — текст одразу під голосовим
+    saidGet(m.id).then((t) => { if (t != null) show(t); }).catch(() => {});
+    say.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (card.classList.contains('is-saying')) return;
+      if (!out.hidden) { out.hidden = true; say.setAttribute('aria-expanded', 'false'); return; }
+      if (out.textContent) { out.hidden = false; say.setAttribute('aria-expanded', 'true'); return; }
+      card.classList.add('is-saying');
+      out.textContent = secs > 60 ? 'Распознаю… длинное — до минуты' : 'Распознаю…';
+      out.hidden = false;
+      try {
+        const { text } = await said(await getBlob());
+        show(text);
+        await saidPut(m.id, text || '');
+      } catch (err) {
+        out.textContent = '';
+        out.hidden = true;
+        toast(err?.status === 404 ? 'Голосового уже нет' : err?.status === 413 ? 'Слишком длинное для текста' : 'Не получилось распознать — попробуй ещё раз');
+      } finally {
+        card.classList.remove('is-saying');
+      }
+    });
+  }
   const total = () => (audio && Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : secs);
   const paint = () => {
     const all = total();
@@ -308,7 +357,7 @@ export function voiceCard(m, { side, load, save }) {
     busy = true;
     card.classList.add('is-loading');
     try {
-      url = URL.createObjectURL(await load());
+      url = URL.createObjectURL(await getBlob());
     } finally {
       busy = false;
       card.classList.remove('is-loading');

@@ -2,7 +2,7 @@
 // Непрочитаний лист — запечатаний конверт, тап відкриває його на весь екран (шторка — в app.js).
 // Свайп вліво — сховати в себе, вправо — відповісти; те саме кнопками
 import { DATA, who } from './data.js';
-import { get, send, save } from './api.js';
+import { get, send, save, postAudio } from './api.js';
 import { h, toast, cap, reduceMotion, hhmm, dayMonth, dayMonthYear, dayWord, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { media, memeUrl, REACTIONS, REACT_GROUPS, REACT_TOP, reactFace, freeStyle, gifOver, stickParse, stickImg } from './memes.js';
 import { learned, learn, nudge, hintBar } from './swipehint.js';
@@ -1371,6 +1371,7 @@ function memeBubble(m) {
       side: DATA.side,
       load: async () => (await import('./files.js')).fileBlob(m),
       save: async () => (await import('./files.js')).downloadFile(m),
+      said: (blob) => postAudio('transcribe', blob, m.file.t),
     })
     : m.file ? fileCard(m) : m.gone && !m.url
     ? h('p', { class: 'meme-gone' }, '🖼 Фото удалено, чтобы освободить место')

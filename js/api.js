@@ -260,6 +260,13 @@ export async function dropStaleImages(keep) {
 }
 
 // POST, відповідь якого — файл (фото товару через Worker)
+// Звук як є (вже розшифрований телефоном) → JSON; type — коли в самого Blob його нема
+export async function postAudio(path, blob, type = '') {
+  const t = (blob.type || type).split(';')[0];
+  const res = await request(path, { method: 'POST', headers: { 'content-type': /^audio\//.test(t) ? t : 'audio/webm' }, body: blob });
+  return res.json();
+}
+
 export async function postBlob(path, body) {
   const res = await request(path, {
     method: 'POST',
