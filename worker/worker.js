@@ -1065,7 +1065,9 @@ async function postFile(req, env, side, notify) {
   } catch {
     throw fail(400, 'meta');
   }
-  const quota = await fileQuota(env.DB, side, len, env.FILES_HARD_BYTES, meta?.v === 1 && /^audio\//.test(String(meta?.t || '')));
+  // Кружок (c: 1, відео) рахується разом із голосовими — ними так само перемовляються
+  const talk = (meta?.v === 1 && /^audio\//.test(String(meta?.t || ''))) || (meta?.c === 1 && /^video\//.test(String(meta?.t || '')));
+  const quota = await fileQuota(env.DB, side, len, env.FILES_HARD_BYTES, talk);
   const buf = await req.arrayBuffer();
   if (!buf.byteLength || buf.byteLength > MAX_FILE) throw fail(413, 'size');
   const size = Math.round(Number(meta?.s));
@@ -1078,6 +1080,9 @@ async function postFile(req, env, side, notify) {
   const secs = Math.round(Number(meta?.d));
   const voice = meta?.v === 1 && /^audio\//.test(file.t) && secs >= 1 && secs <= 600;
   if (voice) Object.assign(file, { v: 1, d: secs, w: clip(meta?.w, 400) || '' });
+  // Відеокружок з фронталки — до хвилини
+  const circle = meta?.c === 1 && /^video\//.test(file.t) && secs >= 1 && secs <= 60;
+  if (circle) Object.assign(file, { c: 1, d: secs });
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   const meme = {
     id, src: side, dst: other(side), img: '', url: null, caption: null, style: null,
@@ -1089,7 +1094,7 @@ async function postFile(req, env, side, notify) {
   await env.DB.prepare(
     'INSERT INTO memes (id, src, dst, img, url, caption, style, quote, created, reaction, file, mascot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   ).bind(meme.id, meme.src, meme.dst, '', null, null, null, meme.quote, meme.created, null, meme.file, meme.mascot).run();
-  notify.send(meme.dst, meme.quote ? replyNote(side, quoteOn(meta), voice ? 'voice' : 'file') : voice ? voiceNote(side) : fileNote(side));
+  notify.send(meme.dst, meme.quote ? replyNote(side, quoteOn(meta), voice ? 'voice' : circle ? 'circle' : 'file') : voice ? voiceNote(side) : circle ? circleNote(side) : fileNote(side));
   return json(view(meme, side), 201);
 }
 
@@ -3566,6 +3571,9 @@ function stickerNote(from) {
 }
 function fileNote(from) {
   return { title: 'Тебе файл 📎', body: sender(from, 'Он прислал — открой', 'Она прислала — открой'), tag: 'meme' };
+}
+function circleNote(from) {
+  return { title: '⭕ Кружочек', body: sender(from, 'Он прислал видео — посмотри', 'Она прислала видео — посмотри'), tag: 'meme' };
 }
 function voiceNote(from) {
   return { title: '🎤 Голосовое', body: sender(from, 'Он прислал голосовое — послушай', 'Она прислала голосовое — послушай'), tag: 'meme' };
@@ -6331,8 +6339,8 @@ function likeNote(from, kind) {
 
 // as — чим відповіли, якщо не словами: 'gif' | 'photo'
 function replyNote(from, on, as) {
-  const what = on === 'gif' ? 'на твою гифку' : on === 'photo' ? 'на твоё фото' : on === 'file' ? 'на твой файл' : on === 'voice' ? 'на твоё голосовое' : on === 'sticker' ? 'на твою наклейку' : 'на твоё письмо';
-  const how = { gif: 'Гифкой', photo: 'Фото', file: 'Файлом', sticker: 'Наклейкой', voice: 'Голосовым' }[as];
+  const what = on === 'gif' ? 'на твою гифку' : on === 'photo' ? 'на твоё фото' : on === 'file' ? 'на твой файл' : on === 'voice' ? 'на твоё голосовое' : on === 'circle' ? 'на твой кружочек' : on === 'sticker' ? 'на твою наклейку' : 'на твоё письмо';
+  const how = { gif: 'Гифкой', photo: 'Фото', file: 'Файлом', sticker: 'Наклейкой', voice: 'Голосовым', circle: 'Кружочком' }[as];
   return {
     title: `${sender(from, 'Он ответил', 'Она ответила')} 💌`,
     body: how ? `${how} ${what}` : what[0].toUpperCase() + what.slice(1),
@@ -6342,7 +6350,7 @@ function replyNote(from, on, as) {
 // Відповідь новим повідомленням: цитата (до 300 знаків) і на що — для push
 const quoteOf = (b) => clip(b.quote, 300) || null;
 // «🤫 Тихо»: те саме сповіщення, але без звуку й вібрації
-const quoteOn = (b) => (['gif', 'photo', 'file', 'sticker', 'voice'].includes(b.on) ? b.on : 'letter');
+const quoteOn = (b) => (['gif', 'photo', 'file', 'sticker', 'voice', 'circle'].includes(b.on) ? b.on : 'letter');
 
 async function pushRoute(req, env, side, path) {
   const m = req.method;

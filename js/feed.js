@@ -24,6 +24,7 @@ import { loveConstellation } from './depth.js';
 import { bdayToday } from './theme.js';
 import { voiceCard, isVoice, voiceSecs, mmss, holdToRecord, canRecord } from './voicemsg.js';
 import { MIC } from './voice.js';
+import { isCircle, circleCard } from './circle.js';
 import { LOCKED_TEXT } from './seal.js';
 import { rich, plain, scratchOf } from './rich.js';
 import { mediaBlock, isMediaLink, mediaUrls } from './medialink.js';
@@ -261,8 +262,8 @@ const isSticker = (m) => !m.url && !m.file && !!m.stick;
 const memeWord = (m, icon = false) => (isSticker(m) ? `${icon ? '🐾 ' : ''}Наклейка` : m.url ? `${icon ? '🎞 ' : ''}Гифка`
   : m.file ? `${icon ? '📎 ' : ''}${m.file.n || 'Файл'}` : `${icon ? '🖼 ' : ''}Фото`);
 // Що цитувати у відповіді на мемчик/файл і на що відповідають (для push)
-const memeSaid = (m) => m.caption || (isSticker(m) ? '🐾 наклейка' : m.url ? 'гифка' : isVoice(m) ? `🎤 голосовое · ${mmss(voiceSecs(m.file))}` : m.file ? `📎 ${m.file.n || 'файл'}` : 'фото');
-const memeOn = (m) => (isSticker(m) ? 'sticker' : m.url ? 'gif' : isVoice(m) ? 'voice' : m.file ? 'file' : 'photo');
+const memeSaid = (m) => m.caption || (isSticker(m) ? '🐾 наклейка' : m.url ? 'гифка' : isCircle(m) ? `⭕ кружочек · ${mmss(m.file.d || 0)}` : isVoice(m) ? `🎤 голосовое · ${mmss(voiceSecs(m.file))}` : m.file ? `📎 ${m.file.n || 'файл'}` : 'фото');
+const memeOn = (m) => (isSticker(m) ? 'sticker' : m.url ? 'gif' : isCircle(m) ? 'circle' : isVoice(m) ? 'voice' : m.file ? 'file' : 'photo');
 // Іконка файлу за типом
 const fileIcon = (t = '') => (/^image\//.test(t) ? '🖼' : /^video\//.test(t) ? '🎬' : /^audio\//.test(t) ? '🎤'
   : /pdf$/.test(t) ? '📕' : /zip|rar|7z|tar|gzip/.test(t) ? '🗜' : /sheet|excel|csv/.test(t) ? '📊' : /word|document|text/.test(t) ? '📄' : '📎');
@@ -1365,6 +1366,7 @@ function memeBubble(m) {
   const sticker = isSticker(m) ? stickParse(m.stick)[0] : null;
   const pic = sticker ? h('div', { class: 'meme-sticker', role: 'img', 'aria-label': `Наклейка: ${petName(sticker.key) || 'питомец'}` },
     stickImg(sticker, { style: sticker.fx ? 'transform: scaleX(-1)' : null }) || h('span', {}, '🐾'))
+    : isCircle(m) ? circleCard(m, { load: async () => (await import('./files.js')).fileBlob(m) })
     : isVoice(m) ? voiceCard(m, {
       side: DATA.side,
       load: async () => (await import('./files.js')).fileBlob(m),
@@ -1402,14 +1404,14 @@ function memeBubble(m) {
   // Без підкладки повідомлення: наклейка, а також фото й гифка (рамка-фігура, прозорий фон — видно як є), якщо нема цитати,
   // відповіді й підпису рядком під картинкою; файл і стерте фото — у звичайному пузирі
   const isPic = !sticker && !m.file && !(m.gone && !m.url);
-  const bare = (sticker || isPic) && !m.quote && !m.reply && !(m.caption && !m.style);
+  const bare = (sticker || isPic || (isCircle(m) && !m.gone)) && !m.quote && !m.reply && !(m.caption && !m.style);
   return h('div', { class: `feed-bubble feed-meme${!m.mine && isNew ? ' is-fresh' : ''}${bare ? ' is-bare' : ''}${bare && isPic ? ' is-pic' : ''}`, 'data-created': m.created },
     quoteLine(m.quote, m.created),
     pic,
     m.caption && !m.style ? h('p', { class: 'meme-cap' }, m.caption) : null,
     replyLine,
     h('div', { class: 'feed-acts' },
-      h('span', { class: 'feed-meta' }, `${isVoice(m) ? '🎤' : m.file ? '📎' : m.wrap ? WRAP_ICON[m.wrap] : '🖼'} ${hhmm(m.created)}${wrapState(m)}`, newMark(!m.mine && isNew)),
+      h('span', { class: 'feed-meta' }, `${isCircle(m) ? '⭕' : isVoice(m) ? '🎤' : m.file ? '📎' : m.wrap ? WRAP_ICON[m.wrap] : '🖼'} ${hhmm(m.created)}${wrapState(m)}`, newMark(!m.mine && isNew)),
       ...acts));
 }
 
@@ -1449,7 +1451,7 @@ function wrapCard(m) {
 }
 
 async function removeMeme(m) {
-  if (!await ask({ title: `Удалить ${isSticker(m) ? 'эту наклейку' : m.url ? 'эту гифку' : isVoice(m) ? 'это голосовое' : m.file ? 'этот файл' : 'это фото'} у обоих?`, yes: 'Удалить', say: 'deleteMeme' })) return;
+  if (!await ask({ title: `Удалить ${isSticker(m) ? 'эту наклейку' : m.url ? 'эту гифку' : isCircle(m) ? 'этот кружочек' : isVoice(m) ? 'это голосовое' : m.file ? 'этот файл' : 'это фото'} у обоих?`, yes: 'Удалить', say: 'deleteMeme' })) return;
   try {
     await send(`memes/${m.id}`, 'DELETE');
     DATA.memes = DATA.memes.filter((x) => x.id !== m.id);

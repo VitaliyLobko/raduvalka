@@ -47,12 +47,13 @@ function progress(name, onCancel, icon = '📎') {
 
 // re — { quote, on }: файл у відповідь на повідомлення; voice — { d, w }: це голосове (секунди й хвиля).
 // Повертає true, коли пішло (голосове без зв'язку лишається на екрані запису — ➤ ще раз)
-export async function sendFile(file, done, re = null, voice = null) {
+// circle — { d }: відеокружок (circlerec.js)
+export async function sendFile(file, done, re = null, voice = null, circle = null) {
   if (!file.size) { toast('Файл пустой'); return false; }
   if (file.size > MAX_FILE) { toast(`Файл ${fileSize(file.size)} — можно до 25 МБ`); return false; }
   const name = (file.name || 'файл').slice(0, 200);
   let xhr = null;
-  const bar = progress(name, () => xhr?.abort(), voice ? '🎤' : '📎');
+  const bar = progress(name, () => xhr?.abort(), voice ? '🎤' : circle ? '⭕' : '📎');
   try {
     const [body, n, quote, w] = await Promise.all([
       sealFile(file),
@@ -63,7 +64,7 @@ export async function sendFile(file, done, re = null, voice = null) {
     const meta = b64u(JSON.stringify({
       n, t: file.type || 'application/octet-stream', s: file.size,
       ...(re?.quote ? { quote, on: re.on } : {}), ...(re?.mascot ? { mascot: re.mascot } : {}),
-      ...(voice ? { v: 1, d: voice.d, w } : {}),
+      ...(voice ? { v: 1, d: voice.d, w } : {}), ...(circle ? { c: 1, d: circle.d } : {}),
     }));
     const meme = await new Promise((ok, no) => {
       xhr = new XMLHttpRequest();
@@ -83,12 +84,12 @@ export async function sendFile(file, done, re = null, voice = null) {
     });
     await openDeep(meme);
     DATA.memes = [meme, ...(DATA.memes || [])];
-    toast(voice ? 'Голосовое отправлено 🎤' : 'Файл отправлен 📎');
+    toast(voice ? 'Голосовое отправлено 🎤' : circle ? 'Кружочек отправлен ⭕' : 'Файл отправлен 📎');
     done?.();
     return true;
   } catch (e) {
     if (e.abort) toast('Отправка отменена');
-    else if (e.status === 429) toast(voice ? 'На сегодня голосовых хватит — завтра снова можно' : 'На сегодня файлов хватит — завтра снова можно');
+    else if (e.status === 429) toast(voice || circle ? 'На сегодня голосовых и кружочков хватит — завтра снова можно' : 'На сегодня файлов хватит — завтра снова можно');
     else if (e.status === 503) toast('Файлы пока не подключены');
     else if (e.status === 507) toast('Хранилище файлов заполнено — удали старые файлы из переписки');
     else if (e.status === 413) toast('Файл слишком большой — можно до 25 МБ');

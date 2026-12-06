@@ -3390,6 +3390,8 @@ html[data-side="vona"][data-dark] .feed-env.is-festive { background: linear-grad
   font: 400 .8125rem/1.1 var(--ui); cursor: pointer;
 }
 .cbar-tile > span { font-size: 1.625rem; line-height: 1; }
+.cbar-tiles.is-6 { gap: 6px; }
+.cbar-tiles.is-6 .cbar-tile { font-size: .6875rem; letter-spacing: -.01em; }
 .cbar-tile.is-special { background: color-mix(in srgb, var(--powder) 28%, var(--paper)); }
 .cbar-tile:focus-visible, .cbar-tile:focus-within { outline: 2px solid var(--wax); outline-offset: 2px; }
 body.is-plus .screen.is-chat { padding-bottom: calc(var(--tabs-h, 84px) + var(--plus-h, 0px) + 8px); }
@@ -7548,3 +7550,34 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .tr-stage-dim { position: absolute; inset: 0; opacity: 0; background: radial-gradient(60% 45% at 50% 46%, rgba(122, 21, 56, .55), rgba(16, 2, 8, .88)); }
 .tr-big { will-change: transform; box-shadow: 0 0 0 1px rgba(243, 205, 133, .5), 0 0 44px rgba(243, 205, 133, .35), 0 24px 60px rgba(0, 0, 0, .6); }
 .tr-feed .tr-slot.is-mini { border-color: color-mix(in srgb, #E0A93A 70%, transparent); }
+
+/* Відеокружок: запис (circlerec.js) — круглий видошукач, кільце — скільки з хвилини; у чаті (circle.js) — коло без пузиря */
+.crec { position: fixed; inset: 0; z-index: 95; display: grid; align-content: center; justify-items: center; gap: 12px; padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); background: rgba(14, 7, 20, .95); color: #fff; }
+.crec-circle { position: relative; width: min(78vw, 340px, 50vh); aspect-ratio: 1; }
+.crec-view { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #000; }
+.crec-view.is-mirror { transform: scaleX(-1); }
+.crec-ring { position: absolute; inset: -9px; pointer-events: none; }
+.crec-ring svg, .cc-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.crec-ring circle { fill: none; stroke: #FF5C8A; stroke-width: 2.6; stroke-linecap: round; }
+.crec-time { margin: 8px 0 0; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.crec.is-rec .crec-time { color: #FF8FA8; }
+.crec-hint { margin: 0; min-height: 1.4em; text-align: center; font-size: .9375rem; color: rgba(255, 255, 255, .78); }
+.crec-row { display: flex; align-items: center; justify-content: center; gap: 28px; min-height: 84px; }
+.crec-shot { width: 76px; height: 76px; padding: 0; border: 4px solid #fff; border-radius: 50%; background: radial-gradient(circle, #E5484D 0 56%, transparent 58%); cursor: pointer; }
+.crec.is-rec .crec-shot { background: linear-gradient(#E5484D, #E5484D) center / 28px 28px no-repeat; }
+.crec-side, .crec-go { display: grid; place-items: center; width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; cursor: pointer; }
+.crec-go { width: 66px; height: 66px; background: var(--star, #F2C14E); color: #2A1730; }
+.crec-side svg, .crec-go svg { width: 24px; height: 24px; }
+.crec-x { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; font-size: 1.2rem; cursor: pointer; }
+.circle-card { position: relative; display: block; width: min(56vw, 220px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #6A4384, #2A1730 72%); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cc-video { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; opacity: 0; transition: opacity .2s; }
+.circle-card.is-ready .cc-video { opacity: 1; }
+.cc-ring { position: absolute; inset: -5px; pointer-events: none; }
+.cc-ring circle { fill: none; stroke: var(--star, #F2C14E); stroke-width: 2.4; stroke-linecap: round; }
+.cc-play { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: rgba(0, 0, 0, .45); transition: opacity .2s; }
+.cc-play svg { width: 28px; height: 28px; }
+.circle-card.is-playing .cc-play { opacity: 0; }
+.circle-card.is-loading .cc-play { animation: cc-wait 1s ease-in-out infinite alternate; }
+@keyframes cc-wait { to { opacity: .35; } }
+.cc-time { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .5); font-size: .75rem; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .circle-card.is-loading .cc-play { animation: none; } }

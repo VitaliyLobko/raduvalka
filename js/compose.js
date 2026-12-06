@@ -564,17 +564,20 @@ function openPlus() {
   const fileTile = (el, icon, label) => h('label', { class: 'cbar-tile' }, el, h('span', { 'aria-hidden': 'true' }, icon), label);
   const tile = (icon, label, onclick, cls = '') => h('button', { type: 'button', class: `cbar-tile${cls}`, onclick },
     h('span', { 'aria-hidden': 'true' }, icon), label);
+  // Шість плиток у ряд — підписи дрібніші, щоб «Галерея» не вилазила за плитку
+  const row = (list) => { const tiles = list.filter(Boolean); return h('div', { class: `cbar-tiles${tiles.length > 5 ? ' is-6' : ''}` }, ...tiles); };
   const envs = DATA.partnerEnvelopes || [];
   const panel = h('div', { class: 'cbar-plus', role: 'dialog', 'aria-label': 'Ещё' },
     h('button', { type: 'button', class: 'sheet-close visually-hidden', 'aria-label': 'Закрыть', onclick: () => closePlus() }),
     h('p', { class: 'cbar-plus-label' }, 'Прикрепить'),
-    h('div', { class: 'cbar-tiles' }, ...[
+    row([
       fileTile(gallery, '🖼️', 'Галерея'),
       fileTile(camera, '📷', 'Камера'),
+      DATA.files && canRecord ? tile('⭕', 'Кружок', async () => { closePlus(); (await import('./circlerec.js')).recordCircle({ re, sent }); }) : null,
       DATA.files ? fileTile(filePicker, '📎', 'Файл') : null,
       tile('🎞', 'Гифка', () => { closePlus(); openGifs((gif) => composeGif(gif, sent, re)); }),
       reply ? null : tile('🎲', 'Игры', () => { closePlus(); openGames(); }),
-    ].filter(Boolean)),
+    ]),
     h('p', { class: 'cbar-plus-label' }, 'Особое письмо'),
     h('div', { class: 'cbar-tiles' }, ...[
       tile('🕐', 'Ко времени', () => pickTime(), ' is-special'),
