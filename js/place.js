@@ -55,10 +55,14 @@ export async function loadPlace() {
 let paintT = 0;
 export function placeBox() {
   const st = placeOn() ? DATA.place || {} : {};
-  return h('div', { class: 'place-box' }, live(st.theirs) ? theirCard(st.theirs) : null, live(st.mine) ? mineCard(st.mine) : null);
+  // Місце від сигналу «Нужна помощь» у другого — на SOS-картці («На карте»), окрема картка зайва
+  const bySos = st.theirs?.sos && st.theirs.sos === DATA.sos?.theirs?.id && !DATA.sos.theirs.ok;
+  return h('div', { class: 'place-box' }, live(st.theirs) && !bySos ? theirCard(st.theirs) : null, live(st.mine) ? mineCard(st.mine) : null);
 }
 export function paintPlace() {
   document.querySelector('.place-box')?.replaceWith(placeBox());
+  // SOS-картка бере звідси свіжу точку
+  document.dispatchEvent(new Event('radovalka:place'));
   // «N мин назад» і кінець строку — перераховує сам телефон
   clearTimeout(paintT);
   if (live(DATA.place?.mine) || live(DATA.place?.theirs)) paintT = setTimeout(paintPlace, 30_000);
@@ -133,6 +137,20 @@ async function start(mins, label, close) {
     btns.forEach((b) => { b.disabled = false; });
     toast('Не получилось — нет связи');
   }
+}
+
+// «Нужна помощь» (sos.js): одразу після сигналу — місце до «Отбоя» (сервер його зупиняє), найдовше 8 год, щоб у біді
+// не згасло саме. На Android — Звонилка (і в кишені): перехід іде, поки ще діє дотик повзунка
+export async function sosShare(id) {
+  if (!placeOn() || !hasSecret()) return;
+  if (live(DATA.place?.mine) && DATA.place.mine.sos === id) return;
+  try {
+    const { place } = await send('place', 'POST', { mins: 480, dev: devId(), sos: id });
+    DATA.place = { ...(DATA.place || {}), mine: place };
+    if (dialerOn()) handOff(place);
+    else startWatch(place);
+    paintPlace();
+  } catch { /* нема зв'язку — місце шле сама шторка SOS, поки відкрита */ }
 }
 
 async function stopShare(e) {

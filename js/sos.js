@@ -1,7 +1,7 @@
 // «Нужна помощь»: провести повзунок → сигнал іде одразу, місце й голос (до 30 с) доганяють окремо.
 // У другого — червона картка вгорі «Писем» з картою й голосом; у того, хто натиснув, — «увидел» і «Отбой»
 import { DATA, who } from './data.js';
-import { get, send, getBlob } from './api.js';
+import { get, send, getBlob, placeOn, dialerOn } from './api.js';
 import { h, toast, cap, hhmm } from './ui.js';
 import { deliver, newCid } from './outbox.js';
 import { hasSecret, seal } from './seal.js';
@@ -137,6 +137,8 @@ export async function openSos() {
       ? `🚨 Сигнал ушёл ✓ ${cap(me.partner)} получит уведомление`
       : `🚨 Сигнал ушёл ✓ Но у ${me.partner === 'она' ? 'неё' : 'него'} выключены уведомления — увидит, когда откроет Радовалку. Позвони!`;
     if (!r.reaches) lineSignal.classList.add('is-bad');
+    // Місце до «Отбоя» (до 8 год) — і коли шторку закрили чи телефон у кишені (на Android шле Звонилка)
+    import('./place.js').then((m) => m.sosShare(id)).catch(() => {});
     return true;
   }).catch(() => {
     lineSignal.textContent = '❗ Сигнал не ушёл. Попробуй ещё раз или позвони';
@@ -176,7 +178,7 @@ export async function openSos() {
         const first = !last;
         last = { ...p, t: Date.now() };
         linePlace.classList.remove('is-bad');
-        linePlace.textContent = first ? `📍 Место ушло ✓ (±${p.acc} м), обновляется, пока окно открыто`
+        linePlace.textContent = first ? `📍 Место ушло ✓ (±${p.acc} м), ${placeOn() && hasSecret() && dialerOn() ? 'будет обновляться до «Отбоя»' : 'обновляется, пока Радовалка открыта'}`
           : `📍 Место обновлено в ${hhmm(last.t)} ✓ (±${p.acc} м)`;
       } catch {
         if (!last) linePlace.textContent = '📍 Место не ушло — нет связи';
@@ -284,8 +286,20 @@ function alarmOn(id) {
     ring();
   }, ALARM_EVERY);
 }
+// Місце з «Места», яке ввімкнув цей сигнал: оновлюється й у кишені — свіжіше за точку з шторки SOS
+function livePlace(s) {
+  const p = DATA.place?.theirs;
+  if (!p?.loc || !p.at || p.sos !== s.id || Date.now() >= p.until || (s.locAt && s.locAt >= p.at)) return s;
+  try {
+    const x = JSON.parse(p.loc);
+    return Number.isFinite(x.lat) ? { ...s, lat: x.lat, lon: x.lon, acc: x.acc, locAt: p.at, live: p.until } : s;
+  } catch {
+    return s;
+  }
+}
+
 function theirCard(raw) {
-  const s = place(raw);
+  const s = livePlace(place(raw));
   const me = who();
   if (s.ok) {
     if (!okLive(s)) return null;
@@ -300,7 +314,7 @@ function theirCard(raw) {
   }
   if (!s.seen) alarmOn(s.id);
   // Точність і коли місце оновилось — щоб було видно, наскільки точка свіжа
-  const mapMeta = [s.acc ? `±${s.acc} м` : '', s.locAt ? `${hhmm(s.locAt)}` : ''].filter(Boolean).join(', ');
+  const mapMeta = [s.acc ? `±${s.acc} м` : '', s.locAt ? (s.live ? ago(s.locAt) : hhmm(s.locAt)) : ''].filter(Boolean).join(', ');
   const seenBtn = s.seen ? h('p', { class: 'sos-meta' }, `Ты отметил${me.youOpened === 'открыла' ? 'а' : ''}, что видишь ✓`)
     : h('button', {
       type: 'button', class: 'btn btn-primary sos-seen',
@@ -318,6 +332,7 @@ function theirCard(raw) {
     s.lat != null
       ? h('a', { class: 'btn sos-map', href: mapUrl(s), target: '_blank', rel: 'noopener' }, `📍 На карте${mapMeta ? ` (${mapMeta})` : ''}`)
       : h('p', { class: 'sos-meta' }, '📍 Места пока нет'),
+    s.live ? h('p', { class: 'sos-meta' }, `Место обновляется до ${hhmm(s.live)}`) : null,
     s.audio ? voiceBtn(s) : h('p', { class: 'sos-meta' }, '🎙 Голосового пока нет'),
     seenBtn);
 }
@@ -357,6 +372,9 @@ export function sosBox() {
   const mine = st.mine ? mineCard(st.mine) : null;
   return h('div', { class: 'sos-box' }, theirs, mine);
 }
+
+// Нова точка з «Места» — перемалювати «На карте»
+document.addEventListener('radovalka:place', () => { if (DATA.sos?.theirs && !DATA.sos.theirs.ok) paintSos(); });
 
 export function paintSos() {
   const box = document.querySelector('.sos-box');

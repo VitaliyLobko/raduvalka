@@ -5787,13 +5787,14 @@ async function checkinOk(req, env, ctx, info) {
   throw fail(404, 'token');
 }
 
-// «Где я»: doc place:<side> — роздача місця на час (dev/docs/place-share-plan.md). Місце — лише «e1.» (сервер
-// координат не бачить), без push і без boot. Стоп — запис зі stopped (мітка updated міняється → у другого картка йде)
+// «Место»: doc place:<side> — роздача місця на час (dev/docs/place-share-plan.md). Місце — лише «e1.» (сервер
+// координат не бачить), без push і без boot. Стоп — запис зі stopped (мітка updated міняється → у другого картка йде).
+// sos — роздачу ввімкнув сигнал «Нужна помощь»: без окремого push (досить SOS), «Отбой» її зупиняє
 const PLACE_MINS = [15, 60, 180, 480];
 const PLACE_DEV = /^[a-z0-9]{8,32}$/;
 const placeLive = (p, now = Date.now()) => !!p && !p.stopped && now < p.until;
 const placeView = (p, now = Date.now()) => (placeLive(p, now)
-  ? { started: p.started, until: p.until, dev: p.dev, by: p.by || null, loc: p.loc || null, at: p.at || null } : null);
+  ? { started: p.started, until: p.until, dev: p.dev, by: p.by || null, loc: p.loc || null, at: p.at || null, sos: p.sos || null } : null);
 function placeNote(from, mins) {
   const span = mins < 60 ? `${mins} мин` : `${mins / 60} ч`;
   return { title: '📍 Место', body: `${sender(from, 'Он делится', 'Она делится')} местом на ${span}. Открой Радовалку`, tag: 'place', go: 'letter' };
@@ -5812,7 +5813,8 @@ async function placeRoute(req, db, side, notify) {
     const mins = Number(b.mins);
     if (!PLACE_MINS.includes(mins)) throw fail(400, 'mins');
     if (!PLACE_DEV.test(String(b.dev || ''))) throw fail(400, 'dev');
-    const p = { started: now, until: now + mins * 60_000, mins, dev: b.dev, by: null, loc: null, at: null, stopped: null };
+    const sos = CID.test(String(b.sos || '')) ? b.sos : null;
+    const p = { started: now, until: now + mins * 60_000, mins, dev: b.dev, by: null, loc: null, at: null, stopped: null, sos };
     await putDoc(db, key, p);
     return json({ place: placeView(p, now) }, 201);
   }
@@ -5826,7 +5828,7 @@ async function placeRoute(req, db, side, notify) {
     const first = !cur.at;
     await putDoc(db, key, { ...cur, loc, at: now, by: b.by === 'dialer' ? 'dialer' : 'app' });
     // Push — з першою точкою (роздача справді пішла), без координат
-    if (first) notify.send(other(side), placeNote(side, cur.mins));
+    if (first && !cur.sos) notify.send(other(side), placeNote(side, cur.mins));
     return json({ until: cur.until });
   }
   if (m === 'DELETE') {
@@ -5906,6 +5908,9 @@ async function sosRoute(req, db, side, path, notify) {
   if (m === 'POST' && act === 'ok') {
     await sosWipe(db, side);
     await putDoc(db, key, { id: s.id, at: s.at, created: s.created, seen: s.seen || null, ok: now });
+    // Місце, яке ввімкнув цей сигнал, — теж стоп (Звонилка дізнається за хвилину й згасне)
+    const pl = await getDoc(db, `place:${side}`);
+    if (pl?.sos === id && placeLive(pl, now)) await putDoc(db, `place:${side}`, { ...pl, loc: null, at: null, stopped: now });
     notify.send(other(side), sosOkNote(side));
     return json({ ok: true });
   }
