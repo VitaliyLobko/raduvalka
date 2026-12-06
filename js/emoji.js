@@ -3,6 +3,7 @@
 import { h } from './ui.js';
 import { DATA } from './data.js';
 import { petName, petFiles, petFileSrc } from './icons.js';
+import { LIVE } from './fx.js';
 
 const SETS = [
   ['😀', 'Смайлы', '😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗😚😙🥲😋😛😜🤪😝🤗🤭🫢🤫🤔🫡🤐🤨😐😑😶😏😒🙄😬🤥😌😔😪🤤😴😷🤒🤕🤢🤮🥵🥶🥴😵🤯🤠🥳🥸😎🤓🧐😕🫤😟🙁😮😯😲😳🥺🥹😦😧😨😰😥😢😭😱😖😣😞😓😩😫🥱😤😡😠🤬😈💀🤡👻👽🤖💩😺😸😹😻😼😽🙀😿😾🙈🙉🙊'],
@@ -49,7 +50,8 @@ export function lastGrapheme(text, end) {
 const KIND = 'radovalka:emoji-kind';
 const EMOJI = 'emoji';
 export function emojiPanel({ onPick, onErase, onSticker = null }) {
-  const sections = [['🕘', 'Недавние', recent()], ...SETS.map(([icon, title, s]) => [icon, title, split(s)])];
+  // «Живые» — ті, що в чаті оживають анімацією (один такий смайл у листі чи до трьох смайлів)
+  const sections = [['🕘', 'Недавние', recent()], ['✨', 'Живые — оживают в чате', LIVE], ...SETS.map(([icon, title, s]) => [icon, title, split(s)])];
   const grid = h('div', { class: 'emo-grid' },
     ...sections.map(([, title, list], i) => h('section', { class: 'emo-sec', 'data-i': String(i), 'aria-label': title },
       h('p', { class: 'emo-sec-title' }, title),

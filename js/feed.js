@@ -7,7 +7,7 @@ import { h, toast, cap, reduceMotion, hhmm, dayMonth, dayMonthYear, dayWord, VID
 import { media, memeUrl, REACTIONS, REACT_GROUPS, REACT_TOP, reactFace, freeStyle, gifOver, stickParse, stickImg } from './memes.js';
 import { learned, learn, nudge, hintBar } from './swipehint.js';
 import { mascotImg, petFor, petName, firstPose, letterPose } from './icons.js';
-import { flyOut, collapse, burst, petRun, loveRain, captainSalute, reactFx, reactFxQueued, openFx } from './fx.js';
+import { flyOut, collapse, burst, petRun, loveRain, captainSalute, reactFx, reactFxQueued, openFx, liveGlyph } from './fx.js';
 import { sfx } from './sound.js';
 import { saveMeme } from './memesave.js';
 import { moodWord } from './checkin.js';
@@ -403,8 +403,12 @@ function draw(force = false, older = false) {
   watchFresh(nodes);
   restore();
   stuck = wasStuck || !!mineNew;
-  if (mineNew) requestAnimationFrame(toEnd);
-  else if (arrived && !wasStuck) jump.hidden = false;
+  if (mineNew) {
+    requestAnimationFrame(toEnd);
+    // Щойно відправлене «живим» смайлом — анімація й у мене: видно, що побачить другий
+    const live = arrived.type === 'out' && Date.now() - (arrived.l.created || arrived.at) < 60000 ? liveGlyph(plain(arrived.l.text)) : null;
+    if (live) setTimeout(() => reactFx(rows.get(arrived.key)?.el.querySelector('.feed-bubble'), live), 350);
+  } else if (arrived && !wasStuck) jump.hidden = false;
   paintDown();
   // Прийшло від другого — шкатулка. «Пішло» грає сама відправка (тут своє могло й не стати найновішим)
   if (fromThem) sfx('letter', 0, 'them');
@@ -1042,9 +1046,12 @@ function inBubble(l) {
   }));
   const full = unfolded.has(it.key);
   const bubble = h('div', { class: `feed-bubble${l.opened ? '' : ' is-new'}${full ? ' is-full' : ''}${bareLetter(l) ? ' is-bare' : ''}` });
+  const live = liveGlyph(plain(l.text));
   const body = h('button', {
     type: 'button', class: 'feed-body', 'aria-expanded': String(full),
     onclick: () => {
+      // «Живий» смайл — тап програє анімацію ще раз
+      if (live) { reactFx(bubble, live); return; }
       // Розкритий з конверта — тап згортає, як звичайний
       if (bubble.classList.contains('is-full')) {
         unfolded.delete(it.key);
@@ -1235,7 +1242,7 @@ function outBubble(l, later) {
   if (tube) bubble.classList.add('has-media');
   bubble.append(...[
     quoteLine(l.quote, l.created || l.at),
-    hasText(l.text) ? h('p', { class: textClass(l.text), onclick: () => bubble.classList.toggle('is-open') }, ...rich(l.text, { mine: true, map: shortText })) : null,
+    hasText(l.text) ? h('p', { class: textClass(l.text), onclick: () => { const live = liveGlyph(plain(l.text)); if (live) reactFx(bubble, live); else bubble.classList.toggle('is-open'); } }, ...rich(l.text, { mine: true, map: shortText })) : null,
     tube,
     linkChips(plain(l.text)),
     l.media ? h('p', { class: 'sent-att' }, l.media.gone ? '📎 вложение удалено' : sentAtt(l.media)) : null,

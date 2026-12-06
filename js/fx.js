@@ -2018,10 +2018,26 @@ const OPEN_FX = [
 // Смайл без відтінку шкіри, статі та VS16 — щоб 👏🏻 і 🤷‍♀️ впізнавались як реакції 👏 і 🤷
 const bare = (s) => s.replace(/[\u{1F3FB}-\u{1F3FF}️]|‍[♀♂]/gu, '');
 const REACT_BY_BARE = new Map(Object.keys(DUR).map((g) => [bare(g), g]));
+// Схожі смайли — на ту саму анімацію, щоб не вгадувати, котре «живе»: 🥰 і всі серця — як ❤️ тощо
+const ALIKE = { '❤️': '🥰💕💖💗💞💓💘💝💟♥❣🧡💛💚💙💜🤎🖤🤍🩷🩵', '🎉': '🥳🎊', '😂': '😁😆😹', '😍': '😻🤩', '😘': '💋😚😙' };
+const LIVE_BY_BARE = new Map([...REACT_BY_BARE, ...Object.entries(ALIKE).flatMap(([to, s]) => [...s.matchAll(/\p{Extended_Pictographic}/gu)].map(([e]) => [bare(e), to]))]);
+const graphemes = new Intl.Segmenter('ru', { granularity: 'grapheme' });
+// Смайли з власною анімацією — розділ «✨ Живые» у панелі смайлів: спершу ті, що частіше в листуванні, потім решта
+const LIVE_FIRST = '❤️😍😘🫦🔥🥺😂🤣😉😏🙈🫣🤗😢😴🤯😱🤔🙃😇😎🤷👀🙏👍👌👏💪🫡💯🎉🎁🌹🌸🍓🍒';
+export const LIVE = [...new Set([...[...graphemes.segment(LIVE_FIRST)].map((x) => x.segment).filter((e) => DUR[e]), ...Object.keys(DUR)])];
+// Лист лише зі смайлів (до трьох) — анімація першого «живого» серед них; інакше null
+export function liveGlyph(text) {
+  const s = String(text || '').replace(/\s+/g, '');
+  if (!s || s.length > 32) return null;
+  const g = [...graphemes.segment(s)].map((x) => x.segment);
+  if (g.length > 3 || !g.every((x) => /^\p{Extended_Pictographic}/u.test(x))) return null;
+  for (const x of g) { const to = LIVE_BY_BARE.get(bare(x)); if (to) return to; }
+  return null;
+}
 export function openFx(el, text) {
   if (!text) return;
-  // Лист з одного смайла, на який є анімація реакції, — граємо її саму
-  const one = REACT_BY_BARE.get(bare(text.replace(/\s+/g, '')));
+  // Лист лише зі смайлів, серед яких є «живий», — граємо його анімацію реакції
+  const one = liveGlyph(text);
   if (one) { reactFx(el, one); return; }
   let best = null;
   let at = Infinity;
