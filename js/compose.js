@@ -7,7 +7,7 @@ import { sfx } from './sound.js';
 import { DATA } from './data.js';
 import { deliver } from './outbox.js';
 import { petName, petSrc, petFor } from './icons.js';
-import { h, toast, ARROW, hhmm, dayWord as dayName } from './ui.js';
+import { h, toast, hideToast, ARROW, hhmm, dayWord as dayName } from './ui.js';
 import { composeMeme, composeGif, sendSticker, sendPhotos } from './memes.js';
 import { openGifs } from './maker.js';
 import { openGames } from './games.js';
@@ -328,6 +328,8 @@ function clearText() {
       ui.area.dispatchEvent(new Event('input'));
     },
   });
+  // Почали писати нове — плашка зникає: не закриває поле й не ловить дотики
+  area.addEventListener('input', () => hideToast('Текст стёрт'), { once: true });
 }
 // innerHTML / textContent — лише коли справді інше: paint() іде на кожну літеру, а перезапис вузлів (і картинки
 // улюбленця) щоразу коштує перекладки

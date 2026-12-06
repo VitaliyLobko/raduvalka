@@ -25,6 +25,13 @@ export function toast(text, act = null, ms = 0) {
   toastTimer = setTimeout(() => toastEl.classList.remove('is-shown'), ms || (act ? 7000 : 2400));
 }
 
+// Прибрати тост одразу (його текст — лише якщо це він: інший міг уже змінити плашку)
+export function hideToast(text = null) {
+  if (text && !toastEl.textContent.startsWith(text)) return;
+  clearTimeout(toastTimer);
+  toastEl.classList.remove('is-shown');
+}
+
 export const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 // Поле дати без системного календаря: readonly (Chrome не відкриває свій), тап — своя шторка (picker.js — лише тоді).
