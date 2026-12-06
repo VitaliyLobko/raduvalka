@@ -55,13 +55,18 @@ async function idbDo(mode, fn) {
     tx.onerror = () => { db.close(); no(tx.error); };
   });
 }
-async function myPair(side = DATA.side) {
-  let pair = await idbDo('readonly', (st) => st.get(side));
-  if (!pair) {
-    pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
-    await idbDo('readwrite', (st) => st.put(pair, side));
-  }
-  return pair;
+// Один виклик на половину: два паралельні (start() буває вдруге) інакше зробили б дві різні пари й два записи на сервері
+const pairs = {};
+function myPair(side = DATA.side) {
+  pairs[side] ||= (async () => {
+    let pair = await idbDo('readonly', (st) => st.get(side));
+    if (!pair) {
+      pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+      await idbDo('readwrite', (st) => st.put(pair, side));
+    }
+    return pair;
+  })().catch((e) => { delete pairs[side]; throw e; });
+  return pairs[side];
 }
 const pubOf = async (pair) => b64u(await crypto.subtle.exportKey('raw', pair.publicKey));
 
@@ -103,7 +108,13 @@ async function register(have) {
 }
 
 // Після завантаження: привязаний (є секрет) — записати себе; новий (секрету нема, а в пари вже є пристрої) — просити доступ
-export async function devicesBoot() {
+// Поки один запуск триває — другий чекає його ж (інакше два записи одного телефона)
+let booting = null;
+export function devicesBoot() {
+  booting ||= bootOnce().finally(() => { booting = null; });
+  return booting;
+}
+async function bootOnce() {
   if (!devicesOn() || !window.indexedDB || !crypto.subtle) return;
   try {
     const pub = await pubOf(await myPair());
