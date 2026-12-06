@@ -1,6 +1,6 @@
 // Старт: ключ → дані з сервера → екрани; без ключа — замок
 import { DATA, SIDES, who } from './data.js';
-import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer } from './api.js';
+import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer, devicesOn } from './api.js';
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
@@ -593,7 +593,7 @@ function noteUpdated() {
 
 // Свої файли, які завантажила ця сторінка: скрипти, стилі, шрифти
 // LAZY — модулі, що вантажаться лише за потреби (import()): кладемо в оболонку завжди, щоб версії не розійшлись
-const LAZY = ['./photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './masks.js', './mask-art.js', './backdrop-art.js', './voicefx.js', './voicefx-worklet.js', './callfx.js', './fx-icons.js', './search.js', './tech.js', './cakewish.js', './circlerec.js',
+const LAZY = ['./photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './masks.js', './mask-art.js', './backdrop-art.js', './voicefx.js', './voicefx-worklet.js', './callfx.js', './fx-icons.js', './search.js', './tech.js', './cakewish.js', './circlerec.js', './devices.js',
   // Шрифти підписів (кирилиця): підпис гифки малюється в браузері отримувача — шрифт має бути й без мережі
   ...['lobster', 'marck', 'bubbles', 'comfortaa', 'russo', 'playfair', 'press'].map((f) => `../fonts/${f}-cyrillic.woff2`)]
   .map((p) => new URL(p, import.meta.url).href);
@@ -942,6 +942,11 @@ function openAbout(showNews, warm) {
     aboutGroup('Этот телефон', pushPanel(), dialerRow()),
     // Замок на вхід (PIN або відбиток) і дозволи на місце й мікрофон наперед — щоб у біді «Нужна помощь» не питала
     aboutGroup('Защита', pinPanel(aboutRow),
+      devicesOn()
+        ? aboutRow('🔐', 'Устройства', 'Где открыта Радовалка, подтверждение новых', async () => {
+          close();
+          try { (await import('./devices.js')).openDevices(); } catch { toast('Не открылось — обнови Радовалку'); }
+        }) : null,
       aboutRow('🆘', 'Проверить «Нужна помощь»', 'Разрешить место и микрофон заранее', sosCheck)),
     // Лише на його половині: печеньки, ідеї, питання — окремою шторкою (модуль вантажиться за потреби)
     DATA.side === 'vin' ? aboutGroup('Только у тебя',
@@ -1142,6 +1147,8 @@ async function start() {
   }
   loadSos();
   sealOld();
+  // Пристрої (тест-пара й локально): записати цей чи попросити доступ (dev/docs/e2e-keys-plan.md)
+  if (devicesOn()) import('./devices.js').then((d) => d.devicesBoot()).catch(() => {});
   noteUpdated();
   checkUpdate();
   markFestive();

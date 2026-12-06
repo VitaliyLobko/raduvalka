@@ -7581,3 +7581,23 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 @keyframes cc-wait { to { opacity: .35; } }
 .cc-time { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .5); font-size: .75rem; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .circle-card.is-loading .cc-play { animation: none; } }
+
+/* Пристрої (devices.js): новий показує смайли, привязаний звіряє й підтверджує */
+.ask > .sheet-close { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .85); color: var(--plum); font-size: 1.1rem; }
+.ask:has(> .dev-card) { grid-template-columns: minmax(0, 1fr); }
+.dev-card { margin-top: 0; padding: 22px 18px 20px; }
+[data-dark] .dev-card { background: var(--dk-raise, #1d5469); color: #fff; }
+.dev-card .title { margin: 0 0 6px; font: 700 1.5rem/1.15 var(--hand); }
+.dev-sub, .dev-note { margin: 6px 0; font-size: .9375rem; line-height: 1.4; }
+.dev-note { opacity: .8; }
+.dev-code { margin: 14px 0; font-size: 1.8rem; line-height: 1.2; letter-spacing: .04em; white-space: nowrap; }
+.dev-state { margin: 10px 0 0; font-weight: 700; }
+.dev-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; text-align: left; }
+.dev-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--lavender) 20%, transparent); }
+.dev-row.is-wait { box-shadow: inset 0 0 0 2px var(--wax, #E8A33D); }
+.dev-ic { font-size: 1.4rem; }
+.dev-main { display: grid; flex: 1; min-width: 0; font-size: .875rem; }
+.dev-main b { font-size: .9375rem; overflow-wrap: anywhere; }
+.dev-ok { flex: none; min-height: 40px; padding: 0 14px; }
+.dev-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.dev-actions .btn { min-height: 46px; padding: 0 8px; font-size: 1rem; white-space: nowrap; }

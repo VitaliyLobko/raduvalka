@@ -34,6 +34,17 @@ export function parseSecret(text) {
   return m ? m[1] : null;
 }
 
+// Пристрої (dev/docs/e2e-keys-plan.md): лише тестова пара; локально — тільки з прапорцем тесту пристроїв,
+// інакше записаний секретом пристрій показав би вікно привязки решті тестів без секрету
+export function devicesOn() {
+  if (isTestKey(getKey())) return true;
+  try {
+    return ['127.0.0.1', 'localhost'].includes(location.hostname) && localStorage.getItem('radovalka:devices') === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function getKey() {
   try {
     return localStorage.getItem(STORE);

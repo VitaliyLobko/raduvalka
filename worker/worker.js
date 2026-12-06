@@ -7,6 +7,10 @@ const ORIGINS = new Set([
 
 const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS docs (k TEXT PRIMARY KEY, v TEXT NOT NULL, updated INTEGER NOT NULL)',
+  // Пристрої (dev/docs/e2e-keys-plan.md): відкрита половина ECDH-ключа телефона; новий чекає (wait), доки привязаний
+  // не підтвердить смайли й не покладе wrap — спільний секрет, зашифрований під ECDH цього пристрою (сервер його не прочитає)
+  'CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, side TEXT NOT NULL, pub TEXT NOT NULL, name TEXT, state TEXT NOT NULL, '
+    + 'created INTEGER NOT NULL, seen INTEGER, wrap TEXT, wpub TEXT, by TEXT)',
   'CREATE TABLE IF NOT EXISTS gif_cache (k TEXT PRIMARY KEY, v TEXT NOT NULL, at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS imgs (name TEXT PRIMARY KEY, type TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS memes (id TEXT PRIMARY KEY, src TEXT NOT NULL, dst TEXT NOT NULL, '
@@ -395,6 +399,7 @@ async function route(req, env, ctx, info = {}) {
   if (path === 'wishes' || path.startsWith('wishes/')) return wishesRoute(req, env.DB, side, path.slice(7), notify);
   if (path === 'plans' || path.startsWith('plans/')) return plansRoute(req, env.DB, side, path.slice(6), notify);
   if (m === 'POST' && path === 'plan-ideas') return planIdeas(req, env, side);
+  if (path === 'devices' || path.startsWith('devices/')) return devicesRoute(req, env, side, path, notify);
   if (m === 'POST' && path === 'files') return postFile(req, env, side, notify);
   if (path === 'us-photo') return usPhotoRoute(req, env, side, 'us', null);
   const album = /^(us|her|his)-photos(?:\/(.*))?$/.exec(path);
@@ -1051,6 +1056,66 @@ async function fire18Route(env, id) {
   const obj = await env.FILES.get(`fire18-${id}`);
   if (!obj) throw fail(404, 'not found');
   return new Response(obj.body, { headers: { 'content-type': 'image/webp', 'cache-control': 'private, no-store' } });
+}
+
+// Пристрої. pub — сирий P-256 (65 байт) у base64url; wrap — iv ‖ AES-GCM(секрет), wpub — відкритий ключ того, хто підтвердив
+const PUB_RE = /^[A-Za-z0-9_-]{87}$/;
+const WAIT_MS = DAY_MS;
+const devView = (d) => ({ id: d.id, side: d.side, name: d.name || '', state: d.state, created: d.created, seen: d.seen || null, pub: d.pub, by: d.by || null });
+async function devicesRoute(req, env, side, path, notify) {
+  const m = req.method;
+  const db = env.DB;
+  const now = Date.now();
+  // Непідтверджені за добу — геть
+  await db.prepare("DELETE FROM devices WHERE state = 'wait' AND created < ?").bind(now - WAIT_MS).run();
+  if (path === 'devices') {
+    if (m === 'GET') {
+      const { results } = await db.prepare('SELECT * FROM devices ORDER BY created').all();
+      return json({ devices: results.map(devView) });
+    }
+    if (m === 'POST') {
+      const b = await readJson(req);
+      if (!PUB_RE.test(String(b.pub || ''))) throw fail(400, 'pub');
+      const have = b.have === true;
+      const mine = await db.prepare('SELECT COUNT(*) AS n, SUM(state = ?) AS w FROM devices WHERE side = ?').bind('wait', side).first();
+      if ((mine?.n || 0) >= 20) throw fail(429, 'devices');
+      if (!have && (mine?.w || 0) >= 3) throw fail(429, 'waiting');
+      const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+      await db.prepare('INSERT INTO devices (id, side, pub, name, state, created, seen) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, side, b.pub, clip(b.name, 60) || '', have ? 'ok' : 'wait', now, now).run();
+      // Новий просить доступ — сповістити обох (підтвердити може будь-хто з привязаних)
+      if (!have) for (const s2 of SIDES) notify.send(s2, { title: '🔐 Новое устройство', body: 'Просит доступ к Радовалке — сверь смайлы и подтверди', tag: 'device' });
+      return json({ id, state: have ? 'ok' : 'wait' }, 201);
+    }
+    throw fail(405, 'method');
+  }
+  const id = path.slice('devices/'.length);
+  if (!/^[a-f0-9]{12}$/.test(id)) throw fail(404, 'device');
+  const d = await db.prepare('SELECT * FROM devices WHERE id = ?').bind(id).first();
+  if (!d) throw fail(404, 'device');
+  // Сам пристрій опитує: чи підтвердили, і забирає wrap
+  if (m === 'GET') {
+    if (d.side !== side) throw fail(404, 'device');
+    await db.prepare('UPDATE devices SET seen = ? WHERE id = ?').bind(now, id).run();
+    return json({ ...devView(d), wrap: d.wrap || null, wpub: d.wpub || null });
+  }
+  // Підтвердити може привязаний пристрій будь-якої половини (він передає свій id — by)
+  if (m === 'PUT') {
+    const b = await readJson(req);
+    if (d.state !== 'wait') throw fail(409, 'state');
+    if (!PUB_RE.test(String(b.wpub || '')) || !/^[A-Za-z0-9_-]{40,120}$/.test(String(b.wrap || ''))) throw fail(400, 'wrap');
+    const by = await db.prepare("SELECT id, side FROM devices WHERE id = ? AND state = 'ok' AND pub = ?").bind(String(b.by || ''), b.wpub).first();
+    if (!by || by.side !== side) throw fail(403, 'by');
+    await db.prepare("UPDATE devices SET state = 'ok', wrap = ?, wpub = ?, by = ? WHERE id = ?").bind(b.wrap, b.wpub, by.id, id).run();
+    return json({ ok: true });
+  }
+  // Відмовити новому (будь-хто) чи прибрати свій
+  if (m === 'DELETE') {
+    if (d.state !== 'wait' && d.side !== side) throw fail(403, 'device');
+    await db.prepare('DELETE FROM devices WHERE id = ?').bind(id).run();
+    return json({ ok: true });
+  }
+  throw fail(405, 'method');
 }
 
 async function postFile(req, env, side, notify) {
