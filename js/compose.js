@@ -662,6 +662,24 @@ export function composeReply(r) {
   ui.area.focus();
 }
 
+// «Поделиться» з YouTube чи музики: посилання — у рядок (набране не губиться), дописати пару слів і надіслати.
+// Повертає «забрати назад» — для «В хотелки»
+export function composeShare(url) {
+  if (!ui) build();
+  closePlus();
+  const put = (text) => {
+    ui.area.value = text;
+    if (reply) replyDraft.set(reply, text);
+    else draft.set(text);
+    grow();
+    paint();
+  };
+  const cur = ui.area.value.trim();
+  if (!cur.includes(url)) put(cur ? `${cur}\n${url}` : url);
+  ui.area.focus();
+  return () => { if (ui.area.value.includes(url)) put(ui.area.value.replace(url, '').trim()); };
+}
+
 // «Написать» зі сповіщення: просто в рядок
 export function composeFocus() {
   if (!ui) return;

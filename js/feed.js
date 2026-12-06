@@ -25,6 +25,7 @@ import { voiceCard, isVoice, voiceSecs, mmss, holdToRecord, canRecord } from './
 import { MIC } from './voice.js';
 import { LOCKED_TEXT } from './seal.js';
 import { rich, plain, scratchOf } from './rich.js';
+import { mediaBlock, isMediaLink } from './medialink.js';
 
 const SWIPE = 70;
 // Від краю екрана Android гортає «Назад» — там свайп не починаємо
@@ -1008,9 +1009,11 @@ function shortUrl(u) {
     return `${hostOf(u)}${path.length > 18 ? `${path.slice(0, 16)}…` : path}`;
   } catch { return `${u.slice(0, 28)}…`; }
 }
-const shortText = (t) => String(t || '').replace(URL_RE, (u) => `🔗 ${shortUrl(u)}`);
+// YouTube, музика — карточкою під текстом, у самому тексті посилання не дублюємо
+const shortText = (t) => String(t || '').replace(URL_RE, (u) => (isMediaLink(u) ? '' : `🔗 ${shortUrl(u)}`));
+const hasText = (t) => !!String(t || '').replace(URL_RE, (u) => (isMediaLink(u) ? '' : u)).trim();
 function linkChips(t) {
-  const urls = urlsOf(t);
+  const urls = urlsOf(t).filter((u) => !isMediaLink(u));
   return urls.length ? h('div', { class: 'feed-links' }, ...urls.map((u) => h('a', {
     class: 'feed-link', href: u, target: '_blank', rel: 'noopener noreferrer', onclick: (e) => e.stopPropagation(),
   }, `🔗 Открыть ${hostOf(u)}`))) : null;
@@ -1045,7 +1048,7 @@ function inBubble(l) {
     l.tpl ? h('span', {}, 'первое письмо') : null,
     newMark(!l.opened)),
   quoteLine(l.quote, l.created || l.at),
-  l.text ? text : null);
+  hasText(l.text) ? text : null);
   const like = h('button', {
     type: 'button', class: 'feed-act', 'aria-pressed': String(!!l.liked), 'aria-label': 'Сердечко',
     onclick: async (e) => {
@@ -1071,7 +1074,7 @@ function inBubble(l) {
   // Вкладення святкового листа — у шторці листа під текстом; тут лише рядок, що відкриває шторку
   const att = l.media ? (l.media.gone ? h('p', { class: 'sent-att' }, '📎 вложение удалено')
     : h('button', { type: 'button', class: 'sent-att feed-att-open', onclick: () => ops.open?.(l) }, `${sentAtt(l.media)} · открыть`)) : null;
-  bubble.append(...[body, linkChips(plain(l.text)), att,
+  bubble.append(...[body, mediaBlock(plain(l.text)), linkChips(plain(l.text)), att,
     l.reply ? h('p', { class: 'sent-reply' }, h('b', {}, 'Твой ответ: '), l.reply) : null,
     h('div', { class: 'feed-acts' }, ...[like, replyBtn(it), voiceReplyBtn(it)].filter(Boolean))].filter(Boolean));
   function markRead() {
@@ -1213,7 +1216,8 @@ function outBubble(l, later) {
   const acts = [peek, fix, take, l.reply ? againBtn(l.reply) : null].filter(Boolean);
   bubble.append(...[
     quoteLine(l.quote, l.created || l.at),
-    l.text ? h('p', { class: textClass(l.text), onclick: () => bubble.classList.toggle('is-open') }, ...rich(l.text, { mine: true, map: shortText })) : null,
+    hasText(l.text) ? h('p', { class: textClass(l.text), onclick: () => bubble.classList.toggle('is-open') }, ...rich(l.text, { mine: true, map: shortText })) : null,
+    mediaBlock(plain(l.text)),
     linkChips(plain(l.text)),
     l.media ? h('p', { class: 'sent-att' }, l.media.gone ? '📎 вложение удалено' : sentAtt(l.media)) : null,
     h('p', { class: 'feed-meta' }, h('span', {}, `${where} · ${state}`)),

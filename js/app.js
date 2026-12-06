@@ -8,7 +8,8 @@ import { setFree } from './free.js';
 import { mascotImg, petName, petFor, petLine, loadPets, firstPose, letterPose } from './icons.js';
 import { openWrite, prewarmWrite } from './write.js';
 import { US, HER, HIS } from './usphoto.js';
-import { composeBar, composeReply, composeFocus, composeLeave } from './compose.js';
+import { composeBar, composeReply, composeFocus, composeLeave, composeShare } from './compose.js';
+import { isMediaLink, cleanMediaLink, mediaBlock } from './medialink.js';
 import { rich, plain, scratchOf } from './rich.js';
 import { letterFeed, chatTitle, refreshFeed, invalidateFeed, feedFresh, findLetter, feedLoaded, redrawFeed, feedToLatest, autoOpen, setAutoOpen } from './feed.js';
 import { renderWishes, loadWishes, wishFromShare, linkIn, markWishes, forgetFreshWishes } from './wishes.js';
@@ -281,7 +282,7 @@ function fillLetter() {
         const [top, under] = letterAttach(l);
         // sheet.view — свій лист (глянути, як відкриє друга): скрите видно на підкладці
         const opts = { id: l.tpl ? null : l.id, mine: !!sheet.view, open: !!l.scratched, onScratch: sheet.view ? null : scratchOf(l) };
-        return [top, l.text ? h('p', { class: 'letter-text' }, ...rich(l.text, opts)) : null, under];
+        return [top, l.text ? h('p', { class: 'letter-text' }, ...rich(l.text, opts)) : null, mediaBlock(plain(l.text)), under];
       })(),
         sheet.view ? signLine(DATA.mySign, SIDES[DATA.side === 'vin' ? 'vona' : 'vin'].from) : signLine(DATA.partnerSign, who().from)].filter(Boolean)),
     sheet.view ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn btn-primary', onclick: closeLetter }, 'Закрыть')) : null,
@@ -497,6 +498,14 @@ async function takeShared() {
     }
     await Promise.all([...keys, 'shared-none', 'shared-link'].map((k) => cache.delete(k)));
   } catch { /* кешу нема — нема й картинки */ }
+  // YouTube, музика — у чат (рядок «Написать», можна дописати); решта посилань — нова хотілка
+  if (link && !files.length && isMediaLink(link)) {
+    const url = cleanMediaLink(link);
+    selectTab('letter');
+    const undo = composeShare(url);
+    toast('Ссылка — в «Написать»', { label: 'В хотелки', run: () => { undo(); selectTab('wish'); wishFromShare(screen, url); } });
+    return;
+  }
   if (link && !files.length) {
     selectTab('wish');
     wishFromShare(screen, link);

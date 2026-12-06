@@ -7308,6 +7308,47 @@ html.is-covered .meme-wrap-cover::after { animation-play-state: paused; }
   background: rgba(var(--star-rgb), .16); color: inherit; font: 600 .875rem/1 var(--ui); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .feed-body + .feed-links { margin: 2px 16px 4px; }
 
+/* YouTube і музика в листі (js/medialink.js): обкладинка з ▶, під нею назва й «Открыть в …»; ▶ — плеєр тут же.
+   Пісня з YouTube Music — квадратна обкладинка зліва, як у плеєрі */
+.feed-bubble:has(.feed-media), .screen.is-chat .feed-bubble:has(.feed-media) { width: 84%; max-width: 84%; }
+.feed-media { display: grid; gap: 8px; margin: 10px 10px 0; }
+.ml-card { display: grid; overflow: hidden; border-radius: 14px; background: color-mix(in srgb, var(--powder) 30%, transparent); color: inherit; text-decoration: none; }
+.ml-btn { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.ml-btn:focus-visible, .ml-open:focus-visible, .ml-fold:focus-visible, a.ml-card:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
+.ml-stage { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
+.ml-thumb { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ml-play { position: absolute; inset: 0; display: grid; place-items: center; width: 58px; height: 58px; margin: auto; border-radius: 50%;
+  background: rgba(20, 8, 18, .62); color: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); transition: transform .15s ease-out; }
+.ml-play svg { width: 28px; height: 28px; margin-left: 3px; }
+.ml-btn:active .ml-play { transform: scale(.92); }
+.ml-info { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; padding: 8px 6px 8px 12px; }
+.ml-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.ml-title { display: -webkit-box; overflow: hidden; font: 600 .9375rem/1.25 var(--ui); -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.ml-by { overflow: hidden; font: 400 .8125rem/1.25 var(--ui); opacity: .75; white-space: nowrap; text-overflow: ellipsis; }
+.ml-open, .ml-fold { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; border: 0; background: none; color: inherit;
+  font: 600 .8125rem/1.15 var(--ui); text-align: right; text-decoration: underline; text-underline-offset: 3px; opacity: .85; cursor: pointer; }
+.ml-open { max-width: 38%; }
+.ml-fold { display: none; }
+/* Грає — назва на всю ширину, «Свернуть» і «Открыть» рядком під нею праворуч */
+.ml-card.is-playing .ml-text { flex-basis: 100%; }
+.ml-card.is-playing .ml-fold { display: inline-flex; margin-left: auto; }
+.ml-card.is-playing .ml-open { max-width: none; }
+.ml-card.is-playing .ml-btn { display: none; }
+.ml-player { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.ml-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.ml-card.is-music { grid-template-columns: 96px 1fr; align-items: center; }
+.ml-card.is-music > :is(.ml-player, .ml-info) { grid-column: 1 / -1; }
+.ml-card.is-music:not(.is-playing) > .ml-info { grid-column: 2; padding-left: 0; display: grid; justify-items: start; gap: 0; }
+.ml-card.is-music .ml-btn { width: 76px; margin: 10px; overflow: hidden; border-radius: 10px; }
+.ml-card.is-music .ml-stage { aspect-ratio: 1; }
+/* Обкладинка треку в YouTube — квадрат посередині кадру 16:9: дотягуємо, щоб без чорних смуг */
+.ml-card.is-music .ml-thumb { transform: scale(1.34); }
+.ml-card.is-music .ml-play { width: 40px; height: 40px; }
+.ml-card.is-music .ml-play svg { width: 20px; height: 20px; margin-left: 2px; }
+.ml-card.is-music:not(.is-playing) .ml-open { min-height: 32px; padding: 0; text-align: left; max-width: 100%; }
+.ml-other { grid-template-columns: auto 1fr; align-items: center; gap: 12px; padding: 12px 14px; }
+.ml-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--plum); color: var(--paper); font-size: 1.3rem; }
+
 /* «🔐 Сейф» (js/safe.js): дверця з бархату з золотою окантовкою, віконце коду з 4 гнізд, кодовий диск; під нею — журнал
    спроб у дві колонки (до 10 спроб без прокрутки на 360×640) і шість золотих клавіш */
 .sf-ic { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
