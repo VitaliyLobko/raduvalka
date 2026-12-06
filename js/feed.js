@@ -710,7 +710,8 @@ function holdToReact(bubble, it, open = openReactions) {
   const stop = () => clearTimeout(timer);
   bubble.addEventListener('pointerdown', (e) => {
     stop();
-    if (e.target.closest('.feed-voice')) return;
+    // На кнопках-значках і «Забрать» довге натискання не рахуємо: під пальцем пузир може зсунутись (закрилась клавіатура)
+    if (e.target.closest('.feed-voice, .is-ico, .sent-take')) return;
     x0 = e.clientX;
     y0 = e.clientY;
     timer = setTimeout(() => {
@@ -1016,11 +1017,13 @@ function newMark(on) {
   return on ? h('span', { class: 'inbox-new' }, 'новое') : null;
 }
 
+// Ответить і Изменить — значками, щоб пузир не обростав словами; назва — в aria-label і підказці
+const REPLY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
+const EDIT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
+const TAKE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>';
+const icoBtn = (cls, label, icon, onclick) => h('button', { type: 'button', class: `${cls} is-ico`, 'aria-label': label, title: label, html: icon, onclick });
 function replyBtn(it) {
-  return h('button', {
-    type: 'button', class: 'feed-act feed-reply',
-    onclick: (e) => { e.stopPropagation(); openReplyFor(it); },
-  }, '↩ Ответить');
+  return icoBtn('feed-act feed-reply', 'Ответить', REPLY_ICON, (e) => { e.stopPropagation(); openReplyFor(it); });
 }
 
 // 🎤 поруч з «Ответить» (лист і голосове): утримуєш — записуєш, відпустив — голосове пішло відповіддю з цитатою
@@ -1050,10 +1053,7 @@ function voiceReplyBtn(it) {
 
 // Відповісти на його/її старішу відповідь під повідомленням — так само новим повідомленням із цитатою
 function againBtn(reply) {
-  return h('button', {
-    type: 'button', class: 'feed-act feed-reply',
-    onclick: (e) => { e.stopPropagation(); replySheet(reply, 'letter'); },
-  }, '↩ Ответить');
+  return icoBtn('sent-take feed-reply', 'Ответить', REPLY_ICON, (e) => { e.stopPropagation(); replySheet(reply, 'letter'); });
 }
 
 // Лист лише зі смайлів (1–3) — у чаті великими, як у месенджері; 0 — звичайний текст
@@ -1252,20 +1252,18 @@ function outBubble(l, later) {
   if (l.edited) state += ' · изменено';
 
   const bubble = h('div', { class: `feed-bubble${l.kind !== 'env' && bareLetter(l) ? ' is-bare' : ''}` });
-  const take = l.opened ? null : h('button', {
-    type: 'button', class: 'sent-take',
-    onclick: async (ev) => {
-      ev.stopPropagation();
-      if (!await ask({ title: 'Забрать письмо?', text: 'Оно исчезнет, будто его не было.', yes: 'Забрать', say: 'takeLetter' })) return;
-      try {
-        await send(`letters/${l.id}`, 'DELETE');
-        cache.sent = cache.sent.filter((x) => x.id !== l.id);
-        draw();
-      } catch (err) {
-        toast(err.status === 409 ? `Поздно — ${me.partner} уже ${me.partnerOpened}` : 'Не получилось — нет связи');
-      }
-    },
-  }, 'Забрать');
+  // Забрати, поки не відкрили (питає підтвердження) — значком, як ✏️
+  const take = l.opened ? null : icoBtn('sent-take sent-del', 'Забрать', TAKE_ICON, async (ev) => {
+    ev.stopPropagation();
+    if (!await ask({ title: 'Забрать письмо?', text: 'Оно исчезнет, будто его не было.', yes: 'Забрать', say: 'takeLetter' })) return;
+    try {
+      await send(`letters/${l.id}`, 'DELETE');
+      cache.sent = cache.sent.filter((x) => x.id !== l.id);
+      draw();
+    } catch (err) {
+      toast(err.status === 409 ? `Поздно — ${me.partner} уже ${me.partnerOpened}` : 'Не получилось — нет связи');
+    }
+  });
   const refresh = () => document.dispatchEvent(new CustomEvent('radovalka:sent'));
   // Лист у конверті чи святковий, поки не відкрили, — правка у великому вікні (текст, вкладення)
   const fix = !['env', 'date'].includes(l.kind) || l.opened ? null : h('button', {
@@ -1291,7 +1289,12 @@ function outBubble(l, later) {
     onclick: (ev) => { ev.stopPropagation(); ops.peek?.(l); },
   }, 'Посмотреть');
   const isNew = (l.replied || 0) > seenAt.replies;
-  const acts = [peek, fix, take, l.reply ? againBtn(l.reply) : null].filter(Boolean);
+  // Свій лист «сейчас» / «на утро» — ✏️ до доби після відправки (те саме, що довге натискання)
+  const edit = canEdit({ type: 'out', l, at: l.at })
+    ? icoBtn('sent-take sent-edit', 'Изменить', EDIT_ICON, async (ev) => { ev.stopPropagation(); (await import('./compose.js')).composeEdit(l); })
+    : null;
+  const acts = [peek, fix, edit, take, l.reply ? againBtn(l.reply) : null].filter(Boolean);
+  const wide = acts.filter((b) => !b.classList.contains('is-ico')).length > 1;
   const tube = mediaBlock(plain(l.text));
   if (tube) bubble.classList.add('has-media');
   bubble.append(...[
@@ -1303,9 +1306,9 @@ function outBubble(l, later) {
     h('p', { class: 'feed-meta' }, h('span', {}, `${where} · ${state}`)),
     l.reply ? h('p', { class: `sent-reply${isNew ? ' is-fresh' : ''}`, 'data-replied': l.replied || 0 },
       h('b', {}, `${cap(me.partner)} ответил${me.partner === 'она' ? 'а' : ''}: `), l.reply, newMark(isNew)) : null,
-    h('div', { class: `feed-acts${acts.length > 2 ? ' is-wide' : ''}` }, ...acts)].filter(Boolean));
-  // Три кнопки (святковий) — окремим рядком під «коли · стан», пузир на всю ширину
-  if (acts.length > 2) bubble.classList.add('has-wide-acts');
+    h('div', { class: `feed-acts${wide ? ' is-wide' : ''}` }, ...acts)].filter(Boolean));
+  // Дві й більше кнопок зі словами (святковий) — окремим рядком під «коли · стан», пузир на всю ширину
+  if (wide) bubble.classList.add('has-wide-acts');
   return bubble;
 }
 
