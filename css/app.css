@@ -3774,6 +3774,9 @@ html.is-covered .confetti { animation-play-state: paused; }
   background: var(--paper); box-shadow: 0 10px 28px -8px rgba(42, 23, 48, .45); animation: fade .15s;
 }
 [data-dark] .react-pick { background: var(--dk-raise, #1d5469); }
+.own-pick { display: flex; padding: 4px; border-radius: 18px; }
+.own-opt { min-height: 44px; white-space: nowrap; padding: 0 18px; border: 0; border-radius: 14px; background: none; color: var(--plum); font: inherit; font-weight: 700; cursor: pointer; }
+[data-dark] .own-opt { color: var(--cream, #fff); }
 .react-opt { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; font-size: 1.5rem; cursor: pointer; transition: transform .12s; }
 .react-opt:active { transform: scale(1.3); }
 .react-opt.is-on { background: color-mix(in srgb, var(--wax) 22%, transparent); }
@@ -3904,8 +3907,8 @@ html.is-covered .confetti { animation-play-state: paused; }
 .react-pick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .react-pick .react-opt { flex: none; }
 /* Реакції: ряд з 8 частих і «⌄»; розгорнуте — групи по 9 у рядку; на вузькому телефоні кнопки трохи менші */
-.react-pick:not(.mood-pick) { --opt: min(40px, calc((100vw - 42px) / 9)); display: grid; grid-template-columns: repeat(9, var(--opt)); gap: 2px; overflow: visible; border-radius: 26px; }
-.react-pick:not(.mood-pick) .react-opt { width: var(--opt); height: var(--opt); font-size: min(1.5rem, calc(var(--opt) * .6)); }
+.react-pick:not(.mood-pick):not(.own-pick) { --opt: min(40px, calc((100vw - 42px) / 9)); display: grid; grid-template-columns: repeat(9, var(--opt)); gap: 2px; overflow: visible; border-radius: 26px; }
+.react-pick:not(.mood-pick):not(.own-pick) .react-opt { width: var(--opt); height: var(--opt); font-size: min(1.5rem, calc(var(--opt) * .6)); }
 /* Наші реакції з фото: два легкі погойдування при відкритті списку */
 .react-sway { display: inline-block; transform-origin: 50% 80%; animation: react-sway 1.4s ease-in-out 2; }
 @keyframes react-sway { 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }

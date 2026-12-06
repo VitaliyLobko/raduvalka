@@ -703,7 +703,7 @@ function callRow(n) {
 // Реакції: довге натискання на чуже повідомлення — рядок значків над ним; тап — поставити, ще тап — зняти
 const canReact = (it) => (it.type === 'in' && !it.l.tpl) || (it.type === 'meme' && !it.m.mine);
 const reactionOf = (it) => (it.type === 'meme' ? it.m.reaction : it.l?.reaction) || null;
-function holdToReact(bubble, it) {
+function holdToReact(bubble, it, open = openReactions) {
   let timer = 0;
   let x0 = 0;
   let y0 = 0;
@@ -717,14 +717,14 @@ function holdToReact(bubble, it) {
       // Після довгого натискання клік не має ще й розгорнути лист
       bubble.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
       navigator.vibrate?.(15);
-      openReactions(bubble, it);
+      open(bubble, it);
     }, 450);
   });
   bubble.addEventListener('pointermove', (e) => { if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 10) stop(); });
   bubble.addEventListener('pointerup', stop);
   bubble.addEventListener('pointercancel', stop);
   // На компʼютері мишею не тримають — правий клік відкриває ті самі смайлики
-  bubble.addEventListener('contextmenu', (e) => { e.preventDefault(); stop(); if (!e.target.closest('.feed-voice')) openReactions(bubble, it); });
+  bubble.addEventListener('contextmenu', (e) => { e.preventDefault(); stop(); if (!e.target.closest('.feed-voice')) open(bubble, it); });
   // І звичайний клік мишею — теж. Як раніше лишаються: кнопки, фото, цитата, ще не прочитаний лист,
   // згорнутий довгий текст (клік його розкриває) і вже розкритий (клік згортає)
   bubble.addEventListener('click', (e) => {
@@ -736,8 +736,37 @@ function holdToReact(bubble, it) {
     if (it.type === 'in' && !it.l.opened) return;
     e.preventDefault();
     e.stopPropagation();
-    openReactions(bubble, it);
+    open(bubble, it);
   }, true);
+}
+// Свій лист у чаті можна виправити до доби після відправки (сервер — EDIT_MS): довге натискання — «✏️ Изменить»
+const EDIT_MS = 24 * 3600 * 1000;
+const canEdit = (it) => it.type === 'out' && !!it.l.id && ['now', 'morning'].includes(it.l.kind) && hasText(it.l.text)
+  && Date.now() - (it.l.created || it.at) < EDIT_MS;
+function openOwnMenu(bubble, it) {
+  document.querySelector('.react-layer')?.remove();
+  const r = bubble.getBoundingClientRect();
+  const opened = Date.now();
+  const close = () => layer.remove();
+  const edit = h('button', {
+    type: 'button', role: 'menuitem', class: 'own-opt',
+    onclick: async (ev) => { ev.stopPropagation(); close(); (await import('./compose.js')).composeEdit(it.l); },
+  }, '✏️ Изменить');
+  const pick = h('div', { class: 'react-pick own-pick', role: 'menu', 'aria-label': 'Своё письмо' }, edit);
+  const layer = h('div', { class: 'react-layer', onclick: () => { if (Date.now() - opened > 500) close(); } }, pick);
+  document.body.append(layer);
+  const w = pick.offsetWidth;
+  const ph = pick.offsetHeight;
+  pick.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
+  pick.style.top = `${Math.max(8, r.top > ph + 20 ? r.top - ph - 6 : Math.min(r.bottom + 8, innerHeight - ph - 8))}px`;
+}
+// Виправлений лист — у кеші одразу, не чекаючи перечитування стрічки
+export function letterEdited(id, text, edited) {
+  const l = cache?.sent.find((x) => x.id === id);
+  if (!l) return;
+  l.text = text;
+  if (edited) l.edited = edited;
+  draw();
 }
 const MOUSE = matchMedia('(hover: hover) and (pointer: fine)');
 const SWAY = ['🌌', '🍓', '🛡️'];
@@ -845,6 +874,7 @@ function row(it) {
     }, reactFace(reaction)));
   }
   if (!closed && canReact(it)) holdToReact(bubble, it);
+  else if (canEdit(it)) holdToReact(bubble, it, openOwnMenu);
   const li = h('li', { class: `feed-row ${mine ? 'is-mine' : 'is-theirs'}${it.type === 'meme' ? ' is-meme' : ''}${closed ? ' is-sealed' : ''}`, 'data-key': it.key }, bubble);
   // Реакція другого на моє: при першому погляді — її анімація (reactIo у watchFresh)
   if (reaction && mine) {
@@ -1089,7 +1119,7 @@ function inBubble(l) {
     },
   },
   h('span', { class: 'feed-meta' },
-    h('span', {}, `${l.kind === 'date' ? '🎉' : '💌'} ${hhmm(l.at)}`),
+    h('span', {}, `${l.kind === 'date' ? '🎉' : '💌'} ${hhmm(l.at)}${l.edited ? ' · изменено' : ''}`),
     l.tpl ? h('span', {}, 'первое письмо') : null,
     newMark(!l.opened)),
   quoteLine(l.quote, l.created || l.at),
@@ -1219,6 +1249,7 @@ function outBubble(l, later) {
   else state = l.kind === 'env' ? 'лежит в конверте' : `ещё не ${me.partnerOpened}`;
   // Стирашку в тексті стерли — коли
   if (l.scratched) state += ` · 🪙 ${me.partner === 'она' ? 'стёрла' : 'стёр'} в ${hhmm(l.scratched)}`;
+  if (l.edited) state += ' · изменено';
 
   const bubble = h('div', { class: `feed-bubble${l.kind !== 'env' && bareLetter(l) ? ' is-bare' : ''}` });
   const take = l.opened ? null : h('button', {

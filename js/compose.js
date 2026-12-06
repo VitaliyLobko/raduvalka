@@ -8,6 +8,7 @@ import { DATA } from './data.js';
 import { deliver } from './outbox.js';
 import { petName, petSrc, petFor } from './icons.js';
 import { h, toast, hideToast, ARROW, hhmm, dayWord as dayName } from './ui.js';
+import { send } from './api.js';
 import { composeMeme, composeGif, sendSticker, sendPhotos } from './memes.js';
 import { openGifs } from './maker.js';
 import { openGames } from './games.js';
@@ -45,6 +46,8 @@ let pet = null;
 // Вибрали кур'єра самі — він і носить далі; не вибирали — після кожного листа новий випадковий
 let petPicked = false;
 let reply = null;
+// Правка свого листа (composeEdit): { id, was — старий текст, kept — що було в рядку до правки (повернеться після) }
+let editing = null;
 // Чернетка відповіді: на що відповідаєш і що вже набрано — переживає закриття застосунку (sent не зберегти — він функція,
 // а лист і так позначено прочитаним, коли почали відповідати)
 const REPLY_DRAFT = 'radovalka:reply-draft';
@@ -92,7 +95,7 @@ function build() {
     h('span', { class: 'cbar-quote-label' }, 'Отвечаешь на'),
     h('span', { class: 'cbar-quote-text' }),
     // Передумав відповідати — набране лишається, уже як звичайний лист (і його чернетка)
-    h('button', { type: 'button', class: 'cbar-quote-x', 'aria-label': 'Не отвечать', html: CROSS, ...keep, onclick: () => { setReply(null); draft.set(ui.area.value); paint(); } }));
+    h('button', { type: 'button', class: 'cbar-quote-x', 'aria-label': 'Не отвечать', html: CROSS, ...keep, onclick: () => { if (editing) { endEdit(); return; } setReply(null); draft.set(ui.area.value); paint(); } }));
   const pets = Object.keys(DATA.mascots);
   // Питомець: свайп по чипу — сусідній одразу, тап — ряд мордочок
   let swiped = false;
@@ -190,7 +193,8 @@ function build() {
   const el = h('div', { class: 'cbar', role: 'group', 'aria-label': 'Новое письмо' }, quote, linkBox, note, petRow, opts, fmtRow, row, clock);
   ui = { el, area, row, act, plusBtn, emoBtn, quote, linkBox, petBtn, whenBtn, petRow, opts, fmtRow, kit, clock, expandBtn, clearBtn, note };
 
-  area.addEventListener('input', () => { if (reply) replyDraft.set(reply, area.value); else draft.set(area.value); grow(); paint(); });
+  // Правка — не чернетка: чернетка лишається тією, що була до неї
+  area.addEventListener('input', () => { if (editing) { /* правка */ } else if (reply) replyDraft.set(reply, area.value); else draft.set(area.value); grow(); paint(); });
   // Рядок додався плавно — низ поля остаточно на місці лише тепер
   area.addEventListener('transitionend', (e) => { if (e.propertyName === 'height') keepInView(); });
   // Клавіатура на телефоні — нижні вкладки ховаються, місце переписці (лише на дотиковому екрані: на ноутбуці вони не заважають)
@@ -345,11 +349,16 @@ function paint() {
   const { el, area, act, plusBtn, quote, petBtn, whenBtn, petRow, opts } = ui;
   const text = area.value.trim();
   const typing = document.activeElement === area;
-  quote.hidden = !reply;
-  if (reply) setText(quote.querySelector('.cbar-quote-text'), reply.quote);
+  quote.hidden = !reply && !editing;
+  setText(quote.querySelector('.cbar-quote-label'), editing ? '✏️ Правка' : 'Отвечаешь на');
+  quote.querySelector('.cbar-quote-x').setAttribute('aria-label', editing ? 'Не исправлять' : 'Не отвечать');
+  if (editing || reply) setText(quote.querySelector('.cbar-quote-text'), editing ? editing.was : reply.quote);
   paintLink();
-  area.setAttribute('aria-label', reply ? 'Текст ответа' : 'Текст письма');
-  area.placeholder = reply ? 'Пару слов в ответ…' : 'Написать…';
+  area.setAttribute('aria-label', editing ? 'Исправленный текст' : reply ? 'Текст ответа' : 'Текст письма');
+  area.placeholder = editing ? 'Исправленный текст…' : reply ? 'Пару слов в ответ…' : 'Написать…';
+  // Правиться лише текст: кур'єр і час — ті, з якими лист пішов
+  petBtn.hidden = !!editing;
+  whenBtn.hidden = !!editing;
   // Над полем — лише коли пишуть: у спокої рядок один, як у месенджері. Ряд оформлення стає на місце чипів
   const above = !plus && !!(typing || text || reply);
   const fmtOn = above && fmt && typing;
@@ -384,7 +393,7 @@ function paint() {
   // Порожньо — 🎤 (де браузер уміє голос); є текст або йде запис — ➤ чи та сама 🎤, поки слухає
   const listening = act.classList.contains('is-listening');
   const voice = canRecord && !!DATA.files;
-  const mode = listening || (!text && (canDictate || voice)) ? 'mic' : 'send';
+  const mode = !editing && (listening || (!text && (canDictate || voice))) ? 'mic' : 'send';
   act.dataset.mode = mode;
   if (mode === 'mic') {
     if (!listening) {
@@ -394,7 +403,7 @@ function paint() {
     if (voice && !typing && !plus && !emo) requestAnimationFrame(() => { if (act.isConnected) hintOnce(act); });
   } else {
     setHtml(act, ARROW);
-    act.setAttribute('aria-label', morning ? 'Отправить на утро' : when === 'time' ? `Отправить к ${hhmm(atTime)}` : 'Отправить');
+    act.setAttribute('aria-label', editing ? 'Сохранить правку' : morning ? 'Отправить на утро' : when === 'time' ? `Отправить к ${hhmm(atTime)}` : 'Отправить');
     act.removeAttribute('aria-pressed');
   }
   act.classList.toggle('is-empty', mode === 'send' && !text);
@@ -430,6 +439,7 @@ function paintLink() {
 
 // quiet — «🤫 Тихо»: у неї без звуку й вібрації
 async function sendText(quiet = false) {
+  if (editing) { saveEdit(); return; }
   const { area, act } = ui;
   const text = area.value.trim();
   if (!text) { area.focus(); return; }
@@ -711,6 +721,47 @@ export function composeShare(url) {
   if (!cur.includes(url)) put(cur ? `${cur}\n${url}` : url);
   ui.area.focus();
   return () => { if (ui.area.value.includes(url)) put(ui.area.value.replace(url, '').trim()); };
+}
+
+// Виправити свій лист: його текст — у рядок, над ним «✏️ Правка» і старий текст; ➤ зберігає, ✕ — передумав.
+// Набране до правки не губиться: повертається в рядок, щойно правку збережено чи скасовано
+export function composeEdit(l) {
+  if (!ui) build();
+  closePlus();
+  closeEmoji();
+  if (!editing) editing = { kept: ui.area.value };
+  editing.id = l.id;
+  editing.text = l.text;
+  editing.was = l.text.replace(/\s+/g, ' ').slice(0, 120);
+  ui.area.value = l.text;
+  grow();
+  paint();
+  ui.area.focus();
+  ui.area.setSelectionRange(l.text.length, l.text.length);
+}
+function endEdit() {
+  ui.area.value = editing?.kept || '';
+  editing = null;
+  grow();
+  paint();
+}
+async function saveEdit() {
+  const { area, act } = ui;
+  const text = area.value.trim();
+  const e0 = editing;
+  if (!text) { toast('Пустым письмо не оставить — лучше забрать его'); area.focus(); return; }
+  if (text === e0.text.trim()) { endEdit(); return; }
+  act.disabled = true;
+  try {
+    const r = await send(`letters/${e0.id}`, 'PUT', { text });
+    (await import('./feed.js')).letterEdited(e0.id, text, r.edited);
+    if (editing === e0) endEdit();
+    toast('Исправлено ✓');
+  } catch (err) {
+    toast(err.status === 409 ? 'Поздно: исправить можно в течение суток' : 'Не сохранилось — нет связи');
+  } finally {
+    act.disabled = false;
+  }
 }
 
 // «Написать» зі сповіщення: просто в рядок

@@ -97,7 +97,8 @@ const SOS_MAX_AGE = 24 * 3600 * 1000;
 const SOS_AUDIO = /^audio\/(webm|ogg|mp4|mpeg|aac)(;[a-z0-9=.,\s-]*)?$/i;
 const MAX_AUDIO_B64 = 900_000;
 const EVERY_MINUTE = '* * * * *';
-const MAX_DATE_AHEAD = 400 * 24 * 3600 * 1000; // «К дате» — до року вперед
+const MAX_DATE_AHEAD = 400 * 24 * 3600 * 1000;
+const EDIT_MS = 24 * 3600 * 1000; // виправити лист у чаті — до доби після відправки // «К дате» — до року вперед
 
 // Колонки, додані пізніше: ALTER на вже існуючій таблиці (помилка «вже є» — норма)
 const MIGRATIONS = [
@@ -172,6 +173,8 @@ const MIGRATIONS = [
   // Стирашка в тексті листа (||код||): коли отримувач уперше стер — відправник бачить «🪙 стёрла», а на іншому
   // пристрої отримувача стерте вже відкрите
   'ALTER TABLE letters ADD COLUMN scratched INTEGER',
+  // Відправник виправив текст листа в чаті (до доби після відправки): коли — обидва бачать «изменено»
+  'ALTER TABLE letters ADD COLUMN edited INTEGER',
 ];
 
 // Текстовий ИИ (листи, мемчики, плани, бажання). Qwen 3.8 обрано порівнянням 24.11: природніша російська й 1–4 с;
@@ -1733,7 +1736,7 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
   // Надіслані мною — з тим, що вже сталося на тому боці
   if (m === 'GET' && rest === 'sent') {
     const { results } = await db.prepare(
-      "SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, stocked, scratched, media FROM letters WHERE src = ? AND kind NOT IN ('stock', 'tpl') "
+      "SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, stocked, scratched, edited, media FROM letters WHERE src = ? AND kind NOT IN ('stock', 'tpl') "
         + 'ORDER BY created DESC LIMIT 60',
     ).bind(side).all();
     return json(results.map((r) => ({ ...r, opened: !!r.opened, liked: !!r.liked, media: mediaOf(r) })));
@@ -1767,12 +1770,12 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
   // «Мне»: усі отримані листи з застосунку, чий час настав
   if (m === 'GET' && rest === 'inbox') {
     const { results } = await db.prepare(
-      "SELECT id, kind, text, quote, at, mascot, opened, liked, reply, scratched, media FROM letters WHERE dst = ? AND at <= ? "
+      "SELECT id, kind, text, quote, at, mascot, opened, liked, reply, scratched, edited, media FROM letters WHERE dst = ? AND at <= ? "
         + "AND kind IN ('now', 'morning', 'date') ORDER BY at DESC LIMIT 60",
     ).bind(side, Date.now()).all();
     return json(results.map((r) => ({
       id: r.id, kind: r.kind, text: r.text, quote: r.quote || null, at: r.at, mascot: r.mascot,
-      opened: !!r.opened, liked: !!r.liked, reply: r.reply, reaction: r.reaction || null, scratched: r.scratched || null, media: mediaOf(r),
+      opened: !!r.opened, liked: !!r.liked, reply: r.reply, reaction: r.reaction || null, scratched: r.scratched || null, edited: r.edited || null, media: mediaOf(r),
     })));
   }
 
@@ -1862,6 +1865,19 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
   if (m === 'DELETE' && sub === 'media') return dropItem(db, side, files, r, Number(arg));
   if (sub) throw fail(404, 'not found');
 
+  // Звичайний лист у чаті — виправити текст до доби після відправки, навіть прочитаний: у обох «изменено»
+  // (ще не прийшов «Ко времени» — без позначки). Без push: виправлення — не нове повідомлення
+  if (m === 'PUT' && r.src === side && (r.kind === 'now' || r.kind === 'morning')) {
+    const b = await readJson(req);
+    const now = Date.now();
+    if (!('text' in b) || Object.keys(b).length !== 1) throw fail(400, 'edit');
+    if (now - r.created > EDIT_MS) throw fail(409, 'late');
+    const text = clip(b.text, MAX_LETTER);
+    if (!text && !mediaOf(r)) throw fail(400, 'letter');
+    const edited = r.at <= now ? now : null;
+    await db.prepare('UPDATE letters SET text = ?, edited = ? WHERE id = ?').bind(text, edited, r.id).run();
+    return json({ ok: true, edited });
+  }
   // Відправник править текст свого листа в конверті чи святкового, поки його не відкрили; вкладення й місце лишаються.
   // at — новий час святкового, лише поки він ще не прийшов (уже в її чаті — 409 arrived)
   if (m === 'PUT' && r.src === side) {
@@ -2070,10 +2086,10 @@ async function feedPage(db, side, url) {
   const take = n + 1;
   const sentAt = "CASE WHEN kind = 'env' THEN created ELSE at END";
   const [inbox, sent, memes, news, marks, gifted, aiIdeas] = await Promise.all([
-    db.prepare('SELECT id, kind, text, quote, at, mascot, opened, liked, reply, reaction, scratched, media, quiet, at AS t FROM letters '
+    db.prepare('SELECT id, kind, text, quote, at, mascot, opened, liked, reply, reaction, scratched, edited, media, quiet, at AS t FROM letters '
       + "WHERE dst = ? AND at <= ? AND at < ? AND kind IN ('now', 'morning', 'date') "
       + 'ORDER BY at DESC LIMIT ?').bind(side, Date.now(), before, take).all(),
-    db.prepare(`SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, reaction, stocked, scratched, media, ${sentAt} AS t `
+    db.prepare(`SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, reaction, stocked, scratched, edited, media, ${sentAt} AS t `
       + `FROM letters WHERE src = ? AND kind NOT IN ('stock', 'tpl') AND ${sentAt} < ? ORDER BY t DESC LIMIT ?`).bind(side, before, take).all(),
     db.prepare('SELECT *, created AS t FROM memes WHERE (src = ? OR dst = ?) AND created < ? ORDER BY created DESC LIMIT ?')
       .bind(side, side, before, take).all(),
@@ -2150,7 +2166,7 @@ async function feedPage(db, side, url) {
   return {
     inbox: of('in').map((r) => ({
       id: r.id, kind: r.kind, text: r.text, quote: r.quote || null, at: r.at, mascot: r.mascot,
-      opened: !!r.opened, liked: !!r.liked, reply: r.reply, reaction: r.reaction || null, scratched: r.scratched || null, media: mediaOf(r),
+      opened: !!r.opened, liked: !!r.liked, reply: r.reply, reaction: r.reaction || null, scratched: r.scratched || null, edited: r.edited || null, media: mediaOf(r),
       // «🤫 Тихо» — у неї і в застосунку без вібрації від смайла
       ...(r.quiet ? { quiet: true } : {}),
     })),
