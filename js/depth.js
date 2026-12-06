@@ -504,6 +504,7 @@ export function markFestive() {
   const md = new Date().toLocaleDateString('sv').slice(5);
   const today = [T.since, T.bdayVona, T.bdayVin].some((d) => d && d.slice(5) === md);
   document.documentElement.classList.toggle('is-festive', today);
+  wishToday();
   if (!today || !root || root.querySelector('.confetti')) return;
   for (const layer of root.querySelectorAll('.dv-front, .ds-near')) {
     for (let i = 0; i < 14; i += 1) {

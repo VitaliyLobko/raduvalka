@@ -93,23 +93,29 @@ export function bdayNow() {
   setTimeout(salute, 1500);
   setTimeout(() => blowCandles(true), 2500);
 }
-// У сам день у того, хто народився, ритуал почнеться сам — раз на день, коли екран вільний (без шторок і перших вікон)
+// У сам день у того, хто народився, ритуал почнеться сам — раз на день, коли екран вільний (без шторок і перших вікон).
+// Кличуть на старті, коли приїхали дати з «Вместе» (markFestive) і коли застосунок знову на екрані
 const WISHED = 'radovalka:cake-wished';
+let waiting = false;
 export function wishToday() {
   const side = html.dataset.side;
-  if (!isBday() || bdayToday() !== (side === 'vin' ? 'hisday' : 'herday')) return;
+  if (waiting || !isBday() || bdayToday() !== (side === 'vin' ? 'hisday' : 'herday')) return;
   const day = new Date().toDateString();
   try { if (localStorage.getItem(WISHED) === day) return; } catch { return; }
+  waiting = true;
   let tries = 0;
   const go = () => {
+    if (new Date().toDateString() !== day) { waiting = false; return; }
     const busy = document.hidden || html.classList.contains('is-covered') || html.classList.contains('is-fx') || document.body.classList.contains('is-calling')
       || document.querySelector('.fire-show, .cookie-layer, .react-layer, .fx-hold, .cw-stage, [role="dialog"]');
-    if (busy) { if ((tries += 1) < 60) setTimeout(go, 2000); return; }
+    if (busy) { if ((tries += 1) < 60) setTimeout(go, 2000); else waiting = false; return; }
+    waiting = false;
     try { localStorage.setItem(WISHED, day); } catch { /* приватне вікно */ }
     blowCandles();
   };
   setTimeout(go, 3000);
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wishToday(); });
 export function bdayLoop() {
   loop(salute, 3500, 60000, 0.5);
   loop(balloons, 6000, 50000, 0.7);
