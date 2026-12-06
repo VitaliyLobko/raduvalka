@@ -1,6 +1,6 @@
 // Файл «як файл» (документ, архів, відео — що завгодно до 25 МБ): шифрується на телефоні й іде в R2 одним запитом.
 // Модуль вантажиться лише тоді, коли вибрали файл чи тиснуть «Скачать» (лежить у кеші оболонки)
-import { API, getKey } from './api.js';
+import { API, bearer } from './api.js';
 import { seal, sealFile, openBlob, openDeep } from './seal.js';
 import { h, toast } from './ui.js';
 import { DATA } from './data.js';
@@ -69,7 +69,7 @@ export async function sendFile(file, done, re = null, voice = null, circle = nul
     const meme = await new Promise((ok, no) => {
       xhr = new XMLHttpRequest();
       xhr.open('POST', `${API}/api/files`);
-      xhr.setRequestHeader('authorization', `Bearer ${getKey()}`);
+      xhr.setRequestHeader('authorization', `Bearer ${bearer()}`);
       xhr.setRequestHeader('x-file-meta', meta);
       xhr.upload.onprogress = (e) => { if (e.lengthComputable) bar.set(e.loaded / e.total); };
       xhr.onload = () => {
@@ -104,7 +104,7 @@ export async function sendFile(file, done, re = null, voice = null, circle = nul
 const busy = new Set();
 // Сам файл (розшифрований) — для скачування й для програвача голосових у чаті
 export async function fileBlob(m) {
-  const res = await fetch(`${API}/api/memes/${m.id}/file`, { headers: { authorization: `Bearer ${getKey()}` }, cache: 'no-store' });
+  const res = await fetch(`${API}/api/memes/${m.id}/file`, { headers: { authorization: `Bearer ${bearer()}` }, cache: 'no-store' });
   if (!res.ok) throw Object.assign(new Error(`api ${res.status}`), { status: res.status });
   return new Blob([await openBlob(await res.blob())], { type: m.file.t || 'application/octet-stream' });
 }

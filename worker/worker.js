@@ -179,6 +179,8 @@ const MIGRATIONS = [
   'ALTER TABLE letters ADD COLUMN scratched INTEGER',
   // Відправник виправив текст листа в чаті (до доби після відправки): коли — обидва бачать «изменено»
   'ALTER TABLE letters ADD COLUMN edited INTEGER',
+  // Пристрої (крок 3 e2e-keys-plan): відбиток токена, яким привязаний пристрій ходить замість ключа з посилання
+  'ALTER TABLE devices ADD COLUMN th TEXT',
 ];
 
 // Текстовий ИИ (листи, мемчики, плани, бажання). Qwen 3.8 обрано порівнянням 24.11: природніша російська й 1–4 с;
@@ -263,7 +265,17 @@ async function route(req, env, ctx, info = {}) {
     return checkinOk(req, env, ctx, info);
   }
 
-  const side = await whoIs(req, env);
+  let side = await whoIs(req, env);
+  // Токен привязаного пристрою (dev-…): діє, поки його запис ok — відключили пристрій, і токен мертвий
+  let dev = null;
+  if (!side) {
+    const tok = (req.headers.get('authorization') || '').replace(/^Bearer\s+/, '').trim();
+    if (DEV_TOKEN.test(tok)) {
+      await ensureSchema(env.DB);
+      const row = await env.DB.prepare("SELECT id, side FROM devices WHERE th = ? AND state = 'ok'").bind(await hexDigest(tok)).first();
+      if (row) { side = row.side; dev = row.id; }
+    }
+  }
   if (!side) throw fail(401, 'key');
   await ensureSchema(env.DB);
 
@@ -402,7 +414,11 @@ async function route(req, env, ctx, info = {}) {
   if (path === 'wishes' || path.startsWith('wishes/')) return wishesRoute(req, env.DB, side, path.slice(7), notify);
   if (path === 'plans' || path.startsWith('plans/')) return plansRoute(req, env.DB, side, path.slice(6), notify);
   if (m === 'POST' && path === 'plan-ideas') return planIdeas(req, env, side);
-  if (path === 'devices' || path.startsWith('devices/')) return devicesRoute(req, env, side, path, notify);
+  // Пристрої — поки лише там, де їх увімкнено (тестовий worker, локально): на бойовому перший доказ секрету не закріпити ключем із посилання
+  if (path === 'devices' || path.startsWith('devices/')) {
+    if (env.DEVICES !== '1') throw fail(404, 'path');
+    return devicesRoute(req, env, side, path, notify, dev);
+  }
   if (m === 'POST' && path === 'files') return postFile(req, env, side, notify);
   if (path === 'us-photo') return usPhotoRoute(req, env, side, 'us', null);
   const album = /^(us|her|his)-photos(?:\/(.*))?$/.exec(path);
@@ -597,6 +613,9 @@ async function whoIs(req, env) {
   }
   return null;
 }
+
+const DEV_TOKEN = /^(test-)?dev-[A-Za-z0-9_-]{40,64}$/;
+const hexDigest = async (text) => Array.from(await digest(text), (x) => x.toString(16).padStart(2, '0')).join('');
 
 async function digest(text) {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
@@ -1062,11 +1081,18 @@ async function fire18Route(env, id) {
   return new Response(obj.body, { headers: { 'content-type': 'image/webp', 'cache-control': 'private, no-store' } });
 }
 
-// Пристрої. pub — сирий P-256 (65 байт) у base64url; wrap — iv ‖ AES-GCM(секрет), wpub — відкритий ключ того, хто підтвердив
+// Пристрої. pub — сирий P-256 (65 байт) у base64url; wrap — iv ‖ AES-GCM(секрет), wpub — відкритий ключ того, хто підтвердив.
+// Крок 3 (dev/docs/e2e-keys-plan.md): пристрій сам придумує токен і дає серверу лише його відбиток (th); токен діє, поки
+// запис ok. Стати ok без підтвердження (have) можна, лише довівши секрет: proof = HKDF(секрет, 'radovalka-verify-v1');
+// перший такий пристрій пари записує відбиток доказу в doc seal-verify, далі він не міняється. Новий пристрій
+// звіряє отриманий секрет із цим відбитком — підсунутий чужий секрет не візьме. Голому ключу з посилання —
+// лише «чи є привязані» і свій запит; список із відкритими ключами й підтвердження — тільки з токеном
 const PUB_RE = /^[A-Za-z0-9_-]{87}$/;
+const TH_RE = /^[a-f0-9]{64}$/;
+const PROOF_RE = /^[A-Za-z0-9_-]{43}$/;
 const WAIT_MS = DAY_MS;
 const devView = (d) => ({ id: d.id, side: d.side, name: d.name || '', state: d.state, created: d.created, seen: d.seen || null, pub: d.pub, by: d.by || null });
-async function devicesRoute(req, env, side, path, notify) {
+async function devicesRoute(req, env, side, path, notify, dev) {
   const m = req.method;
   const db = env.DB;
   const now = Date.now();
@@ -1074,19 +1100,39 @@ async function devicesRoute(req, env, side, path, notify) {
   await db.prepare("DELETE FROM devices WHERE state = 'wait' AND created < ?").bind(now - WAIT_MS).run();
   if (path === 'devices') {
     if (m === 'GET') {
+      if (!dev) {
+        const ok = await db.prepare("SELECT COUNT(*) AS n FROM devices WHERE state = 'ok' AND th IS NOT NULL").first('n');
+        return json({ devices: [], hasOk: (ok || 0) > 0 });
+      }
       const { results } = await db.prepare('SELECT * FROM devices ORDER BY created').all();
-      return json({ devices: results.map(devView) });
+      return json({ devices: results.map((d) => ({ ...devView(d), me: d.id === dev })), hasOk: true, me: dev });
     }
     if (m === 'POST') {
       const b = await readJson(req);
       if (!PUB_RE.test(String(b.pub || ''))) throw fail(400, 'pub');
+      if (!TH_RE.test(String(b.th || ''))) throw fail(400, 'th');
       const have = b.have === true;
+      if (have) {
+        const proof = String(b.proof || '');
+        if (!PROOF_RE.test(proof)) throw fail(400, 'proof');
+        const ph = await hexDigest(proof);
+        const v = await getDoc(db, 'seal-verify');
+        if (!v) await putDoc(db, 'seal-verify', { h: ph, at: now });
+        else if (v.h !== ph) throw fail(403, 'proof');
+      }
+      // Той самий пристрій (ключ той самий) — оновити запис, а не плодити: новий токен, ok
+      const same = await db.prepare('SELECT id, state FROM devices WHERE side = ? AND pub = ?').bind(side, b.pub).first();
+      if (same && (have || same.state === 'wait')) {
+        await db.prepare('UPDATE devices SET th = ?, name = ?, state = ?, seen = ? WHERE id = ?')
+          .bind(b.th, clip(b.name, 60) || '', have ? 'ok' : same.state, now, same.id).run();
+        return json({ id: same.id, state: have ? 'ok' : same.state });
+      }
       const mine = await db.prepare('SELECT COUNT(*) AS n, SUM(state = ?) AS w FROM devices WHERE side = ?').bind('wait', side).first();
       if ((mine?.n || 0) >= 20) throw fail(429, 'devices');
       if (!have && (mine?.w || 0) >= 3) throw fail(429, 'waiting');
       const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
-      await db.prepare('INSERT INTO devices (id, side, pub, name, state, created, seen) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .bind(id, side, b.pub, clip(b.name, 60) || '', have ? 'ok' : 'wait', now, now).run();
+      await db.prepare('INSERT INTO devices (id, side, pub, name, state, created, seen, th) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, side, b.pub, clip(b.name, 60) || '', have ? 'ok' : 'wait', now, now, b.th).run();
       // Новий просить доступ — сповістити обох (підтвердити може будь-хто з привязаних)
       if (!have) for (const s2 of SIDES) notify.send(s2, { title: '🔐 Новое устройство', body: 'Просит доступ к Радовалке — сверь смайлы и подтверди', tag: 'device' });
       return json({ id, state: have ? 'ok' : 'wait' }, 201);
@@ -1097,25 +1143,27 @@ async function devicesRoute(req, env, side, path, notify) {
   if (!/^[a-f0-9]{12}$/.test(id)) throw fail(404, 'device');
   const d = await db.prepare('SELECT * FROM devices WHERE id = ?').bind(id).first();
   if (!d) throw fail(404, 'device');
-  // Сам пристрій опитує: чи підтвердили, і забирає wrap
+  // Сам пристрій опитує: чи підтвердили, і забирає wrap; vh — відбиток доказу секрету, з яким звіряє отримане
   if (m === 'GET') {
     if (d.side !== side) throw fail(404, 'device');
     await db.prepare('UPDATE devices SET seen = ? WHERE id = ?').bind(now, id).run();
-    return json({ ...devView(d), wrap: d.wrap || null, wpub: d.wpub || null });
+    const v = await getDoc(db, 'seal-verify');
+    return json({ ...devView(d), wrap: d.wrap || null, wpub: d.wpub || null, vh: v?.h || null });
   }
-  // Підтвердити може привязаний пристрій будь-якої половини (він передає свій id — by)
+  // Підтвердити може лише привязаний пристрій (за токеном) будь-якої половини; wpub — його ж відкритий ключ
   if (m === 'PUT') {
+    if (!dev) throw fail(403, 'by');
     const b = await readJson(req);
     if (d.state !== 'wait') throw fail(409, 'state');
     if (!PUB_RE.test(String(b.wpub || '')) || !/^[A-Za-z0-9_-]{40,120}$/.test(String(b.wrap || ''))) throw fail(400, 'wrap');
-    const by = await db.prepare("SELECT id, side FROM devices WHERE id = ? AND state = 'ok' AND pub = ?").bind(String(b.by || ''), b.wpub).first();
-    if (!by || by.side !== side) throw fail(403, 'by');
+    const by = await db.prepare("SELECT id FROM devices WHERE id = ? AND state = 'ok' AND pub = ?").bind(dev, b.wpub).first();
+    if (!by) throw fail(403, 'by');
     await db.prepare("UPDATE devices SET state = 'ok', wrap = ?, wpub = ?, by = ? WHERE id = ?").bind(b.wrap, b.wpub, by.id, id).run();
     return json({ ok: true });
   }
-  // Відмовити новому (будь-хто) чи прибрати свій
+  // Відмовити новому (будь-хто з привязаних чи сам новий) або відключити привязаний (лише з токеном)
   if (m === 'DELETE') {
-    if (d.state !== 'wait' && d.side !== side) throw fail(403, 'device');
+    if (d.state === 'wait' ? !dev && d.side !== side : !dev) throw fail(403, 'device');
     await db.prepare('DELETE FROM devices WHERE id = ?').bind(id).run();
     return json({ ok: true });
   }

@@ -7597,7 +7597,7 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .dev-card .title { margin: 0 0 6px; font: 700 1.5rem/1.15 var(--hand); }
 .dev-sub, .dev-note { margin: 6px 0; font-size: .9375rem; line-height: 1.4; }
 .dev-note { opacity: .8; }
-.dev-code { margin: 14px 0; font-size: 1.8rem; line-height: 1.2; letter-spacing: .04em; white-space: nowrap; }
+.dev-code { margin: 14px 0; font-size: 1.8rem; line-height: 1.35; letter-spacing: .04em; white-space: pre; }
 .dev-state { margin: 10px 0 0; font-weight: 700; }
 .dev-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; text-align: left; }
 .dev-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--lavender) 20%, transparent); }

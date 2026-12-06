@@ -1,9 +1,11 @@
 // Пристрої (dev/docs/e2e-keys-plan.md, кроки 1–2): у кожного браузера — своя пара ECDH P-256, приватна половина
 // неізвлекаєма (IndexedDB). Новий пристрій без секрету показує 6 смайлів; привязаний звіряє їх і передає секрет,
 // зашифрований під ECDH цього пристрою, — сервер бачить лише відкриті ключі й шифротекст.
+// Крок 3: привязаний пристрій ходить своїм токеном (сервер знає лише відбиток), стати привязаним без підтвердження
+// можна, лише довівши секрет; новий звіряє отриманий секрет із відбитком доказу — чужий не візьме.
 // Поки що — лише тестова пара й локальний тест пристроїв (devicesOn в api.js)
 import { h, toast } from './ui.js';
-import { get, send, devicesOn } from './api.js';
+import { get, send, devicesOn, getKey, isTestKey, tokenFor, setToken } from './api.js';
 import { getSecret, setSecret, SECRET_RE } from './seal.js';
 import { DATA } from './data.js';
 
@@ -13,15 +15,27 @@ const unb64u = (s) => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(
 const idKey = (side) => `radovalka:device:${side}`;
 const myId = (side = DATA.side) => { try { return localStorage.getItem(idKey(side)); } catch { return null; } };
 
-// 64 смайли, що легко назвати вголос; 6 штук = 36 біт відбитка відкритого ключа
+// 64 смайли, що легко назвати вголос; 8 штук = 48 біт відбитка відкритого ключа (підібрати ключ під чужий код — не за добу)
 const EMOJI = [...'🐶🐱🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🐔🐧🐦🦉🦄🐝🐞🦋🐢🐍🐙🦀🐬🐳🦈🐘🦒🦓🐪🦔🌵🌲🌻🌹🍄🌙⭐🔥🌈💧🍎🍋🍉🍇🍓🍒🍍🥕🌽🍕🍩🎂🎈🎁⚽🎸🚀⚓🔑🔔🎩💎']
   .filter((c) => !/[‍️]/.test(c));
 export async function emojiOf(pub) {
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', unb64u(pub)));
   let bits = 0n;
-  for (let i = 0; i < 5; i++) bits = (bits << 8n) | BigInt(d[i]);
-  return Array.from({ length: 6 }, (_, i) => EMOJI[Number((bits >> BigInt(34 - i * 6)) & 63n)]);
+  for (let i = 0; i < 6; i++) bits = (bits << 8n) | BigInt(d[i]);
+  return Array.from({ length: 8 }, (_, i) => EMOJI[Number((bits >> BigInt(42 - i * 6)) & 63n)]);
 }
+// Два рядки по 4 — легше звіряти вголос
+const codeText = (e) => `${e.slice(0, 4).join(' ')}\n${e.slice(4).join(' ')}`;
+
+// Доказ секрету: HKDF(секрет) з окремою міткою — з нього секрет не дістати, а сервер звіряє лише відбиток
+async function proofOf(secret) {
+  const k = await crypto.subtle.importKey('raw', unb64u(secret), 'HKDF', false, ['deriveBits']);
+  return b64u(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: enc.encode('radovalka-verify-v1') }, k, 256));
+}
+const hexOf = async (text) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(text))), (x) => x.toString(16).padStart(2, '0')).join('');
+// Токен придумує сам пристрій; тестова пара — з «test-», як і її ключі (Звонилка й адреса сервера дивляться на це)
+const newToken = () => `${isTestKey(getKey()) ? 'test-' : ''}dev-${b64u(crypto.getRandomValues(new Uint8Array(32)))}`;
+const waitSlot = () => `radovalka:dtoken-wait:${String(getKey() || '').slice(0, 10)}`;
 
 // IndexedDB: пара ключів на половину (на одному телефоні бувають обидві)
 function idb() {
@@ -74,10 +88,17 @@ function deviceName() {
   return [os, br].filter(Boolean).join(' · ');
 }
 
+// have — у цього пристрою вже є секрет: стає привязаним одразу (з доказом секрету); інакше — чекає підтвердження
 async function register(have) {
   const pair = await myPair();
-  const r = await send('devices', 'POST', { pub: await pubOf(pair), name: deviceName(), have });
-  try { localStorage.setItem(idKey(DATA.side), r.id); } catch { /* приватне вікно */ }
+  const token = newToken();
+  const body = { pub: await pubOf(pair), name: deviceName(), have, th: await hexOf(token) };
+  if (have) body.proof = await proofOf(getSecret());
+  const r = await send('devices', 'POST', body);
+  try {
+    localStorage.setItem(idKey(DATA.side), r.id);
+    if (have) setToken(token); else localStorage.setItem(waitSlot(), token);
+  } catch { /* приватне вікно */ }
   return r.id;
 }
 
@@ -85,22 +106,23 @@ async function register(have) {
 export async function devicesBoot() {
   if (!devicesOn() || !window.indexedDB || !crypto.subtle) return;
   try {
-    const { devices } = await get('devices');
-    const id = myId();
     const pub = await pubOf(await myPair());
-    // Запис на сервері з чужим ключем (сховище браузера чистили) — вже не наш: записатись заново
-    const me = id && devices.find((d) => d.id === id && d.pub === pub);
     if (getSecret()) {
-      if (!me || me.state !== 'ok') await register(true);
-      else send(`devices/${id}`, 'GET').catch(() => {});
-      waitingNudge(devices);
+      // Токена нема (ще не записаний, відключили, сховище чистили) — записатись із доказом секрету
+      let list = tokenFor() ? (await get('devices')).devices : [];
+      if (!tokenFor()) { await register(true); list = (await get('devices')).devices; }
+      // Ключ пристрою міг змінитись (чистили IndexedDB) — токен від старого запису: записатись заново
+      if (!list.some((d) => d.me && d.pub === pub)) { setToken(''); await register(true); list = (await get('devices')).devices; }
+      waitingNudge(list);
       return;
     }
-    // Пара ще без пристроїв (локальні тести, відкритий текст) — нема в кого просити
-    if (!devices.some((d) => d.state === 'ok')) return;
-    const wid = me?.state === 'wait' ? id : await register(false);
-    showWaiting(wid);
-  } catch { /* нема звʼязку — наступного разу */ }
+    // Пара ще без привязаних пристроїв (локальні тести, відкритий текст) — нема в кого просити
+    const { hasOk } = await get('devices');
+    if (!hasOk) return;
+    const id = myId();
+    const mine = id ? await send(`devices/${id}`, 'GET').catch(() => null) : null;
+    showWaiting(mine?.state === 'wait' && mine.pub === pub ? id : await register(false));
+  } catch { /* нема звʼязку чи секрет не той (403) — наступного разу */ }
 }
 
 // Хтось чекає підтвердження — тост із кнопкою (раз на пристрій)
@@ -130,7 +152,7 @@ function showWaiting(id) {
       code, note,
       h('p', { class: 'dev-state', 'aria-live': 'polite' }, 'Ждём подтверждения…')));
   document.body.append(el);
-  myPair().then(pubOf).then(emojiOf).then((e) => { code.textContent = e.join(' '); }).catch(() => {});
+  myPair().then(pubOf).then(emojiOf).then((e) => { code.textContent = codeText(e); }).catch(() => {});
   const poll = async () => {
     if (!el.isConnected) return;
     try {
@@ -138,11 +160,14 @@ function showWaiting(id) {
       if (d.state !== 'ok' || !d.wrap) return;
       clearInterval(timer);
       const secret = await unwrap(d, id).catch(() => '');
-      if (!SECRET_RE.test(secret)) {
+      // Секрет має збігтися з тим, яким уже шифрує пара (відбиток доказу на сервері): чужий підсунутий — ні
+      const real = SECRET_RE.test(secret) && !!d.vh && await proofOf(secret).then(hexOf) === d.vh;
+      if (!real) {
         el.querySelector('.dev-state').textContent = 'Ключ не подошёл. Закрой окно и подключи устройство ещё раз.';
         return;
       }
       setSecret(secret);
+      try { setToken(localStorage.getItem(waitSlot())); localStorage.removeItem(waitSlot()); } catch { /* нічого */ }
       el.querySelector('.dev-state').textContent = 'Подключено ✓';
       toast('Устройство подключено 🔐');
       setTimeout(() => location.reload(), 900);
@@ -169,11 +194,10 @@ export async function openDevices() {
   const paint = async () => {
     let devices = [];
     try { ({ devices } = await get('devices')); } catch { list.replaceChildren(h('p', { class: 'dev-note' }, 'Нет связи')); return; }
-    const me = myId();
     const day = (t) => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
     const rows = devices.map((d) => {
       const whose = d.side === DATA.side ? 'Твоё' : (DATA.side === 'vin' ? 'Её' : 'Его');
-      const state = d.id === me ? 'это устройство' : d.state === 'wait' ? 'ждёт подтверждения' : `подключено ${day(d.created)}`;
+      const state = d.me ? 'это устройство' : d.state === 'wait' ? 'ждёт подтверждения' : `подключено ${day(d.created)}`;
       const ok = d.state === 'wait' && getSecret()
         ? h('button', { type: 'button', class: 'btn btn-star dev-ok', onclick: () => confirmDevice(d, paint) }, 'Подтвердить') : null;
       return h('div', { class: `dev-row${d.state === 'wait' ? ' is-wait' : ''}` },
@@ -187,7 +211,7 @@ export async function openDevices() {
 
 // Звірка смайлів і передача секрету під ECDH нового пристрою
 async function confirmDevice(d, done) {
-  const code = (await emojiOf(d.pub)).join(' ');
+  const code = codeText(await emojiOf(d.pub));
   const close = () => el.remove();
   const yes = async () => {
     try {
@@ -198,7 +222,7 @@ async function confirmDevice(d, done) {
       const out = new Uint8Array(12 + ct.length);
       out.set(iv);
       out.set(ct, 12);
-      await send(`devices/${d.id}`, 'PUT', { wrap: b64u(out), wpub: await pubOf(pair), by: myId() });
+      await send(`devices/${d.id}`, 'PUT', { wrap: b64u(out), wpub: await pubOf(pair) });
       toast('Подтверждено — устройство подключится через пару секунд 🔐');
       close();
       done?.();

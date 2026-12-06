@@ -132,12 +132,25 @@ export function takeKeyFromUrl() {
   history.replaceState(null, '', location.pathname + location.search);
 }
 
+// Токен привязаного пристрою (js/devices.js, крок 3 e2e-keys-plan): ним телефон ходить замість ключа з посилання.
+// Ключ лишається «хто я» (половина, кеш, тестова пара); у запит іде токен, якщо він є для цього ключа
+const tokenSlot = (key) => `radovalka:dtoken:${String(key || '').slice(0, 10)}`;
+export const tokenFor = (key = getKey()) => { try { return localStorage.getItem(tokenSlot(key)) || ''; } catch { return ''; } };
+export const setToken = (t, key = getKey()) => { try { if (t) localStorage.setItem(tokenSlot(key), t); else localStorage.removeItem(tokenSlot(key)); } catch { /* приватне вікно */ } };
+export const bearer = (key = getKey()) => tokenFor(key) || key;
+
 // key — інший ключ лише для цього запиту (налагодження «Играть за двоих»); збережений не чіпаємо
 async function request(path, init = {}, key = getKey()) {
+  const tok = tokenFor(key);
   const res = await fetch(`${apiFor(key)}/api/${path}`, {
     ...init,
-    headers: { authorization: `Bearer ${key}`, ...(init.headers || {}) },
+    headers: { authorization: `Bearer ${tok || key}`, ...(init.headers || {}) },
   });
+  // Токен більше не діє (пристрій відключили) — забути його й повторити з ключем; це не «погане посилання»
+  if (res.status === 401 && tok) {
+    setToken('', key);
+    return request(path, init, key);
+  }
   if (!res.ok) {
     // Код помилки з тіла ({ error }), щоб розрізнити причини з однаковим статусом
     const code = await res.json().then((j) => j?.error || '').catch(() => '');
