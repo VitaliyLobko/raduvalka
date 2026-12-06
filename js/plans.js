@@ -3,7 +3,8 @@
 import { DATA, who } from './data.js';
 import { get, send } from './api.js';
 import { mascotImg, petName, petFor, petLine, petTail } from './icons.js';
-import { h, toast, cap, reduceMotion, ribbon } from './ui.js';
+import { h, toast, cap, reduceMotion, ribbon, dayMonth } from './ui.js';
+import { HOT_LEVELS, MATCH } from './hotcard.js';
 import { learned, learn, nudge, hintBar } from './swipehint.js';
 import { burst } from './fx.js';
 import { sfx, sfxSpin } from './sound.js';
@@ -564,6 +565,59 @@ function couponsBlock(screen) {
   return box;
 }
 
+// «🔥 Наши совпадения»: усе, що збіглось у «🔥 Совпадёт?», з усіх ігор — по рівнях, спершу «Обоим хочется».
+// 18+ на спільному екрані, тож згорнуто, поки не розгорнуть (памʼятає цей телефон); рівні — кожен своєю «шторкою».
+// «Обоим хочется» з купоном — тап відкриває купон, як у підсумку гри
+const OPEN_MATCHES = 'radovalka:open-matches';
+let hotHits = null;
+let hotLoad = null;
+function loadMatches() {
+  hotLoad ||= get('hot/matches').then((r) => { hotHits = r.list || []; return hotHits; }).finally(() => { hotLoad = null; });
+  return hotLoad;
+}
+function matchesBlock(screen) {
+  const box = h('section', { class: 'plan-coupons plan-matches', hidden: true });
+  let open = false;
+  try { open = localStorage.getItem(OPEN_MATCHES) === '1'; } catch { /* приватне вікно */ }
+  const toggle = () => {
+    open = !open;
+    try { localStorage.setItem(OPEN_MATCHES, open ? '1' : '0'); } catch { /* приватне вікно */ }
+    paint();
+  };
+  const after = () => { hotHits = null; dice = null; if (alive(screen)) renderPlans(screen); };
+  const row = (x) => {
+    const when = `${MATCH[x.m][0]} ${MATCH[x.m][1]} · ${dayMonth(x.at)}${x.times > 1 ? ` · совпало ${x.times} ${x.times % 10 >= 2 && x.times % 10 <= 4 && (x.times % 100 < 12 || x.times % 100 > 14) ? 'раза' : 'раз'}` : ''}`;
+    const text = h('span', { class: 'plan-coupon-text' }, h('small', {}, when), x.text);
+    if (!x.cp) return h('div', { class: 'plan-coupon plan-hit' }, text);
+    const c = { src: 'hot', game: x.game, i: x.i, level: x.level, both: true, mine: false, text: x.text, ...x.cp };
+    return h('button', {
+      type: 'button', class: `plan-coupon plan-hit${c.done ? ' is-done' : ''}`, 'aria-label': `Купон: ${x.text}`,
+      onclick: async () => (await import('./coupon.js')).couponShow(c, after),
+    }, text, h('b', { class: 'plan-coupon-stars' }, c.done ? (c.stars ? `🔥${'★'.repeat(c.stars)}` : '✓') : c.claimed ? '📩' : '💌'));
+  };
+  const paint = () => {
+    const list = hotHits || [];
+    box.hidden = !list.length;
+    if (!list.length) { box.replaceChildren(); return; }
+    const head = h('button', { type: 'button', class: 'plan-coupons-head', 'aria-expanded': String(open), onclick: toggle },
+      h('b', {}, `🔥 Наши совпадения · ${list.length}`), h('span', { class: 'plan-coupons-hide', 'aria-hidden': 'true' }, open ? '▴' : '▾'));
+    if (!open) { box.replaceChildren(head); return; }
+    const byBest = (a, b) => (b.m - a.m) || (b.at - a.at);
+    box.replaceChildren(head, ...HOT_LEVELS.map(([lvl, icon, name]) => {
+      const mine = list.filter((x) => x.level === lvl).sort(byBest);
+      return mine.length ? fold(`match-${lvl}`, `${icon} ${name} · ${mine.length}`, h('div', { class: 'plan-coupon-list' }, ...mine.map(row))) : null;
+    }).filter(Boolean));
+  };
+  let shown = '';
+  if (hotHits) { shown = JSON.stringify(hotHits); paint(); }
+  loadMatches().then(() => {
+    if (!box.isConnected) return;
+    const now = JSON.stringify(hotHits);
+    if (now !== shown) { shown = now; paint(); }
+  }).catch(() => {});
+  return box;
+}
+
 function oursView(screen, me, pet) {
   const fresh = new Set(freshMatches().map((p) => p.id));
   markSeen(data.ours.map((p) => p.id));
@@ -576,12 +630,14 @@ function oursView(screen, me, pet) {
   }, p.done ? 'вернуть' : 'сделали ✓');
 
   const coupons = couponsBlock(screen);
+  const matches = matchesBlock(screen);
   if (!data.ours.length) {
-    return [coupons, courier(pet, 'Пока совпадений нет. Отмечай идеи — когда вы оба ❤️ одно и то же, оно появится здесь.'),
+    return [coupons, matches, courier(pet, 'Пока совпадений нет. Отмечай идеи — когда вы оба ❤️ одно и то же, оно появится здесь.'),
       h('button', { type: 'button', class: 'btn btn-primary plan-wide', onclick: () => { view = 'deck'; renderPlans(screen); } }, 'К идеям')];
   }
   return [
     coupons,
+    matches,
     open.length >= 2 ? h('button', { type: 'button', class: 'btn btn-primary plan-wide', onclick: () => { view = 'wheel'; renderPlans(screen); } }, data.spin ? '🎰 Что выпало' : '🎰 Выбрать наугад') : null,
     open.length
       ? h('ul', { class: 'plan-list' }, ...open.map((p) => {

@@ -7,17 +7,11 @@ import { h, toast, cap, reduceMotion } from './ui.js';
 import { burst } from './fx.js';
 import { sfx } from './sound.js';
 import { gameSheet } from './games.js';
-import { hotCardFace, hotCardBack, fitCard, cardFont } from './hotcard.js';
+import { hotCardFace, hotCardBack, fitCard, cardFont, HOT_LEVELS, MATCH } from './hotcard.js';
 
 const N = 10;
 const POLL = 3000;
-export const HOT_LEVELS = [
-  ['soft', '💗', 'Нежно', 'Объятия, поцелуи, вечер вдвоём'],
-  ['hot', '🔥', 'Горячо', 'Посмелее и пооткровеннее'],
-  ['fire', '🌶️', 'Огонь', 'Для самых смелых фантазий'],
-  ['xxx', '🔞', 'Без запретов', 'Только когда оба согласны'],
-];
-const MATCH = { 2: ['🔥', 'Обоим хочется'], 1: ['✨', 'Можно попробовать'] };
+export { HOT_LEVELS };
 const gen = () => (who().partner === 'она' ? 'её' : 'его');
 const qText = (t) => t || 'Вопрос из новой версии — обнови Радовалку';
 

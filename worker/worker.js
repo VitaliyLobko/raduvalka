@@ -4576,6 +4576,31 @@ async function hotRoute(req, env, side, rest, notify) {
       xxx,
     });
   }
+  // «Наши совпадения» (вкладка «Планы»): усі збіги з дограних ігор, свіже зверху. Те саме питання з кількох ігор — один
+  // рядок із кращим збігом (times — скільки разів). Тексти — заморожені в грі (v 2) або з банку за ключем.
+  // «Без запретов» — лише поки обоє згодні (згоду відкликали — ці збіги не показуємо)
+  if (m === 'GET' && rest === '/matches') {
+    const rows = (await db.prepare("SELECT mood, at FROM marks WHERE kind = 'hot' ORDER BY at DESC LIMIT 200").all()).results;
+    const found = new Map();
+    for (const r of rows) {
+      const g = JSON.parse(r.mood);
+      if (!Array.isArray(g.match) || !xxxOk(g.level)) continue;
+      const cps = hotCoupons(g) || [];
+      g.match.forEach((mt, i) => {
+        const text = mt > 0 ? g.texts?.[i] || bank[g.level]?.[g.qs[i]] || '' : '';
+        if (!text) return;
+        const key = `${g.level}:${g.qs[i]}`;
+        const had = found.get(key);
+        if (had && mt <= had.m) { had.times += 1; return; }
+        const cp = cps.find((c) => c.i === i);
+        found.set(key, {
+          id: `${g.id}:${i}`, game: g.id, i, level: g.level, m: mt, text, at: r.at, times: (had?.times || 0) + 1,
+          cp: cp ? { claimed: cp.claimed || null, done: cp.done || null, stars: cp.stars || null } : null,
+        });
+      });
+    }
+    return json({ list: [...found.values()] });
+  }
   // Роздача питань для виклику: ключі й тексти, гра ще не почалась
   if (m === 'GET' && rest === '/deal') {
     const level = new URL(req.url).searchParams.get('level');

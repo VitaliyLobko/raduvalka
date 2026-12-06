@@ -6657,6 +6657,8 @@ button.dice-die.is-big:active { transform: scale(.94); }
 .plan-coupon-text { display: grid; gap: 2px; font-size: .92rem; line-height: 1.25; }
 .plan-coupon-text small { color: rgba(251, 233, 208, .6); font-size: .75rem; }
 .plan-coupon-stars { color: #ffb36b; white-space: nowrap; }
+.plan-hit { grid-template-columns: 1fr auto; cursor: default; }
+button.plan-hit { cursor: pointer; }
 .plan-coupons .fold summary, .plan-coupons summary { color: #F3CD85; }
 .dice-show-stars { justify-content: center; }
 .dice-show > [hidden] { display: none; }
