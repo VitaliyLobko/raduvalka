@@ -1140,6 +1140,12 @@ async function start() {
     toast('Звони через «Звонилку»', { label: 'Скачать', run: getDialer }, 10000);
     import('./call.js').then((m) => m.resumeCall(call)).catch(() => {});
   }
+  // «Место» не дійшло до «Звонилки» (js/place.js, handOff) — шле сама Радовалка, поки відкрита (loadPlace нижче)
+  if (act === 'noplace') {
+    history.replaceState(null, '', location.pathname);
+    skipDialer();
+    toast('Место шлёт Радовалка, пока она открыта. В кармане — через «Звонилку»', { label: 'Скачать', run: getDialer }, 10000);
+  }
   // Ярлик «Нужна помощь» лише показує повзунок — одним дотиком сигнал не йде
   if (act === 'sos') {
     history.replaceState(null, '', location.pathname);

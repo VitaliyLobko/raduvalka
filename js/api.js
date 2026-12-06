@@ -45,7 +45,7 @@ function trialOn(flag) {
 }
 // Пристрої (dev/docs/e2e-keys-plan.md): без прапорця записаний секретом пристрій показав би вікно привязки решті тестів
 export const devicesOn = () => trialOn('radovalka:devices');
-// «Где я» (dev/docs/place-share-plan.md) — до фону через Звонилку
+// «Место» (dev/docs/place-share-plan.md) — для справжньої пари після перевірки фону через Звонилку на телефонах
 export const placeOn = () => trialOn('radovalka:place');
 
 export function getKey() {

@@ -1,10 +1,10 @@
 // «Место»: поділитися місцем на 15 хв – 8 год (dev/docs/place-share-plan.md). Шле лише той пристрій, що натиснув;
-// місце запечатане (e1.) — сервер його не бачить. Поки що шле сама сторінка, доки відкрита; фон — Звонилка (крок 2).
-// Поки що лише тестова пара (placeOn)
+// місце запечатане (e1.) — сервер його не бачить. На Android шле Звонилка (і з погашеним екраном); нема її — сама
+// сторінка, доки відкрита. Поки що лише тестова пара (placeOn)
 import { DATA, who } from './data.js';
-import { get, send, placeOn } from './api.js';
+import { get, send, placeOn, dialerOn, getKey } from './api.js';
 import { h, toast, cap, hhmm } from './ui.js';
-import { hasSecret, seal } from './seal.js';
+import { hasSecret, seal, getSecret } from './seal.js';
 import { metres, ago, mapUrl } from './sos.js';
 
 const SPANS = [[15, '15 мин'], [60, '1 час'], [180, '3 часа'], [480, '8 часов']];
@@ -78,9 +78,10 @@ function mineCard(p) {
   const here = p.dev === devId();
   return h('div', { class: 'place-card is-mine', role: 'status' },
     h('p', { class: 'place-title' }, pin(), `Делишься местом до ${hhmm(p.until)}`),
-    h('p', { class: 'place-meta' }, here
-      ? (p.at ? `обновлено ${ago(p.at)}` : 'ищу место…')
-      : 'Место шлёт другое твоё устройство'),
+    h('p', { class: 'place-meta' }, !here ? 'Место шлёт другое твоё устройство'
+      : p.by === 'dialer' ? `шлёт Звонилка · обновлено ${ago(p.at)}`
+        : p.at ? `обновлено ${ago(p.at)}`
+          : handoff === p.started ? 'включаю Звонилку…' : 'ищу место…'),
     h('button', { type: 'button', class: 'btn place-stop', onclick: (e) => stopShare(e) }, 'Остановить'));
 }
 
@@ -92,7 +93,9 @@ export function openPlace() {
   const body = live(mine)
     ? [h('p', { class: 'place-sub' }, `Ты делишься местом до ${hhmm(mine.until)}.`),
       h('button', { type: 'button', class: 'btn btn-star place-stop', onclick: async (e) => { await stopShare(e); close(); } }, 'Остановить')]
-    : [h('p', { class: 'place-sub' }, `${cap(who().partner)} увидит, где ты, пока не выйдет время или пока не остановишь. Место обновляется, пока Радовалка открыта на этом телефоне. Оно зашифровано — его видите только вы двое.`),
+    : [h('p', { class: 'place-sub' }, `${cap(who().partner)} увидит, где ты, пока не выйдет время или пока не остановишь. ${dialerOn()
+      ? 'Место шлёт «Звонилка» — и когда телефон в кармане.'
+      : 'Место обновляется, пока Радовалка открыта на этом телефоне.'} Оно зашифровано — его видите только вы двое.`),
       h('div', { class: 'place-spans' }, ...SPANS.map(([m, label]) => h('button', { type: 'button', class: 'btn place-span', onclick: () => start(m, label, close) }, label)))];
   const el = h('div', { class: 'ask place-ask', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Поделиться местом' },
     h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
@@ -102,24 +105,28 @@ export function openPlace() {
 
 async function start(mins, label, close) {
   if (!hasSecret()) { toast('Место шифруется, а здесь нет ключа — открой Радовалку по своей ссылке'); return; }
-  if (!navigator.geolocation) { toast('Этот браузер не даёт место'); return; }
+  // На Android місце бере Звонилка: сторінка геолокацію не питає, щоб не було двох запитів дозволу
+  const dialer = dialerOn();
+  if (!dialer && !navigator.geolocation) { toast('Этот браузер не даёт место'); return; }
   const btns = [...document.querySelectorAll('.place-span')];
   btns.forEach((b) => { b.disabled = true; });
-  toast('Ищу место…');
   let pos;
-  try {
-    pos = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 }));
-  } catch (e) {
-    btns.forEach((b) => { b.disabled = false; });
-    toast(e?.code === 1 ? 'Нет доступа к месту — разреши его Радовалке в настройках' : 'Место не находится — попробуй ближе к окну');
-    return;
+  if (!dialer) {
+    toast('Ищу место…');
+    try {
+      pos = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 }));
+    } catch (e) {
+      btns.forEach((b) => { b.disabled = false; });
+      toast(e?.code === 1 ? 'Нет доступа к месту — разреши его Радовалке в настройках' : 'Место не находится — попробуй ближе к окну');
+      return;
+    }
   }
   try {
     const { place } = await send('place', 'POST', { mins, dev: devId() });
     DATA.place = { ...(DATA.place || {}), mine: place };
     close();
-    startWatch(place);
-    onPos(pos);
+    if (dialer) handOff(place);
+    else { startWatch(place); onPos(pos); }
     toast(`Делишься местом: ${label}`);
     paintPlace();
   } catch {
@@ -130,6 +137,8 @@ async function start(mins, label, close) {
 
 async function stopShare(e) {
   if (e?.currentTarget) e.currentTarget.disabled = true;
+  handoff = 0;
+  clearTimeout(handT);
   stopWatch();
   try {
     await send('place', 'DELETE');
@@ -150,9 +159,46 @@ let later = 0;
 let beat = 0;
 let endT = 0;
 
+// ── Передача Звонилці (android-call, PlaceService). Поки чекаємо її першої точки, сторінка не шле; Звонилка вже слала —
+// сторінка за цю роздачу більше не береться (інакше слали б удвох і перебивали одна одну)
+let handoff = 0;
+let viaDialer = 0;
+let handT = 0;
+// Для тестів: справжній перехід на intent:// у браузері без Android нікуди не веде
+export const nav = { go: (url) => { location.href = url; } };
+
+function handOff(p) {
+  handoff = p.started;
+  const key = [getKey(), getSecret()].join('.');
+  // Звонилки нема — Chrome відкриє цю адресу, і місце шле сама Радовалка (app.js, do=noplace)
+  const back = `${location.origin}${location.pathname}?do=noplace`;
+  nav.go(`intent://go#Intent;scheme=raduvalka-call;package=ua.vitaliylobko.raduvalka.call;S.key=${key};S.place=${p.started};S.until=${p.until};S.browser_fallback_url=${encodeURIComponent(back)};end`);
+  waitDialer();
+}
+
+// 12 с, поки Радовалку видно: Звонилка спершу перекриває її (дозвіл на місце), потім повертає
+function waitDialer() {
+  clearTimeout(handT);
+  handT = handoff && document.visibilityState === 'visible' ? setTimeout(checkDialer, 12000) : 0;
+}
+
+async function checkDialer() {
+  handT = 0;
+  const s = handoff;
+  try {
+    DATA.place = await get('place');
+  } catch { /* нема зв'язку — вирішуємо за тим, що є */ }
+  handoff = 0;
+  const p = DATA.place?.mine;
+  if (live(p) && p.started === s && p.by !== 'dialer') toast('«Звонилка» не ответила — место шлёт Радовалка, пока она открыта');
+  paintPlace();
+  sync();
+}
+
 function sync() {
   const p = DATA.place?.mine;
-  if (live(p) && p.dev === devId()) startWatch(p);
+  if (p?.by === 'dialer') viaDialer = p.started;
+  if (live(p) && p.dev === devId() && p.started !== handoff && p.started !== viaDialer) startWatch(p);
   else stopWatch();
 }
 
@@ -212,5 +258,6 @@ async function push() {
 
 // Повернулись у Радовалку — одразу свіжа точка (у фоні сторінка місце не отримує)
 document.addEventListener('visibilitychange', () => {
+  if (handoff) waitDialer();
   if (document.visibilityState === 'visible' && cur && pending && (!last || Date.now() - last.t >= EVERY)) push();
 });
