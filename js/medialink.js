@@ -4,6 +4,7 @@
 import { h } from './ui.js';
 
 const YT_ID = /^[\w-]{11}$/;
+const URLS = /https?:\/\/[^\s<>"«»]+[^\s<>"«».,;:!?)\]]/gi;
 // Не YouTube, але теж «показати в чаті», а не хотілка
 const OTHER = [
   [/(^|\.)spotify\.(com|link)$/, 'Spotify', '🎵'],
@@ -89,6 +90,7 @@ let playing = null;
 export function stopMedia() { playing?.(); playing = null; }
 
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+const OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M17 14v4a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 18V8.5A1.5 1.5 0 0 1 6.5 7H10"/></svg>';
 const stop = (e) => e.stopPropagation();
 
 function ytCard(url, y) {
@@ -106,7 +108,7 @@ function ytCard(url, y) {
   card.append(btn, h('div', { class: 'ml-info' },
     h('span', { class: 'ml-text' }, title, by),
     fold,
-    h('a', { class: 'ml-open', href: url, target: '_blank', rel: 'noopener noreferrer', onclick: stop }, `Открыть в ${app}`)));
+    h('a', { class: 'ml-open', href: url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Открыть в ${app}`, title: `Открыть в ${app}`, onclick: stop, html: OUT })));
   ytMeta(y.id).then((m) => {
     if (!m) return;
     title.textContent = m.t;
@@ -143,8 +145,19 @@ export function mediaCard(url) {
   return o ? otherCard(url, o) : null;
 }
 
+// Коротко про перше таке посилання в тексті — для рядка «Написать»: картинка, що це, звідки; назва — коли прийде
+export function mediaPeek(text) {
+  const url = (String(text || '').match(URLS) || []).find(isMediaLink);
+  if (!url) return null;
+  const y = ytOf(url);
+  if (y) {
+    return { url, thumb: `https://i.ytimg.com/vi/${y.id}/default.jpg`, name: y.music ? 'Песня' : 'Видео', app: y.music ? 'YouTube Music' : 'YouTube', meta: ytMeta(y.id) };
+  }
+  const [app, icon] = otherOf(url);
+  return { url, icon, name: icon === '🎵' ? 'Песня' : 'Видео', app, meta: null };
+}
+
 // Карточки для всіх таких посилань у тексті (до трьох) — у чаті й у шторці листа
-const URLS = /https?:\/\/[^\s<>"«»]+[^\s<>"«».,;:!?)\]]/gi;
 export function mediaBlock(text) {
   const cards = [...new Set(String(text || '').match(URLS) || [])].slice(0, 3).map(mediaCard).filter(Boolean);
   return cards.length ? h('div', { class: 'feed-media' }, ...cards) : null;

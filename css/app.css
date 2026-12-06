@@ -3359,6 +3359,16 @@ html[data-side="vona"][data-dark] .feed-env.is-festive { background: linear-grad
   border: 0; border-radius: 50%; background: none; color: var(--ink-soft); cursor: pointer;
 }
 .cbar-quote-x svg { width: 18px; height: 18px; }
+/* Мініатюра YouTube / музики над полем «Написать» */
+.cbar-link { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 10px; padding: 6px 6px 6px 8px;
+  border-left: 3px solid var(--wax); border-radius: 12px; background: var(--paper); }
+.cbar-link[hidden] { display: none; }
+.cbar-link .cbar-quote-x { grid-column: 3; grid-row: 1; }
+.cbar-link-pic { display: block; width: 56px; height: 42px; border-radius: 8px; object-fit: cover; background: #000; }
+.cbar-link-pic.is-icon { display: grid; place-items: center; width: 42px; background: var(--plum); color: var(--paper); font-size: 1.2rem; }
+.cbar-link-text { display: grid; min-width: 0; gap: 1px; }
+.cbar-link-title { overflow: hidden; font: 600 .9375rem/1.2 var(--ui); color: var(--plum); white-space: nowrap; text-overflow: ellipsis; }
+.cbar-link-text small { font-size: .8125rem; color: var(--ink-soft); }
 
 /* «＋» — шторка на місці клавіатури, над вкладками; рядок стоїть над нею */
 .cbar-plus {
@@ -7325,27 +7335,29 @@ html.is-covered .meme-wrap-cover::after { animation-play-state: paused; }
 .ml-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .ml-title { display: -webkit-box; overflow: hidden; font: 600 .9375rem/1.25 var(--ui); -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .ml-by { overflow: hidden; font: 400 .8125rem/1.25 var(--ui); opacity: .75; white-space: nowrap; text-overflow: ellipsis; }
-.ml-open, .ml-fold { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; border: 0; background: none; color: inherit;
-  font: 600 .8125rem/1.15 var(--ui); text-align: right; text-decoration: underline; text-underline-offset: 3px; opacity: .85; cursor: pointer; }
-.ml-open { max-width: 38%; }
-.ml-fold { display: none; }
-/* Грає — назва на всю ширину, «Свернуть» і «Открыть» рядком під нею праворуч */
-.ml-card.is-playing .ml-text { flex-basis: 100%; }
-.ml-card.is-playing .ml-fold { display: inline-flex; margin-left: auto; }
-.ml-card.is-playing .ml-open { max-width: none; }
+/* «Открыть в …» — кругла кнопка ↗; «Свернуть» — пігулка, лише поки грає */
+.ml-open { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: inherit;
+  background: color-mix(in srgb, var(--plum) 9%, transparent); }
+.ml-open svg { width: 20px; height: 20px; }
+.ml-open:active, .ml-fold:active { transform: scale(.94); }
+.ml-fold { flex: none; display: none; align-items: center; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: color-mix(in srgb, var(--plum) 9%, transparent); color: inherit; font: 600 .8125rem/1 var(--ui); cursor: pointer; }
+.ml-card.is-playing .ml-fold { display: inline-flex; }
+.ml-card.is-playing .ml-title { -webkit-line-clamp: 1; }
 .ml-card.is-playing .ml-btn { display: none; }
 .ml-player { position: relative; aspect-ratio: 16 / 9; background: #000; }
 .ml-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .ml-card.is-music { grid-template-columns: 96px 1fr; align-items: center; }
 .ml-card.is-music > :is(.ml-player, .ml-info) { grid-column: 1 / -1; }
-.ml-card.is-music:not(.is-playing) > .ml-info { grid-column: 2; padding-left: 0; display: grid; justify-items: start; gap: 0; }
+.ml-card.is-music:not(.is-playing) > .ml-info { grid-column: 2; padding-left: 0; }
 .ml-card.is-music .ml-btn { width: 76px; margin: 10px; overflow: hidden; border-radius: 10px; }
 .ml-card.is-music .ml-stage { aspect-ratio: 1; }
 /* Обкладинка треку в YouTube — квадрат посередині кадру 16:9: дотягуємо, щоб без чорних смуг */
 .ml-card.is-music .ml-thumb { transform: scale(1.34); }
 .ml-card.is-music .ml-play { width: 40px; height: 40px; }
 .ml-card.is-music .ml-play svg { width: 20px; height: 20px; margin-left: 2px; }
-.ml-card.is-music:not(.is-playing) .ml-open { min-height: 32px; padding: 0; text-align: left; max-width: 100%; }
+[data-dark] .ml-card { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(var(--star-rgb), .22); }
+[data-dark] :is(.ml-open, .ml-fold) { background: rgba(255, 255, 255, .1); }
 .ml-other { grid-template-columns: auto 1fr; align-items: center; gap: 12px; padding: 12px 14px; }
 .ml-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--plum); color: var(--paper); font-size: 1.3rem; }
 

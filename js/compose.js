@@ -11,6 +11,7 @@ import { h, toast, ARROW, hhmm, dayWord as dayName } from './ui.js';
 import { composeMeme, composeGif, sendSticker, sendPhotos } from './memes.js';
 import { openGifs } from './maker.js';
 import { openGames } from './games.js';
+import { mediaPeek } from './medialink.js';
 import { openWrite, draft, nextMorning, QUEUED, sentToast } from './write.js';
 import { listen, canDictate, MIC } from './voice.js';
 import { holdToRecord, canRecord, hintOnce } from './voicemsg.js';
@@ -184,8 +185,10 @@ function build() {
   // Набране не губиться (чернетка в телефоні) — кажемо про це, коли клавіатуру сховали, а текст лишився
   const note = h('p', { class: 'cbar-note', hidden: true }, '✓ Черновик сохранён');
   const row = h('div', { class: 'cbar-row' }, plusBtn, h('label', { class: 'cbar-field' }, emoBtn, area, side), act);
-  const el = h('div', { class: 'cbar', role: 'group', 'aria-label': 'Новое письмо' }, quote, note, petRow, opts, fmtRow, row, clock);
-  ui = { el, area, row, act, plusBtn, emoBtn, quote, petBtn, whenBtn, petRow, opts, fmtRow, kit, clock, expandBtn, clearBtn, note };
+  // YouTube чи музика в тексті — над полем мініатюра з назвою, як у месенджерах; ✕ — прибрати посилання
+  const linkBox = h('div', { class: 'cbar-link', hidden: true });
+  const el = h('div', { class: 'cbar', role: 'group', 'aria-label': 'Новое письмо' }, quote, linkBox, note, petRow, opts, fmtRow, row, clock);
+  ui = { el, area, row, act, plusBtn, emoBtn, quote, linkBox, petBtn, whenBtn, petRow, opts, fmtRow, kit, clock, expandBtn, clearBtn, note };
 
   area.addEventListener('input', () => { if (reply) replyDraft.set(reply, area.value); else draft.set(area.value); grow(); paint(); });
   // Рядок додався плавно — низ поля остаточно на місці лише тепер
@@ -342,6 +345,7 @@ function paint() {
   const typing = document.activeElement === area;
   quote.hidden = !reply;
   if (reply) setText(quote.querySelector('.cbar-quote-text'), reply.quote);
+  paintLink();
   area.setAttribute('aria-label', reply ? 'Текст ответа' : 'Текст письма');
   area.placeholder = reply ? 'Пару слов в ответ…' : 'Написать…';
   // Над полем — лише коли пишуть: у спокої рядок один, як у месенджері. Ряд оформлення стає на місце чипів
@@ -393,6 +397,33 @@ function paint() {
   }
   act.classList.toggle('is-empty', mode === 'send' && !text);
   el.classList.toggle('is-active', above || !!emo);
+}
+
+// Мініатюра посилання над полем: перемальовуємо лише коли змінилось саме посилання
+function paintLink() {
+  const box = ui.linkBox;
+  const peek = mediaPeek(ui.area.value);
+  box.hidden = !peek;
+  if (!peek) { delete box.dataset.url; return; }
+  if (box.dataset.url === peek.url) return;
+  box.dataset.url = peek.url;
+  const title = h('b', { class: 'cbar-link-title' }, peek.name);
+  box.replaceChildren(
+    peek.thumb ? h('img', { class: 'cbar-link-pic', src: peek.thumb, alt: '', referrerpolicy: 'no-referrer' })
+      : h('span', { class: 'cbar-link-pic is-icon', 'aria-hidden': 'true' }, peek.icon),
+    h('span', { class: 'cbar-link-text' }, title, h('small', {}, peek.app)),
+    h('button', {
+      type: 'button', class: 'cbar-quote-x', 'aria-label': 'Убрать ссылку', html: CROSS, ...keep,
+      onclick: () => {
+        const { area } = ui;
+        area.value = area.value.replace(peek.url, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+        if (reply) replyDraft.set(reply, area.value);
+        else draft.set(area.value);
+        grow();
+        paint();
+      },
+    }));
+  peek.meta?.then((m) => { if (m && box.dataset.url === peek.url) title.textContent = m.t; });
 }
 
 // quiet — «🤫 Тихо»: у неї без звуку й вібрації
