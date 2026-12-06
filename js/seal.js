@@ -10,7 +10,7 @@ const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(
 const unb64u = (s) => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 export const SECRET_RE = /^[A-Za-z0-9_-]{43}$/;
-export const LOCKED_TEXT = '🔒 Зашифровано. Открой Радовалку по новой ссылке, чтобы прочитать';
+export const LOCKED_TEXT = '🔒 Зашифровано. Подтверди это устройство на уже подключённом телефоне или открой Радовалку по полной ссылке';
 
 export function getSecret() {
   try { return localStorage.getItem(STORE); } catch { return null; }

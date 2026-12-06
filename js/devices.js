@@ -127,12 +127,13 @@ async function bootOnce() {
       waitingNudge(list);
       return;
     }
-    // Пара ще без привязаних пристроїв (локальні тести, відкритий текст) — нема в кого просити
-    const { hasOk } = await get('devices');
-    if (!hasOk) return;
+    // Пара не шифрує й без привязаних (локальні тести, відкритий текст) — нема в кого просити.
+    // Шифрує, а привязаних ще нема (запрошення без секрету) — чекати: перший телефон із секретом побачить запит
+    const { hasOk, sealed } = await get('devices');
+    if (!hasOk && !sealed) return;
     const id = myId();
     const mine = id ? await send(`devices/${id}`, 'GET').catch(() => null) : null;
-    showWaiting(mine?.state === 'wait' && mine.pub === pub ? id : await register(false));
+    showWaiting(mine?.state === 'wait' && mine.pub === pub ? id : await register(false), !hasOk);
   } catch { /* нема звʼязку чи секрет не той (403) — наступного разу */ }
 }
 
@@ -149,10 +150,12 @@ function waitingNudge(devices) {
 }
 
 // Новий пристрій: смайли, підказка, опитування — підтвердили → секрет у сховище й перезапуск
-function showWaiting(id) {
+function showWaiting(id, alone = false) {
   if (document.querySelector('.dev-wait')) return;
   const code = h('p', { class: 'dev-code', 'aria-label': 'Код устройства' });
-  const note = h('p', { class: 'dev-note' }, 'Открой Радовалку на телефоне, где она уже работает (твоём или партнёра): меню → «Устройства» → «Подтвердить» и сверь смайлы.');
+  const note = h('p', { class: 'dev-note' }, alone
+    ? 'Подключённых устройств пока нет. Открой Радовалку по полной ссылке на телефоне, где она уже работает: там появится «Новое устройство просит доступ» — нажми «Проверить» и сверь смайлы.'
+    : 'Открой Радовалку на телефоне, где она уже работает (твоём или партнёра): меню → «Устройства» → «Подтвердить» и сверь смайлы.');
   let timer = 0;
   const close = () => { clearInterval(timer); el.remove(); };
   const el = h('div', { class: 'ask dev-wait', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Подключить устройство' },
@@ -204,7 +207,8 @@ export async function openDevices() {
   document.body.append(el);
   const paint = async () => {
     let devices = [];
-    try { ({ devices } = await get('devices')); } catch { list.replaceChildren(h('p', { class: 'dev-note' }, 'Нет связи')); return; }
+    let linkKey = {};
+    try { ({ devices, linkKey = {} } = await get('devices')); } catch { list.replaceChildren(h('p', { class: 'dev-note' }, 'Нет связи')); return; }
     const day = (t) => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
     const rows = devices.map((d) => {
       const whose = d.side === DATA.side ? 'Твоё' : (DATA.side === 'vin' ? 'Её' : 'Его');
@@ -215,9 +219,23 @@ export async function openDevices() {
         h('span', { class: 'dev-ic', 'aria-hidden': 'true' }, /Android|iPhone/.test(d.name) ? '📱' : '💻'),
         h('span', { class: 'dev-main' }, h('b', {}, `${whose} · ${d.name || 'устройство'}`), h('span', {}, state)), ok);
     });
-    list.replaceChildren(...(rows.length ? rows : [h('p', { class: 'dev-note' }, 'Пока пусто')]));
+    list.replaceChildren(...(rows.length ? rows : [h('p', { class: 'dev-note' }, 'Пока пусто')]), linkNote(linkKey));
   };
   paint();
+}
+
+// Хто ще ходить ключем із посилання, а не своїм ключем пристрою (Звонилка поки завжди так)
+function linkNote(lk) {
+  const when = (t) => {
+    const d = new Date(t);
+    const today = d.toDateString() === new Date().toDateString();
+    return today ? `сегодня в ${d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  };
+  const parts = [['vin', DATA.side === 'vin' ? 'ты' : 'он'], ['vona', DATA.side === 'vona' ? 'ты' : 'она']]
+    .filter(([s]) => lk[s]?.at)
+    .map(([s, who]) => `${who} — ${when(lk[s].at)}${lk[s].who === 'dialer' ? ' (Звонилка)' : ''}`);
+  if (!parts.length) return h('p', { class: 'dev-note dev-link' }, 'По ссылке без своего ключа устройства не заходили.');
+  return h('p', { class: 'dev-note dev-link' }, `По ссылке без своего ключа устройства заходили: ${parts.join(', ')}.`);
 }
 
 // Звірка смайлів і передача секрету під ECDH нового пристрою

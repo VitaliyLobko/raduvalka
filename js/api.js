@@ -138,6 +138,16 @@ const tokenSlot = (key) => `radovalka:dtoken:${String(key || '').slice(0, 10)}`;
 export const tokenFor = (key = getKey()) => { try { return localStorage.getItem(tokenSlot(key)) || ''; } catch { return ''; } };
 export const setToken = (t, key = getKey()) => { try { if (t) localStorage.setItem(tokenSlot(key), t); else localStorage.removeItem(tokenSlot(key)); } catch { /* приватне вікно */ } };
 export const bearer = (key = getKey()) => tokenFor(key) || key;
+// Запити повз request() (файли, XHR із прогресом): 401 при токені — пристрій відключили; забути токен і повторити з ключем
+export const dropToken = (status, key = getKey()) => {
+  if (status !== 401 || !tokenFor(key)) return false;
+  setToken('', key);
+  return true;
+};
+export async function authFetch(url, init = {}) {
+  const res = await fetch(url, { ...init, headers: { ...(init.headers || {}), authorization: `Bearer ${bearer()}` } });
+  return dropToken(res.status) ? authFetch(url, init) : res;
+}
 
 // key — інший ключ лише для цього запиту (налагодження «Играть за двоих»); збережений не чіпаємо
 async function request(path, init = {}, key = getKey()) {

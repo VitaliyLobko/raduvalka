@@ -278,6 +278,8 @@ async function route(req, env, ctx, info = {}) {
   }
   if (!side) throw fail(401, 'key');
   await ensureSchema(env.DB);
+  // Вхід ключем із посилання, а не токеном пристрою — коли востаннє (по половинах): перед кроком 4 видно, хто ще без токена
+  if (!dev && env.DEVICES === '1') noteLinkKey(env, ctx, side, req);
 
   const path = url.pathname.slice(5);
   const m = req.method;
@@ -615,6 +617,16 @@ async function whoIs(req, env) {
 }
 
 const DEV_TOKEN = /^(test-)?dev-[A-Za-z0-9_-]{40,64}$/;
+// Не частіше разу на 10 хв на половину в межах одного isolate — щоб не писати в базу на кожен запит
+const linkKeySeen = {};
+function noteLinkKey(env, ctx, side, req) {
+  const now = Date.now();
+  if (now - (linkKeySeen[side] || 0) < 600000) return;
+  linkKeySeen[side] = now;
+  const ua = req.headers.get('user-agent') || '';
+  const who = /Dalvik|okhttp/i.test(ua) ? 'dialer' : 'browser';
+  ctx.waitUntil(putDoc(env.DB, `linkkey:${side}`, { at: now, who }).catch(() => {}));
+}
 const hexDigest = async (text) => Array.from(await digest(text), (x) => x.toString(16).padStart(2, '0')).join('');
 
 async function digest(text) {
@@ -1102,10 +1114,12 @@ async function devicesRoute(req, env, side, path, notify, dev) {
     if (m === 'GET') {
       if (!dev) {
         const ok = await db.prepare("SELECT COUNT(*) AS n FROM devices WHERE state = 'ok' AND th IS NOT NULL").first('n');
-        return json({ devices: [], hasOk: (ok || 0) > 0 });
+        // sealed — пара вже шифрує (є відбиток доказу секрету): новому без привязаних є сенс чекати першого
+        return json({ devices: [], hasOk: (ok || 0) > 0, sealed: !!(await getDoc(db, 'seal-verify')) });
       }
       const { results } = await db.prepare('SELECT * FROM devices ORDER BY created').all();
-      return json({ devices: results.map((d) => ({ ...devView(d), me: d.id === dev })), hasOk: true, me: dev });
+      const [lv, lw] = await Promise.all([getDoc(db, 'linkkey:vin'), getDoc(db, 'linkkey:vona')]);
+      return json({ devices: results.map((d) => ({ ...devView(d), me: d.id === dev })), hasOk: true, me: dev, linkKey: { vin: lv || null, vona: lw || null } });
     }
     if (m === 'POST') {
       const b = await readJson(req);

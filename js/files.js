@@ -1,6 +1,6 @@
 // Файл «як файл» (документ, архів, відео — що завгодно до 25 МБ): шифрується на телефоні й іде в R2 одним запитом.
 // Модуль вантажиться лише тоді, коли вибрали файл чи тиснуть «Скачать» (лежить у кеші оболонки)
-import { API, bearer } from './api.js';
+import { API, bearer, authFetch, dropToken } from './api.js';
 import { seal, sealFile, openBlob, openDeep } from './seal.js';
 import { h, toast } from './ui.js';
 import { DATA } from './data.js';
@@ -66,7 +66,7 @@ export async function sendFile(file, done, re = null, voice = null, circle = nul
       ...(re?.quote ? { quote, on: re.on } : {}), ...(re?.mascot ? { mascot: re.mascot } : {}),
       ...(voice ? { v: 1, d: voice.d, w } : {}), ...(circle ? { c: 1, d: circle.d } : {}),
     }));
-    const meme = await new Promise((ok, no) => {
+    const up = () => new Promise((ok, no) => {
       xhr = new XMLHttpRequest();
       xhr.open('POST', `${API}/api/files`);
       xhr.setRequestHeader('authorization', `Bearer ${bearer()}`);
@@ -82,6 +82,8 @@ export async function sendFile(file, done, re = null, voice = null, circle = nul
       xhr.onabort = () => no(Object.assign(new Error('abort'), { abort: true }));
       xhr.send(body);
     });
+    // Пристрій відключили — ще раз із ключем
+    const meme = await up().catch((e) => { if (dropToken(e.status)) return up(); throw e; });
     await openDeep(meme);
     DATA.memes = [meme, ...(DATA.memes || [])];
     toast(voice ? 'Голосовое отправлено 🎤' : circle ? 'Кружочек отправлен ⭕' : 'Файл отправлен 📎');
@@ -104,7 +106,7 @@ export async function sendFile(file, done, re = null, voice = null, circle = nul
 const busy = new Set();
 // Сам файл (розшифрований) — для скачування й для програвача голосових у чаті
 export async function fileBlob(m) {
-  const res = await fetch(`${API}/api/memes/${m.id}/file`, { headers: { authorization: `Bearer ${bearer()}` }, cache: 'no-store' });
+  const res = await authFetch(`${API}/api/memes/${m.id}/file`, { cache: 'no-store' });
   if (!res.ok) throw Object.assign(new Error(`api ${res.status}`), { status: res.status });
   return new Blob([await openBlob(await res.blob())], { type: m.file.t || 'application/octet-stream' });
 }

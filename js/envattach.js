@@ -1,6 +1,6 @@
 // Вкладення листа в конверт: одне фото чи гифка з підписом, голос (до хвилини), пісня файлом чи посиланням.
 // Модуль вантажиться лише тоді, коли щось прикріплюють або відкривають конверт із вкладенням (лежить у кеші оболонки)
-import { API, bearer } from './api.js';
+import { API, bearer, authFetch, dropToken } from './api.js';
 import { sealBody, sealFile, openBlob, openDeep } from './seal.js';
 import { h, toast } from './ui.js';
 import { media, gifFrame, gifOver, freeStyle, prepare, prepareError, sendError } from './memes.js';
@@ -325,7 +325,7 @@ export async function sendAttached(letter, a, onProgress) {
   const len = new Uint8Array(4);
   new DataView(len.buffer).setUint32(0, json.byteLength);
   const body = new Blob([len, json, ...files.filter(Boolean)], { type: 'application/octet-stream' });
-  const out = await new Promise((ok, no) => {
+  const up = () => new Promise((ok, no) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${API}/api/letters/attach`);
     xhr.setRequestHeader('authorization', `Bearer ${bearer()}`);
@@ -339,6 +339,8 @@ export async function sendAttached(letter, a, onProgress) {
     xhr.onerror = () => no(new Error('net'));
     xhr.send(body);
   });
+  // Пристрій відключили — ще раз із ключем
+  const out = await up().catch((e) => { if (dropToken(e.status)) return up(); throw e; });
   return openDeep(out);
 }
 export function attachError(e) {
@@ -354,7 +356,7 @@ export function attachError(e) {
 // ── Відкриття конверта: вкладення над текстом. Кидає помилку, якщо не завантажилось (конверт лишається запечатаним);
 // стерте (місце в сховищі) — лише напис ──
 async function bytesOf(id, t, f) {
-  const res = await fetch(`${API}/api/letters/${id}/file${f ? `?f=${f}` : ''}`, { headers: { authorization: `Bearer ${bearer()}` } });
+  const res = await authFetch(`${API}/api/letters/${id}/file${f ? `?f=${f}` : ''}`);
   if (res.status === 404) return null;
   if (!res.ok) throw Object.assign(new Error(`api ${res.status}`), { status: res.status });
   const plain = await openBlob(await res.blob());

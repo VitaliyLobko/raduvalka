@@ -2,7 +2,7 @@
 // (🛡️, додає лише вона). До LIMIT у кожному.
 // На сервері й у кеші телефону — лише шифротекст (RAD1); розшифроване — тільки в памʼяті (blob:), щоб анімація брала
 // фото одразу, без мережі. Вікно альбому — usphoto-edit.js
-import { API, bearer } from './api.js';
+import { API, authFetch } from './api.js';
 import { hasSecret, sealFile, openBlob } from './seal.js';
 import { DATA } from './data.js';
 
@@ -21,9 +21,9 @@ const openCache = () => (self.caches ? caches.open(CACHE).catch(() => null) : Pr
 const err = (code, status) => Object.assign(new Error(code), { code, status });
 
 async function api(path, method = 'GET', body) {
-  const res = await fetch(`${API}/api/${path}`, {
+  const res = await authFetch(`${API}/api/${path}`, {
     method, body, cache: 'no-store',
-    headers: { authorization: `Bearer ${bearer()}`, ...(body ? { 'content-type': 'application/octet-stream' } : {}) },
+    headers: body ? { 'content-type': 'application/octet-stream' } : {},
   });
   if (!res.ok) throw err(res.status === 409 ? 'limit' : 'api', res.status);
   return res;
