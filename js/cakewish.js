@@ -184,7 +184,7 @@ export function cakeWish({ demo = false } = {}) {
     letter.hidden = false;
     hint.textContent = mine ? 'А под тортом — письмо для тебя' : 'А под тортом — письмо';
     sfx('letter', 0, 'them');
-    if (!reduceMotion) letter.animate([{ opacity: 0, transform: 'translateY(-70%) scale(.5)' }, { opacity: 1, transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.2,.9,.3,1.15)', fill: 'backwards' });
+    if (!reduceMotion) letter.animate([{ opacity: 0, transform: 'translateY(-130%) scale(.5)' }, { opacity: 1, transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.2,.9,.3,1.15)', fill: 'backwards' });
     letter.addEventListener('click', () => {
       close();
       setTimeout(() => {

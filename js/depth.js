@@ -510,7 +510,7 @@ export function markFestive() {
     for (let i = 0; i < 14; i += 1) {
       const c = h('span', { class: 'confetti' });
       const d = 9 + ((i * 7) % 9);
-      c.style.cssText = `left:${(i * 37) % 100}%;--d:${d}s;--delay:-${(i * 1.9) % d}s;--c:${CONFETTI[i % CONFETTI.length]};--drift:${-30 - (i % 5) * 18}px`;
+      c.style.cssText = `left:${(i * 37) % 100}%;--d:${d}s;--delay:-${(i * 1.9) % d}s;--c:${CONFETTI[i % CONFETTI.length]};--drift:${-30 - (i % 5) * 18}px;--s:${2.4 + (i % 4) * 0.5}s`;
       layer.append(c);
     }
   }
