@@ -1,8 +1,12 @@
-// «Наш плейлист»: пісні з листів обох — файлом і посиланням. Свої — усі, отримані — лише вже відкриті (так віддає сервер).
-// Файл качається й розшифровується лише з тапу; «Слушать подряд» — файли один за одним, «Вперемешку» — у випадковому порядку. Вантажиться лише з тапу
+// «Наш плейлист»: пісні з листів обох — файлом і посиланням, плюс YouTube / YouTube Music і музика посиланнями з переписки.
+// Свої — усі, отримані — лише вже відкриті (так віддає сервер і так бачить пошук). Текст листів зашифрований, тож посилання
+// з переписки шукає телефон: спершу в уже завантаженому чаті, потім старші сторінки у фоні, поки шторка відкрита.
+// Файл качається й розшифровується лише з тапу; YouTube грає тут же (youtube-nocookie). «Слушать подряд» — файли
 import { send } from './api.js';
 import { h } from './ui.js';
 import { DATA } from './data.js';
+import { chatMedia, feedReady, feedHasMore, loadOlderLetters } from './feed.js';
+import { ytOf, otherOf, ytKnown, ytMeta, ytPlayer, stopMedia } from './medialink.js';
 
 // Назва з тегу пісні — запамʼятовуємо після першого прослуховування, щоб наступного разу рядок одразу був з назвою
 const TAGS = 'radovalka:songtags';
@@ -19,6 +23,25 @@ function rememberTag(key, name) {
 }
 
 const day = (t) => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '');
+const EMPTY = 'Пока песен нет. Отправь в чат ссылку из YouTube или YouTube Music — или приложи песню к письму: «＋ → В конверт», потом 🎵. Всё появится здесь.';
+
+// Рядок плейлиста з пісні сервера чи посилання з переписки: file — файл у листі, tube — YouTube, out — інший сервіс
+function fromServer(s, ea) {
+  const a = s.media || {};
+  const base = { id: s.id, mine: s.mine, at: s.at, opened: s.opened, liked: s.liked };
+  if (a.k !== 'link') return { ...base, key: `f:${tagKey(s)}`, kind: 'file', s };
+  const url = ea.songLink(a.url);
+  const y = url && ytOf(url);
+  if (y) return { ...base, key: `y:${y.id}`, kind: 'tube', url, y };
+  return { ...base, key: `o:${url || tagKey(s)}`, kind: 'out', url, app: url ? ea.service(url) : null };
+}
+function fromChat(c) {
+  const y = ytOf(c.url);
+  if (y) return { ...c, key: `y:${y.id}`, kind: 'tube', y };
+  const o = otherOf(c.url);
+  // TikTok, Instagram — відео, не пісні
+  return o?.[1] === '🎵' ? { ...c, key: `o:${c.url}`, kind: 'out', app: o[0] } : null;
+}
 
 export async function openPlaylist() {
   const ea = await import('./envattach.js');
@@ -57,31 +80,34 @@ export async function openPlaylist() {
 
   let songs;
   try {
-    songs = await send('letters/songs', 'GET');
+    [songs] = await Promise.all([send('letters/songs', 'GET'), feedReady().catch(() => {})]);
   } catch {
     list.replaceChildren(h('p', { class: 'ea-wait' }, 'Нет связи — плейлист не загрузился'));
     return;
   }
   if (!sheet.isConnected) return;
-  if (!songs.length) {
-    list.replaceChildren(h('p', { class: 'pl-empty' },
-      'Пока песен нет. Приложи песню к письму: «＋ → В конверт» или «🎉 Праздничное», потом 🎵 — и она появится здесь.'));
-    return;
-  }
+  const server = songs.map((s) => fromServer(s, ea));
 
   const them = DATA.side === 'vona' ? 'от него' : 'от неё';
-  const files = songs.filter((s) => s.media?.k === 'song' && !s.media.gone);
-  // Рядок пісні: ▶ — скачати й грати на місці рядка; next — що вмикати після (лише «подряд»)
+  const known = tags();
+  // Рядки живуть усю шторку: нова сторінка листів лише додає свої, а той, що грає, не перестворюється
   const rows = new Map();
-  const play = async (s, next) => {
-    const row = rows.get(s.id);
+  let files = [];
+  const play = async (e, next) => {
+    const row = rows.get(e.key);
     stopCurrent();
+    stopMedia();
     const mine = { row, p: null };
     current = mine;
     row.slot.hidden = true;
+    if (e.kind === 'tube') {
+      row.player.replaceChildren(ytPlayer(e.y, row.title.textContent));
+      row.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
     row.player.replaceChildren(h('span', { class: 'pl-wait' }, 'Загружаю…'));
     try {
-      const p = await ea.renderAttach({ id: s.id, media: s.media }, { onEnd: next });
+      const p = await ea.renderAttach({ id: e.s.id, media: e.s.media }, { onEnd: next });
       // Поки качалось, вибрали іншу чи закрили — ця вже не потрібна
       if (current !== mine || !sheet.isConnected) { p.stop(); return; }
       mine.p = p;
@@ -90,7 +116,7 @@ export async function openPlaylist() {
       p.tagged?.then((name) => {
         if (!name) return;
         row.title.textContent = name;
-        rememberTag(tagKey(s), name);
+        rememberTag(tagKey(e.s), name);
       });
       row.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } catch {
@@ -100,37 +126,81 @@ export async function openPlaylist() {
       current = null;
     }
   };
-  const playBtn = (s) => h('button', { type: 'button', class: 'mk-chip pl-play', 'aria-label': 'Слушать', onclick: () => play(s) }, '▶');
   // Черга: файли по черзі; кінець пісні вмикає наступну
   const playQueue = (q, i = 0) => { if (i < q.length) play(q[i], () => playQueue(q, i + 1)); };
   const mixed = () => { const q = [...files]; for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; } return q; };
 
-  const known = tags();
-  list.replaceChildren(...songs.map((s) => {
-    const a = s.media || {};
-    const link = a.k === 'link' ? ea.songLink(a.url) : null;
-    const title = a.k === 'link' ? `Песня в ${link ? ea.service(link) : 'ссылке'}` : known[tagKey(s)] || (s.mine && a.n) || 'Песня'; // ім'я файла — лише у своїх
-    const meta = [s.mine ? 'от тебя' : them, day(s.at), s.mine && !s.opened ? 'ещё не открыли' : '', s.liked ? '❤️' : '']
+  function rowOf(e) {
+    const a = e.s?.media || {};
+    let title;
+    let icon;
+    let app = '';
+    if (e.kind === 'tube') {
+      app = e.y.music ? 'YouTube Music' : 'YouTube';
+      title = ytKnown(e.y.id)?.t || (e.y.music ? 'Песня' : 'Видео');
+      icon = h('img', { class: 'pl-thumb', src: `https://i.ytimg.com/vi/${e.y.id}/mqdefault.jpg`, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+    } else if (e.kind === 'out') {
+      title = `Песня в ${e.app || 'ссылке'}`;
+      icon = h('span', { class: 'pl-icon', 'aria-hidden': 'true' }, '🔗');
+    } else {
+      title = known[tagKey(e.s)] || (e.mine && a.n) || 'Песня'; // ім'я файла — лише у своїх
+      icon = h('span', { class: 'pl-icon', 'aria-hidden': 'true' }, '🎵');
+    }
+    const meta = [e.mine ? 'от тебя' : them, day(e.at), app, e.mine && !e.opened ? 'ещё не открыли' : '', e.liked ? '❤️' : '']
       .filter(Boolean).join(' · ');
-    const slot = h('div', { class: 'pl-slot' },
-      a.gone ? h('span', { class: 'pl-wait' }, 'файл удалён')
-        : a.k === 'link'
-          ? (link ? h('a', { class: 'mk-chip pl-play', href: link, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Слушать по ссылке' }, '▶') : null)
-          : playBtn(s));
+    let btn = null;
+    if (a.gone) btn = h('span', { class: 'pl-wait' }, 'файл удалён');
+    else if (e.kind === 'out') btn = e.url ? h('a', { class: 'mk-chip pl-play', href: e.url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Слушать по ссылке' }, '▶') : null;
+    else btn = h('button', { type: 'button', class: 'mk-chip pl-play', 'aria-label': e.kind === 'tube' ? 'Смотреть' : 'Слушать', onclick: () => play(e) }, '▶');
+    const slot = h('div', { class: 'pl-slot' }, btn);
     const player = h('div', { class: 'pl-player' });
     const titleEl = h('b', { class: 'pl-title' }, title);
-    const el = h('div', { class: `pl-row${s.mine ? ' is-mine' : ''}` },
-      h('span', { class: 'pl-icon', 'aria-hidden': 'true' }, a.k === 'link' ? '🔗' : '🎵'),
+    const el = h('div', { class: `pl-row${e.mine ? ' is-mine' : ''}` },
+      icon,
       h('div', { class: 'pl-main' }, titleEl, h('small', { class: 'pl-meta' }, meta)),
       slot,
       player);
-    rows.set(s.id, { el, slot, player, title: titleEl });
-    return el;
-  }));
-  if (files.length > 1) {
-    allBtn.hidden = false;
-    allBtn.onclick = () => playQueue(files);
-    mixBtn.hidden = false;
-    mixBtn.onclick = () => playQueue(mixed());
+    if (e.kind === 'tube' && !ytKnown(e.y.id)) ytMeta(e.y.id).then((m) => { if (m) titleEl.textContent = m.t; });
+    return { el, slot, player, title: titleEl };
   }
+
+  const more = h('p', { class: 'pl-wait pl-more' }, 'Ищу песни в старых письмах…');
+  // Свіже зверху; одна й та сама пісня — один раз (найновіший лист)
+  function paint(done) {
+    const seen = new Set();
+    const all = [...server, ...chatMedia().map(fromChat).filter(Boolean)]
+      .sort((x, y) => y.at - x.at)
+      .filter((e) => (seen.has(e.key) ? false : seen.add(e.key)));
+    const els = all.map((e) => {
+      if (!rows.has(e.key)) rows.set(e.key, rowOf(e));
+      return rows.get(e.key).el;
+    });
+    // Рядок, що став дублем новішого, — геть (з програвачем, якщо грав)
+    const keep = new Set(els);
+    if (current && !keep.has(current.row.el)) stopCurrent();
+    for (const el of [...list.children]) if (!keep.has(el)) el.remove();
+    // Нові — на своє місце між наявними: наявні не рухаються, тож вбудований плеєр не перезавантажується
+    let at = list.firstChild;
+    for (const el of els) {
+      if (el === at) at = at.nextSibling;
+      else list.insertBefore(el, at);
+    }
+    if (!els.length) list.append(done ? h('p', { class: 'pl-empty' }, EMPTY) : h('p', { class: 'ea-wait' }, 'Собираю песни…'));
+    else if (!done) list.append(more);
+    files = all.filter((e) => e.kind === 'file' && !e.s.media.gone);
+    allBtn.hidden = files.length < 2;
+    mixBtn.hidden = files.length < 2;
+  }
+  allBtn.onclick = () => playQueue(files);
+  mixBtn.onclick = () => playQueue(mixed());
+
+  paint(!feedHasMore());
+  // Уся переписка — сторінками у фоні, як пошук; закрили шторку — зупиняємось
+  try {
+    while (sheet.isConnected && feedHasMore()) {
+      await loadOlderLetters();
+      if (sheet.isConnected) paint(!feedHasMore());
+    }
+  } catch { /* нема зв'язку — лишається те, що знайшлось */ }
+  if (sheet.isConnected) paint(true);
 }

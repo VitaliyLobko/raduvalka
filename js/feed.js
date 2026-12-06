@@ -25,7 +25,7 @@ import { voiceCard, isVoice, voiceSecs, mmss, holdToRecord, canRecord } from './
 import { MIC } from './voice.js';
 import { LOCKED_TEXT } from './seal.js';
 import { rich, plain, scratchOf } from './rich.js';
-import { mediaBlock, isMediaLink } from './medialink.js';
+import { mediaBlock, isMediaLink, mediaUrls } from './medialink.js';
 
 const SWIPE = 70;
 // Від краю екрана Android гортає «Назад» — там свайп не починаємо
@@ -928,6 +928,21 @@ export function findInLetters(q) {
       what: it.type === 'meme' ? memeWord(it.m) : null,
     }));
 }
+// Пісні й відео посиланнями в тексті листів, уже завантажених у телефон, — для «Нашого плейлиста».
+// Те саме, що бачить пошук: без запечатаного, конвертів і стертого «Очистить чат»
+export function chatMedia() {
+  const c = cleared();
+  const out = [];
+  for (const it of items()) {
+    if ((it.type !== 'in' && it.type !== 'out') || !it.l.id || (c && !keptAfterClear(it, c))) continue;
+    for (const url of mediaUrls(searchText(it))) {
+      out.push({ id: it.l.id, mine: it.type === 'out', at: writtenAt(it), opened: !!it.l.opened, liked: !!it.l.liked, url });
+    }
+  }
+  return out;
+}
+// Листи ще не вантажились (плейлист відкрили раніше за чат) — перша сторінка
+export const feedReady = () => (cache ? Promise.resolve() : load());
 export const feedHasMore = () => !!page?.more;
 // Наступна (старіша) сторінка з сервера — пошук іде по всій історії
 export async function loadOlderLetters() {
@@ -1074,7 +1089,9 @@ function inBubble(l) {
   // Вкладення святкового листа — у шторці листа під текстом; тут лише рядок, що відкриває шторку
   const att = l.media ? (l.media.gone ? h('p', { class: 'sent-att' }, '📎 вложение удалено')
     : h('button', { type: 'button', class: 'sent-att feed-att-open', onclick: () => ops.open?.(l) }, `${sentAtt(l.media)} · открыть`)) : null;
-  bubble.append(...[body, mediaBlock(plain(l.text)), linkChips(plain(l.text)), att,
+  const tube = mediaBlock(plain(l.text));
+  if (tube) bubble.classList.add('has-media');
+  bubble.append(...[body, tube, linkChips(plain(l.text)), att,
     l.reply ? h('p', { class: 'sent-reply' }, h('b', {}, 'Твой ответ: '), l.reply) : null,
     h('div', { class: 'feed-acts' }, ...[like, replyBtn(it), voiceReplyBtn(it)].filter(Boolean))].filter(Boolean));
   function markRead() {
@@ -1214,10 +1231,12 @@ function outBubble(l, later) {
   }, 'Посмотреть');
   const isNew = (l.replied || 0) > seenAt.replies;
   const acts = [peek, fix, take, l.reply ? againBtn(l.reply) : null].filter(Boolean);
+  const tube = mediaBlock(plain(l.text));
+  if (tube) bubble.classList.add('has-media');
   bubble.append(...[
     quoteLine(l.quote, l.created || l.at),
     hasText(l.text) ? h('p', { class: textClass(l.text), onclick: () => bubble.classList.toggle('is-open') }, ...rich(l.text, { mine: true, map: shortText })) : null,
-    mediaBlock(plain(l.text)),
+    tube,
     linkChips(plain(l.text)),
     l.media ? h('p', { class: 'sent-att' }, l.media.gone ? '📎 вложение удалено' : sentAtt(l.media)) : null,
     h('p', { class: 'feed-meta' }, h('span', {}, `${where} · ${state}`)),
