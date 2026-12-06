@@ -1107,7 +1107,7 @@ function inBubble(l) {
     bubble.querySelector('.inbox-new')?.remove();
     send(`letters/${l.id}`, 'PUT', { opened: true }).catch(() => {});
     fresh();
-    openFx(bubble, plain(l.text));
+    openFx(bubble, plain(l.text), !!l.quiet);
   }
   // Смайли без пузиря нема що розкривати (і «Открывать письма сразу»): прочитано, щойно показались на відкритому екрані,
   // ефект — тоді ж
@@ -1168,7 +1168,7 @@ function openHere(l, env) {
     fresh();
     // Щойно розкритий лист уже на місці конверта — ефект від нього
     const row = [...document.querySelectorAll('.feed-row')].find((x) => x.dataset.key === key);
-    openFx(row?.querySelector('.feed-bubble'), plain(l.text));
+    openFx(row?.querySelector('.feed-bubble'), plain(l.text), !!l.quiet);
   };
   if (reduceMotion) { done(); return; }
   env.classList.add('is-opening');

@@ -1,7 +1,7 @@
 // Маленькі анімації на відповідь людині: сердечка, виліт картки, згортання рядка.
 // Web Animations API — без класів у CSS для кожного руху; «менше руху» в телефоні — нічого не рухаємо
 import { reduceMotion } from './ui.js';
-import { sfx } from './sound.js';
+import { sfx, soundOn } from './sound.js';
 import { usPhoto, US, HER, HIS } from './usphoto.js';
 import { GALAXY } from './galaxy.js';
 import { milkyLayers } from './sky.js';
@@ -965,10 +965,14 @@ function albumWait(el, glyph) {
 
 // Ключ реакції (r:<повідомлення>:<смайлик>) — для вибору фото з альбому, однакового в обох; рухи сцени синхронні
 let fxSeed = null;
-export function reactFx(el, glyph, waited = false, seed = null) {
+// quiet — лист «🤫 Тихо»: без вібрації
+export function reactFx(el, glyph, waited = false, seed = null, quiet = false) {
   const wait = !waited && albumWait(el, glyph);
-  if (wait) { wait.then(() => reactFx(el, glyph, true, seed)); return; }
-  if (glyph && el?.isConnected) sfx('react');
+  if (wait) { wait.then(() => reactFx(el, glyph, true, seed, quiet)); return; }
+  if (glyph && el?.isConnected) {
+    sfx('react');
+    if (!quiet) buzz(glyph);
+  }
   if (reduceMotion || !el?.isConnected || !glyph) return;
   release();
   // Поки йде реакція, тло не їздить за нахилом (depth.js) — відеокарта зайнята лише смайликами
@@ -2008,6 +2012,72 @@ REACT_FX['🤮'] = (el, x, y, r) => {
     { transform: 'translate(calc(-50% - 60px), calc(-50% - 20px)) scale(1.5)', opacity: 0 }], { duration: 900, delay: D * 0.7, fill: 'backwards' }));
 };
 
+// «Злюка» 😡: трясеться й надувається, з боків виривається пара, довкола спалахують 💢
+REACT_FX['😡'] = (el, x, y) => {
+  big('😡', x, y, [
+    { transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.1)', opacity: 1, offset: 0.15 },
+    { transform: 'scale(1.1) translateX(-7px) rotate(-4deg)', offset: 0.24 }, { transform: 'scale(1.15) translateX(7px) rotate(4deg)', offset: 0.32 },
+    { transform: 'scale(1.2) translateX(-7px) rotate(-4deg)', offset: 0.4 }, { transform: 'scale(1.25) translateX(7px) rotate(4deg)', offset: 0.48 },
+    { transform: 'scale(1.3)', offset: 0.56 }, { transform: 'scale(1.2)', opacity: 1, offset: 0.85 }, { transform: 'scale(.7)', opacity: 0 },
+  ], 2400, '5.6rem');
+  // 💨 у шрифтах летить уліво — праворуч дзеркалимо
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i += 1) {
+      const puff = glyphAt('💨', x + side * 46, y - 30, '2rem');
+      gone(puff)(puff.animate([
+        { transform: `${C} scale(.3) scaleX(${-side})`, opacity: 0 },
+        { transform: `translate(calc(-50% + ${side * 40}px), calc(-50% - 24px)) scale(1.1) scaleX(${-side})`, opacity: 1, offset: 0.35 },
+        { transform: `translate(calc(-50% + ${side * 90}px), calc(-50% - 60px)) scale(1.6) scaleX(${-side})`, opacity: 0 },
+      ], { duration: 900, delay: 700 + i * 380, easing: 'ease-out', fill: 'backwards' }));
+    }
+  }
+  [[-80, -70], [85, -55], [-60, 60], [75, 70]].forEach(([dx, dy], i) => twinkle('💢', x + dx, y + dy, '1.8rem', 500 + i * 260, 600));
+};
+// «Чертёнок» 😈: виринає знизу з хитрим похитуванням, довкола здіймаються вогники
+REACT_FX['😈'] = (el, x, y) => {
+  big('😈', x, y, [
+    { transform: 'scale(.2) translateY(30px)', opacity: 0 }, { transform: 'scale(1.1) translateY(0)', opacity: 1, offset: 0.2 },
+    { transform: 'scale(1.05) rotate(-10deg)', offset: 0.35 }, { transform: 'scale(1.1) rotate(8deg)', offset: 0.5 },
+    { transform: 'scale(1.15) rotate(-6deg)', offset: 0.62 }, { transform: 'scale(1.1) rotate(0)', opacity: 1, offset: 0.85 },
+    { transform: 'scale(.6)', opacity: 0 },
+  ], 2500, '5.8rem');
+  ring(x, y, 250);
+  rise(x, y + 40, ['🔥'], 10, { delay: 400, up: 200, spread: 220, size: 1.2 });
+  twinkle('✨', x - 70, y - 60, '1.4rem', 900);
+  twinkle('✨', x + 75, y - 40, '1.4rem', 1200);
+};
+// «Сердечко руками» 🫶: над руками зʼявляється серце й двічі бʼється, вгору злітають 💕
+REACT_FX['🫶'] = (el, x, y) => {
+  big('🫶', x, y + 40, [
+    { transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.1)', opacity: 1, offset: 0.18 },
+    { transform: 'scale(1)', opacity: 1, offset: 0.85 }, { transform: 'scale(.7)', opacity: 0 },
+  ], 2600, '5rem');
+  const heart = glyphAt('❤️', x, y - 40, '3.4rem');
+  gone(heart)(heart.animate([
+    { transform: `${C} scale(0)`, opacity: 0 }, { transform: `${C} scale(1.2)`, opacity: 1, offset: 0.2 },
+    { transform: `${C} scale(.95)`, offset: 0.32 }, { transform: `${C} scale(1.25)`, offset: 0.44 }, { transform: `${C} scale(1)`, offset: 0.56 },
+    { transform: `${C} scale(1.2)`, offset: 0.68 }, { transform: `${C} scale(1) translateY(-10px)`, opacity: 1, offset: 0.85 },
+    { transform: `${C} scale(1.6) translateY(-30px)`, opacity: 0 },
+  ], { duration: 2000, delay: 500, easing: 'ease-out', fill: 'backwards' }));
+  rise(x, y - 20, ['💕', '💗'], 8, { delay: 1100, up: 220, spread: 200, size: 1.1 });
+};
+Object.assign(DUR, { '😡': 2800, '😈': 2900, '🫶': 3000 });
+
+// Вібрація в такт анімації (Android): [з якої мс почати, візерунок]. Вимкнений звук у Радовалці — і без неї
+const BUZZ = {
+  '❤️': [600, [60, 140, 60, 560, 60, 140, 60]], '🫶': [700, [40, 160, 40, 400, 40, 160, 40]],
+  '🎉': [0, [20, 50, 20, 50, 20, 50, 30]], '😂': [0, [30, 70, 30, 70, 30]], '🤣': [0, [30, 70, 30, 70, 30, 70, 30]],
+  '😱': [0, [220]], '🔥': [0, [40, 40, 40, 40, 90]], '😡': [250, [90, 60, 90, 60, 140]], '😈': [0, [30, 220, 110]],
+  '🤯': [0, [40, 300, 160]], '😘': [700, [30, 500, 50]], '👏': [0, [20, 90, 20, 90, 20, 90, 20]], '💪': [0, [120]], '🫡': [0, [70]],
+};
+function buzz(glyph) {
+  if (!navigator.vibrate || !soundOn() || document.visibilityState !== 'visible') return;
+  const [at, pattern] = BUZZ[glyph] || [0, [25]];
+  const go = () => { try { navigator.vibrate(pattern); } catch { /* браузер без вібрації */ } };
+  if (at) setTimeout(go, at * SLOW);
+  else go();
+}
+
 // Відкрили лист зі смайлом-почуттям — у того, хто відкрив, ефект: сердечка, конфеті чи вогники.
 // Вирішує перший такий смайл у тексті
 const OPEN_FX = [
@@ -2019,11 +2089,14 @@ const OPEN_FX = [
 const bare = (s) => s.replace(/[\u{1F3FB}-\u{1F3FF}️]|‍[♀♂]/gu, '');
 const REACT_BY_BARE = new Map(Object.keys(DUR).map((g) => [bare(g), g]));
 // Схожі смайли — на ту саму анімацію, щоб не вгадувати, котре «живе»: 🥰 і всі серця — як ❤️ тощо
-const ALIKE = { '❤️': '🥰💕💖💗💞💓💘💝💟♥❣🧡💛💚💙💜🤎🖤🤍🩷🩵', '🎉': '🥳🎊', '😂': '😁😆😹', '😍': '😻🤩', '😘': '💋😚😙' };
+const ALIKE = {
+  '❤️': '🥰💕💖💗💞💓💘💝💟♥❣🧡💛💚💙💜🤎🖤🤍🩷🩵', '🎉': '🥳🎊', '😂': '😁😆😹', '😍': '😻🤩', '😘': '💋😚😙',
+  '😢': '😭', '🥺': '🥹', '🌹': '💐🌷', '⭐': '🌟', '👏': '🙌', '🙈': '🤭🙊🙉', '🍷': '🥂🍻', '😡': '😠🤬', '😈': '👿',
+};
 const LIVE_BY_BARE = new Map([...REACT_BY_BARE, ...Object.entries(ALIKE).flatMap(([to, s]) => [...s.matchAll(/\p{Extended_Pictographic}/gu)].map(([e]) => [bare(e), to]))]);
 const graphemes = new Intl.Segmenter('ru', { granularity: 'grapheme' });
 // Смайли з власною анімацією — розділ «✨ Живые» у панелі смайлів: спершу ті, що частіше в листуванні, потім решта
-const LIVE_FIRST = '❤️😍😘🫦🔥🥺😂🤣😉😏🙈🫣🤗😢😴🤯😱🤔🙃😇😎🤷👀🙏👍👌👏💪🫡💯🎉🎁🌹🌸🍓🍒';
+const LIVE_FIRST = '❤️🫶😍😘🫦🔥😈🥺😂🤣😉😏🙈🫣🤗😢😡😴🤯😱🤔🙃😇😎🤷👀🙏👍👌👏💪🫡💯🎉🎁🌹🌸🍓🍒';
 export const LIVE = [...new Set([...[...graphemes.segment(LIVE_FIRST)].map((x) => x.segment).filter((e) => DUR[e]), ...Object.keys(DUR)])];
 // Лист лише зі смайлів (до трьох) — анімація першого «живого» серед них; інакше null
 export function liveGlyph(text) {
@@ -2034,11 +2107,11 @@ export function liveGlyph(text) {
   for (const x of g) { const to = LIVE_BY_BARE.get(bare(x)); if (to) return to; }
   return null;
 }
-export function openFx(el, text) {
+export function openFx(el, text, quiet = false) {
   if (!text) return;
   // Лист лише зі смайлів, серед яких є «живий», — граємо його анімацію реакції
   const one = liveGlyph(text);
-  if (one) { reactFx(el, one); return; }
+  if (one) { reactFx(el, one, false, null, quiet); return; }
   let best = null;
   let at = Infinity;
   for (const [re, fx] of OPEN_FX) {

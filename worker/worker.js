@@ -2070,7 +2070,7 @@ async function feedPage(db, side, url) {
   const take = n + 1;
   const sentAt = "CASE WHEN kind = 'env' THEN created ELSE at END";
   const [inbox, sent, memes, news, marks, gifted, aiIdeas] = await Promise.all([
-    db.prepare('SELECT id, kind, text, quote, at, mascot, opened, liked, reply, reaction, scratched, media, at AS t FROM letters '
+    db.prepare('SELECT id, kind, text, quote, at, mascot, opened, liked, reply, reaction, scratched, media, quiet, at AS t FROM letters '
       + "WHERE dst = ? AND at <= ? AND at < ? AND kind IN ('now', 'morning', 'date') "
       + 'ORDER BY at DESC LIMIT ?').bind(side, Date.now(), before, take).all(),
     db.prepare(`SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, reaction, stocked, scratched, media, ${sentAt} AS t `
@@ -2151,6 +2151,8 @@ async function feedPage(db, side, url) {
     inbox: of('in').map((r) => ({
       id: r.id, kind: r.kind, text: r.text, quote: r.quote || null, at: r.at, mascot: r.mascot,
       opened: !!r.opened, liked: !!r.liked, reply: r.reply, reaction: r.reaction || null, scratched: r.scratched || null, media: mediaOf(r),
+      // «🤫 Тихо» — у неї і в застосунку без вібрації від смайла
+      ...(r.quiet ? { quiet: true } : {}),
     })),
     sent: of('out').map(({ t, ...r }) => ({ ...r, opened: !!r.opened, liked: !!r.liked, media: mediaOf(r) })),
     memes: of('meme').map((r) => view(r, side)),
