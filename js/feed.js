@@ -21,6 +21,7 @@ import { sameCard, sameSig, openSame } from './same.js';
 import { hotCard, hotSig, openHot } from './hot.js';
 import { berryCard, berrySig, openBerry } from './berry.js';
 import { loveConstellation } from './depth.js';
+import { bdayToday } from './theme.js';
 import { voiceCard, isVoice, voiceSecs, mmss, holdToRecord, canRecord } from './voicemsg.js';
 import { MIC } from './voice.js';
 import { LOCKED_TEXT } from './seal.js';
@@ -34,6 +35,17 @@ const EDGE = 24;
 // Скільки рядків на екрані: стрічку перемальовує кожна дія, сотні мемчиків гальмували б телефон
 const PAGE = 30;
 let limit = PAGE;
+// День народження: уперше за день у чаті лише останнє повідомлення — видно святковий фон із тортом
+const BDAY_SHOW = 1;
+const BDAY_FOLD = 'radovalka:bday-fold';
+let bdayFold = false;
+function foldForBday() {
+  if (!document.documentElement.classList.contains('is-bday') || !bdayToday()) return;
+  const day = new Date().toDateString();
+  try { if (localStorage.getItem(BDAY_FOLD) === day) return; localStorage.setItem(BDAY_FOLD, day); } catch { return; }
+  bdayFold = true;
+  limit = BDAY_SHOW;
+}
 // Листи з сервера; мемчики — у DATA.memes. stale — перечитати при наступному показі.
 // page — найстаріша підвантажена сторінка feed: more — на сервері є старіше за horizon
 let cache = null;
@@ -210,6 +222,7 @@ export function feedToLatest() { toLatest = true; }
 // Стрічка «Писем». o — зв'язок з app.js (див. ops)
 export function letterFeed(o) {
   ops = o || {};
+  foldForBday();
   fromBottom = box?.isConnected && !toLatest ? gap(box) : 0;
   fromTop = box?.isConnected && !toLatest ? box.scrollTop : 0;
   toLatest = false;
@@ -392,7 +405,10 @@ function draw(force = false, older = false) {
 
   // Сторінки йдуть від нових до старих: дійшли до очищеного — далі нема чого догортати
   const canMore = shown.length > limit || (page.more && !(c && all.length && all[all.length - 1].at <= c));
-  const more = canMore ? h('button', {
+  const more = bdayFold && canMore ? h('button', {
+    type: 'button', class: 'feed-hidden-toggle feed-more is-bday',
+    onclick: () => { bdayFold = false; limit = PAGE; stuck = true; draw(); requestAnimationFrame(toEnd); },
+  }, '🎂 Показать переписку') : canMore ? h('button', {
     type: 'button', class: 'feed-hidden-toggle feed-more',
     onclick: (e) => showMore(e.currentTarget, shown.length),
   }, page.more ? 'Показать раньше' : `Показать раньше · ${shown.length - limit}`) : null;
