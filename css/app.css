@@ -6174,7 +6174,7 @@ html.is-bday[data-side] .chat-head.is-me-free .chat-free-btn, html.is-bday[data-
 html.is-bday[data-side] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-bday[data-side] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-bday[data-side] .depth .sgr { left: 54%; top: 17%; width: min(35%, 165px); }
-html.is-bday[data-side] :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/bday-her.webp") center bottom / cover no-repeat; }
+html.is-bday[data-side] :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/bday-her.webp?v=2") center bottom / cover no-repeat; }
 html.is-bday[data-side] .dv-front { opacity: 1; background: none; }
 html.is-bday[data-side] :is(.dv-moon, .ds-moon, .sky-link, .link-spark, .sky-b, .ds-chart) { display: none; }
 html.is-bday[data-side].is-hisday { --ih: max(100vh + 64px, 206.67vw + 132px); }
@@ -6193,7 +6193,7 @@ html.is-bday[data-side].is-hisday .chat-head.is-me-free .chat-free-btn, html.is-
 html.is-bday[data-side].is-hisday .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-bday[data-side].is-hisday :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-bday[data-side].is-hisday .depth .sgr { left: 54%; top: 17%; width: min(35%, 165px); }
-html.is-bday[data-side].is-hisday :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/bday-him.webp") center bottom / cover no-repeat; }
+html.is-bday[data-side].is-hisday :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/bday-him.webp?v=2") center bottom / cover no-repeat; }
 html.is-bday[data-side].is-hisday .dv-front { opacity: 1; background: none; }
 html.is-bday[data-side].is-hisday :is(.dv-moon, .ds-moon, .sky-link, .link-spark, .sky-b, .ds-chart) { display: none; }
 html.is-bday[data-side] .bday-cake { position: absolute; display: block; right: 48px; bottom: calc(var(--ih) * .165); width: 150px; height: 110px; background: url("../art/season/cake-her.webp") center / contain no-repeat; }
@@ -6205,8 +6205,8 @@ html.is-bday[data-side] .depth .sgr { left: 57%; top: 12%; width: 130px; }
 .ny-fly .bday-smoke { width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: radial-gradient(circle, rgba(230, 225, 240, .8), transparent 70%); }
 .bday-balloon { position: absolute; left: 0; top: 0; background: url("../art/season/balloons.webp") 0 0 / 300% 100% no-repeat; }
 @media (min-aspect-ratio: 1/1) {
-html.is-bday[data-side] :is(.dv-mid, .ds-pic) { background-image: url("../art/season/bday-her-wide.webp"); }
-html.is-bday[data-side].is-hisday :is(.dv-mid, .ds-pic) { background-image: url("../art/season/bday-him-wide.webp"); }
+html.is-bday[data-side] :is(.dv-mid, .ds-pic) { background-image: url("../art/season/bday-her-wide.webp?v=2"); }
+html.is-bday[data-side].is-hisday :is(.dv-mid, .ds-pic) { background-image: url("../art/season/bday-him-wide.webp?v=2"); }
 html.is-bday[data-side] .bday-cake { right: 72%; bottom: calc(var(--ih) * .13); width: 230px; height: 169px; }
 html.is-bday[data-side] .depth .sgr { left: 12%; top: 13%; width: 230px; }
 }
