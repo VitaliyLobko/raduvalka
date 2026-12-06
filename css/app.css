@@ -4184,6 +4184,16 @@ html.is-still .top-ok.is-asked::after { animation: none; }
 .fx-rose { inset: 0; z-index: 58; background: radial-gradient(circle at var(--vx) var(--vy), rgba(240, 80, 110, .34), rgba(240, 80, 110, .08) 55%, transparent 80%); }
 .fx-heat { background: radial-gradient(ellipse 70% 55% at var(--vx) calc(var(--vy) + 70px), rgba(255, 120, 30, .38), transparent 75%); }
 .fx-night { background: radial-gradient(circle at var(--vx) var(--vy), rgba(12, 20, 52, .3), rgba(12, 20, 52, .66)); }
+.fx-dawn { inset: 0; z-index: 58; background: linear-gradient(to top, rgba(255, 128, 110, .62) 0%, rgba(255, 176, 120, .48) 28%, rgba(255, 214, 140, .26) 55%, rgba(255, 236, 190, 0) 82%); }
+.fx-sunhalo { z-index: 58; width: 520px; height: 520px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 236, 160, .95) 0%, rgba(255, 196, 90, .6) 18%, rgba(255, 150, 90, .25) 42%, rgba(255, 140, 100, 0) 68%); }
+.fx-deepnight { inset: 0; z-index: 58; background: radial-gradient(circle at var(--vx) var(--vy), rgba(40, 52, 120, .62), rgba(14, 18, 56, .86) 55%, rgba(6, 8, 30, .93)); }
+.fx-rays { z-index: 59; width: 300px; height: 300px; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 216, 110, .55) 0deg 6deg, rgba(255, 216, 110, 0) 6deg 15deg); -webkit-mask: radial-gradient(circle, #000 22%, rgba(0, 0, 0, .5) 45%, transparent 70%); mask: radial-gradient(circle, #000 22%, rgba(0, 0, 0, .5) 45%, transparent 70%); }
+.fx-caption { z-index: 64; white-space: nowrap; font: 700 min(3.4rem, 13vw)/1.15 var(--hand); color: #fff7e0; text-shadow: 0 0 18px rgba(255, 150, 60, .9), 0 2px 4px rgba(140, 60, 20, .55); }
+.fx-caption.is-night { color: #f2f5ff; text-shadow: 0 0 16px rgba(150, 175, 255, .95), 0 0 34px rgba(110, 140, 255, .6), 0 2px 4px rgba(10, 20, 60, .7); }
+.fx-constel { z-index: 59; filter: drop-shadow(0 0 6px rgba(190, 210, 255, .9)); }
+.fx-constel svg { display: block; overflow: visible; }
+.fx-constel circle { transform-box: fill-box; transform-origin: center; }
+.fx-shoot { z-index: 59; width: 140px; height: 2px; border-radius: 2px; transform-origin: 0 50%; background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff); box-shadow: 0 0 10px 1px rgba(220, 230, 255, .9); }
 .fx-flame { z-index: 61; transform-origin: 50% 100%; }
 .fx-glow { z-index: 60; background: rgba(255, 140, 40, .14); box-shadow: 0 0 36px 8px rgba(255, 120, 30, .7), inset 0 0 24px rgba(255, 150, 60, .5); }
 .fx-moon { z-index: 63; filter: drop-shadow(0 0 16px rgba(255, 230, 150, .9)); }
