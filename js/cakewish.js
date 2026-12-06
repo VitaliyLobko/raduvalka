@@ -15,12 +15,12 @@ const mineDay = () => (html.dataset.side === 'vin') === hisDay();
 const SONG_DAY = 'radovalka:cake-song';
 // Задуваємо спереду назад (WICKS — задні першими)
 const ORDER = [4, 2, 3, 0, 1];
-// Подув: гучніше за тишу кімнати вчетверо (і не тихіше MIN_RMS), шум, а не голос (FLAT), довше HOLD мс.
+// Подув: гучніше за тишу кімнати в 2,5 раза (і не тихіше MIN_RMS), шум, а не голос (FLAT), довше HOLD мс.
 // Сила понад поріг накопичується: кожні STEP — ще одна свічка, тож сильний подув гасить усі за мить, слабкий — одну-дві
-const MIN_RMS = 0.07;
-const FLAT = 0.1;
-const HOLD = 90;
-const STEP = 0.02;
+const MIN_RMS = 0.035;
+const FLAT = 0.08;
+const HOLD = 60;
+const STEP = 0.012;
 const LISTEN_MS = 40000;
 
 let cur = null;
@@ -205,7 +205,7 @@ export function cakeWish({ demo = false } = {}) {
     if (!alive()) return;
     const now = performance.now();
     if (now - t0 < 350) { base += rms; nBase += 1; return; }
-    const thr = Math.max(MIN_RMS, (base / Math.max(1, nBase)) * 4);
+    const thr = Math.max(MIN_RMS, (base / Math.max(1, nBase)) * 2.5);
     const blowing = rms > thr && flat > FLAT;
     held = blowing ? held + dt : 0;
     const want = Math.round(Math.min(1, rms / thr) * (blowing ? 34 : 10));
