@@ -1040,10 +1040,10 @@ export function bellFx(incoming = true) {
 
 // Кілька реакцій прийшли разом — граємо по черзі, а не купою
 let fxQueue = Promise.resolve();
-export function reactFxQueued(el, glyph, seed = null) {
+export function reactFxQueued(el, glyph, seed = null, quiet = false) {
   fxQueue = fxQueue.then(() => albumWait(el, glyph)).then(() => {
     if (!el?.isConnected || reduceMotion) return undefined;
-    reactFx(el, glyph, true, seed);
+    reactFx(el, glyph, true, seed, quiet);
     // Фото з реакції чекає дотику — наступна йде, коли його прибрали
     return new Promise((ok) => { setTimeout(ok, (durOf(glyph, el) || 2200) * SLOW - 400); }).then(() => held?.done);
   });
@@ -2109,9 +2109,10 @@ export function liveGlyph(text) {
 }
 export function openFx(el, text, quiet = false) {
   if (!text) return;
-  // Лист лише зі смайлів, серед яких є «живий», — граємо його анімацію реакції
+  // Лист лише зі смайлів, серед яких є «живий», — граємо його анімацію реакції. Кілька нових на екрані разом —
+  // по черзі, а не купою
   const one = liveGlyph(text);
-  if (one) { reactFx(el, one, false, null, quiet); return; }
+  if (one) { reactFxQueued(el, one, null, quiet); return; }
   let best = null;
   let at = Infinity;
   for (const [re, fx] of OPEN_FX) {
