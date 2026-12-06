@@ -24,6 +24,27 @@ export const draft = {
 };
 
 // Найближчі 8:00 за часом телефона: увечері — завтра, вночі — вже сьогодні
+// День народження другого (з «Вместе»): «MM-DD» або null; святковий лист на цей день ляже під торт
+function partnerBdayMd() {
+  const T = DATA.together || {};
+  return T[DATA.side === 'vona' ? 'bdayVin' : 'bdayVona']?.slice(5) || null;
+}
+// Найближчий його/її день народження о 8:00, мс; 0 — дати нема
+function partnerBdayAt() {
+  const md = partnerBdayMd();
+  if (!md) return 0;
+  const [m, d] = md.split('-').map(Number);
+  const now = new Date();
+  const at = new Date(now.getFullYear(), m - 1, d, MORNING_HOUR);
+  if (at <= now) at.setFullYear(at.getFullYear() + 1);
+  return at.getTime();
+}
+const onPartnerBday = (t) => {
+  const md = partnerBdayMd();
+  const d = new Date(t);
+  return !!md && !!t && md === `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export function nextMorning(now = new Date()) {
   const d = new Date(now);
   d.setHours(MORNING_HOUR, 0, 0, 0);
@@ -154,6 +175,7 @@ export function openWrite(preset = {}) {
     const at = sendAt();
     if (canMove) {
       note.textContent = at ? `Придёт ${dayWord(at)} в ${hhmm(at)}. ${cap(me.partner)} увидит уже исправленное.` : 'Придёт сразу, как только сохранишь.';
+      if (onPartnerBday(at)) note.textContent += ' Ляжет под торт 🎂';
       return;
     }
     if (edit) { note.textContent = `Ещё не открыто — ${me.partner} увидит уже исправленное.`; return; }
@@ -163,6 +185,7 @@ export function openWrite(preset = {}) {
         ? `Ляжет в конверт — ${me.partner} откроет, когда понадобится.`
         : `Придёт ${dayWord(at)} в ${hhmm(at)} запечатанным конвертом.`;
     if (festive) note.textContent += ' Золотой конверт, принесут все вместе 🎉';
+    if (festive && onPartnerBday(at)) note.textContent += ` Ляжет под торт: ${me.partner} найдёт его, когда задует свечи 🎂`;
   };
 
   const chips = (items, picked, onPick) => {
@@ -181,7 +204,10 @@ export function openWrite(preset = {}) {
   // Ко времени», конверт обирають лише через «＋»
   const timeLabel = () => (where === 'time' ? `🕐 ${dayWord(atTime)} ${hhmm(atTime)}` : 'Ко времени');
   const pickTime = async () => {
-    const t = await (await import('./picker.js')).pickSendTime(atTime);
+    // Святковий — першим варіантом його/її день народження (лист ляже під торт)
+    const bd = festive || fixFest ? partnerBdayAt() : 0;
+    const more = bd ? [{ label: `🎂 ${me.partner === 'она' ? 'Её' : 'Его'} ДР, ${dayMonth(bd)}`, at: bd }] : [];
+    const t = await (await import('./picker.js')).pickSendTime(atTime, more);
     if (t != null) { atTime = t; where = 'time'; }
     whereRow.pick(where);
     whereRow.querySelector('[data-v="time"]').textContent = timeLabel();

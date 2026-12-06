@@ -205,10 +205,11 @@ function quickTimes() {
 }
 // «Ко времени» для листа — і в рядку під чатом, і у великому вікні. current — уже вибраний час (0 — ще ні).
 // Час, що вже минув, — той самий час завтра; далі за рік не можна
-export async function pickSendTime(current = 0) {
+// more — свої швидкі варіанти першими (святковий лист: «🎂 Её ДР»)
+export async function pickSendTime(current = 0, more = []) {
   const t = await pickDateTime({
     value: current > Date.now() ? current : firstTime(), min: Date.now(), max: Date.now() + MAX_AHEAD,
-    title: 'Ко времени', quick: quickTimes(), past: 'уже прошло, уйдёт завтра в это время',
+    title: 'Ко времени', quick: [...more.filter((q) => q.at > Date.now() && q.at < Date.now() + MAX_AHEAD), ...quickTimes()], past: 'уже прошло, уйдёт завтра в это время',
   });
   if (t == null) return null;
   return Math.min(t <= Date.now() ? t + 864e5 : t, Date.now() + MAX_AHEAD);

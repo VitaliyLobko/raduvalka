@@ -45,10 +45,10 @@ export function santaFly() {
   setTimeout(() => { box.remove(); flying = false; }, T + 1400);
 }
 
-// Залп: ракета злітає з-за лісу й розсипається кулею іскор. Живе в шарах фону, під текстом
+// Залп: ракета злітає з-за лісу й розсипається кулею іскор. Живе в шарах фону, під текстом (rocket — і в своєму шарі: торт)
 export const skyBox = () => document.querySelector(html.dataset.side === 'vin' ? '.depth-vin' : '.depth-vona');
 let volleys = 0;
-function rocket(box, x, y, delay) {
+export function rocket(box, x, y, delay) {
   const color = COLORS[Math.floor(Math.random() * 5)];
   const from = Math.max(y + 120, innerHeight * 0.55);
   const tail = h('b', { class: 'ny-tail' });

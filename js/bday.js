@@ -1,15 +1,16 @@
-// День народження (is-bday, в обох): торт зі свічками — тап задуває, і над ним салют; шари-серця підіймаються, тап — лускають.
-// Рідко й коротко, лише transform/opacity; після — усе прибирається
+// День народження (is-bday, в обох): тап по торту — ритуал (cakewish.js): пісенька, «Загадай желание», задути свічки,
+// салют; шари-серця підіймаються, тап — лускають. Рідко й коротко, лише transform/opacity; після — усе прибирається
 import { h } from './ui.js';
 import { sfx } from './sound.js';
 import { calm, rnd, px, fireworks } from './nysky.js';
 import { take, stage, above, move, loop } from './skylife.js';
+import { bdayToday } from './theme.js';
 
 const html = document.documentElement;
 export const isBday = () => html.classList.contains('is-bday');
 
 // Гніт кожної свічки на картинці торта, % (камера — dev/shaders/cake.frag); задні — першими
-const WICKS = [[41.1, 99.3], [58.9, 99.3], [35.5, 91.6], [64.5, 91.6], [50, 86.8]];
+export const WICKS = [[41.1, 99.3], [58.9, 99.3], [35.5, 91.6], [64.5, 91.6], [50, 86.8]];
 export const cake = () => h('span', { class: 'bday-cake' }, ...WICKS.map(([x, y], i) => {
   const f = h('b', { class: 'bday-flame' });
   f.style.cssText = `left:${x}%;bottom:${y}%;--i:${i}`;
@@ -29,29 +30,17 @@ function sparks(box, [x, y], n, far, colors) {
   }
 }
 
-// Задути свічки: димок, залп над тортом; за кілька секунд знову горять
-const OUT = 9000;
-export function blowCandles() {
-  const c = myCake();
-  if (!c || !take('cake', OUT)) return;
-  sfx('blow');
-  c.classList.add('is-out');
-  setTimeout(() => c.classList.remove('is-out'), OUT - 600);
-  if (calm()) return;
-  const r = c.getBoundingClientRect();
-  const { box, at } = above(3600);
-  WICKS.forEach(([x, y], i) => {
-    const p = [r.left + (r.width * x) / 100, r.bottom - (r.height * y) / 100];
-    for (let k = 0; k < 3; k += 1) {
-      const s = h('b', { class: 'bday-smoke' });
-      s.animate([{ opacity: 0, transform: move(at(...p), 'scale(.3)') }, { opacity: 0.5, offset: 0.2 }, { opacity: 0, transform: move(at(p[0] + rnd(-16, 16), p[1] - rnd(44, 78)), 'scale(1.7)') }],
-        { duration: 1500, delay: 140 + i * 70 + k * 190, fill: 'both', easing: 'ease-out' });
-      box.append(s);
-    }
-  });
-  const x = r.left + r.width / 2;
-  setTimeout(() => fireworks([[x, innerHeight * 0.3], [x - innerWidth * 0.26, innerHeight * 0.22, 480], [x + innerWidth * 0.24, innerHeight * 0.2, 860], [x, innerHeight * 0.13, 1400]]
-    .map(([a, b, d]) => [Math.min(innerWidth - 50, Math.max(50, a)), b, d])), 700);
+// Свічки торта на фоні погасли (задули в ритуалі) — знову загоряться за ms
+let relight = 0;
+export function cakeOut(ms) {
+  document.querySelectorAll('.bday-cake').forEach((c) => c.classList.add('is-out'));
+  clearTimeout(relight);
+  relight = setTimeout(() => document.querySelectorAll('.bday-cake').forEach((c) => c.classList.remove('is-out')), ms);
+}
+// Ритуал торта; demo — проба з «Отладки» (рівень мікрофона на екрані, конверт-зразок)
+export function blowCandles(demo = false) {
+  if (!take('cake', 1500)) return;
+  import('./cakewish.js').then((m) => m.cakeWish({ demo })).catch(() => {});
 }
 
 // Шари-серця: ближчі — більші й швидші
@@ -98,10 +87,28 @@ export function tapBday(x, y) {
 }
 
 const salute = () => { if (isBday()) fireworks(); };
-// Проба з «Отладки»
+// Проба з «Отладки»: шари, салют і ритуал торта, як у сам день у того, хто народився
 export function bdayNow() {
   balloons();
   setTimeout(salute, 1500);
+  setTimeout(() => blowCandles(true), 2500);
+}
+// У сам день у того, хто народився, ритуал почнеться сам — раз на день, коли екран вільний (без шторок і перших вікон)
+const WISHED = 'radovalka:cake-wished';
+export function wishToday() {
+  const side = html.dataset.side;
+  if (!isBday() || bdayToday() !== (side === 'vin' ? 'hisday' : 'herday')) return;
+  const day = new Date().toDateString();
+  try { if (localStorage.getItem(WISHED) === day) return; } catch { return; }
+  let tries = 0;
+  const go = () => {
+    const busy = document.hidden || html.classList.contains('is-covered') || html.classList.contains('is-fx') || document.body.classList.contains('is-calling')
+      || document.querySelector('.fire-show, .cookie-layer, .react-layer, .fx-hold, .cw-stage, [role="dialog"]');
+    if (busy) { if ((tries += 1) < 60) setTimeout(go, 2000); return; }
+    try { localStorage.setItem(WISHED, day); } catch { /* приватне вікно */ }
+    blowCandles();
+  };
+  setTimeout(go, 3000);
 }
 export function bdayLoop() {
   loop(salute, 3500, 60000, 0.5);

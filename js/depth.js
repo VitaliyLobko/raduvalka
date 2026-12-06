@@ -8,7 +8,7 @@ import { sfx } from './sound.js';
 import { skyLink } from './skylink.js';
 import { isNewYear, santaFly, fireworks, nyLoop } from './nysky.js';
 import { isLove, fireArrow, jack, tapJack, ripples, loop, skyLifeLoop } from './skylife.js';
-import { isBday, cake, tapBday, bdayLoop } from './bday.js';
+import { isBday, cake, tapBday, bdayLoop, wishToday } from './bday.js';
 import { hare, tapHare } from './hare.js';
 import { applyTheme, BDAYS } from './theme.js';
 
@@ -901,7 +901,7 @@ export function startDepth() {
   root = box;
   // Будь-яке вікно поверх (шторка, читання, печенька, знайомство) — прикраси фону на паузу:
   // під вікном їх не видно, а рух забирав би процесор і відеокарту в самого вікна. Дивимось лише прямих дітей body
-  const OVER = '.backdrop, .reader, .cookie-layer, .sheet, .photo-view, .plan-match, .tour';
+  const OVER = '.backdrop, .reader, .cookie-layer, .sheet, .photo-view, .plan-match, .tour, .cw-stage';
   const cover = () => document.documentElement.classList.toggle('is-covered', [...document.body.children].some((el) => el.matches(OVER)));
   new MutationObserver(cover).observe(document.body, { childList: true });
   document.documentElement.classList.toggle('is-still', isStill());
@@ -932,6 +932,8 @@ export function startDepth() {
     else if (halloween()) batFlock(e.clientX, e.clientY);
     else if (document.documentElement.dataset.side !== 'vin' && (document.documentElement.classList.contains('is-autumn') || document.documentElement.classList.contains('is-spring'))) leafGust(e.clientY);
   });
+  // Ритуал торта в день народження — і без анімацій (там він тихіший)
+  wishToday();
   if (reduceMotion) return;
   rainLoop();
   gustLoop();

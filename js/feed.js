@@ -96,6 +96,13 @@ export const welcomeKey = (w) => `day:${w.date}`;
 // Лист з отриманих за id — після фонового оновлення об'єкт у кеші новий, старий тримати не можна
 export const findLetter = (id) => cache?.inbox.find((x) => x.id === id) || null;
 export const feedLoaded = () => !!cache;
+// Святковий лист, що прийшов сьогодні й ще не відкритий, — для конверта з-під торта в день народження
+export function festiveToday() {
+  const day = new Date().toDateString();
+  return cache?.inbox.find((l) => l.kind === 'date' && !l.opened && l.at <= Date.now() && new Date(l.at).toDateString() === day) || null;
+}
+// Відкрити лист так само, як із чату (шторка, прочитано); false — чат ще не показувався
+export const openFromFeed = (l) => (ops.open ? (ops.open(l), true) : false);
 
 // Останні повідомлення переписки — для «Написать…», щоб бачити, на що відповідаєш.
 // Лише те, що вже видно в чаті: запечатане й заплановане на потім не показуємо

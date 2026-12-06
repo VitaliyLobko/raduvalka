@@ -47,6 +47,8 @@ function bySeason(side) {
   return winter ? 'winter' : m === 6 ? 'lavender' : [7, 8].includes(m) ? 'summer' : [9, 10, 11].includes(m) ? 'autumn' : 'spring';
 }
 const pattern = (side) => { const s = readPattern(side); return s === 'auto' ? bySeason(side) : s; };
+// Сьогодні справді чийсь день народження (не проба з «Отладки»): 'hisday' | 'herday' | null
+export const bdayToday = () => { const p = bySeason(document.documentElement.dataset.side); return p === 'hisday' || p === 'herday' ? p : null; };
 // Колір смужки браузера — під тло: його ніч, її слива чи лаванда, біля моря — індиго чи блакить, лаванда — бузок, восени — каштан чи персик
 const BAR = { summer: ['#14163A', '#CDEDF6'], lavender: ['#1C1546', '#D8DBF8'], autumn: ['#331D14', '#FFF6E8'], love: ['#120818', '#120818'], hisday: ['#070B1C', '#070B1C'], herday: ['#170A22', '#170A22'] };
 const color = (side, dark, p) => (BAR[p] ? BAR[p][dark ? 0 : 1] : side === 'vin' ? '#0B384B' : dark ? '#2A1730' : '#EADFFB');
