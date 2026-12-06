@@ -1,7 +1,7 @@
 // «Нужна помощь»: провести повзунок → сигнал іде одразу, місце й голос (до 30 с) доганяють окремо.
 // У другого — червона картка вгорі «Писем» з картою й голосом; у того, хто натиснув, — «увидел» і «Отбой»
 import { DATA, who } from './data.js';
-import { get, send, getBlob, placeOn, dialerOn } from './api.js';
+import { get, send, getBlob, placeOn, dialerPlaces } from './api.js';
 import { h, toast, cap, hhmm } from './ui.js';
 import { deliver, newCid } from './outbox.js';
 import { hasSecret, seal } from './seal.js';
@@ -178,7 +178,7 @@ export async function openSos() {
         const first = !last;
         last = { ...p, t: Date.now() };
         linePlace.classList.remove('is-bad');
-        linePlace.textContent = first ? `📍 Место ушло ✓ (±${p.acc} м), ${placeOn() && hasSecret() && dialerOn() ? 'будет обновляться до «Отбоя»' : 'обновляется, пока Радовалка открыта'}`
+        linePlace.textContent = first ? `📍 Место ушло ✓ (±${p.acc} м), ${placeOn() && hasSecret() && dialerPlaces() ? 'будет обновляться до «Отбоя»' : 'обновляется, пока Радовалка открыта'}`
           : `📍 Место обновлено в ${hhmm(last.t)} ✓ (±${p.acc} м)`;
       } catch {
         if (!last) linePlace.textContent = '📍 Место не ушло — нет связи';

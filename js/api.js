@@ -27,6 +27,11 @@ export function parseKey(text) {
 let noDialer = 0;
 export const dialerOn = () => /Android/.test(navigator.userAgent) && Date.now() > noDialer;
 export const skipDialer = () => { noDialer = Date.now() + 600e3; };
+// Звонилка на цьому телефоні вже слала місце («Место» → точка by:'dialer'): вона нова й дозвіл на місце має.
+// Лише тоді «Нужна помощь» віддає їй місце — стара Звонилка чи запит дозволу посеред біди перекрили б шторку SOS
+const DIALER_PLACE = 'radovalka:dialer-place';
+export const dialerPlaces = () => { try { return dialerOn() && localStorage.getItem(DIALER_PLACE) === '1'; } catch { return false; } };
+export const markDialerPlaces = () => { try { localStorage.setItem(DIALER_PLACE, '1'); } catch { /* приватне вікно */ } };
 
 // Секрет шифрування — друга частина посилання після крапки; на сервер не йде
 export function parseSecret(text) {

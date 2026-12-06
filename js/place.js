@@ -2,7 +2,7 @@
 // місце запечатане (e1.) — сервер його не бачить. На Android шле Звонилка (і з погашеним екраном); нема її — сама
 // сторінка, доки відкрита. Відкривається з «＋» → «Место» і з меню → «Защита»
 import { DATA, who } from './data.js';
-import { get, send, placeOn, dialerOn, getKey } from './api.js';
+import { get, send, placeOn, dialerOn, getKey, dialerPlaces, markDialerPlaces } from './api.js';
 import { h, toast, cap, hhmm } from './ui.js';
 import { hasSecret, seal, getSecret } from './seal.js';
 import { metres, ago, mapUrl } from './sos.js';
@@ -147,7 +147,7 @@ export async function sosShare(id) {
   try {
     const { place } = await send('place', 'POST', { mins: 480, dev: devId(), sos: id });
     DATA.place = { ...(DATA.place || {}), mine: place };
-    if (dialerOn()) handOff(place);
+    if (dialerPlaces()) handOff(place);
     else startWatch(place);
     paintPlace();
   } catch { /* нема зв'язку — місце шле сама шторка SOS, поки відкрита */ }
@@ -215,7 +215,7 @@ async function checkDialer() {
 
 function sync() {
   const p = DATA.place?.mine;
-  if (p?.by === 'dialer') viaDialer = p.started;
+  if (p?.by === 'dialer') { viaDialer = p.started; if (p.dev === devId()) markDialerPlaces(); }
   if (live(p) && p.dev === devId() && p.started !== handoff && p.started !== viaDialer) startWatch(p);
   else stopWatch();
 }
