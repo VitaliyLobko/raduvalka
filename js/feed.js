@@ -1415,7 +1415,8 @@ function memeBubble(m) {
     m.caption && !m.style ? h('p', { class: 'meme-cap' }, m.caption) : null,
     replyLine,
     h('div', { class: 'feed-acts' },
-      h('span', { class: 'feed-meta' }, isCircle(m) ? circleMark(m) : null, `${isCircle(m) ? '' : isVoice(m) ? '🎤' : m.file ? '📎' : m.wrap ? WRAP_ICON[m.wrap] : '🖼'} ${hhmm(m.created)}${wrapState(m)}`, newMark(!m.mine && isNew)),
+      // Від кого — значок половини (♂ / ♀) на всьому: фото, голосове, файл, кружок; сюрприз лишає свій (🧩…)
+      h('span', { class: 'feed-meta' }, m.wrap ? WRAP_ICON[m.wrap] : circleMark(m), ` ${hhmm(m.created)}${wrapState(m)}`, newMark(!m.mine && isNew)),
       ...acts));
 }
 
