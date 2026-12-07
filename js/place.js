@@ -14,6 +14,8 @@ const EVERY = 30_000;
 const MOVE = 25;
 const BEAT = 3 * 60_000;
 const STALE = 10 * 60_000;
+// Точність показуємо лише грубу (далі 100 м) — звичайна точна точка рядка не займає
+const ROUGH = 100;
 const ID = 'radovalka:place-id';
 // Значок «Место»: метка-крапля з білою серединкою (плитка в «＋», шторка, картки)
 export const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c-4 0-7.2 3.1-7.2 7.1 0 5.2 6 11.1 6.6 11.7a.9.9 0 0 0 1.2 0c.6-.6 6.6-6.5 6.6-11.7 0-4-3.2-7.1-7.2-7.1z" fill="#F06C8B" stroke="#C9415F" stroke-width="1.2"/><circle cx="12" cy="9.7" r="2.9" fill="#fff"/></svg>';
@@ -82,9 +84,12 @@ function paintTopPlace(v, folded) {
   top?.classList.toggle('has-place', folded);
   if (!folded || !top) { b?.remove(); return; }
   if (!b) {
-    b = h('button', { type: 'button', id: 'top-place', class: 'top-place', html: PIN, 'aria-expanded': 'false', onclick: () => setFold(false) });
+    b = h('button', { type: 'button', id: 'top-place', class: 'top-place', 'aria-expanded': 'false', onclick: () => setFold(false) });
     (document.getElementById('top-status') || top.lastElementChild)?.after(b);
   }
+  // Час видно й згорнутим: «📍 до 12:59»
+  b.replaceChildren(h('span', { class: 'top-place-i', html: PIN }),
+    h('span', { class: 'top-place-t', 'aria-hidden': 'true' }, `до ${hhmm((v.theirs || v.mine).until)}`));
   b.classList.toggle('is-stale', !!v.theirs?.at && Date.now() - v.theirs.at > STALE);
   b.setAttribute('aria-label', v.theirs
     ? `${cap(who().partner)} делится местом до ${hhmm(v.theirs.until)} — развернуть`
@@ -115,20 +120,21 @@ function theirCard(p) {
   const stale = !!p.at && Date.now() - p.at > STALE;
   return h('div', { class: `place-card${stale ? ' is-stale' : ''}`, role: 'status' },
     h('p', { class: 'place-title' }, pin(), `${cap(who().partner)} делится местом`),
-    h('p', { class: 'place-meta' }, `${pt ? `обновлено ${ago(p.at)} · ±${pt.acc} м` : 'место ещё в пути…'} · до ${hhmm(p.until)}`),
+    h('p', { class: 'place-meta' }, `${pt ? `обновлено ${ago(p.at)}${pt.acc > ROUGH ? ` · ±${pt.acc} м` : ''}` : 'место ещё в пути…'} · до ${hhmm(p.until)}`),
     stale ? h('p', { class: 'place-meta place-warn' }, 'Давно без обновлений') : null,
-    pt ? h('a', { class: 'btn place-map', href: mapUrl(pt), target: '_blank', rel: 'noopener' }, 'На карте') : null,
+    pt ? h('a', { class: 'btn place-map', href: mapUrl(pt), target: '_blank', rel: 'noopener' }, 'Карта') : null,
     foldBtn());
 }
 
+// Два рядки: заголовок з кнопками, під ним — на всю ширину строк і стан
 function mineCard(p) {
   const here = p.dev === devId();
   return h('div', { class: 'place-card is-mine', role: 'status' },
-    h('p', { class: 'place-title' }, pin(), `Делишься местом до ${hhmm(p.until)}`),
-    h('p', { class: 'place-meta' }, !here ? 'Место шлёт другое твоё устройство'
+    h('p', { class: 'place-title' }, pin(), 'Делишься местом'),
+    h('p', { class: 'place-meta' }, `до ${hhmm(p.until)} · ${!here ? 'шлёт другое твоё устройство'
       : p.by === 'dialer' ? `шлёт Звонилка · обновлено ${ago(p.at)}`
         : p.at ? `обновлено ${ago(p.at)}`
-          : handoff === p.started ? 'включаю Звонилку…' : 'ищу место…'),
+          : handoff === p.started ? 'включаю Звонилку…' : 'ищу место…'}`),
     h('button', { type: 'button', class: 'btn place-stop', onclick: (e) => stopShare(e) }, 'Остановить'),
     foldBtn());
 }
