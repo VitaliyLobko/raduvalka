@@ -51,6 +51,8 @@ export async function loadSos() {
     DATA.sos = await get('sos');
   } catch { /* нема зв'язку — лишаємо, що було */ }
   paintSos();
+  // Картка «делится местом» могла намалюватись раніше за SOS — хай перевірить, чи вона не зайва
+  document.dispatchEvent(new Event('radovalka:sos'));
 }
 
 // Повзунок поруч із «Я в порядке»: тягнути кружечок управо до кінця. Відпустив раніше — повертається

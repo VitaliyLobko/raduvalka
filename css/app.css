@@ -7576,7 +7576,9 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .crec-go { width: 66px; height: 66px; background: var(--star, #F2C14E); color: #2A1730; }
 .crec-side svg, .crec-go svg { width: 24px; height: 24px; }
 .crec-x { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; font-size: 1.2rem; cursor: pointer; }
-.circle-card { position: relative; display: block; width: min(56vw, 220px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #6A4384, #2A1730 72%); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.circle-card { position: relative; display: block; width: min(56vw, 220px); aspect-ratio: 1; padding: 0; border: 5px solid #fff; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #6A4384, #2A1730 72%); box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .45); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* Як наклейка з питомцем; свій — до правого краю (рядок «⭕ час 🗑» під ним ширший за коло й тягнув його до середини) */
+.feed-row.is-mine .feed-bubble.is-bare > .circle-card { justify-self: end; }
 .cc-video { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; opacity: 0; transition: opacity .2s; }
 .circle-card.is-ready .cc-video { opacity: 1; }
 .cc-ring { position: absolute; inset: -5px; pointer-events: none; }

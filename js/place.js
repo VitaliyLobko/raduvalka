@@ -59,6 +59,8 @@ export function placeBox() {
   const bySos = st.theirs?.sos && st.theirs.sos === DATA.sos?.theirs?.id && !DATA.sos.theirs.ok;
   return h('div', { class: 'place-box' }, live(st.theirs) && !bySos ? theirCard(st.theirs) : null, live(st.mine) ? mineCard(st.mine) : null);
 }
+// SOS завантажився пізніше за «Место» — перемалювати лише картки (без події radovalka:place, щоб не зациклитись)
+document.addEventListener('radovalka:sos', () => document.querySelector('.place-box')?.replaceWith(placeBox()));
 export function paintPlace() {
   document.querySelector('.place-box')?.replaceWith(placeBox());
   // SOS-картка бере звідси свіжу точку
