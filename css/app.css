@@ -7614,6 +7614,7 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .dev-main { display: grid; flex: 1; min-width: 0; font-size: .875rem; }
 .dev-main b { font-size: .9375rem; overflow-wrap: anywhere; }
 .dev-ok { flex: none; min-height: 40px; padding: 0 14px; }
+.dev-off { flex: none; min-height: 40px; padding: 0 12px; font-size: .875rem; }
 .dev-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
 .dev-actions .btn { min-height: 46px; padding: 0 8px; font-size: 1rem; white-space: nowrap; }
 /* «Где я»: картка над перепискою (поруч із SOS), спокійна блакитна; шторка зі строками 2×2 */

@@ -621,6 +621,9 @@ async function whoIs(req, env) {
 
 const DEV_TOKEN = /^(test-)?dev-[A-Za-z0-9_-]{40,64}$/;
 // Що можна голим ключем при LINK_ONLY: спитати «чи є привязані» й записатись, опитувати й зняти свій запит
+// Крок 5 (dev/docs/e2e-keys-plan.md, варіант A): стати привязаним одразу — лише з токеном привязаного пристрою; знаючий
+// секрет без токена — лише запит і смайли. Лише разом із кроком 4; SECRET_ENROL — аварійно «по секрету, як раніше»
+const strictEnrol = (env) => env.LINK_ONLY === '1' && env.SECRET_ENROL !== '1';
 const linkOnlyOk = (m, path) => (path === 'devices' && (m === 'GET' || m === 'POST'))
   || (/^devices\/[a-f0-9]{12}$/.test(path) && (m === 'GET' || m === 'DELETE'));
 // Не частіше разу на 10 хв на половину в межах одного isolate — щоб не писати в базу на кожен запит
@@ -1125,13 +1128,16 @@ async function devicesRoute(req, env, side, path, notify, dev) {
       }
       const { results } = await db.prepare('SELECT * FROM devices ORDER BY created').all();
       const [lv, lw] = await Promise.all([getDoc(db, 'linkkey:vin'), getDoc(db, 'linkkey:vona')]);
-      return json({ devices: results.map((d) => ({ ...devView(d), me: d.id === dev })), hasOk: true, me: dev, linkKey: { vin: lv || null, vona: lw || null } });
+      return json({ devices: results.map((d) => ({ ...devView(d), me: d.id === dev })), hasOk: true, me: dev, linkKey: { vin: lv || null, vona: lw || null }, strict: strictEnrol(env) });
     }
     if (m === 'POST') {
       const b = await readJson(req);
       if (!PUB_RE.test(String(b.pub || ''))) throw fail(400, 'pub');
       if (!TH_RE.test(String(b.th || ''))) throw fail(400, 'th');
       const have = b.have === true;
+      if (have && !dev && strictEnrol(env)) throw fail(403, 'need-device');
+      // Звонилка, яку завела Радовалка цього телефона (child) — її запис належить тій Радовалці: відключили ту — і цю
+      const child = have && dev && b.child === true ? dev : null;
       if (have) {
         const proof = String(b.proof || '');
         if (!PROOF_RE.test(proof)) throw fail(400, 'proof');
@@ -1143,16 +1149,16 @@ async function devicesRoute(req, env, side, path, notify, dev) {
       // Той самий пристрій (ключ той самий) — оновити запис, а не плодити: новий токен, ok
       const same = await db.prepare('SELECT id, state FROM devices WHERE side = ? AND pub = ?').bind(side, b.pub).first();
       if (same && (have || same.state === 'wait')) {
-        await db.prepare('UPDATE devices SET th = ?, name = ?, state = ?, seen = ? WHERE id = ?')
-          .bind(b.th, clip(b.name, 60) || '', have ? 'ok' : same.state, now, same.id).run();
+        await db.prepare('UPDATE devices SET th = ?, name = ?, state = ?, seen = ?, by = COALESCE(?, by) WHERE id = ?')
+          .bind(b.th, clip(b.name, 60) || '', have ? 'ok' : same.state, now, child, same.id).run();
         return json({ id: same.id, state: have ? 'ok' : same.state });
       }
       const mine = await db.prepare('SELECT COUNT(*) AS n, SUM(state = ?) AS w FROM devices WHERE side = ?').bind('wait', side).first();
       if ((mine?.n || 0) >= 20) throw fail(429, 'devices');
       if (!have && (mine?.w || 0) >= 3) throw fail(429, 'waiting');
       const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
-      await db.prepare('INSERT INTO devices (id, side, pub, name, state, created, seen, th) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(id, side, b.pub, clip(b.name, 60) || '', have ? 'ok' : 'wait', now, now, b.th).run();
+      await db.prepare('INSERT INTO devices (id, side, pub, name, state, created, seen, th, by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, side, b.pub, clip(b.name, 60) || '', have ? 'ok' : 'wait', now, now, b.th, child).run();
       // Новий просить доступ — сповістити обох (підтвердити може будь-хто з привязаних)
       if (!have) for (const s2 of SIDES) notify.send(s2, { title: '🔐 Новое устройство', body: 'Просит доступ к Радовалке — сверь смайлы и подтверди', tag: 'device' });
       return json({ id, state: have ? 'ok' : 'wait' }, 201);
@@ -1179,12 +1185,20 @@ async function devicesRoute(req, env, side, path, notify, dev) {
     const by = await db.prepare("SELECT id FROM devices WHERE id = ? AND state = 'ok' AND pub = ?").bind(dev, b.wpub).first();
     if (!by) throw fail(403, 'by');
     await db.prepare("UPDATE devices SET state = 'ok', wrap = ?, wpub = ?, by = ? WHERE id = ?").bind(b.wrap, b.wpub, by.id, id).run();
+    // Той самий пристрій повернувся смайлами (токен загубив) — старий його запис уже нічим не відкрити
+    await db.prepare("DELETE FROM devices WHERE side = ? AND pub = ? AND id != ? AND state = 'ok'").bind(d.side, d.pub, id).run();
     return json({ ok: true });
   }
   // Відмовити новому (будь-хто з привязаних чи сам новий) або відключити привязаний (лише з токеном)
   if (m === 'DELETE') {
     if (d.state === 'wait' ? !dev && d.side !== side : !dev) throw fail(403, 'device');
     await db.prepare('DELETE FROM devices WHERE id = ?').bind(id).run();
+    // Разом із Звонилкою, яку цей пристрій завів (підтверджені ним мають wrap — їх не чіпаємо)
+    await db.prepare('DELETE FROM devices WHERE by = ? AND wrap IS NULL').bind(id).run();
+    // Крок 5: відключений по секрету сам уже не повернеться — сказати власнику (сам себе — не треба)
+    if (d.state === 'ok' && dev !== id && strictEnrol(env)) {
+      notify.send(d.side, { title: '🔐 Твоё устройство отключили', body: `«${clip(d.name, 60) || 'Устройство'}» больше не открывает Радовалку. Вернуть — подтверждением смайлами с подключённого`, tag: 'device' });
+    }
     return json({ ok: true });
   }
   throw fail(405, 'method');

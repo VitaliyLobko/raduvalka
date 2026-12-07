@@ -120,7 +120,7 @@ async function prepDialer(list) {
     let pub = saved?.pub;
     if (!pub) pub = await pubOf(await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']));
     const t = newToken();
-    const r = await send('devices', 'POST', { pub, th: await hexOf(t), have: true, proof: await proofOf(getSecret()), name: 'Android · Звонилка' });
+    const r = await send('devices', 'POST', { pub, th: await hexOf(t), have: true, proof: await proofOf(getSecret()), name: 'Android · Звонилка', child: true });
     saveDialer({ t, id: r.id, pub });
   })().catch(() => { /* наступного запуску */ }).finally(() => { minting = null; });
   await minting;
@@ -150,8 +150,9 @@ async function bootOnce() {
         // Токена нема (ще не записаний, відключили, сховище чистили) — записатись із доказом секрету
         let list = tokenFor() ? (await get('devices')).devices : [];
         if (!tokenFor()) { await register(true); list = (await get('devices')).devices; }
-        // Ключ пристрою міг змінитись (чистили IndexedDB) — токен від старого запису: записатись заново
-        if (!list.some((d) => d.me && d.pub === pub)) { setToken(''); await register(true); list = (await get('devices')).devices; }
+        // Ключ пристрою міг змінитись (чистили IndexedDB) — токен від старого запису: записатись заново ним же
+        // (крок 5: без токена — лише смайли); новий токен ляже замість старого
+        if (!list.some((d) => d.me && d.pub === pub)) { await register(true); list = (await get('devices')).devices; }
         waitingNudge(list);
         prepDialer(list);
         return 'ok';
@@ -267,13 +268,17 @@ export async function openDevices() {
   const paint = async () => {
     let devices = [];
     let linkKey = {};
-    try { ({ devices, linkKey = {} } = await get('devices')); } catch { list.replaceChildren(h('p', { class: 'dev-note' }, 'Нет связи')); return; }
+    let strict = false;
+    try { ({ devices, linkKey = {}, strict = false } = await get('devices')); } catch { list.replaceChildren(h('p', { class: 'dev-note' }, 'Нет связи')); return; }
     const day = (t) => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
     const rows = devices.map((d) => {
       const whose = d.side === DATA.side ? 'Твоё' : (DATA.side === 'vin' ? 'Её' : 'Его');
       const state = d.me ? 'это устройство' : d.state === 'wait' ? 'ждёт подтверждения' : `подключено ${day(d.created)}`;
+      // Крок 5: відключений сам по секрету не повернеться — кнопка лише тоді (раніше «Отключить» було б для вигляду)
       const ok = d.state === 'wait' && getSecret()
-        ? h('button', { type: 'button', class: 'btn btn-star dev-ok', onclick: () => confirmDevice(d, paint) }, 'Подтвердить') : null;
+        ? h('button', { type: 'button', class: 'btn btn-star dev-ok', onclick: () => confirmDevice(d, paint) }, 'Подтвердить')
+        : d.state === 'ok' && !d.me && strict
+          ? h('button', { type: 'button', class: 'btn dev-off', onclick: () => askOff(d, `${whose} · ${d.name || 'устройство'}`, devices, paint) }, 'Отключить') : null;
       return h('div', { class: `dev-row${d.state === 'wait' ? ' is-wait' : ''}` },
         h('span', { class: 'dev-ic', 'aria-hidden': 'true' }, /Android|iPhone/.test(d.name) ? '📱' : '💻'),
         h('span', { class: 'dev-main' }, h('b', {}, `${whose} · ${d.name || 'устройство'}`), h('span', {}, state)), ok);
@@ -281,6 +286,32 @@ export async function openDevices() {
     list.replaceChildren(...(rows.length ? rows : [h('p', { class: 'dev-note' }, 'Пока пусто')]), linkNote(linkKey));
   };
   paint();
+}
+
+// Що станеться: Звонилку, заведену Радовалкою телефона, та Радовалка заведе знову; відключити телефон — його Радовалку
+const offText = (d, devices) => {
+  const parent = d.by && devices.find((x) => x.id === d.by && !/Звонилка/.test(x.name || ''));
+  if (/Звонилка/.test(d.name || '') && parent) return `Радовалка этого телефона («${parent.name}») подключит её снова при следующем открытии. Чтобы отключить телефон совсем — отключи его Радовалку, Звонилка отключится вместе с ней.`;
+  const kids = devices.some((x) => x.by === d.id && /Звонилка/.test(x.name || ''));
+  return `Оно перестанет открывать Радовалку${kids ? ', и Звонилка этого телефона тоже' : ''}. Вернуть можно будет только подтверждением смайлами с подключённого устройства.`;
+};
+// Відключити (своє чи партнера): повернути — лише смайлами з підключеного; власнику сервер шле push
+function askOff(d, label, devices, done) {
+  const close = () => el.remove();
+  const go = async () => {
+    try { await send(`devices/${d.id}`, 'DELETE'); toast('Отключено 🔐'); } catch { toast('Не получилось — нет связи'); }
+    close();
+    done?.();
+  };
+  const el = h('div', { class: 'ask dev-confirm', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Отключить устройство' },
+    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
+    h('div', { class: 'ask-card dev-card' },
+      h('h2', { class: 'title' }, `Отключить «${label}»?`),
+      h('p', { class: 'dev-sub' }, offText(d, devices)),
+      h('div', { class: 'dev-actions' },
+        h('button', { type: 'button', class: 'btn dev-no', onclick: close }, 'Отмена'),
+        h('button', { type: 'button', class: 'btn btn-star dev-off-yes', onclick: go }, 'Отключить'))));
+  document.body.append(el);
 }
 
 // Хто ще ходить ключем із посилання, а не своїм ключем пристрою (Звонилка поки завжди так)
