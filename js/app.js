@@ -588,7 +588,8 @@ async function dialerNudge() {
   if (!dialerOn() || document.querySelector('.update-pill')) return;
   const { devices = [] } = await get('devices');
   const side = devices.find((d) => d.me)?.side;
-  if (!side || devices.some((d) => d.side === side && d.state === 'ok' && /Звонилка/.test(d.name || ''))) return;
+  // Запис, який завела Радовалка (by), рахується, лише коли Звонилка ним уже ходила (seen): стара його не бере
+  if (!side || devices.some((d) => d.side === side && d.state === 'ok' && /Звонилка/.test(d.name || '') && (!d.by || d.seen))) return;
   pill('📞 Обнови «Звонилку», иначе звонки через неё не пройдут — нажми, чтобы скачать', getDialer);
 }
 

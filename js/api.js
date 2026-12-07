@@ -41,8 +41,9 @@ export const dialerHere = () => {
   if (dialerPlaces()) return true;
   try { const t = Number(localStorage.getItem(DIALER_TRIED)) || 0; return t > 0 && Date.now() - t > 30e3; } catch { return false; }
 };
-// Токен для Звонилки від Радовалки (js/devices.js prepDialer) — поки на пробу. Лежить під ключем пари: {t, id, pub}
-export const dialerTokOn = () => trialOn('radovalka:dialer-tok');
+// Токен для Звонилки від Радовалки (js/devices.js prepDialer). Лежить під ключем пари: {t, id, pub}
+// У всіх з 07.12.2026 (крок 5, п.2); локально лише з прапорцем свого тесту — решта тестів не заводить зайвих записів
+export const dialerTokOn = () => !['127.0.0.1', 'localhost'].includes(location.hostname) || trialOn('radovalka:dialer-tok');
 const dialSlot = () => `radovalka:dialer-tok:${String(getKey() || '').slice(0, 10)}`;
 export const dialSaved = () => { try { return JSON.parse(localStorage.getItem(dialSlot()) || 'null'); } catch { return null; } };
 export const saveDialer = (v) => { try { localStorage.setItem(dialSlot(), JSON.stringify(v)); } catch { /* приватне вікно */ } };

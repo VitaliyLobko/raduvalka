@@ -272,8 +272,10 @@ async function route(req, env, ctx, info = {}) {
     const tok = (req.headers.get('authorization') || '').replace(/^Bearer\s+/, '').trim();
     if (DEV_TOKEN.test(tok)) {
       await ensureSchema(env.DB);
-      const row = await env.DB.prepare("SELECT id, side FROM devices WHERE th = ? AND state = 'ok'").bind(await hexDigest(tok)).first();
+      const row = await env.DB.prepare("SELECT id, side, seen FROM devices WHERE th = ? AND state = 'ok'").bind(await hexDigest(tok)).first();
       if (row) { side = row.side; dev = row.id; }
+      // «Був» — раз на годину: так видно, що Звонилка справді ходить токеном від Радовалки (до того seen порожній)
+      if (row && (!row.seen || Date.now() - row.seen > 3600e3)) await env.DB.prepare('UPDATE devices SET seen = ? WHERE id = ?').bind(Date.now(), row.id).run();
     }
   }
   if (!side) throw fail(401, 'key');
@@ -1150,7 +1152,7 @@ async function devicesRoute(req, env, side, path, notify, dev) {
       const same = await db.prepare('SELECT id, state FROM devices WHERE side = ? AND pub = ?').bind(side, b.pub).first();
       if (same && (have || same.state === 'wait')) {
         await db.prepare('UPDATE devices SET th = ?, name = ?, state = ?, seen = ?, by = COALESCE(?, by) WHERE id = ?')
-          .bind(b.th, clip(b.name, 60) || '', have ? 'ok' : same.state, now, child, same.id).run();
+          .bind(b.th, clip(b.name, 60) || '', have ? 'ok' : same.state, child ? null : now, child, same.id).run();
         return json({ id: same.id, state: have ? 'ok' : same.state });
       }
       const mine = await db.prepare('SELECT COUNT(*) AS n, SUM(state = ?) AS w FROM devices WHERE side = ?').bind('wait', side).first();
@@ -1158,7 +1160,7 @@ async function devicesRoute(req, env, side, path, notify, dev) {
       if (!have && (mine?.w || 0) >= 3) throw fail(429, 'waiting');
       const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
       await db.prepare('INSERT INTO devices (id, side, pub, name, state, created, seen, th, by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(id, side, b.pub, clip(b.name, 60) || '', have ? 'ok' : 'wait', now, now, b.th, child).run();
+        .bind(id, side, b.pub, clip(b.name, 60) || '', have ? 'ok' : 'wait', now, child ? null : now, b.th, child).run();
       // Новий просить доступ — сповістити обох (підтвердити може будь-хто з привязаних)
       if (!have) for (const s2 of SIDES) notify.send(s2, { title: '🔐 Новое устройство', body: 'Просит доступ к Радовалке — сверь смайлы и подтверди', tag: 'device' });
       return json({ id, state: have ? 'ok' : 'wait' }, 201);
