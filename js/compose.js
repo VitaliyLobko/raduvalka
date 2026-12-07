@@ -18,7 +18,7 @@ import { mediaPeek } from './medialink.js';
 import { openWrite, draft, nextMorning, QUEUED, sentToast } from './write.js';
 import { listen, canDictate, MIC } from './voice.js';
 import { holdToRecord, canRecord, hintOnce } from './voicemsg.js';
-import { fmtKit } from './fmt.js';
+import { fmtKit, fmtPreview } from './fmt.js';
 
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
@@ -166,6 +166,7 @@ function build() {
   }, 'Aa');
   const opts = h('div', { class: 'cbar-opts' }, ...[pets.length > 1 ? petBtn : null, whenBtn, helpBtn, aaBtn].filter(Boolean));
   const kit = fmtKit(area, { caret: () => caret, onChange: () => fmtSync() });
+  const peek = fmtPreview(area);
   const fmtRow = h('div', { class: 'cbar-fmt', role: 'toolbar', 'aria-label': 'Оформление', hidden: true },
     ...kit.buttons('cbar-chip'),
     h('button', {
@@ -192,8 +193,8 @@ function build() {
   const row = h('div', { class: 'cbar-row' }, plusBtn, h('label', { class: 'cbar-field' }, emoBtn, area, side), act);
   // YouTube чи музика в тексті — над полем мініатюра з назвою, як у месенджерах; ✕ — прибрати посилання
   const linkBox = h('div', { class: 'cbar-link', hidden: true });
-  const el = h('div', { class: 'cbar', role: 'group', 'aria-label': 'Новое письмо' }, quote, linkBox, note, petRow, opts, fmtRow, row, clock);
-  ui = { el, area, row, act, plusBtn, emoBtn, quote, linkBox, petBtn, whenBtn, petRow, opts, fmtRow, kit, clock, expandBtn, clearBtn, note };
+  const el = h('div', { class: 'cbar', role: 'group', 'aria-label': 'Новое письмо' }, quote, linkBox, note, petRow, opts, fmtRow, peek.el, row, clock);
+  ui = { el, area, row, act, plusBtn, emoBtn, quote, linkBox, petBtn, whenBtn, petRow, opts, fmtRow, kit, peek, clock, expandBtn, clearBtn, note };
 
   // Правка — не чернетка: чернетка лишається тією, що була до неї
   area.addEventListener('input', () => { if (editing) { /* правка */ } else if (reply) replyDraft.set(reply, area.value); else draft.set(area.value); grow(); paint(); });
@@ -366,6 +367,7 @@ function paint() {
   const fmtOn = above && fmt && typing;
   opts.hidden = !above || fmtOn;
   ui.fmtRow.hidden = !fmtOn;
+  ui.peek.sync(above);
   petRow.hidden = opts.hidden || !picking;
   ui.clearBtn.hidden = !area.value;
   // Чернетка є і в листа, і у відповіді (replyDraft)

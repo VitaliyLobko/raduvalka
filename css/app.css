@@ -7671,3 +7671,14 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .checkin-nopush.is-icon:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; }
 /* Стрілка ˄ у правому верхньому куті ширша за 40px відступу — короткий рядок не налазить на неї */
 .checkin-row .checkin-status.is-short { padding-right: 52px; }
+/* «Так увидит она» — js/fmt.js fmtPreview: лише коли в листі є оформлення */
+.fmt-peek { margin: 0 0 6px; padding: 6px 10px 6px 12px; border-left: 3px solid var(--lavender); border-radius: 12px; background: var(--paper); color: var(--ink); font-size: .9375rem; line-height: 1.35; max-height: 4.4em; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; text-align: left; }
+.fmt-peek-l { font-size: .8125rem; opacity: .72; }
+/* «Гифка 3,2 МБ — уменьшить?» — js/gifshrink.js */
+.gif-shrink-sub { margin: 6px 0 0; font-size: .9375rem; line-height: 1.4; }
+.gif-shrink-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.gif-shrink-actions .btn { min-height: 46px; padding: 0 8px; font-size: 1rem; white-space: nowrap; }
+.gif-shrink-actions .btn { justify-content: center; text-align: center; }
+/* 😊 у великому вікні листа — js/write.js openEmo */
+.write-emoji { bottom: 0; z-index: 40; }
+.sheet-write.has-emoji .sheet-inner { padding-bottom: min(290px, 37dvh); }

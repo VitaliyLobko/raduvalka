@@ -10,7 +10,8 @@ import { SHIELD_ICON } from './shield.js';
 import { rememberGif } from './maker.js';
 
 const MAX_SIDE = 1280;
-const GIF_MAX = 1_300_000;
+// Рядок D1 до 2 МБ, base64 у worker до 1,9 млн символів (MAX_B64) — гифка до 1,4 МБ; більшу пропонуємо зменшити
+const GIF_MAX = 1_400_000;
 // Реакції в чаті (довге натискання) — той самий набір, що на сервері; у повному віконці — групами
 export const REACT_GROUPS = [
   // Ряд вибору вміщає 9 — кожна група рівно в один ряд (Будні й Самопочуття коротші)
@@ -208,7 +209,7 @@ export async function memeUrl(id) {
   return urls.get(id);
 }
 
-// Фото — до maxSide px (типово 1280) у webp; GIF не чіпаємо (canvas зʼїв би анімацію), лише перевіряємо розмір
+// Фото — до maxSide px (типово 1280) у webp; GIF не чіпаємо (canvas зʼїв би анімацію); завелику — спитати й зменшити (gifshrink.js)
 // Тип від галереї буває порожнім (фото з хмари) — тоді вирішує сам вміст. Помилки: 'type' — не картинка,
 // 'heic' — фото HEIC, якого браузер не відкриває, 'decode' — інша картинка, що не відкрилась, 'encode' — не стиснулась
 export async function prepare(file, maxSide = MAX_SIDE, keepGif = true) {
@@ -217,7 +218,13 @@ export async function prepare(file, maxSide = MAX_SIDE, keepGif = true) {
   if (/^(video|audio|text)\//.test(type)) throw new Error('type');
   const kind = await sniff(file);
   if (keepGif && (type === 'image/gif' || kind === 'gif')) {
-    if (file.size > GIF_MAX) throw new Error('big');
+    if (file.size > GIF_MAX) {
+      const g = await import('./gifshrink.js');
+      if (!g.canShrink() || !(await g.askShrink(file.size, GIF_MAX))) throw new Error('big');
+      const small = await g.shrinkGif(file, GIF_MAX).catch(() => null);
+      if (!small) throw new Error('shrink');
+      return small;
+    }
     return type ? file : new Blob([file], { type: 'image/gif' });
   }
   const pic = await decode(file);
@@ -268,7 +275,8 @@ async function decode(file) {
 
 // Чому фото не відкрилось — людськими словами, щоб наступна невдача сама сказала причину
 const PREPARE_ERRORS = {
-  big: 'GIF слишком большой — до 1,3 МБ',
+  big: 'GIF слишком большой — до 1,4 МБ',
+  shrink: 'Гифку уменьшить не получилось — выбери покороче',
   type: 'Это не картинка — выбери фото',
   heic: 'Это фото в формате HEIC, браузер его не открывает. Сделай скриншот этого фото и отправь скриншот',
 };

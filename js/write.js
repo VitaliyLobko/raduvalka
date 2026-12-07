@@ -12,7 +12,7 @@ import { recentThread } from './feed.js';
 import { writeDecor } from './depth.js';
 import { openGames } from './games.js';
 import { newCid } from './outbox.js';
-import { fmtKit } from './fmt.js';
+import { fmtKit, fmtPreview } from './fmt.js';
 
 const DRAFT = 'radovalka:draft';
 const MORNING_HOUR = 8;
@@ -299,7 +299,34 @@ export function openWrite(preset = {}) {
   // Esc — лише верхнє вікно: правка листа відкривається поверх списку конверта й поверх іншого «Написать»
   const onKey = (e) => { if (e.key === 'Escape' && [...document.querySelectorAll('[role=dialog]')].pop() === sheet) close(); };
   // fast — одразу, без згортання: далі відкривається інша шторка (фото, гифка)
+  let emoPanel = null;
+  function closeEmo() {
+    if (!emoPanel) return;
+    emoPanel.remove();
+    emoPanel = null;
+    emoBtn.setAttribute('aria-expanded', 'false');
+    sheet.classList.remove('has-emoji');
+  }
+  async function openEmo() {
+    const { emojiPanel, lastGrapheme } = await import('./emoji.js');
+    if (emoPanel) return;
+    let at = [area.selectionStart ?? area.value.length, area.selectionEnd ?? area.value.length];
+    const put = (a, b, text) => { area.setRangeText(text, a, b, 'end'); at = [a + text.length, a + text.length]; area.dispatchEvent(new Event('input')); };
+    if (document.activeElement === area) area.blur();
+    emoPanel = h('div', { class: 'cbar-plus cbar-emoji write-emoji', role: 'dialog', 'aria-label': 'Смайлы' }, ...emojiPanel({
+      onPick: (e) => put(at[0], at[1], e),
+      onErase: () => {
+        if (at[0] !== at[1]) { put(at[0], at[1], ''); return; }
+        if (!at[0]) return;
+        put(lastGrapheme(area.value, at[0])[0], at[0], '');
+      },
+    }));
+    document.body.append(emoPanel);
+    emoBtn.setAttribute('aria-expanded', 'true');
+    sheet.classList.add('has-emoji');
+  }
   const close = (fast = false) => {
+    closeEmo();
     document.removeEventListener('keydown', onKey);
     // Правка закрилась, а «Написать» під нею ще відкрите — фон лишається на паузі
     if (document.querySelectorAll('.sheet-write').length < 2) document.documentElement.classList.remove('is-covered');
@@ -514,7 +541,11 @@ export function openWrite(preset = {}) {
 
   // На весь екран, як у месенджері: заголовок, переписка (або цитата), інструменти, поле, знизу — «Когда», хто понесе, «Отправить»
   const title = preset.help ? '✨ Помочь написать' : reply ? 'Ответ' : fixFest ? '🎉 Правка письма' : edit ? 'Правка письма' : festive ? '🎉 Праздничное письмо' : where === 'env' ? 'Письмо в конверт' : `Письмо ${me.toWhom}`;
+  // 😊 — ті самі смайли, що в «Написать…» («Живые» оживають у чаті); панель знизу поверх вікна, тап у поле — клавіатура
+  const emoBtn = h('button', { type: 'button', class: 'mk-chip write-emo', 'aria-label': 'Смайлы', 'aria-expanded': 'false', onclick: () => (emoPanel ? (closeEmo(), area.focus()) : openEmo()) }, '😊');
   const backdrop = h('div', { class: 'backdrop', onclick: () => close() });
+  const peek = fmtPreview(area);
+  peek.sync();
   const sheet = h('div', { class: `sheet sheet-full sheet-maker sheet-write${reply ? ' is-reply' : ''}${thread ? ' has-thread' : ''}${preset.help ? ' is-help-solo' : ''}${where === 'env' ? ' is-env' : ''}${edit ? ' is-edit' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     writeDecor(),
     h('div', { class: 'sheet-inner' }, ...[
@@ -527,7 +558,8 @@ export function openWrite(preset = {}) {
       envCard,
       tools,
       // Ж / З / 🪙 — над полем, ті самі, що в рядку «Написать…» (js/fmt.js)
-      h('div', { class: 'write-fmt', role: 'toolbar', 'aria-label': 'Оформление' }, ...fmtKit(area).buttons('mk-chip')),
+      h('div', { class: 'write-fmt', role: 'toolbar', 'aria-label': 'Оформление' }, ...fmtKit(area).buttons('mk-chip'), emoBtn),
+      peek.el,
       area,
       attBox,
       h('div', { class: 'write-dock' }, ...[
@@ -537,6 +569,7 @@ export function openWrite(preset = {}) {
     ].filter(Boolean)));
   document.body.append(backdrop, sheet);
   document.addEventListener('keydown', onKey);
+  area.addEventListener('focus', () => closeEmo());
   split?.mount(sheet);
   // Спливає знизу, від кнопки «Написать…»; клавіатура — вже після, щоб вікно не перебудовувалось посеред руху
   sheet.style.animation = 'none';
