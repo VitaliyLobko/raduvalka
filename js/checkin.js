@@ -84,7 +84,7 @@ function statusLine() {
     type: 'button', class: 'checkin-mine is-short', 'aria-label': `Твоя отметка в ${hhmm(c.mine)}: ${seenWord}`,
     onclick: () => toast(`👌 Твоя отметка в ${hhmm(c.mine)} — ${seenWord}`),
   }, `Ты ${MOODS[c.mineMood] ? `${c.mineMood} ` : ''}${hhmm(c.mine)}`, c.mineSeen ? h('b', { 'aria-hidden': 'true' }, ' ✓') : null) : null;
-  return h('div', { class: 'checkin-status' },
+  return h('div', { class: `checkin-status${short ? ' is-short' : ''}` },
     h('span', { class: `checkin-theirs is-${age}${Date.now() < flashUntil ? ' is-fresh' : ''}` },
       h('span', { class: 'checkin-pulse', html: fresh ? PULSE : FLAT }),
       // Коротко: «Он 👌», а з настроєм — його значок замість 👌 і слово поруч (у згорнутому слово ховається)
@@ -93,6 +93,11 @@ function statusLine() {
         : h('span', {}, at ? (she ? 'Отмечалась' : 'Отмечался') : 'Отметок пока не было'),
       // «сегодня в» у згорнутому рядку ховається — лишається час
       at ? h('span', { class: 'checkin-when' }, ...(isToday(at) ? [h('span', { class: 'checkin-day' }, 'сегодня в '), hhmm(at)] : [when(at)])) : null),
+    // На пробу: «уведомления выключены» — значком 🔕 одразу за його пігулкою, повний текст — тапом
+    short && DATA.partnerPush === false ? h('button', {
+      type: 'button', class: 'checkin-nopush is-icon', 'aria-label': `У ${she ? 'неё' : 'него'} выключены уведомления`,
+      onclick: () => toast(`🔕 У ${she ? 'неё' : 'него'} выключены уведомления: ${she ? 'она' : 'он'} увидит, только когда откроет Радовалку`),
+    }, '🔕') : null,
     mineShort,
     // Спитали «как ты?» — відповісти одним тапом смайликом (це й відмітка «в порядке» з настроєм)
     c.asked ? h('span', { class: 'checkin-asked' }, `💬 ${she ? 'Она' : 'Он'} спрашивает, как ты:`, answerRow()) : null,
@@ -100,7 +105,7 @@ function statusLine() {
     !short && mineToday ? h('span', { class: 'checkin-mine' },
       `👌 ты в ${hhmm(c.mine)}${MOODS[c.mineMood] ? ` ${c.mineMood}` : ''}`,
       c.mineSeen ? h('b', {}, ` · ${she ? 'увидела' : 'увидел'} ✓`) : null) : null,
-    DATA.partnerPush === false ? h('span', { class: 'checkin-nopush' }, `🔕 У ${she ? 'неё' : 'него'} выключены уведомления`) : null,
+    !short && DATA.partnerPush === false ? h('span', { class: 'checkin-nopush' }, `🔕 У ${she ? 'неё' : 'него'} выключены уведомления`) : null,
     n ? h('span', { class: 'checkin-wait' }, `📮 Ждёт связи: ${n === 1 ? 'одно письмо' : `${n} ${n < 5 ? 'письма' : 'писем'}`}`) : null);
 }
 

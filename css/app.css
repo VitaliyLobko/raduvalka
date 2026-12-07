@@ -7662,3 +7662,11 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
   color: inherit; font: inherit; white-space: nowrap; cursor: pointer;
 }
 .checkin-mine.is-short:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; border-radius: 8px; }
+.checkin-row .checkin-status > .checkin-nopush.is-icon { flex-basis: auto; }
+.checkin-nopush.is-icon {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -6px -6px; padding: 0;
+  border: 0; border-radius: 50%; background: none; font-size: .9375rem; line-height: 1; cursor: pointer;
+}
+.checkin-nopush.is-icon:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; }
+/* Стрілка ˄ у правому верхньому куті ширша за 40px відступу — короткий рядок не налазить на неї */
+.checkin-row .checkin-status.is-short { padding-right: 52px; }
