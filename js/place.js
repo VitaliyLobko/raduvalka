@@ -1,6 +1,6 @@
 // «Место»: поділитися місцем на 15 хв – 8 год (dev/docs/place-share-plan.md). Шле лише той пристрій, що натиснув;
 // місце запечатане (e1.) — сервер його не бачить. На Android шле Звонилка (і з погашеним екраном); нема її — сама
-// сторінка, доки відкрита. Відкривається з «＋» → «Место» і з меню → «Защита»
+// сторінка, доки відкрита. Відкривається з «＋» → «Место» (і з «Нужна помощь»)
 import { DATA, who } from './data.js';
 import { get, send, placeOn, dialerOn, getKey, dialerPlaces, markDialerPlaces } from './api.js';
 import { h, toast, cap, hhmm } from './ui.js';
@@ -53,16 +53,56 @@ export async function loadPlace() {
 
 // ── Карточки над перепискою (поруч із SOS)
 let paintT = 0;
-export function placeBox() {
+// Що зараз на екрані: її/його роздача (крім тієї, що вже на SOS-картці) і своя
+function shown() {
   const st = placeOn() ? DATA.place || {} : {};
   // Місце від сигналу «Нужна помощь» у другого — на SOS-картці («На карте»), окрема картка зайва
   const bySos = st.theirs?.sos && st.theirs.sos === DATA.sos?.theirs?.id && !DATA.sos.theirs.ok;
-  return h('div', { class: 'place-box' }, live(st.theirs) && !bySos ? theirCard(st.theirs) : null, live(st.mine) ? mineCard(st.mine) : null);
+  return { theirs: live(st.theirs) && !bySos ? st.theirs : null, mine: live(st.mine) ? st.mine : null };
 }
-// SOS завантажився пізніше за «Место» — перемалювати лише картки (без події radovalka:place, щоб не зациклитись)
-document.addEventListener('radovalka:sos', () => document.querySelector('.place-box')?.replaceWith(placeBox()));
+
+// Згорнуті картки — значком 📍 у шапці. Телефон памʼятає, які саме роздачі згорнули: нова розгортається сама
+const FOLD = 'radovalka:place-folded';
+const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
+const ids = (v) => [v.theirs, v.mine].filter(Boolean).map((p) => p.started);
+function isFolded(v) {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(FOLD)) || []; } catch { /* нічого */ }
+  return ids(v).length > 0 && ids(v).every((x) => saved.includes(x));
+}
+function setFold(on) {
+  try { localStorage.setItem(FOLD, JSON.stringify(on ? ids(shown()) : [])); } catch { /* приватне вікно — не запамʼятає */ }
+  paintPlace();
+}
+const foldBtn = () => h('button', { type: 'button', class: 'place-fold', html: CHEVRON, 'aria-label': 'Свернуть в шапку', 'aria-expanded': 'true', onclick: () => setFold(true) });
+
+function paintTopPlace(v, folded) {
+  const top = document.querySelector('.top');
+  let b = document.getElementById('top-place');
+  top?.classList.toggle('has-place', folded);
+  if (!folded || !top) { b?.remove(); return; }
+  if (!b) {
+    b = h('button', { type: 'button', id: 'top-place', class: 'top-place', html: PIN, 'aria-expanded': 'false', onclick: () => setFold(false) });
+    (document.getElementById('top-status') || top.lastElementChild)?.after(b);
+  }
+  b.classList.toggle('is-stale', !!v.theirs?.at && Date.now() - v.theirs.at > STALE);
+  b.setAttribute('aria-label', v.theirs
+    ? `${cap(who().partner)} делится местом до ${hhmm(v.theirs.until)} — развернуть`
+    : `Делишься местом до ${hhmm(v.mine.until)} — развернуть`);
+}
+
+export function placeBox() {
+  const v = shown();
+  const folded = isFolded(v);
+  paintTopPlace(v, folded);
+  return h('div', { class: `place-box${folded ? ' is-folded' : ''}` }, v.theirs ? theirCard(v.theirs) : null, v.mine ? mineCard(v.mine) : null);
+}
+// SOS завантажився пізніше за «Место» — перемалювати лише картки (без події radovalka:place, щоб не зациклитись).
+// placeBox — і коли карток на екрані нема (вкладка «Письма»): значок у шапці теж має знати, що роздача скінчилась
+const repaint = () => { const box = placeBox(); document.querySelector('.place-box')?.replaceWith(box); };
+document.addEventListener('radovalka:sos', repaint);
 export function paintPlace() {
-  document.querySelector('.place-box')?.replaceWith(placeBox());
+  repaint();
   // SOS-картка бере звідси свіжу точку
   document.dispatchEvent(new Event('radovalka:place'));
   // «N мин назад» і кінець строку — перераховує сам телефон
@@ -77,7 +117,8 @@ function theirCard(p) {
     h('p', { class: 'place-title' }, pin(), `${cap(who().partner)} делится местом`),
     h('p', { class: 'place-meta' }, `${pt ? `обновлено ${ago(p.at)} · ±${pt.acc} м` : 'место ещё в пути…'} · до ${hhmm(p.until)}`),
     stale ? h('p', { class: 'place-meta place-warn' }, 'Давно без обновлений') : null,
-    pt ? h('a', { class: 'btn place-map', href: mapUrl(pt), target: '_blank', rel: 'noopener' }, 'На карте') : null);
+    pt ? h('a', { class: 'btn place-map', href: mapUrl(pt), target: '_blank', rel: 'noopener' }, 'На карте') : null,
+    foldBtn());
 }
 
 function mineCard(p) {
@@ -88,7 +129,8 @@ function mineCard(p) {
       : p.by === 'dialer' ? `шлёт Звонилка · обновлено ${ago(p.at)}`
         : p.at ? `обновлено ${ago(p.at)}`
           : handoff === p.started ? 'включаю Звонилку…' : 'ищу место…'),
-    h('button', { type: 'button', class: 'btn place-stop', onclick: (e) => stopShare(e) }, 'Остановить'));
+    h('button', { type: 'button', class: 'btn place-stop', onclick: (e) => stopShare(e) }, 'Остановить'),
+    foldBtn());
 }
 
 // ── Шторка «Поделиться местом»: строк чи «Остановить»

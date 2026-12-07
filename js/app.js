@@ -1,6 +1,6 @@
 // Старт: ключ → дані з сервера → екрани; без ключа — замок
 import { DATA, SIDES, who } from './data.js';
-import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer, devicesOn, placeOn } from './api.js';
+import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer, devicesOn } from './api.js';
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
@@ -36,7 +36,7 @@ import { applyTextSize, textSizePanel } from './textsize.js';
 import { applyTheme, themePanel } from './theme.js';
 import { checkinRow, checkIn, paint as paintCheckin } from './checkin.js';
 import { sosBox, loadSos, sosCheck, sosSlider } from './sos.js';
-import { placeBox, loadPlace, openPlace, PIN } from './place.js';
+import { placeBox, loadPlace } from './place.js';
 import { startDepth, isStill, setStill } from './depth.js';
 import { setSwap, swapRow } from './swap.js';
 import { maybeCookie } from './cookie.js';
@@ -918,10 +918,10 @@ function openAbout(showNews, warm) {
         h('p', { class: 'about-version' }, `версия ${VERSION}`)),
       // Другий ключ на цьому телефоні (він перевіряє обидві половини) — перемикач першим, окремою карткою з упізнаваним значком
       getAltKey() ? aboutGroup('Половина', sideSwitch()) : null,
-      // Вхід у «Вместе» й тут — у шапці лише значок із числом
-      aboutGroup('Вместе', aboutRow('💞', cap(chipLabel()), 'Наша открытка и дата встречи', () => { close(); setTimeout(openTogether, 300); })),
-      // Альбоми для реакцій і плейлист — модулі вантажаться лише на тап; її фото (🍓) веде тільки він, його (🛡️) — вона
-      aboutGroup('Фото и песни',
+      // «Наше» — що відкривають найчастіше: «Вместе» (у шапці лише значок із числом), альбоми для реакцій і плейлист —
+      // модулі вантажаться лише на тап; її фото (🍓) веде тільки він, його (🛡️) — вона
+      aboutGroup('Наше',
+        aboutRow('💞', cap(chipLabel()), 'Наша открытка и дата встречи', () => { close(); setTimeout(openTogether, 300); }),
         ...[['us', reactFace('🌌'), 'Наши фото', 'Для реакции «Вселенная нас любит»'], ['her', '🍓', 'Её фото', 'В сердечке, когда ставишь 🍓 на её письмо'],
           ['his', reactFace('🛡️'), 'Его фото', 'В щите, когда ставишь «Щит» на его письмо']]
           .filter(([a]) => a === 'us' || (a === 'her') === (DATA.side === 'vin'))
@@ -933,27 +933,22 @@ function openAbout(showNews, warm) {
           close();
           try { (await import('./playlist.js')).openPlaylist(); } catch { toast('Не открылось — обнови Радовалку'); }
         })),
-      // Спершу налаштування — по них сюди й заходять; довідкове — нижче, вихід — дрібно в самому низу
-      aboutGroup('Оформление', themePanel(DATA.side), stillSwitch(), swapRow())));
+      // Далі налаштування; довідкове — нижче, вихід — дрібно в самому низу
+      aboutGroup('Оформление', themePanel(DATA.side), stillSwitch(), swapRow(), h('div', {}, h('p', { class: 'about-sub' }, 'Размер букв'), textSizePanel()))));
   // Решта груп — нижче першого екрана: дописуємо по одній у наступних кадрах. Перше відкриття розкладає весь текст
   // меню вперше (браузер ще не знає форми слів) — разом це довга пауза перед появою шторки, а частинами її не видно
   const rest = [
-    aboutGroup('Письма', autoOpenSwitch(), h('div', {}, h('p', { class: 'about-sub' }, 'Размер букв'), textSizePanel())),
-    aboutGroup('Звуки', soundSwitch(), instrumentPicker(), ringPicker()),
-    // Свої для кожного телефона: сповіщення й рух фону (раптом від нього укачує)
-    aboutGroup('Этот телефон', pushPanel(), dialerRow()),
-    // Замок на вхід (PIN або відбиток) і дозволи на місце й мікрофон наперед — щоб у біді «Нужна помощь» не питала
+    // Сповіщення цього телефона першими (без них не дізнатись про лист), далі звуки й «Звонилка»
+    aboutGroup('Звуки и уведомления', pushPanel(), autoOpenSwitch(), soundSwitch(), instrumentPicker(), ringPicker(), dialerRow()),
+    // Замок на вхід (PIN або відбиток), пристрої й дозволи на місце й мікрофон наперед — щоб у біді «Нужна помощь» не питала.
+    // «Поделиться местом» — у «＋» переписки й у «Нужна помощь», не тут: це дія, а не налаштування
     aboutGroup('Защита', pinPanel(aboutRow),
       devicesOn()
         ? aboutRow('🔐', 'Устройства', 'Где открыта Радовалка, подтверждение новых', async () => {
           close();
           try { (await import('./devices.js')).openDevices(); } catch { toast('Не открылось — обнови Радовалку'); }
         }) : null,
-      aboutRow('🆘', 'Проверить «Нужна помощь»', 'Разрешить место и микрофон заранее', sosCheck),
-      placeOn() ? aboutRow(h('span', { class: 'place-pin', html: PIN }), 'Поделиться местом', 'От 15 минут до 8 часов, остановить — когда угодно', () => {
-        close();
-        openPlace();
-      }) : null),
+      aboutRow('🆘', 'Проверить «Нужна помощь»', 'Разрешить место и микрофон заранее', sosCheck)),
     // Лише на його половині: печеньки, ідеї, питання — окремою шторкою (модуль вантажиться за потреби)
     DATA.side === 'vin' ? aboutGroup('Только у тебя',
       aiPicker(),
@@ -965,7 +960,7 @@ function openAbout(showNews, warm) {
         close();
         try { (await import('./tech.js')).openTech(); } catch { toast('Не открылось — обнови Радовалку'); }
       })) : null,
-    aboutGroup('Ещё',
+    aboutGroup('Помощь',
       // Тур живе на «Письмах» — туди й повертаємось
       aboutRow('🐾', 'Показать подсказки заново', 'Питомцы покажут, где что', () => { close(); selectTab('letter'); setTimeout(startTour, 400); }),
       aboutRow('🤫', 'Секретики питомцев', secretsNote(), () => { close(); openSecrets(); }),

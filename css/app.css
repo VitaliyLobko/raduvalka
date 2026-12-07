@@ -7618,7 +7618,7 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .dev-actions .btn { min-height: 46px; padding: 0 8px; font-size: 1rem; white-space: nowrap; }
 /* «Где я»: картка над перепискою (поруч із SOS), спокійна блакитна; шторка зі строками 2×2 */
 .place-box:empty { display: none; }
-.place-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; margin: 0 0 10px; padding: 10px 12px 10px 16px; border-radius: 20px; background: #E3F0FB; color: #173A5A; border: 1px solid #7FB3E0; }
+.place-card { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 12px; margin: 0 0 10px; padding: 10px 12px 10px 16px; border-radius: 20px; background: #E3F0FB; color: #173A5A; border: 1px solid #7FB3E0; }
 .place-card p { grid-column: 1; margin: 0; line-height: 1.3; }
 .place-title { font-size: 1rem; font-weight: 700; }
 .place-meta { font-size: .875rem; opacity: .85; }
@@ -7627,6 +7627,18 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .place-card .btn { grid-column: 2; grid-row: 1 / span 3; min-height: 44px; padding: 0 14px; color: inherit; text-decoration: none; white-space: nowrap; }
 .place-card.is-mine { background: color-mix(in srgb, #E3F0FB 70%, transparent); }
 [data-dark] .place-card { background: #16344D; color: #E3F0FB; border-color: #3E79A8; }
+/* Згорнути картку в шапку: стрілка праворуч; згорнуте — значок 📍 у шапці (поруч із рядком стану, коли й «Я в порядке» там) */
+.place-fold { grid-column: 3; grid-row: 1 / span 3; display: grid; place-items: center; width: 28px; height: 44px; margin-right: -6px; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; opacity: .75; cursor: pointer; }
+.place-fold svg { width: 18px; height: 18px; }
+.place-fold:focus-visible, .top-place:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
+.place-box.is-folded { display: none; }
+.top-place { order: 2; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1.5px solid #7FB3E0; background: #E3F0FB; cursor: pointer; }
+.top-place svg { width: 22px; height: 22px; }
+.top-place.is-stale { border-color: #E8A33D; }
+[data-dark] .top-place { background: #16344D; border-color: #3E79A8; }
+.top.has-checkin.has-place .top-status { flex: 1 1 200px; }
+.top.has-checkin .top-place { order: 5; width: 32px; height: 32px; }
+.top.has-checkin .top-place svg { width: 18px; height: 18px; }
 [data-dark] .place-warn { color: #F5C77A; }
 .place-sheet { margin-top: 0; padding: 22px 18px 20px; }
 .place-sheet .title { margin: 0 0 6px; font: 700 1.5rem/1.15 var(--hand); }
