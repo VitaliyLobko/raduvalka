@@ -363,12 +363,14 @@ export function openWrite(preset = {}) {
       composeMeme(file, memeSent, re);
     },
   });
+  // Плитка: значок над коротким підписом — усі в один ряд
+  const tile = (icon, label) => [h('span', { class: 'wt-ic', 'aria-hidden': 'true' }, icon), h('span', {}, label)];
   const musicBtn = attOk() ? h('button', {
     type: 'button', class: 'mk-chip write-music',
     onclick: async () => (await lazyAttach()).pickMusic(setAtt),
-  }, '🎵 Музыка') : null;
+  }, ...tile('🎵', 'Музыка')) : null;
   const tools = h('div', { class: 'write-tools' },
-    h('label', { class: 'mk-chip' }, picker, '🖼️ Галерея'),
+    h('label', { class: 'mk-chip' }, picker, ...tile('🖼️', 'Фото')),
     h('button', {
       type: 'button', class: 'mk-chip',
       onclick: async () => {
@@ -376,9 +378,9 @@ export function openWrite(preset = {}) {
         close(true);
         openGifs((gif) => composeGif(gif, memeSent, re));
       },
-    }, '🎞️ Гифка'),
+    }, ...tile('🎞️', 'Гифка')),
     musicBtn,
-    reply || festive || where === 'env' ? null : h('button', { type: 'button', class: 'mk-chip', onclick: () => { close(true); openGames(); } }, '🎲 Игры'),
+    reply || festive || where === 'env' ? null : h('button', { type: 'button', class: 'mk-chip', onclick: () => { close(true); openGames(); } }, ...tile('🎲', 'Игры')),
     // Глянути, як лист відкриється в неї (нічого не надсилає)
     h('button', {
       type: 'button', class: 'mk-chip write-preview',
@@ -387,7 +389,8 @@ export function openWrite(preset = {}) {
         if (where === 'env' && !e) return;
         (await import('./envtpl.js')).previewLetter({ env: e, festive: fixFest, text: area.value.trim(), list: [...olds, ...atts], row: editRow });
       },
-    }, `👁 Как увидит ${me.partner}`),
+      'aria-label': `Как увидит ${me.partner}`,
+    }, ...tile('👁', 'Как увидит')),
     helper);
 
   // Відповідь — над полем цитата (тап — цілим); новий лист — кусок переписки, як у месенджері: новіше внизу, біля поля
@@ -549,8 +552,9 @@ export function openWrite(preset = {}) {
       envCard,
       tools,
       // Ж / З / 🪙 — над полем, ті самі, що в рядку «Написать…» (js/fmt.js)
-      h('div', { class: 'write-fmt', role: 'toolbar', 'aria-label': 'Оформление' }, ...fmtKit(area).buttons('mk-chip'), emoBtn),
       area,
+      // Ж / З / 🪙 / 😊 — під полем, як панель самого тексту
+      h('div', { class: 'write-fmt', role: 'toolbar', 'aria-label': 'Оформление' }, ...fmtKit(area).buttons('mk-chip'), emoBtn),
       attBox,
       h('div', { class: 'write-dock' }, ...[
         where === 'env' || (fixFest && !canMove) ? null : whereRow, note,

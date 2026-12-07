@@ -3450,8 +3450,8 @@ body.is-plus .screen.is-chat { padding-bottom: calc(var(--tabs-h, 84px) + var(--
 .cbar-fmt[hidden] { display: none; }
 .cbar-fmt .cbar-chip { justify-content: center; min-width: 48px; font-size: 1.0625rem; }
 /* Те саме у великому вікні — рядком над полем */
-.write-fmt { display: flex; gap: 6px; margin: -4px 0 8px; }
-.write-fmt .mk-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 38px; padding: 0 10px; font-size: 1rem; }
+.write-fmt { display: flex; gap: 6px; margin: 8px 0 4px; }
+.write-fmt .mk-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 34px; padding: 0 10px; font-size: .9375rem; }
 :is(.cbar-fmt, .write-fmt) [data-m="*"] { font-weight: 800; }
 :is(.cbar-fmt, .write-fmt) [data-m="~"] { text-decoration: line-through; text-decoration-thickness: 2px; }
 :is(.cbar-fmt, .write-fmt) [aria-pressed="true"] { border-color: var(--wax); background: color-mix(in srgb, var(--wax) 18%, var(--paper)); color: var(--wax); }
@@ -3554,6 +3554,13 @@ body.is-emoji .screen.is-chat .feed-box { min-height: 140px; }
 .write-tools .help-open { width: auto; flex: none; min-height: 40px; margin: 0; padding: 0 10px; border-style: dashed; font-size: .875rem; }
 .write-tools .mk-chip { padding: 0 10px; font-size: .875rem; }
 .write-tools .help-panel { flex-basis: 100%; min-width: 0; }
+/* Плитки вгорі вікна листа: значок над підписом, усі в один ряд на всю ширину */
+.sheet-write .write-tools > .mk-chip, .sheet-write .write-tools .help-open {
+  flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 3px;
+  min-height: 58px; padding: 6px 2px; border-radius: 16px; font-size: .75rem; line-height: 1.1; white-space: nowrap;
+}
+.sheet-write .write-tools .wt-ic { font-size: 1.3rem; line-height: 1; }
+.sheet-write .write-tools .help-open { display: flex; align-items: center; }
 /* Обгортка 🎤 росте сама — тож колонкою, щоб поле тяглося разом з нею */
 .sheet-write.sheet-full .voice-wrap.is-area { display: flex; flex-direction: column; min-height: 0; }
 .sheet-write.sheet-full .write-text { flex: 1; min-height: 96px; margin: 0; resize: none; }
@@ -3600,6 +3607,7 @@ body.is-emoji .screen.is-chat .feed-box { min-height: 140px; }
 @media (max-height: 600px) {
   .sheet-write.sheet-full .write-note { display: none; }
   .sheet-write.sheet-full .write-tools .mk-chip, .sheet-write.sheet-full .write-tools .help-open { min-height: 34px; }
+  .sheet-write .write-tools :is(.mk-chip, .help-open) > span:not(.wt-ic) { display: none; }
   .sheet-write.sheet-full .sheet-inner { gap: 6px; }
   .sheet-write.sheet-full .write-ctx { padding: 4px 12px; }
   .sheet-write.sheet-full .write-ctx:not(.is-open) .write-ctx-text { -webkit-line-clamp: 1; }

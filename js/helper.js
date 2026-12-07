@@ -62,7 +62,8 @@ function putIntoArea(area, text, solo = false) {
 
 // solo — лише помічник (з рядка «✨ Помочь»): панель одразу розгорнута, без «Свернуть»; onTake() — текст узяли
 export function mountHelper(box, area, { solo = false, onTake = null } = {}) {
-  const open = h('button', { type: 'button', class: 'btn help-open', 'aria-expanded': 'false', hidden: solo }, '✨ Помочь написать');
+  const open = h('button', { type: 'button', class: 'btn help-open', 'aria-expanded': 'false', 'aria-label': 'Помочь написать', hidden: solo },
+    h('span', { class: 'wt-ic', 'aria-hidden': 'true' }, '✨'), h('span', {}, 'Помочь'));
   const panel = h('div', { class: 'help-panel', hidden: true });
   box.replaceChildren(open, panel);
 
