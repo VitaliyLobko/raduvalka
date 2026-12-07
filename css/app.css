@@ -7654,3 +7654,29 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cbar-svg svg { width: 100%; height: 100%; }
 .place-pin { display: inline-block; width: 1.15em; height: 1.15em; margin-right: .3em; vertical-align: -.2em; }
 .place-pin svg { display: block; width: 100%; height: 100%; }
+
+/* Охайний верх «Писем» (на пробу, тест-пара: api.js tidyOn) */
+.checkin-status.is-tidy { gap: 4px 8px; }
+.checkin-status.is-tidy .checkin-theirs { background: color-mix(in srgb, var(--beat) 13%, var(--paper)); }
+[data-dark] .checkin-status.is-tidy .checkin-theirs { background: color-mix(in srgb, var(--beat) 20%, #2A1730); }
+.checkin-row .checkin-status.is-tidy > .checkin-mine { flex-basis: auto; }
+.checkin-status.is-tidy .checkin-theirs { position: relative; }
+/* Бейдж 🔕 виходить за край пігулки; три крапки довгого тексту дає сам <b> */
+.checkin-row .checkin-status.is-tidy .checkin-theirs { overflow: visible; }
+.checkin-nopush.is-icon {
+  position: absolute; top: -10px; right: -8px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border: 1px solid color-mix(in srgb, var(--beat) 28%, transparent); border-radius: 50%; background: var(--paper);
+  font-size: .6875rem; line-height: 1; cursor: pointer;
+}
+/* Палець більший за значок — невидима зона торкання 36px */
+.checkin-nopush.is-icon::after { content: ''; position: absolute; inset: -7px; }
+[data-dark] .checkin-nopush.is-icon { background: #2A1730; }
+.checkin-nopush.is-icon:focus-visible { outline: 2px solid var(--wax); outline-offset: 1px; }
+.feed-mark.is-glued { flex-direction: column; align-items: flex-start; gap: 2px; }
+.feed-mark.is-glued:has(.feed-mark-all) { border-radius: 12px; padding-bottom: 2px; }
+.feed-mark.is-glued.is-mine { align-items: flex-end; }
+.feed-mark-btn {
+  display: flex; align-items: baseline; gap: 6px; min-height: 32px; margin: -6px 0; padding: 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer;
+}
+.feed-mark-all { font-size: .75rem; opacity: .8; font-variant-numeric: tabular-nums; }

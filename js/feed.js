@@ -2,7 +2,7 @@
 // Непрочитаний лист — запечатаний конверт, тап відкриває його на весь екран (шторка — в app.js).
 // Свайп вліво — сховати в себе, вправо — відповісти; те саме кнопками
 import { DATA, who } from './data.js';
-import { get, send, save, postAudio } from './api.js';
+import { get, send, save, postAudio, tidyOn } from './api.js';
 import { h, toast, cap, reduceMotion, hhmm, dayMonth, dayMonthYear, dayWord, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { media, memeUrl, REACTIONS, REACT_GROUPS, REACT_TOP, reactFace, freeStyle, gifOver, stickParse, stickImg } from './memes.js';
 import { learned, learn, nudge, hintBar } from './swipehint.js';
@@ -339,7 +339,25 @@ function items() {
   for (const n of cache?.news || []) if (!gone.includes(`n:${n.kind}:${n.id}`)) list.push({ type: 'news', key: `n:${n.kind}:${n.id}`, at: n.at, n });
   // Привітальний завжди перший, навіть якщо другий написав раніше, ніж її вперше відкрили
   if (w) list[0].at = Math.min(w.at, ...list.slice(1).map((it) => it.at - 1));
-  return list.sort((a, b) => b.at - a.at);
+  list.sort((a, b) => b.at - a.at);
+  return tidyOn() ? glueMarks(list) : list;
+}
+
+// «👌 в порядке» поспіль від того самого, за один день — одним рядком «×4» (найновіший; решта часів — тапом).
+// Ключ із лічильником: догорнули старіше й рядок підріс — вузол малюється заново
+const okOf = (it) => it.type === 'news' && it.n.kind === 'ok' ? it.n : null;
+function glueMarks(list) {
+  const out = [];
+  for (const it of list) {
+    const n = okOf(it);
+    const last = out[out.length - 1];
+    const prev = last && okOf(last);
+    if (n && prev && prev.mine === n.mine && sameDay(new Date(prev.at), new Date(n.at))) {
+      prev.times = [...(prev.times || [prev.at]), n.at];
+      last.key = `${last.key.split('×')[0]}×${prev.times.length}`;
+    } else out.push(n ? { ...it, n: { ...n, times: null } } : it);
+  }
+  return out;
 }
 
 const gap = (el) => el.scrollHeight - el.scrollTop - el.clientHeight;
@@ -680,6 +698,22 @@ function markRow(n, she) {
   const text = n.kind === 'ask'
     ? (n.mine ? `💬 Спросил${DATA.side === 'vona' ? 'а' : ''}, как ${she ? 'она' : 'он'}` : `💬 ${cap(who().partner)} спрашивает, как ты`)
     : `👌 ${n.mine ? 'Я' : cap(who().partner)} в порядке${mood}`;
+  // Склеєні відмітки: «×4» і час найновішої; тап — усі часи (від ранньої до пізньої)
+  if (n.times?.length > 1) {
+    const all = [...n.times].reverse().map(hhmm).join(' · ');
+    const li = h('li', { class: `feed-mark is-glued${n.mine ? ' is-mine' : ''}` });
+    const btn = h('button', {
+      type: 'button', class: 'feed-mark-btn', 'aria-expanded': 'false', 'aria-label': `${text}, ${n.times.length} ${[2, 3, 4].includes(n.times.length % 10) && ![12, 13, 14].includes(n.times.length % 100) ? 'раза' : 'раз'}: ${all}`,
+      onclick: () => {
+        const open = btn.getAttribute('aria-expanded') !== 'true';
+        btn.setAttribute('aria-expanded', String(open));
+        li.querySelector('.feed-mark-all')?.remove();
+        if (open) li.append(h('span', { class: 'feed-mark-all' }, all));
+      },
+    }, h('span', {}, `${text} ×${n.times.length}`), h('span', { class: 'feed-mark-time' }, hhmm(n.at)));
+    li.append(btn);
+    return li;
+  }
   return h('li', { class: `feed-mark${n.mine ? ' is-mine' : ''}` }, h('span', {}, text), h('span', { class: 'feed-mark-time' }, hhmm(n.at)));
 }
 
