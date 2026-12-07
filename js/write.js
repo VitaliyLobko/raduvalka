@@ -12,7 +12,7 @@ import { recentThread } from './feed.js';
 import { writeDecor } from './depth.js';
 import { openGames } from './games.js';
 import { newCid } from './outbox.js';
-import { fmtKit, fmtPreview } from './fmt.js';
+import { fmtKit } from './fmt.js';
 
 const DRAFT = 'radovalka:draft';
 const MORNING_HOUR = 8;
@@ -368,7 +368,7 @@ export function openWrite(preset = {}) {
     onclick: async () => (await lazyAttach()).pickMusic(setAtt),
   }, '🎵 Музыка') : null;
   const tools = h('div', { class: 'write-tools' },
-    h('label', { class: 'mk-chip' }, picker, '📷 Фото'),
+    h('label', { class: 'mk-chip' }, picker, '🖼️ Галерея'),
     h('button', {
       type: 'button', class: 'mk-chip',
       onclick: async () => {
@@ -544,8 +544,6 @@ export function openWrite(preset = {}) {
   // 😊 — ті самі смайли, що в «Написать…» («Живые» оживають у чаті); панель знизу поверх вікна, тап у поле — клавіатура
   const emoBtn = h('button', { type: 'button', class: 'mk-chip write-emo', 'aria-label': 'Смайлы', 'aria-expanded': 'false', onclick: () => (emoPanel ? (closeEmo(), area.focus()) : openEmo()) }, '😊');
   const backdrop = h('div', { class: 'backdrop', onclick: () => close() });
-  const peek = fmtPreview(area);
-  peek.sync();
   const sheet = h('div', { class: `sheet sheet-full sheet-maker sheet-write${reply ? ' is-reply' : ''}${thread ? ' has-thread' : ''}${preset.help ? ' is-help-solo' : ''}${where === 'env' ? ' is-env' : ''}${edit ? ' is-edit' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     writeDecor(),
     h('div', { class: 'sheet-inner' }, ...[
@@ -559,7 +557,6 @@ export function openWrite(preset = {}) {
       tools,
       // Ж / З / 🪙 — над полем, ті самі, що в рядку «Написать…» (js/fmt.js)
       h('div', { class: 'write-fmt', role: 'toolbar', 'aria-label': 'Оформление' }, ...fmtKit(area).buttons('mk-chip'), emoBtn),
-      peek.el,
       area,
       attBox,
       h('div', { class: 'write-dock' }, ...[

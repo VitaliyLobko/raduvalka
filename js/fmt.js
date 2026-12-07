@@ -4,12 +4,9 @@
 // 2) курсор у слові (не в самому кінці тексту) — обгорнути все слово;
 // 3) інакше — пара міток і курсор між ними: пишеш у цьому режимі, ще тап — вийти
 import { h } from './ui.js';
-import { who } from './data.js';
-import { parse, rich } from './rich.js';
 
 export const FMT = [['*', 'Ж', 'Жирный'], ['~', 'З', 'Зачеркнуть'], ['||', '🪙', 'Под стирашку']];
 const WORD = /[\p{L}\p{N}_'’-]/u;
-const MARK = /[*~|]/;
 
 function wordAt(v, p) {
   if (p >= v.length) return null;
@@ -108,20 +105,4 @@ export function fmtKit(area, { caret = () => null, onChange = () => {} } = {}) {
     get active() { return active; },
     reset: () => { if (active) set(null); },
   };
-}
-
-// «Так увидит она»: рядок над полем, лише коли в тексті є оформлення; стирашка — під золотом, як у неї (js/rich.js).
-// sync(show) — перемалювати; show = false ховає зовсім (поле не активне)
-export function fmtPreview(area) {
-  const body = h('span', { class: 'fmt-peek-t' });
-  const el = h('div', { class: 'fmt-peek', hidden: true }, h('span', { class: 'fmt-peek-l' }, `Так увидит ${who().partner}:`), ' ', body);
-  let shown = '';
-  const sync = (show = true) => {
-    const v = area.value.trim();
-    const styled = show && MARK.test(v) && parse(v).some((x) => x.t !== 'text');
-    el.hidden = !styled;
-    if (styled && v !== shown) { body.replaceChildren(...rich(v)); shown = v; }
-  };
-  area.addEventListener('input', () => sync());
-  return { el, sync };
 }

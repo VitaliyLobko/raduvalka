@@ -4,6 +4,7 @@
 import { send } from './api.js';
 import { h, signLine, hhmm, dayMonth } from './ui.js';
 import { DATA, SIDES, who } from './data.js';
+import { rich } from './rich.js';
 
 // Коли відкрили: «в 14:32», «вчера в 14:32», «28 ноября в 14:32»
 function openedWhen(t) {
@@ -38,7 +39,8 @@ export async function previewLetter({ env, festive = false, text, list = [], row
     h('article', { class: `letter${festive ? ' is-special' : ''}` },
       h('p', { class: 'letter-kind' }, festive ? '🎉 Праздничное письмо' : `${env.emoji} Открой, когда ${env.label}`),
       slot,
-      text ? h('p', { class: 'letter-text' }, text) : null,
+      // Жирний, закреслене, стирашка — як у неї (стерти можна, нікуди не зберігається)
+      text ? h('p', { class: 'letter-text' }, ...rich(text)) : null,
       below,
       signLine(DATA.mySign, partner.from)),
     h('div', { class: 'actions' }, back)));

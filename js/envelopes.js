@@ -18,7 +18,33 @@ const fresh = (env) => env.notes.slice(seen()[env.id] || 0).some((n) => typeof n
 // Сургучна крапка на марці «Конверты», поки в якомусь конверті лежить нова записка
 export function markEnvelopes() {
   document.querySelector('.tab[data-tab="envelopes"]')?.classList.toggle('has-new', DATA.envelopes.some(fresh));
+  paintHint();
 }
+
+// Натяк на «Письмах»: у конверті нова записка — курʼєр цього конверта кличе заглянути. ✕ — мовчить до наступної
+const HINTS = ['В конверте «Открой, когда {l}» новое письмо. Заглянешь? 💌', 'Тсс… в «Открой, когда {l}» лежит что-то свежее 💌',
+  'Конверт «Открой, когда {l}» потяжелел. Загляни 💌'];
+const hintSlot = h('div', { class: 'env-hint-slot' });
+let hintGo = null;
+const hintOff = () => { try { return localStorage.getItem(`radovalka:env-hint:${DATA.side}`) || ''; } catch { return ''; } };
+function paintHint() {
+  const env = DATA.envelopes.find(fresh);
+  const key = env ? `${env.id}:${env.notes.length}` : '';
+  const own = env && look(env).mascot;
+  const pet = DATA.mascots[own] ? own : petFor('push');
+  if (!env || !pet || !hintGo || hintOff() === key) { hintSlot.replaceChildren(); delete hintSlot.dataset.key; return; }
+  if (hintSlot.dataset.key === key) return;
+  hintSlot.dataset.key = key;
+  const seed = [...key].reduce((s, c) => s + c.charCodeAt(0), 0);
+  const line = petLine(pet, 'envhint', HINTS[seed % HINTS.length], key).replaceAll('{l}', env.label);
+  const hide = () => { try { localStorage.setItem(`radovalka:env-hint:${DATA.side}`, key); } catch { /* приватний режим */ } paintHint(); };
+  hintSlot.replaceChildren(h('div', { class: 'env-hint' },
+    h('button', { type: 'button', class: 'env-hint-go', onclick: () => hintGo('envelopes') },
+      h('span', { class: 'mascot', 'aria-hidden': 'true', html: mascotImg(pet) }),
+      h('span', { class: 'bubble' }, h('b', {}, `${petName(pet)}: `), line)),
+    h('button', { type: 'button', class: 'env-hint-x', 'aria-label': 'Скрыть подсказку', onclick: hide }, '✕')));
+}
+export function envHint(go) { hintGo = go; paintHint(); return hintSlot; }
 
 // Хто приносить конверт: основний кур'єр або варіант із env.looks [{ mascot, pose, line }].
 // Міняється раз на добу (за місцевою датою), конверти — не всі разом

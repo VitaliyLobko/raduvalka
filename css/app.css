@@ -3132,7 +3132,7 @@ body.is-chat-page { height: 100dvh; overflow-y: auto; }
 .chat-head > .title { margin: 0; font-size: 1.75rem; }
 .chat-more { flex: none; width: 44px; height: 44px; margin-right: -8px; border: 0; border-radius: 50%; background: none; color: var(--ink-soft); font: 700 1.5rem/1 var(--ui); letter-spacing: 1px; cursor: pointer; }
 .chat-more:active { background: var(--chip); }
-.screen.is-chat > .checkin-row, .screen.is-chat > .sos-box, .screen.is-chat > .push-ask-slot { flex: none; }
+.screen.is-chat > .checkin-row, .screen.is-chat > .sos-box, .screen.is-chat > .push-ask-slot, .screen.is-chat > .env-hint-slot { flex: none; }
 .screen.is-chat .feed { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 0; position: relative; }
 /* «↓ Новое» — прийшло нове, поки гортали вище; тап — донизу */
 .feed-jump {
@@ -3404,7 +3404,7 @@ body.is-plus .screen.is-chat { padding-bottom: calc(var(--tabs-h, 84px) + var(--
   body.is-typing .screen.is-chat .feed-box { min-height: 0; }
   /* Як у WhatsApp: поки пишеш — над полем лише переписка, сторінка не гортається і поле не стрибає.
      «Я в порядке» і прохання про сповіщення вертаються, щойно клавіатура сховалась; живий сигнал SOS лишається */
-  body.is-typing .screen.is-chat > :is(.checkin-row, .push-ask-slot) { display: none; }
+  body.is-typing .screen.is-chat > :is(.checkin-row, .push-ask-slot, .env-hint-slot) { display: none; }
 }
 /* Новий рядок додається плавно; висоту між буквами не чіпаємо (grow), тож анімація лише на зміну рядків */
 .cbar-text { transition: height .12s ease-out; }
@@ -7672,8 +7672,6 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 /* Стрілка ˄ у правому верхньому куті ширша за 40px відступу — короткий рядок не налазить на неї */
 .checkin-row .checkin-status.is-short { padding-right: 52px; }
 /* «Так увидит она» — js/fmt.js fmtPreview: лише коли в листі є оформлення */
-.fmt-peek { margin: 0 0 6px; padding: 6px 10px 6px 12px; border-left: 3px solid var(--lavender); border-radius: 12px; background: var(--paper); color: var(--ink); font-size: .9375rem; line-height: 1.35; max-height: 4.4em; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; text-align: left; }
-.fmt-peek-l { font-size: .8125rem; opacity: .72; }
 /* «Гифка 3,2 МБ — уменьшить?» — js/gifshrink.js */
 .gif-shrink-sub { margin: 6px 0 0; font-size: .9375rem; line-height: 1.4; }
 .gif-shrink-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
@@ -7682,3 +7680,11 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 /* 😊 у великому вікні листа — js/write.js openEmo */
 .write-emoji { bottom: 0; z-index: 40; }
 .sheet-write.has-emoji .sheet-inner { padding-bottom: min(290px, 37dvh); }
+
+/* Натяк улюбленця на «Письмах»: у конверті нова записка */
+.env-hint { display: flex; align-items: flex-end; gap: 2px; margin: 8px 0 4px; }
+.env-hint-go { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.env-hint-go .mascot { width: 52px; height: 52px; }
+.env-hint-go .bubble { margin: 0 0 6px; padding: 8px 12px; font-size: .875rem; }
+.env-hint-go:active .bubble { transform: scale(.98); }
+.env-hint-x { flex: none; width: 44px; height: 44px; margin-bottom: 2px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-soft); font-size: 1rem; }

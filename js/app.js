@@ -14,7 +14,7 @@ import { rich, plain, scratchOf } from './rich.js';
 import { letterFeed, chatTitle, refreshFeed, invalidateFeed, feedFresh, findLetter, feedLoaded, redrawFeed, feedToLatest, autoOpen, setAutoOpen } from './feed.js';
 import { renderWishes, loadWishes, wishFromShare, linkIn, markWishes, forgetFreshWishes } from './wishes.js';
 import { h, toast, cap, reduceMotion, aboutGroup, aboutRow, aboutRowBody, waxSeal, SAGITTARIUS_GLYPH, signLine, ENV_POCKET as POCKET, hhmm } from './ui.js';
-import { renderEnvelopes, markEnvelopes } from './envelopes.js';
+import { renderEnvelopes, markEnvelopes, envHint } from './envelopes.js';
 import { renderTogether, chipLabel, chipFestive } from './together.js';
 import { loadPlans, markPlans, refreshPlans, renderPlans, showOurs, showWheel, showDeck } from './plans.js';
 import { composeMeme, sendPhotos, reactFace } from './memes.js';
@@ -185,7 +185,7 @@ const FEED_OPS = {
 };
 
 function renderLetter() {
-  const parts = [chatTitle(), pushAsk(), letterFeed(FEED_OPS)].filter(Boolean);
+  const parts = [chatTitle(), pushAsk(), envHint(() => selectTab('envelopes')), letterFeed(FEED_OPS)].filter(Boolean);
   // Рядок «Написать…» — той самий вузол: перемальовуємо все навколо, а його не виймаємо з екрана,
   // інакше поле втратить фокус і клавіатура сховається посеред набору
   const bar = composeBar();
