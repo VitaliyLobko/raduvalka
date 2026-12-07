@@ -1,6 +1,6 @@
 // Вкладення листа в конверт: одне фото чи гифка з підписом, голос (до хвилини), пісня файлом чи посиланням.
 // Модуль вантажиться лише тоді, коли щось прикріплюють або відкривають конверт із вкладенням (лежить у кеші оболонки)
-import { API, bearer, authFetch, dropToken } from './api.js';
+import { API, bearer, authFetch, retryAuth } from './api.js';
 import { sealBody, sealFile, openBlob, openDeep } from './seal.js';
 import { h, toast } from './ui.js';
 import { media, gifFrame, gifOver, freeStyle, prepare, prepareError, sendError } from './memes.js';
@@ -334,13 +334,13 @@ export async function sendAttached(letter, a, onProgress) {
       let j = null;
       try { j = JSON.parse(xhr.responseText); } catch { /* не JSON */ }
       if (xhr.status < 300 && j) ok(j);
-      else no(Object.assign(new Error(`api ${xhr.status}`), { status: xhr.status, code: j?.error }));
+      else no(Object.assign(new Error(`api ${xhr.status}`), { status: xhr.status, code: j?.error, side: j?.side }));
     };
     xhr.onerror = () => no(new Error('net'));
     xhr.send(body);
   });
   // Пристрій відключили — ще раз із ключем
-  const out = await up().catch((e) => { if (dropToken(e.status)) return up(); throw e; });
+  const out = await retryAuth(up);
   return openDeep(out);
 }
 export function attachError(e) {

@@ -1,6 +1,6 @@
 // Файл «як файл» (документ, архів, відео — що завгодно до 25 МБ): шифрується на телефоні й іде в R2 одним запитом.
 // Модуль вантажиться лише тоді, коли вибрали файл чи тиснуть «Скачать» (лежить у кеші оболонки)
-import { API, bearer, authFetch, dropToken } from './api.js';
+import { API, bearer, authFetch, retryAuth } from './api.js';
 import { seal, sealFile, openBlob, openDeep } from './seal.js';
 import { h, toast } from './ui.js';
 import { DATA } from './data.js';
@@ -78,14 +78,14 @@ export async function sendFile(file, done, re = null, voice = null, circle = nul
         let j = null;
         try { j = JSON.parse(xhr.responseText); } catch { /* не JSON */ }
         if (xhr.status < 300 && j) ok(j);
-        else no(Object.assign(new Error(`api ${xhr.status}`), { status: xhr.status, code: j?.error }));
+        else no(Object.assign(new Error(`api ${xhr.status}`), { status: xhr.status, code: j?.error, side: j?.side }));
       };
       xhr.onerror = () => no(new Error('net'));
       xhr.onabort = () => no(Object.assign(new Error('abort'), { abort: true }));
       xhr.send(body);
     });
     // Пристрій відключили — ще раз із ключем
-    const meme = await up().catch((e) => { if (dropToken(e.status)) return up(); throw e; });
+    const meme = await retryAuth(up);
     await openDeep(meme);
     DATA.memes = [meme, ...(DATA.memes || [])];
     toast(voice ? 'Голосовое отправлено 🎤' : circle ? `Кружочек отправлен ${sexIcon(DATA.side)}` : 'Файл отправлен 📎');

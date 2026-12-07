@@ -286,6 +286,9 @@ async function route(req, env, ctx, info = {}) {
   const notify = pusher(req, env, ctx);
   info.side = side;
   info.path = path;
+  // Крок 4 (dev/docs/e2e-keys-plan.md, перемикач LINK_ONLY): ключ із посилання — лише привязка нового пристрою;
+  // читати, писати, дзвонити, SOS — тільки токеном привязаного. side — новому телефону, щоб записатись за свою половину
+  if (!dev && env.LINK_ONLY === '1' && !linkOnlyOk(m, path)) return json({ error: 'link-only', side }, 403);
 
   if (m === 'GET' && path === 'pulse') {
     const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place] = await Promise.all([
@@ -617,6 +620,9 @@ async function whoIs(req, env) {
 }
 
 const DEV_TOKEN = /^(test-)?dev-[A-Za-z0-9_-]{40,64}$/;
+// Що можна голим ключем при LINK_ONLY: спитати «чи є привязані» й записатись, опитувати й зняти свій запит
+const linkOnlyOk = (m, path) => (path === 'devices' && (m === 'GET' || m === 'POST'))
+  || (/^devices\/[a-f0-9]{12}$/.test(path) && (m === 'GET' || m === 'DELETE'));
 // Не частіше разу на 10 хв на половину в межах одного isolate — щоб не писати в базу на кожен запит
 const linkKeySeen = {};
 function noteLinkKey(env, ctx, side, req) {

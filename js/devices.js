@@ -114,27 +114,59 @@ export function devicesBoot() {
   booting ||= bootOnce().finally(() => { booting = null; });
   return booting;
 }
+// Чим скінчилось: ok — є токен; wait — чекаємо підтвердження (вікно зі смайлами); none — пара без шифру й без
+// привязаних (нема в кого просити); nocrypto — браузер не вміє; off — пристрої вимкнені; error — нема звʼязку тощо
 async function bootOnce() {
-  if (!devicesOn() || !window.indexedDB || !crypto.subtle) return;
+  if (!devicesOn()) return 'off';
+  if (!window.indexedDB || !crypto.subtle) return 'nocrypto';
   try {
     const pub = await pubOf(await myPair());
     if (getSecret()) {
-      // Токена нема (ще не записаний, відключили, сховище чистили) — записатись із доказом секрету
-      let list = tokenFor() ? (await get('devices')).devices : [];
-      if (!tokenFor()) { await register(true); list = (await get('devices')).devices; }
-      // Ключ пристрою міг змінитись (чистили IndexedDB) — токен від старого запису: записатись заново
-      if (!list.some((d) => d.me && d.pub === pub)) { setToken(''); await register(true); list = (await get('devices')).devices; }
-      waitingNudge(list);
-      return;
+      try {
+        // Токена нема (ще не записаний, відключили, сховище чистили) — записатись із доказом секрету
+        let list = tokenFor() ? (await get('devices')).devices : [];
+        if (!tokenFor()) { await register(true); list = (await get('devices')).devices; }
+        // Ключ пристрою міг змінитись (чистили IndexedDB) — токен від старого запису: записатись заново
+        if (!list.some((d) => d.me && d.pub === pub)) { setToken(''); await register(true); list = (await get('devices')).devices; }
+        waitingNudge(list);
+        return 'ok';
+      } catch (e) {
+        // Секрет на цьому телефоні не той, що в пари (403 proof) — не глухий кут: просити підтвердження,
+        // з ним прийде справжній секрет
+        if (e?.status !== 403) throw e;
+      }
     }
     // Пара не шифрує й без привязаних (локальні тести, відкритий текст) — нема в кого просити.
     // Шифрує, а привязаних ще нема (запрошення без секрету) — чекати: перший телефон із секретом побачить запит
     const { hasOk, sealed } = await get('devices');
-    if (!hasOk && !sealed) return;
+    if (!hasOk && !sealed) return 'none';
     const id = myId();
     const mine = id ? await send(`devices/${id}`, 'GET').catch(() => null) : null;
     showWaiting(mine?.state === 'wait' && mine.pub === pub ? id : await register(false), !hasOk);
-  } catch { /* нема звʼязку чи секрет не той (403) — наступного разу */ }
+    return 'wait';
+  } catch {
+    return 'error';
+  }
+}
+
+// Браузер без IndexedDB чи WebCrypto (дуже старий, деякі вбудовані) — підключити не можна, а ключем уже не пускає
+export function enrolFailed() {
+  if (document.querySelector('.dev-wait')) return;
+  document.body.append(h('div', { class: 'ask dev-wait', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Подключить устройство' },
+    h('div', { class: 'ask-card dev-card' },
+      h('h2', { class: 'title' }, '🔐 Здесь не подключить'),
+      h('p', { class: 'dev-sub' }, 'Радовалка открывается только на подключённых устройствах, а этот браузер не умеет их подключать. Открой её в Chrome.'))));
+}
+
+// Крок 4: сервер пускає ключем із посилання лише в привязку — записати цей пристрій зараз.
+// side — з відповіді сервера (за ключем): boot ще не дав DATA.side, а там типове 'vona' — інакше «його» телефон зробив
+// би пару ключів «її» половини, а після старту ще одну (два записи). Вікно очікування — без ✕: за ним порожньо
+let required = false;
+export async function enrolHere(side) {
+  if (side) DATA.side = side;
+  required = true;
+  const state = await devicesBoot();
+  return state === 'ok' && tokenFor() ? 'ok' : state;
 }
 
 // Хтось чекає підтвердження — тост із кнопкою (раз на пристрій)
@@ -159,10 +191,12 @@ function showWaiting(id, alone = false) {
   let timer = 0;
   const close = () => { clearInterval(timer); el.remove(); };
   const el = h('div', { class: 'ask dev-wait', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Подключить устройство' },
-    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
+    required ? null : h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
     h('div', { class: 'ask-card dev-card' },
       h('h2', { class: 'title' }, '🔐 Подключить это устройство'),
-      h('p', { class: 'dev-sub' }, 'Письма зашифрованы. Чтобы читать их здесь, подтверди это устройство с уже подключённого.'),
+      h('p', { class: 'dev-sub' }, required
+        ? 'Радовалка открывается только на подключённых устройствах. Подтверди это с уже подключённого.'
+        : 'Письма зашифрованы. Чтобы читать их здесь, подтверди это устройство с уже подключённого.'),
       code, note,
       h('p', { class: 'dev-state', 'aria-live': 'polite' }, 'Ждём подтверждения…')));
   document.body.append(el);

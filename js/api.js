@@ -145,13 +145,38 @@ export const dropToken = (status, key = getKey()) => {
   setToken('', key);
   return true;
 };
+// Крок 4: сервер відповів «ключем — лише привязка» (link-only) — записати цей пристрій зараз (із секретом — сам,
+// без нього — вікно смайлів). 'ok' — зʼявився токен, запит можна повторити; інакше — чим скінчилось (devices.js)
+let enrolState = '';
+export async function enrolOnLinkOnly(code, side) {
+  if (code !== 'link-only') return '';
+  const { enrolHere } = await import('./devices.js');
+  enrolState = await enrolHere(side);
+  return enrolState;
+}
+// Запит повз request() (XHR із прогресом): 401 при токені — забути його й ще раз ключем; link-only — записатись і ще раз
+export async function retryAuth(run) {
+  let err;
+  try { return await run(); } catch (e) { err = e; }
+  if (dropToken(err.status)) {
+    try { return await run(); } catch (e) { err = e; }
+  }
+  if (await enrolOnLinkOnly(err.code, err.side) === 'ok') return run();
+  throw err;
+}
 export async function authFetch(url, init = {}) {
-  const res = await fetch(url, { ...init, headers: { ...(init.headers || {}), authorization: `Bearer ${bearer()}` } });
-  return dropToken(res.status) ? authFetch(url, init) : res;
+  const go = () => fetch(url, { ...init, headers: { ...(init.headers || {}), authorization: `Bearer ${bearer()}` } });
+  let res = await go();
+  if (dropToken(res.status)) res = await go();
+  if (res.status === 403) {
+    const j = await res.clone().json().catch(() => ({}));
+    if (await enrolOnLinkOnly(j?.error, j?.side) === 'ok') res = await go();
+  }
+  return res;
 }
 
 // key — інший ключ лише для цього запиту (налагодження «Играть за двоих»); збережений не чіпаємо
-async function request(path, init = {}, key = getKey()) {
+async function request(path, init = {}, key = getKey(), enrolled = false) {
   const tok = tokenFor(key);
   const res = await fetch(`${apiFor(key)}/api/${path}`, {
     ...init,
@@ -160,12 +185,17 @@ async function request(path, init = {}, key = getKey()) {
   // Токен більше не діє (пристрій відключили) — забути його й повторити з ключем; це не «погане посилання»
   if (res.status === 401 && tok) {
     setToken('', key);
-    return request(path, init, key);
+    return request(path, init, key, enrolled);
   }
   if (!res.ok) {
     // Код помилки з тіла ({ error }), щоб розрізнити причини з однаковим статусом
-    const code = await res.json().then((j) => j?.error || '').catch(() => '');
-    throw Object.assign(new Error(`api ${res.status}`), { status: res.status, code });
+    const j = await res.json().catch(() => null);
+    const code = j?.error || '';
+    // Ключем — лише привязка: записати пристрій і повторити той самий запит (раз; лише свій ключ, не «за двоих»)
+    if (!enrolled && key === getKey() && !/^devices(\/|$)/.test(path) && await enrolOnLinkOnly(code, j?.side) === 'ok') {
+      return request(path, init, key, true);
+    }
+    throw Object.assign(new Error(`api ${res.status}`), { status: res.status, code, side: j?.side, enrol: code === 'link-only' ? enrolState : '' });
   }
   return res;
 }

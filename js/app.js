@@ -1071,6 +1071,13 @@ async function start() {
     setFree(DATA.free);
     restPets = await loadPets();
   } catch (e) {
+    // Крок 4: ключем — лише привязка, а записатись не вийшло (request уже пробував). Чекає смайлів — вікно вже на
+    // екрані; браузер не вміє — сказати; решта (нема звʼязку) — замок із «Повторить». Нова версія — тягнемо одразу
+    if (e.code === 'link-only') {
+      checkUpdate();
+      if (e.enrol === 'wait') return;
+      if (e.enrol === 'nocrypto') { import('./devices.js').then((d) => d.enrolFailed()).catch(() => {}); return; }
+    }
     showLock(e.status === 401 ? 'bad' : 'offline', start);
     return;
   }
