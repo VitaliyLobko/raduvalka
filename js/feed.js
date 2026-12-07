@@ -119,27 +119,6 @@ export const openFromFeed = (l) => (ops.open ? (ops.open(l), true) : false);
 
 // Останні повідомлення переписки — для «Написать…», щоб бачити, на що відповідаєш.
 // Лише те, що вже видно в чаті: запечатане й заплановане на потім не показуємо
-export function recentThread(n = 6) {
-  const c = [];
-  const now = Date.now();
-  const w = ops.welcome?.();
-  if (w?.opened) c.push({ at: w.at, text: w.text, mine: false });
-  // Без міток і без скритого: переписку бачить «Помочь» (ИИ) і велике вікно — коду там не місце
-  for (const l of cache?.inbox || []) {
-    if (l.opened && l.text) c.push({ at: l.at, text: plain(l.text), mine: false });
-    if (l.reply) c.push({ at: l.replied || l.at, text: l.reply, mine: true });
-  }
-  for (const l of cache?.sent || []) {
-    if (l.text && ['now', 'morning', 'date'].includes(l.kind) && l.at <= now) c.push({ at: l.at, text: plain(l.text), mine: true });
-    if (l.reply) c.push({ at: l.replied || l.at, text: l.reply, mine: false });
-  }
-  for (const m of DATA.memes || []) {
-    c.push({ at: m.created, text: m.caption ? `🖼 ${m.caption}` : memeWord(m, true), mine: !!m.mine });
-    if (m.reply) c.push({ at: m.replied || m.created, text: m.reply, mine: !m.mine });
-  }
-  return c.sort((x, y) => x.at - y.at).slice(-n);
-}
-
 // Перемалювати лише стрічку (після шторки листа)
 export function redrawFeed() { draw(); }
 // Побачив розкриття спору — рядок у чаті показує підсумок

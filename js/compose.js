@@ -638,6 +638,7 @@ async function openEmoji() {
     ...emojiPanel({
       // Наклейка-улюбленець: тап по позі — одразу в чат, клавіатура закривається
       onSticker: (key, i) => { closeEmoji(); sendSticker(key, i, sent, re); },
+      onClose: () => closeEmoji(true),
       onPick: (e) => { const [s, t] = spot(); putText(s, t, e); },
       onErase: () => {
         const [s, t] = spot();

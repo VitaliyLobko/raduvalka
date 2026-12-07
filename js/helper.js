@@ -1,5 +1,5 @@
-// «✨ Помочь написать»: повод і настрій стрічками, довжина, свої слова → «Придумать» одразу під ними →
-// 3 чернетки карточками (гортаються вбік). Або «Поправить» свій текст. Чернетка лише лягає в поле — далі людина сама
+// «✨ Помочь написать» — картка з двома вкладками. «Новое письмо»: повод і настрій стрічками, довжина, свої слова →
+// «Придумать» → 3 чернетки карточками (гортаються вбік). «Поправить моё» (є що правити): що зробити → «Поправить». Чернетка лише лягає в поле — далі людина сама
 import { send } from './api.js';
 import { h, toast, ribbon } from './ui.js';
 
@@ -88,7 +88,7 @@ export function mountHelper(box, area, { solo = false, onTake = null } = {}) {
 
   // Як скрізь із ШІ: чип лише обирає, що поправити, — править кнопка «✨ Поправить»
   let fixKind = '';
-  const fixGo = h('button', { type: 'button', class: 'btn mk-go-fix', disabled: true, onclick: () => fixText(fixKind, fixGo) }, '✨ Поправить');
+  const fixGo = h('button', { type: 'button', class: 'btn btn-primary mk-go', disabled: true, onclick: () => fixText(fixKind, fixGo) }, '✨ Поправить');
   const fixChips = h('div', { class: 'mk-chips', role: 'radiogroup', 'aria-label': 'Что поправить' }, ...FIXES.map(({ v, label }) => h('button', {
     type: 'button', role: 'radio', class: 'mk-chip', 'aria-checked': 'false', 'data-v': v,
     onclick: () => {
@@ -97,31 +97,44 @@ export function mountHelper(box, area, { solo = false, onTake = null } = {}) {
       fixGo.disabled = false;
     },
   }, label)));
-  const fixBox = h('div', { class: 'help-fix', hidden: true },
-    h('p', { class: 'mk-label' }, 'Или поправить мой текст'), fixChips, fixGo);
-  const paintFix = () => { fixBox.hidden = area.value.trim().length < 10; };
+  const fixBox = h('div', { class: 'help-fix', hidden: true }, h('p', { class: 'mk-label' }, 'Что сделать с моим текстом'), fixChips, fixGo);
+  const newBox = h('div', { class: 'help-new' });
+  // Вкладки — лише коли в полі вже є що правити
+  let mode = 'new';
+  const tab = (v, label) => h('button', { type: 'button', role: 'tab', class: 'help-tab', 'data-v': v, onclick: () => { mode = v; paintFix(); } }, label);
+  const tabs = h('div', { class: 'help-tabs', role: 'tablist' }, tab('new', 'Новое письмо'), tab('fix', 'Поправить моё'));
+  const paintFix = () => {
+    const can = area.value.trim().length >= 10;
+    if (!can) mode = 'new';
+    tabs.hidden = !can;
+    newBox.hidden = mode !== 'new';
+    fixBox.hidden = mode !== 'fix';
+    tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === mode)));
+  };
   area.addEventListener('input', paintFix);
+  const head = h('div', { class: 'help-head', hidden: solo }, h('p', { class: 'help-title' }, '✨ Помочь написать'),
+    h('button', { type: 'button', class: 'help-close', onclick: () => toggle(false) }, 'Свернуть ✕'));
 
   // Зверху вниз, як читається: про що → який настрій і довжина → свої слова → кнопка → чернетки.
   // У документ — лише з першим «Помочь написать»: стрічки зі спостерігачами гальмували відкриття вікна
   const build = () => {
     if (panel.childElementCount) return;
-    panel.append(
+    newBox.append(
       h('p', { class: 'mk-label' }, 'Повод'), reason.el, own,
-      h('div', { class: 'help-tone-row' }, h('p', { class: 'mk-label' }, 'Настроение'), long.el),
-      tone.el,
+      h('p', { class: 'mk-label' }, 'Настроение'), tone.el,
+      h('div', { class: 'help-tone-row' }, h('p', { class: 'mk-label' }, 'Длина'), long.el),
       words,
       go,
-      results,
-      fixBox);
+      results);
+    panel.append(head, tabs, newBox, fixBox);
   };
 
   // Помічник відкритий — переписка над полем ховається, місце йому
   const toggle = (show) => {
     if (show) build();
     panel.hidden = !show;
+    open.hidden = show || solo;
     open.setAttribute('aria-expanded', String(show));
-    open.textContent = show ? '✨ Свернуть' : '✨ Помочь написать';
     box.closest('.sheet')?.classList.toggle('is-helping', show);
     paintFix();
   };

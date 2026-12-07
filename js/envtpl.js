@@ -37,7 +37,7 @@ export async function previewLetter({ env, festive = false, text, list = [], row
   }, h('div', { class: 'reader-inner' },
     h('p', { class: 'preview-label' }, `👁 Так письмо откроется у ${who().partner === 'она' ? 'неё' : 'него'}`),
     h('article', { class: `letter${festive ? ' is-special' : ''}` },
-      h('p', { class: 'letter-kind' }, festive ? '🎉 Праздничное письмо' : `${env.emoji} Открой, когда ${env.label}`),
+      h('p', { class: 'letter-kind' }, festive ? '🎉 Праздничное письмо' : env ? `${env.emoji} Открой, когда ${env.label}` : '💌 Письмо'),
       slot,
       // Жирний, закреслене, стирашка — як у неї (стерти можна, нікуди не зберігається)
       text ? h('p', { class: 'letter-text' }, ...rich(text)) : null,

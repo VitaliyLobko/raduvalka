@@ -49,7 +49,7 @@ export function lastGrapheme(text, end) {
 // Зліва внизу — «що»: 😊 смайли чи мордочка улюбленця (тап — вибір, як у редакторі фото); улюбленець — сітка його поз
 const KIND = 'radovalka:emoji-kind';
 const EMOJI = 'emoji';
-export function emojiPanel({ onPick, onErase, onSticker = null }) {
+export function emojiPanel({ onPick, onErase, onSticker = null, onClose = null }) {
   // «Живые» — ті, що в чаті оживають анімацією (один такий смайл у листі чи до трьох смайлів)
   const sections = [['🕘', 'Недавние', recent()], ['✨', 'Живые — оживают в чате', LIVE], ...SETS.map(([icon, title, s]) => [icon, title, split(s)])];
   const grid = h('div', { class: 'emo-grid' },
@@ -80,9 +80,11 @@ export function emojiPanel({ onPick, onErase, onSticker = null }) {
     });
   }, { passive: true });
   const erase = h('button', { type: 'button', class: 'emo-erase', 'aria-label': 'Стереть', html: ERASE, onclick: onErase });
+  // Сховати панель — тут же, під пальцем, а не шукати 😊 знову
+  const fold = onClose ? h('button', { type: 'button', class: 'emo-erase emo-fold', 'aria-label': 'Свернуть смайлы', onclick: onClose }, '⌄') : null;
   const tabRow = h('div', { class: 'emo-tabs', role: 'group', 'aria-label': 'Разделы' }, ...tabs);
   const pets = onSticker ? Object.keys(DATA.mascots || {}).filter((key) => petFiles(key).some((f) => petFileSrc(f))) : [];
-  if (!pets.length) return [grid, h('div', { class: 'emo-bar' }, tabRow, erase)];
+  if (!pets.length) return [grid, h('div', { class: 'emo-bar' }, tabRow, erase, fold)];
   const kinds = [EMOJI, ...pets];
   let now = (() => { try { return localStorage.getItem(KIND); } catch { return null; } })();
   if (!kinds.includes(now)) now = EMOJI;
@@ -123,5 +125,5 @@ export function emojiPanel({ onPick, onErase, onSticker = null }) {
     }
   };
   paint();
-  return [grid, poses, h('div', { class: 'emo-bar' }, h('div', { class: 'ph-pet-wrap' }, pick, menu), tabRow, erase)];
+  return [grid, poses, h('div', { class: 'emo-bar' }, h('div', { class: 'ph-pet-wrap' }, pick, menu), tabRow, erase, fold)];
 }

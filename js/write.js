@@ -8,7 +8,6 @@ import { h, toast, cap, ARROW, reduceMotion, ribbon, hhmm, dayMonth, dayWord } f
 import { mountHelper } from './helper.js';
 import { composeMeme, composeGif } from './memes.js';
 import { openGifs } from './maker.js';
-import { recentThread } from './feed.js';
 import { writeDecor } from './depth.js';
 import { openGames } from './games.js';
 import { newCid } from './outbox.js';
@@ -314,6 +313,7 @@ export function openWrite(preset = {}) {
     const put = (a, b, text) => { area.setRangeText(text, a, b, 'end'); at = [a + text.length, a + text.length]; area.dispatchEvent(new Event('input')); };
     if (document.activeElement === area) area.blur();
     emoPanel = h('div', { class: 'cbar-plus cbar-emoji write-emoji', role: 'dialog', 'aria-label': 'Смайлы' }, ...emojiPanel({
+      onClose: () => { closeEmo(); area.focus(); },
       onPick: (e) => put(at[0], at[1], e),
       onErase: () => {
         if (at[0] !== at[1]) { put(at[0], at[1], ''); return; }
@@ -379,15 +379,15 @@ export function openWrite(preset = {}) {
     }, '🎞️ Гифка'),
     musicBtn,
     reply || festive || where === 'env' ? null : h('button', { type: 'button', class: 'mk-chip', onclick: () => { close(true); openGames(); } }, '🎲 Игры'),
-    // У конверт чи правка святкового — глянути, як лист відкриється в неї (нічого не надсилає)
-    where === 'env' || fixFest ? h('button', {
+    // Глянути, як лист відкриється в неї (нічого не надсилає)
+    h('button', {
       type: 'button', class: 'mk-chip write-preview',
       onclick: async () => {
-        const e = fixFest ? null : envOf();
-        if (!e && !fixFest) return;
+        const e = where === 'env' ? envOf() : null;
+        if (where === 'env' && !e) return;
         (await import('./envtpl.js')).previewLetter({ env: e, festive: fixFest, text: area.value.trim(), list: [...olds, ...atts], row: editRow });
       },
-    }, `👁 Как увидит ${me.partner}`) : null,
+    }, `👁 Как увидит ${me.partner}`),
     helper);
 
   // Відповідь — над полем цитата (тап — цілим); новий лист — кусок переписки, як у месенджері: новіше внизу, біля поля
@@ -397,14 +397,8 @@ export function openWrite(preset = {}) {
   },
     h('span', { class: 'write-ctx-label' }, 'Отвечаешь на'),
     h('span', { class: 'write-ctx-text' }, reply.quote)) : null;
-  // У конверт — без шматка переписки: такий лист читатимуть пізніше, не у відповідь
-  const recent = reply || preset.help || where === 'env' || fixFest ? [] : recentThread();
-  const thread = recent.length ? h('div', { class: 'write-thread', role: 'log', 'aria-label': 'Последние сообщения' },
-    ...recent.map((m) => h('div', { class: `write-msg ${m.mine ? 'is-mine' : 'is-theirs'}` },
-      h('span', { class: 'write-msg-text' }, m.text),
-      h('span', { class: 'write-msg-at' }, whenShort(m.at))))) : null;
   // Межа між верхом (переписка чи цитата) і полем — тягнеться пальцем
-  const split = thread || ctx ? splitter(thread || ctx, area, ctx ? `${SPLIT_KEY}-reply` : SPLIT_KEY) : null;
+  const split = ctx ? splitter(ctx, area, ctx ? `${SPLIT_KEY}-reply` : SPLIT_KEY) : null;
   // Поле росте, поки пишеш, — переписка над ним стискається; межу перетягнули — поле просто займає решту
   const grow = () => {
     if (split?.on()) return;
@@ -544,14 +538,13 @@ export function openWrite(preset = {}) {
   // 😊 — ті самі смайли, що в «Написать…» («Живые» оживають у чаті); панель знизу поверх вікна, тап у поле — клавіатура
   const emoBtn = h('button', { type: 'button', class: 'mk-chip write-emo', 'aria-label': 'Смайлы', 'aria-expanded': 'false', onclick: () => (emoPanel ? (closeEmo(), area.focus()) : openEmo()) }, '😊');
   const backdrop = h('div', { class: 'backdrop', onclick: () => close() });
-  const sheet = h('div', { class: `sheet sheet-full sheet-maker sheet-write${reply ? ' is-reply' : ''}${thread ? ' has-thread' : ''}${preset.help ? ' is-help-solo' : ''}${where === 'env' ? ' is-env' : ''}${edit ? ' is-edit' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+  const sheet = h('div', { class: `sheet sheet-full sheet-maker sheet-write${reply ? ' is-reply' : ''}${preset.help ? ' is-help-solo' : ''}${where === 'env' ? ' is-env' : ''}${edit ? ' is-edit' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     writeDecor(),
     h('div', { class: 'sheet-inner' }, ...[
       h('div', { class: 'write-head' },
         h('h2', {}, title),
         h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: () => close() }, '✕')),
       ctx,
-      thread,
       split?.bar,
       envCard,
       tools,
@@ -573,8 +566,6 @@ export function openWrite(preset = {}) {
   const shown = reduceMotion ? null
     : sheet.animate([MOVE, STILL], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   if (shown) backdrop.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
-  // Клавіатура стискає вікно — переписка лишається притиснутою донизу, найсвіжіше біля поля
-  if (thread) new ResizeObserver(() => { thread.scrollTop = thread.scrollHeight; }).observe(thread);
   // Вікно відкрилось — фон під ним на паузу; клавіатура — вже після руху
   const settled = () => {
     if (!sheet.isConnected) return;

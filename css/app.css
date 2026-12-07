@@ -111,7 +111,7 @@
 [data-dark] :is(.sheet, .cp-panel) .btn-primary { background: var(--star); border-color: var(--star); color: var(--night); }
 [data-dark] .sheet ::placeholder { color: rgba(244, 230, 196, .5); }
 /* Його свої повідомлення — світліша ніч (золото з бірюзою дає болотне), ❤️ «Люблю тебя» — золото */
-[data-dark] :is(.feed-row.is-mine .feed-bubble, .write-msg.is-mine) { background: color-mix(in srgb, var(--cream) 13%, var(--dk-paper, #134A5E)); }
+[data-dark] .feed-row.is-mine .feed-bubble { background: color-mix(in srgb, var(--cream) 13%, var(--dk-paper, #134A5E)); }
 [data-dark] .love-btn { color: var(--night); background: linear-gradient(135deg, var(--dk-gold-hi, #F6D27A), var(--dk-gold-lo, #E3A841)); box-shadow: 0 2px 10px rgba(var(--star-rgb), .35); }
 
 * { box-sizing: border-box; }
@@ -1804,7 +1804,14 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
   color: var(--wax);
 }
 
-.help-panel { margin-bottom: 14px; }
+.help-panel { margin-bottom: 14px; padding: 12px 16px 14px; border: 1.5px solid var(--lavender); border-radius: 18px; background: color-mix(in srgb, var(--field) 55%, transparent); }
+.help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.help-title { margin: 0; font-weight: 700; color: var(--wax); }
+.help-close { min-height: 36px; padding: 0 4px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: .875rem; }
+.help-tabs { display: flex; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 999px; background: var(--field); }
+.help-tab { flex: 1; min-height: 36px; border: 0; border-radius: 999px; background: none; color: var(--ink-soft); font: inherit; font-size: .875rem; }
+.help-tab[aria-selected="true"] { background: var(--wax); color: var(--night, #fff); font-weight: 600; }
+.sheet-write.is-help-solo .help-panel { padding: 0; border: 0; background: none; }
 .help-panel .mk-group:first-child { margin-top: 0; }
 
 .help-words {
@@ -1821,8 +1828,8 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
 
 /* Повод і настрій — стрічки вбік; довжина — два чипи праворуч від «Настроение» */
 .help-panel .mk-label { margin: 10px 0 4px; }
-.help-panel > .mk-label:first-child { margin-top: 2px; }
 .help-ribbon { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px; }
+.help-tone-row { margin-top: 4px; }
 .help-ribbon::-webkit-scrollbar { display: none; }
 .help-panel .help-ribbon .mk-chip, .help-panel .help-length .mk-chip { flex: none; white-space: nowrap; min-height: 36px; padding: 0 12px; font-size: .875rem; }
 .help-panel input[type="text"] { width: 100%; margin-top: 6px; }
@@ -1855,11 +1862,8 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
 .help-draft-text { flex: 1; }
 .help-draft-take { align-self: flex-end; margin-top: 6px; font: 500 .8125rem/1 var(--ui); color: var(--wax); }
 .help-panel .mk-reroll { width: auto; min-height: 36px; margin: 6px auto 0; padding: 0 16px; font-size: .875rem; }
-.help-fix { margin-top: 4px; }
-.mk-go-fix { display: flex; justify-content: center; width: 100%; min-height: 40px; margin-top: 8px; border-style: dashed; }
-.mk-go-fix:disabled { opacity: .45; }
+.help-panel .mk-go:disabled { opacity: .45; }
 /* Помічник відкритий — переписка над полем згортається, місце йому */
-.sheet-write.is-helping .write-thread { display: none; }
 
 .help-undo {
   display: block;
@@ -3153,7 +3157,7 @@ body.is-chat-page { height: 100dvh; overflow-y: auto; }
 [data-dark] .feed-down { background: var(--dk-gold, #E8B84A); color: var(--dk-t-1b2b33, #1b2b33); }
 @keyframes down-in { from { opacity: 0; transform: translateY(8px); } }
 /* Смуга прокрутки на ноутбуці — тонка й у кольорі теми, без сірих стрілок Windows */
-.screen.is-chat .feed-box, .write-thread { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--plum) 30%, transparent) transparent; }
+.screen.is-chat .feed-box { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--plum) 30%, transparent) transparent; }
 [data-dark] .screen.is-chat .feed-box { scrollbar-color: rgba(232, 184, 74, .35) transparent; }
 .feed-jump:focus-visible { outline: 3px solid var(--powder); outline-offset: 2px; }
 [data-dark] .feed-jump { background: var(--dk-gold, #E8B84A); color: var(--dk-t-1b2b33, #1b2b33); }
@@ -3510,6 +3514,7 @@ body.is-emoji .screen.is-chat .feed-box { min-height: 140px; }
 .emo-tab[aria-pressed="true"] { opacity: 1; filter: none; background: color-mix(in srgb, var(--lavender) 30%, transparent); }
 .emo-erase { flex: none; display: grid; place-items: center; width: 42px; height: 34px; padding: 0; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; }
 .emo-erase svg { width: 24px; height: 24px; }
+.emo-fold { font-size: 1.5rem; line-height: 1; color: var(--ink-soft); }
 .emo-erase:active { background: color-mix(in srgb, var(--lavender) 40%, transparent); }
 :is(.emo-cell, .emo-tab, .emo-erase):focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; }
 [data-dark] :is(.emo-cell, .emo-erase):active, [data-dark] .emo-tab[aria-pressed="true"] { background: rgba(255, 255, 255, .1); }
@@ -3574,27 +3579,6 @@ body.is-emoji .screen.is-chat .feed-box { min-height: 140px; }
 .write-send .write-pets .mk-chip { min-height: 0; padding: 2px; border-radius: 50%; }
 .write-send .write-pets .mk-chip[aria-checked="true"] { box-shadow: 0 0 0 3px var(--wax); }
 .write-send .write-go { flex: 1; width: auto; margin: 0; min-height: 50px; }
-/* Новий лист із перепискою: вона займає вільне місце, поле — 4 рядки й росте, поки пишеш (тоді переписка стискається) */
-.write-thread {
-  flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
-  padding: 4px 2px; overscroll-behavior: contain;
-}
-.write-thread > :first-child { margin-top: auto; }
-/* Верхнє повідомлення, що не влізло, тане, а не обрізається рискою */
-.write-thread { -webkit-mask-image: linear-gradient(180deg, transparent, #000 18px); mask-image: linear-gradient(180deg, transparent, #000 18px); }
-.write-msg {
-  display: grid; gap: 1px; max-width: 82%; padding: 6px 12px; border-radius: 16px;
-  background: color-mix(in srgb, var(--lavender) 30%, var(--paper)); color: var(--plum);
-}
-.write-msg.is-theirs { align-self: flex-start; border-bottom-left-radius: 6px; }
-.write-msg.is-mine { align-self: flex-end; border-bottom-right-radius: 6px; background: color-mix(in srgb, var(--powder) 34%, var(--paper)); }
-.write-msg-text {
-  display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
-  font: 400 1.0625rem/1.25 var(--hand); white-space: pre-line;
-}
-.write-msg-at { justify-self: end; font-size: .6875rem; color: var(--ink-soft); }
-.sheet-write.has-thread .voice-wrap.is-area { flex: none; }
-.sheet-write.has-thread .write-text { flex: none; min-height: 172px; max-height: 50dvh; overflow-y: auto; }
 /* Межа між верхом (переписка чи цитата) і полем — смужка, за яку тягнуть; є лише там, де є верх */
 .write-split {
   flex: none; display: grid; place-items: center; height: 24px; margin: -8px 0; border-radius: 12px;
@@ -3608,7 +3592,6 @@ body.is-emoji .screen.is-chat .feed-box { min-height: 140px; }
 .write-split:focus-visible { outline: none; }
 .sheet-write.is-helping .write-split { display: none; }
 /* Межу перетягнули: верх — заданої висоти, поле займає решту */
-.sheet-write.is-split .write-thread { flex: none; height: var(--top-h); }
 .sheet-write.is-split .write-ctx { height: var(--top-h); grid-template-rows: auto minmax(0, 1fr); align-content: start; overflow: hidden; }
 .sheet-write.is-split .write-ctx .write-ctx-text { display: block; max-height: none; overflow-y: auto; -webkit-line-clamp: unset; }
 .sheet-write.is-split .voice-wrap.is-area { flex: 1 1 0; min-height: 80px; }
