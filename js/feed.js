@@ -24,7 +24,7 @@ import { loveConstellation } from './depth.js';
 import { bdayToday } from './theme.js';
 import { voiceCard, isVoice, voiceSecs, mmss, holdToRecord, canRecord } from './voicemsg.js';
 import { MIC } from './voice.js';
-import { isCircle, circleCard } from './circle.js';
+import { isCircle, circleCard, circleMark, circleFrom, sexIcon } from './circle.js';
 import { LOCKED_TEXT } from './seal.js';
 import { rich, plain, scratchOf } from './rich.js';
 import { mediaBlock, isMediaLink, mediaUrls } from './medialink.js';
@@ -262,7 +262,7 @@ const isSticker = (m) => !m.url && !m.file && !!m.stick;
 const memeWord = (m, icon = false) => (isSticker(m) ? `${icon ? '🐾 ' : ''}Наклейка` : m.url ? `${icon ? '🎞 ' : ''}Гифка`
   : m.file ? `${icon ? '📎 ' : ''}${m.file.n || 'Файл'}` : `${icon ? '🖼 ' : ''}Фото`);
 // Що цитувати у відповіді на мемчик/файл і на що відповідають (для push)
-const memeSaid = (m) => m.caption || (isSticker(m) ? '🐾 наклейка' : m.url ? 'гифка' : isCircle(m) ? `⭕ кружочек · ${mmss(m.file.d || 0)}` : isVoice(m) ? `🎤 голосовое · ${mmss(voiceSecs(m.file))}` : m.file ? `📎 ${m.file.n || 'файл'}` : 'фото');
+const memeSaid = (m) => m.caption || (isSticker(m) ? '🐾 наклейка' : m.url ? 'гифка' : isCircle(m) ? `${sexIcon(circleFrom(m))} кружочек · ${mmss(m.file.d || 0)}` : isVoice(m) ? `🎤 голосовое · ${mmss(voiceSecs(m.file))}` : m.file ? `📎 ${m.file.n || 'файл'}` : 'фото');
 const memeOn = (m) => (isSticker(m) ? 'sticker' : m.url ? 'gif' : isCircle(m) ? 'circle' : isVoice(m) ? 'voice' : m.file ? 'file' : 'photo');
 // Іконка файлу за типом
 const fileIcon = (t = '') => (/^image\//.test(t) ? '🖼' : /^video\//.test(t) ? '🎬' : /^audio\//.test(t) ? '🎤'
@@ -1412,7 +1412,7 @@ function memeBubble(m) {
     m.caption && !m.style ? h('p', { class: 'meme-cap' }, m.caption) : null,
     replyLine,
     h('div', { class: 'feed-acts' },
-      h('span', { class: 'feed-meta' }, `${isCircle(m) ? '⭕' : isVoice(m) ? '🎤' : m.file ? '📎' : m.wrap ? WRAP_ICON[m.wrap] : '🖼'} ${hhmm(m.created)}${wrapState(m)}`, newMark(!m.mine && isNew)),
+      h('span', { class: 'feed-meta' }, isCircle(m) ? circleMark(m) : null, `${isCircle(m) ? '' : isVoice(m) ? '🎤' : m.file ? '📎' : m.wrap ? WRAP_ICON[m.wrap] : '🖼'} ${hhmm(m.created)}${wrapState(m)}`, newMark(!m.mine && isNew)),
       ...acts));
 }
 

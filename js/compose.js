@@ -5,6 +5,7 @@
 // вкладка перемальовується, а набране, цитата й фокус лишаються
 import { sfx } from './sound.js';
 import { DATA } from './data.js';
+import { sexSvg } from './circle.js';
 import { deliver } from './outbox.js';
 import { petName, petSrc, petFor } from './icons.js';
 import { h, toast, hideToast, ARROW, hhmm, dayWord as dayName } from './ui.js';
@@ -575,7 +576,7 @@ function openPlus() {
     row([
       fileTile(gallery, '🖼️', 'Галерея'),
       fileTile(camera, '📷', 'Камера'),
-      DATA.files && canRecord ? tile('⭕', 'Кружок', async () => { closePlus(); (await import('./circlerec.js')).recordCircle({ re, sent }); }) : null,
+      DATA.files && canRecord ? tile(sexSvg(DATA.side), 'Кружок', async () => { closePlus(); (await import('./circlerec.js')).recordCircle({ re, sent }); }) : null,
       DATA.files ? fileTile(filePicker, '📎', 'Файл') : null,
       tile('🎞', 'Гифка', () => { closePlus(); openGifs((gif) => composeGif(gif, sent, re)); }),
       reply ? null : tile('🎲', 'Игры', () => { closePlus(); openGames(); }),

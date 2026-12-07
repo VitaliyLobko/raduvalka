@@ -7579,6 +7579,11 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .circle-card { position: relative; display: block; width: min(56vw, 220px); aspect-ratio: 1; padding: 0; border: 5px solid #fff; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #6A4384, #2A1730 72%); box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .45); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* Як наклейка з питомцем; свій — до правого краю (рядок «⭕ час 🗑» під ним ширший за коло й тягнув його до середини) */
 .feed-row.is-mine .feed-bubble.is-bare > .circle-card { justify-self: end; }
+/* Хто записав кружок: синій квадратик з ♂ — він, рожевий з ♀ — вона (circle.js sexSvg) */
+.sex-badge.is-vin rect { fill: #2F6FD6; }
+.sex-badge.is-vona rect { fill: #D6197A; }
+.cc-mark { display: inline-grid; vertical-align: -0.2em; width: 1.25em; height: 1.25em; }
+.cc-mark svg { width: 100%; height: 100%; }
 .cc-video { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; opacity: 0; transition: opacity .2s; }
 .circle-card.is-ready .cc-video { opacity: 1; }
 .cc-ring { position: absolute; inset: -5px; pointer-events: none; }

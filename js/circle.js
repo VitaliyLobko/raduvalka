@@ -1,6 +1,21 @@
 // Відеокружок у чаті: коло з ▶ і тривалістю; тап — розшифрувати й грати зі звуком, ще тап — пауза.
 // Файл тягнеться лише на тап (як голосове) — переписка не качає відео сама
 import { h, toast } from './ui.js';
+import { DATA } from './data.js';
+
+// Значок кружка — хто записав: від нього синій квадратик з ♂, від неї рожевий з ♀ (SVG — однаковий на всіх телефонах);
+// у тексті (тост, цитата) — сам гліф
+export const sexIcon = (side) => (side === 'vona' ? '♀︎' : '♂︎');
+const GLYPH = {
+  vona: '<circle cx="12" cy="9.6" r="4.6"/><path d="M12 14.2V20.5M9 17.6h6"/>',
+  vin: '<circle cx="10.2" cy="13.8" r="4.6"/><path d="M13.5 10.5 18.6 5.4M14.4 5.4h4.2v4.2"/>',
+};
+export const sexSvg = (side) => {
+  const s = side === 'vona' ? 'vona' : 'vin';
+  return `<svg class="sex-badge is-${s}" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6.5"/><g fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${GLYPH[s]}</g></svg>`;
+};
+export const circleFrom = (m) => (m.mine ? DATA.side : DATA.side === 'vin' ? 'vona' : 'vin');
+export const circleMark = (m) => h('span', { class: 'cc-mark', 'aria-hidden': 'true', html: sexSvg(circleFrom(m)) });
 
 export const isCircle = (m) => !!m?.file && m.file.c === 1 && /^video\//.test(m.file.t || '');
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -11,7 +26,7 @@ let playing = null;
 
 export function circleCard(m, { load }) {
   const secs = Number(m.file.d) || 0;
-  if (m.gone) return h('p', { class: 'meme-gone' }, `⭕ Кружочек ${secs ? mmss(secs) : ''} удалён, чтобы освободить место`);
+  if (m.gone) return h('p', { class: 'meme-gone' }, `${sexIcon(circleFrom(m))} Кружочек ${secs ? mmss(secs) : ''} удалён, чтобы освободить место`);
   const video = h('video', { class: 'cc-video', playsinline: true, preload: 'auto' });
   const ring = h('span', { class: 'cc-ring', 'aria-hidden': 'true', html: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${R}"/></svg>` });
   const time = h('span', { class: 'cc-time' }, mmss(secs));
