@@ -1,4 +1,5 @@
-// Розмітка листа, як у месенджерах: *жирний*, ~закреслений~, ||під стирашкою|| (код від домофона, сюрприз).
+// Розмітка листа, як у месенджерах: *жирний*, ~закреслений~, ||під стирашкою|| (код від домофона, сюрприз),
+// =маркер=, °шепіт° (дрібно), ^крупно^.
 // Мітки лежать у самому тексті (його шифрує телефон), тут — лише показ. Скрите не потрапляє в цитати, пошук,
 // підказки ИИ і кнопки посилань: там замість нього 🪙 (plain)
 import { h, toast, reduceMotion } from './ui.js';
@@ -8,23 +9,26 @@ import { send } from './api.js';
 export const COIN = '🪙';
 const SECRET = /\|\|(.+?)\|\|/g;
 // * і ~ — як у WhatsApp: мітка притиснута до тексту, а зовні — не буква й не цифра (2*3*4 лишається як є)
-const STYLE = /(^|[^\p{L}\p{N}*~])([*~])(?=\S)(.*?\S)\2(?=$|[^\p{L}\p{N}*~])/gu;
-const MAYBE = /[*~|]/;
+const STYLE = /(^|[^\p{L}\p{N}*~=°^])([*~=°^])(?=\S)(.*?\S)\2(?=$|[^\p{L}\p{N}*~=°^])/gu;
+const MAYBE = /[*~|=°^]/;
+const TAG = { '*': 'b', '~': 's', '=': 'mark', '°': 'small', '^': 'big' };
 
 function parseStyle(s) {
   const out = [];
   let last = 0;
   for (const m of s.matchAll(STYLE)) {
+    // ^_^, *_* — смайлики, а не розмітка
+    if (/^[\p{P}\p{S}\s]+$/u.test(m[3]) && !/\p{Extended_Pictographic}/u.test(m[3])) continue;
     const start = m.index + m[1].length;
     if (start > last) out.push({ t: 'text', v: s.slice(last, start) });
-    out.push({ t: m[2] === '*' ? 'b' : 's', kids: parseStyle(m[3]) });
+    out.push({ t: TAG[m[2]], kids: parseStyle(m[3]) });
     last = m.index + m[0].length;
   }
   if (last < s.length) out.push({ t: 'text', v: s.slice(last) });
   return out;
 }
 
-// [{ t: 'text', v } | { t: 'b' | 's', kids } | { t: 'x', v }]
+// [{ t: 'text', v } | { t: 'b' | 's' | 'mark' | 'small' | 'big', kids } | { t: 'x', v }]
 export function parse(text) {
   const s = String(text || '');
   const out = [];
@@ -80,7 +84,7 @@ export function rich(text, { id = null, mine = false, open = false, onScratch = 
       const k = id != null ? `${id}:${n}` : null;
       return open && !mine ? openSecret(x.v, false) : secret(x.v, k, mine, onScratch);
     }
-    return h(x.t, { class: `rich-${x.t}` }, ...walk(x.kids));
+    return h(x.t === 'big' ? 'span' : x.t, { class: `rich-${x.t}` }, ...walk(x.kids));
   });
   return walk(parse(s));
 }

@@ -350,9 +350,10 @@ export function openWrite(preset = {}) {
       const [file] = files;
       e.target.value = '';
       if (!file) return;
-      // У конверт і святковий — одразу кілька фото мініатюрами (тап по мініатюрі — редактор)
+      // У конверт і святковий: одне фото — одразу в редактор; кілька — мініатюрами (тап по мініатюрі — редактор)
       if (attOk()) {
         const ea = await lazyAttach();
+        if (files.length === 1 && attCount() < ea.MAX_ATT) { ea.pickPhoto(file, setAtt); return; }
         const before = atts.length;
         await ea.quickPhotos(files, ea.MAX_ATT - attCount(), (a) => setAtt(a, true));
         const n = atts.length - before;
@@ -551,10 +552,9 @@ export function openWrite(preset = {}) {
       split?.bar,
       envCard,
       tools,
-      // Ж / З / 🪙 — над полем, ті самі, що в рядку «Написать…» (js/fmt.js)
-      area,
-      // Ж / З / 🪙 / 😊 — під полем, як панель самого тексту
+      // Оформлення й 😊 — над полем (js/fmt.js)
       h('div', { class: 'write-fmt', role: 'toolbar', 'aria-label': 'Оформление' }, ...fmtKit(area).buttons('mk-chip'), emoBtn),
+      area,
       attBox,
       h('div', { class: 'write-dock' }, ...[
         where === 'env' || (fixFest && !canMove) ? null : whereRow, note,

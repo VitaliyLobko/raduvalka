@@ -1,11 +1,20 @@
-// Кнопки оформлення Ж / З / 🪙 для будь-якого поля листа (рядок «Написать…» і велике вікно); показ — js/rich.js.
+// Кнопки оформлення (жирний, закреслений, стирашка, маркер, шепіт, крупно) для будь-якого поля листа (рядок «Написать…» і велике вікно); показ — js/rich.js.
 // Одна кнопка — три випадки:
 // 1) є виділення — обгорнути його (вже обгорнуте цією міткою — зняти);
 // 2) курсор у слові (не в самому кінці тексту) — обгорнути все слово;
 // 3) інакше — пара міток і курсор між ними: пишеш у цьому режимі, ще тап — вийти
 import { h } from './ui.js';
 
-export const FMT = [['*', 'Ж', 'Жирный'], ['~', 'З', 'Зачеркнуть'], ['||', '🪙', 'Под стирашку']];
+// Значки Lucide (ISC): на телефоні літери Ж / З незрозумілі
+const S = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+export const FMT = [
+  ['*', S('<path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/>'), 'Жирный'],
+  ['~', S('<path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" x2="20" y1="12" y2="12"/>'), 'Зачеркнуть'],
+  ['||', S('<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>'), 'Под стирашку'],
+  ['=', S('<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>'), 'Маркер'],
+  ['°', S('<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/>'), 'Шёпот — мелко'],
+  ['^', S('<path d="M12 4v16"/><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6"/>'), 'Крупно'],
+];
 const WORD = /[\p{L}\p{N}_'’-]/u;
 
 function wordAt(v, p) {
@@ -60,7 +69,7 @@ export function fmtKit(area, { caret = () => null, onChange = () => {} } = {}) {
         // Інша мітка була активна — спершу вийти з неї
         if (active && here()) { leave(); s = area.selectionStart; }
         // Мітка, прилипла до букви («ок*x*»), не спрацює, а до іншої мітки («*так*||1||») — не читається: пробіл перед нею
-        const gap = s > 0 && (WORD.test(area.value[s - 1]) || /[*~|]/.test(area.value[s - 1])) ? ' ' : '';
+        const gap = s > 0 && (WORD.test(area.value[s - 1]) || /[*~|=°^]/.test(area.value[s - 1])) ? ' ' : '';
         edit(s, s, gap + m + m, s + gap.length + L);
         set(m);
         return;
@@ -93,9 +102,9 @@ export function fmtKit(area, { caret = () => null, onChange = () => {} } = {}) {
   // Кнопки не забирають фокус: клавіатура не ховається, виділення лишається
   const button = ([m, label, name], cls) => {
     const b = h('button', {
-      type: 'button', class: cls, 'data-m': m, 'aria-label': name, 'aria-pressed': 'false',
+      type: 'button', class: cls, 'data-m': m, 'aria-label': name, title: name, 'aria-pressed': 'false', html: label,
       onmousedown: (e) => e.preventDefault(), onclick: () => apply(m),
-    }, label);
+    });
     buttons.push(b);
     return b;
   };
