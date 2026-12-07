@@ -75,10 +75,10 @@ function statusLine() {
   const fresh = at && Date.now() - at <= FRESH;
   // Сьогодні — пульс біжить; учора — блідий і спокійний; давніше — сіра рівна лінія
   const age = !at ? 'none' : isToday(at) ? 'today' : fresh ? 'old' : 'stale';
-  // На пробу (тест-пара): моя відмітка коротко в рядку з його — «Ты 08:12 ✓»; він відмітився пізніше — рядка нема,
-  // бо тоді він точно заходив і «увидел» нічого не каже
+  // Моя відмітка коротко в рядку з його — «Ты 08:12 ✓»; видно весь день, навіть коли він відмітився пізніше:
+  // по ній видно, коли я сам писав, що все гаразд
   const short = mineInlineOn();
-  const mineToday = c.mine && isToday(c.mine) && !(short && at && at > c.mine);
+  const mineToday = c.mine && isToday(c.mine);
   const seenWord = c.mineSeen ? `${she ? 'она увидела' : 'он увидел'}` : `${she ? 'она' : 'он'} ещё не ${she ? 'видела' : 'видел'}`;
   const mineShort = short && mineToday ? h('button', {
     type: 'button', class: 'checkin-mine is-short', 'aria-label': `Твоя отметка в ${hhmm(c.mine)}: ${seenWord}`,
