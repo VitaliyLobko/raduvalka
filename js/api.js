@@ -32,6 +32,22 @@ export const skipDialer = () => { noDialer = Date.now() + 600e3; };
 const DIALER_PLACE = 'radovalka:dialer-place';
 export const dialerPlaces = () => { try { return dialerOn() && localStorage.getItem(DIALER_PLACE) === '1'; } catch { return false; } };
 export const markDialerPlaces = () => { try { localStorage.setItem(DIALER_PLACE, '1'); } catch { /* приватне вікно */ } };
+// Радовалка відкривала Звонилку (call.js openDialer, place.js handOff): нема її — Chrome за мить відкриє ?do=nodialer
+// чи ?do=noplace, і мітку знято (app.js). Лишилась довше пів хвилини — Звонилка на цьому телефоні є
+const DIALER_TRIED = 'radovalka:dialer-tried';
+export const markDialerTried = () => { try { if (!localStorage.getItem(DIALER_TRIED)) localStorage.setItem(DIALER_TRIED, String(Date.now())); } catch { /* приватне вікно */ } };
+export const dialerGone = () => { try { localStorage.removeItem(DIALER_TRIED); } catch { /* приватне вікно */ } };
+export const dialerHere = () => {
+  if (dialerPlaces()) return true;
+  try { const t = Number(localStorage.getItem(DIALER_TRIED)) || 0; return t > 0 && Date.now() - t > 30e3; } catch { return false; }
+};
+// Токен для Звонилки від Радовалки (js/devices.js prepDialer) — поки на пробу. Лежить під ключем пари: {t, id, pub}
+export const dialerTokOn = () => trialOn('radovalka:dialer-tok');
+const dialSlot = () => `radovalka:dialer-tok:${String(getKey() || '').slice(0, 10)}`;
+export const dialSaved = () => { try { return JSON.parse(localStorage.getItem(dialSlot()) || 'null'); } catch { return null; } };
+export const saveDialer = (v) => { try { localStorage.setItem(dialSlot(), JSON.stringify(v)); } catch { /* приватне вікно */ } };
+// Додаток до наміру Звонилці: S.tok — її токен (Звонилка 0.1.26 і старіші зайве поле пропускають)
+export const dialerTokExtra = () => { const t = dialerTokOn() && dialSaved()?.t; return t ? `S.tok=${t};` : ''; };
 
 // Секрет шифрування — друга частина посилання після крапки; на сервер не йде
 export function parseSecret(text) {

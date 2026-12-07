@@ -4,7 +4,7 @@
 // поки телефон збере свої адреси (кілька секунд), і відсилаємо все разом. Зв'язок обірвався (інша мережа) — той, хто
 // дзвонив, збирає адреси наново й обмінюється ще раз; розмова триває
 import { DATA, who } from './data.js';
-import { get, send, getKey, dialerOn } from './api.js';
+import { get, send, getKey, dialerOn, dialerTokExtra, markDialerTried } from './api.js';
 import { getSecret } from './seal.js';
 import { h, toast, cap, reduceMotion, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { ringtone, ringback } from './sound.js';
@@ -818,9 +818,12 @@ function watch(c, ms) {
 
 // ── «Звонилка» — Android-застосунок для дзвінків: дзвонить і відповідає вона. Ключ із секретом
 // лишається на телефоні: намір іде лише цьому застосунку. Нема його (або старий, без go) — Chrome відкриє ?do=nodialer, і resumeCall продовжить тут
+// Для тестів: справжній перехід на intent:// у браузері без Android нікуди не веде
+export const nav = { go: (url) => { location.href = url; } };
 export function openDialer(call, id) {
   const key = [getKey(), getSecret()].filter(Boolean).join('.');
-  location.href = `intent://go#Intent;scheme=raduvalka-call;package=ua.vitaliylobko.raduvalka.call;S.key=${key};${call ? `S.call=${call};` : ''}${id ? `S.id=${id};` : ''}S.browser_fallback_url=${encodeURIComponent(`${location.origin}${location.pathname}?do=nodialer&call=${call || ''}`)};end`;
+  markDialerTried();
+  nav.go(`intent://go#Intent;scheme=raduvalka-call;package=ua.vitaliylobko.raduvalka.call;S.key=${key};${dialerTokExtra()}${call ? `S.call=${call};` : ''}${id ? `S.id=${id};` : ''}S.browser_fallback_url=${encodeURIComponent(`${location.origin}${location.pathname}?do=nodialer&call=${call || ''}`)};end`);
 }
 
 export async function resumeCall(call) {

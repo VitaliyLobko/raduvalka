@@ -5,7 +5,7 @@
 // можна, лише довівши секрет; новий звіряє отриманий секрет із відбитком доказу — чужий не візьме.
 // Поки що — лише тестова пара й локальний тест пристроїв (devicesOn в api.js)
 import { h, toast } from './ui.js';
-import { get, send, devicesOn, getKey, isTestKey, tokenFor, setToken } from './api.js';
+import { get, send, devicesOn, getKey, isTestKey, tokenFor, setToken, dialerOn, dialerHere, dialerTokOn, dialSaved, saveDialer } from './api.js';
 import { getSecret, setSecret, SECRET_RE } from './seal.js';
 import { DATA } from './data.js';
 
@@ -107,6 +107,30 @@ async function register(have) {
   return r.id;
 }
 
+// Крок 5: токен для Звонилки на цьому телефоні видає Радовалка своїм токеном — у намірі S.tok поряд із S.key
+// (call.js openDialer, place.js handOff). Свій відкритий ключ запису Звонилки — сталий: повторна видача оновлює той самий
+// запис (сервер звіряє side+pub), а не плодить нові. Лише там, де Звонилка є напевно за мітками самого телефона
+// (api.js dialerHere), — запис Звонилки на сервері не доказ: він міг бути з іншого телефона цієї половини
+let minting = null;
+async function prepDialer(list) {
+  if (!dialerTokOn() || !dialerOn() || !dialerHere() || !tokenFor() || !getSecret()) return;
+  const saved = dialSaved();
+  if (saved?.t && list.some((d) => d.id === saved.id && d.state === 'ok')) return;
+  minting ||= (async () => {
+    let pub = saved?.pub;
+    if (!pub) pub = await pubOf(await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']));
+    const t = newToken();
+    const r = await send('devices', 'POST', { pub, th: await hexOf(t), have: true, proof: await proofOf(getSecret()), name: 'Android · Звонилка' });
+    saveDialer({ t, id: r.id, pub });
+  })().catch(() => { /* наступного запуску */ }).finally(() => { minting = null; });
+  await minting;
+}
+// Перший дзвінок через Звонилку йде ще без токена; повернулись у Радовалку — видати, щоб наступний ніс S.tok
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !dialerTokOn() || dialSaved()?.t || !dialerHere() || !tokenFor()) return;
+  get('devices').then((r) => prepDialer(r.devices || [])).catch(() => { /* наступного разу */ });
+});
+
 // Після завантаження: привязаний (є секрет) — записати себе; новий (секрету нема, а в пари вже є пристрої) — просити доступ
 // Поки один запуск триває — другий чекає його ж (інакше два записи одного телефона)
 let booting = null;
@@ -129,6 +153,7 @@ async function bootOnce() {
         // Ключ пристрою міг змінитись (чистили IndexedDB) — токен від старого запису: записатись заново
         if (!list.some((d) => d.me && d.pub === pub)) { setToken(''); await register(true); list = (await get('devices')).devices; }
         waitingNudge(list);
+        prepDialer(list);
         return 'ok';
       } catch (e) {
         // Секрет на цьому телефоні не той, що в пари (403 proof) — не глухий кут: просити підтвердження,

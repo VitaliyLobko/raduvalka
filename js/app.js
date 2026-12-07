@@ -1,6 +1,6 @@
 // Старт: ключ → дані з сервера → екрани; без ключа — замок
 import { DATA, SIDES, who } from './data.js';
-import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer, devicesOn } from './api.js';
+import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer, dialerGone, devicesOn } from './api.js';
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
@@ -1143,6 +1143,7 @@ async function start() {
     const call = new URLSearchParams(location.search).get('call');
     history.replaceState(null, '', location.pathname);
     skipDialer();
+    dialerGone();
     toast('Звони через «Звонилку»', { label: 'Скачать', run: getDialer }, 10000);
     import('./call.js').then((m) => m.resumeCall(call)).catch(() => {});
   }
@@ -1150,6 +1151,7 @@ async function start() {
   if (act === 'noplace') {
     history.replaceState(null, '', location.pathname);
     skipDialer();
+    dialerGone();
     toast('Место шлёт Радовалка, пока она открыта. В кармане — через «Звонилку»', { label: 'Скачать', run: getDialer }, 10000);
   }
   // Ярлик «Нужна помощь» лише показує повзунок — одним дотиком сигнал не йде

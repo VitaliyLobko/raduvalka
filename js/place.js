@@ -2,7 +2,7 @@
 // місце запечатане (e1.) — сервер його не бачить. На Android шле Звонилка (і з погашеним екраном); нема її — сама
 // сторінка, доки відкрита. Відкривається з «＋» → «Место» (і з «Нужна помощь»)
 import { DATA, who } from './data.js';
-import { get, send, placeOn, dialerOn, getKey, dialerPlaces, markDialerPlaces } from './api.js';
+import { get, send, placeOn, dialerOn, getKey, dialerPlaces, markDialerPlaces, dialerTokExtra, markDialerTried } from './api.js';
 import { h, toast, cap, hhmm } from './ui.js';
 import { hasSecret, seal, getSecret } from './seal.js';
 import { metres, ago, mapUrl } from './sos.js';
@@ -237,10 +237,11 @@ export const nav = { go: (url) => { location.href = url; } };
 
 function handOff(p) {
   handoff = p.started;
+  markDialerTried();
   const key = [getKey(), getSecret()].join('.');
   // Звонилки нема — Chrome відкриє цю адресу, і місце шле сама Радовалка (app.js, do=noplace)
   const back = `${location.origin}${location.pathname}?do=noplace`;
-  nav.go(`intent://go#Intent;scheme=raduvalka-call;package=ua.vitaliylobko.raduvalka.call;S.key=${key};S.place=${p.started};S.until=${p.until};S.browser_fallback_url=${encodeURIComponent(back)};end`);
+  nav.go(`intent://go#Intent;scheme=raduvalka-call;package=ua.vitaliylobko.raduvalka.call;S.key=${key};${dialerTokExtra()}S.place=${p.started};S.until=${p.until};S.browser_fallback_url=${encodeURIComponent(back)};end`);
   waitDialer();
 }
 
