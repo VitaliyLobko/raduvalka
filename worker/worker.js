@@ -1184,6 +1184,7 @@ async function devicesRoute(req, env, side, path, notify, dev) {
   throw fail(405, 'method');
 }
 
+const POSTER_RE = /^(e1\.[A-Za-z0-9_-]+|data:image\/(webp|jpeg);base64,[A-Za-z0-9+/]+=*)$/;
 async function postFile(req, env, side, notify) {
   if (!env.FILES) throw fail(503, 'files');
   const len = Number(req.headers.get('content-length'));
@@ -1213,7 +1214,8 @@ async function postFile(req, env, side, notify) {
   if (voice) Object.assign(file, { v: 1, d: secs, w: clip(meta?.w, 400) || '' });
   // Відеокружок з фронталки — до хвилини
   const circle = meta?.c === 1 && /^video\//.test(file.t) && secs >= 1 && secs <= 60;
-  if (circle) Object.assign(file, { c: 1, d: secs });
+  // Обкладинка кружка — зашифрована (e1.) або, у пари без секрету, маленька картинка data:; будь-що інше відкидаємо
+  if (circle) Object.assign(file, { c: 1, d: secs }, POSTER_RE.test(String(meta?.p || '')) && meta.p.length <= 24000 ? { p: meta.p } : {});
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   const meme = {
     id, src: side, dst: other(side), img: '', url: null, caption: null, style: null,

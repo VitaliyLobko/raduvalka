@@ -48,7 +48,7 @@ function progress(name, onCancel, icon = '📎') {
 
 // re — { quote, on }: файл у відповідь на повідомлення; voice — { d, w }: це голосове (секунди й хвиля).
 // Повертає true, коли пішло (голосове без зв'язку лишається на екрані запису — ➤ ще раз)
-// circle — { d }: відеокружок (circlerec.js)
+// circle — { d, p }: відеокружок (circlerec.js), p — обкладинка data:image (шифрується, як назва)
 export async function sendFile(file, done, re = null, voice = null, circle = null) {
   if (!file.size) { toast('Файл пустой'); return false; }
   if (file.size > MAX_FILE) { toast(`Файл ${fileSize(file.size)} — можно до 25 МБ`); return false; }
@@ -56,16 +56,17 @@ export async function sendFile(file, done, re = null, voice = null, circle = nul
   let xhr = null;
   const bar = progress(name, () => xhr?.abort(), voice ? '🎤' : circle ? sexIcon(DATA.side) : '📎');
   try {
-    const [body, n, quote, w] = await Promise.all([
+    const [body, n, quote, w, p] = await Promise.all([
       sealFile(file),
       seal(name),
       re?.quote ? seal(String(re.quote).slice(0, 300)) : null,
       voice?.w ? seal(voice.w) : '',
+      circle?.p ? seal(circle.p) : '',
     ]);
     const meta = b64u(JSON.stringify({
       n, t: file.type || 'application/octet-stream', s: file.size,
       ...(re?.quote ? { quote, on: re.on } : {}), ...(re?.mascot ? { mascot: re.mascot } : {}),
-      ...(voice ? { v: 1, d: voice.d, w } : {}), ...(circle ? { c: 1, d: circle.d } : {}),
+      ...(voice ? { v: 1, d: voice.d, w } : {}), ...(circle ? { c: 1, d: circle.d, ...(p ? { p } : {}) } : {}),
     }));
     const up = () => new Promise((ok, no) => {
       xhr = new XMLHttpRequest();

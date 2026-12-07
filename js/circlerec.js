@@ -10,6 +10,21 @@ const FLIP = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="cu
 const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>';
 const SEND = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-3-7-7-1z"/></svg>';
 const R = 47;
+const POSTER = 160;
+// Обкладинка — кадр з камери на початку запису, маленький квадрат: у чаті видно, що там, ще до тапу.
+// Малюємо сирий кадр (дзеркалить лише CSS видошукача) — такий самий, як у записаному відео
+function grab(view) {
+  const w = view.videoWidth;
+  const hh = view.videoHeight;
+  if (!w || !hh) return '';
+  const s = Math.min(w, hh);
+  const c = document.createElement('canvas');
+  c.width = POSTER;
+  c.height = POSTER;
+  c.getContext('2d').drawImage(view, (w - s) / 2, (hh - s) / 2, s, s, 0, 0, POSTER, POSTER);
+  const webp = c.toDataURL('image/webp', 0.6);
+  return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', 0.65);
+}
 const LEN = 2 * Math.PI * R;
 
 export const canCircle = () => !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder && recType());
@@ -25,6 +40,8 @@ export function recordCircle({ re = null, sent = null } = {}) {
   let timer = 0;
   let take = null;
   let url = null;
+  let poster = '';
+  let posterAt = 0;
 
   const view = h('video', { class: 'crec-view is-mirror', muted: true, playsinline: true, autoplay: true });
   view.muted = true;
@@ -78,6 +95,8 @@ export function recordCircle({ re = null, sent = null } = {}) {
     rec.onstop = done;
     rec.start(1000);
     t0 = performance.now();
+    poster = '';
+    posterAt = setTimeout(() => { if (rec) poster = grab(view); }, 400);
     el.classList.add('is-rec');
     shot.setAttribute('aria-label', 'Остановить запись');
     flip.hidden = true;
@@ -107,7 +126,8 @@ export function recordCircle({ re = null, sent = null } = {}) {
     el.classList.remove('is-rec');
     // Випадковий подвійний тап — не запис
     if (raw < 0.7 || !chunks.length) { again(); return; }
-    take = { blob: new Blob(chunks, { type }), secs, type };
+    clearTimeout(posterAt);
+    take = { blob: new Blob(chunks, { type }), secs, type, poster: poster || grab(view) };
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
     url = URL.createObjectURL(take.blob);
@@ -146,16 +166,17 @@ export function recordCircle({ re = null, sent = null } = {}) {
 
   async function send() {
     if (!take) return;
-    const { blob, secs, type } = take;
+    const { blob, secs, type, poster: p } = take;
     close();
     const ext = type.includes('mp4') ? 'mp4' : 'webm';
     const file = new File([blob], `Кружочек · ${mmss(secs)}.${ext}`, { type });
     const { sendFile } = await import('./files.js');
-    sendFile(file, sent, re, null, { d: secs });
+    sendFile(file, sent, re, null, { d: secs, p });
   }
 
   function close() {
     cancelAnimationFrame(timer);
+    clearTimeout(posterAt);
     if (rec?.state === 'recording') { rec.onstop = null; rec.stop(); }
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;

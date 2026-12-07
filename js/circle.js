@@ -29,10 +29,12 @@ export function circleCard(m, { load }) {
   const secs = Number(m.file.d) || 0;
   if (m.gone) return h('p', { class: 'meme-gone' }, `${sexIcon(circleFrom(m))} Кружочек ${secs ? mmss(secs) : ''} удалён, чтобы освободить место`);
   const video = h('video', { class: 'cc-video', playsinline: true, preload: 'auto' });
+  // Обкладинка — кадр з початку запису (старі кружки без неї — фіолетове коло); лише картинка data:, не адреса
+  const pic = /^data:image\/(webp|jpeg);base64,/.test(m.file.p || '') ? h('img', { class: 'cc-poster', src: m.file.p, alt: '' }) : null;
   const ring = h('span', { class: 'cc-ring', 'aria-hidden': 'true', html: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${R}"/></svg>` });
   const time = h('span', { class: 'cc-time' }, mmss(secs));
   const icon = h('span', { class: 'cc-play', html: PLAY });
-  const card = h('button', { type: 'button', class: 'circle-card', 'aria-label': `Кружочек ${mmss(secs)} — смотреть` }, video, ring, icon, time);
+  const card = h('button', { type: 'button', class: 'circle-card', 'aria-label': `Кружочек ${mmss(secs)} — смотреть` }, pic, video, ring, icon, time);
   const arc = ring.querySelector('circle');
   arc.style.strokeDasharray = `${LEN}`;
   arc.style.strokeDashoffset = `${LEN}`;
