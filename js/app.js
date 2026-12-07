@@ -1,6 +1,6 @@
 // Старт: ключ → дані з сервера → екрани; без ключа — замок
 import { DATA, SIDES, who } from './data.js';
-import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer, dialerGone, devicesOn } from './api.js';
+import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer, dialerGone, dialerOn, devicesOn } from './api.js';
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
@@ -580,6 +580,16 @@ function pill(text, onclick) {
     h('button', { type: 'button', class: 'update-go', onclick: () => { bar.remove(); onclick(); } }, text),
     h('button', { type: 'button', class: 'update-x', 'aria-label': 'Скрыть', onclick: () => bar.remove() }, '✕'));
   document.querySelector('.top').append(bar);
+}
+
+// Android, а Звонилки цієї половини серед пристроїв нема — стара (до 0.1.26 сама не записується) чи її нема: плашка, тап
+// качає APK. Звонилка оновилась і записалась — плашки більше нема. Плашку «обновилась» не перекриває: тоді наступного разу
+async function dialerNudge() {
+  if (!dialerOn() || document.querySelector('.update-pill')) return;
+  const { devices = [] } = await get('devices');
+  const side = devices.find((d) => d.me)?.side;
+  if (!side || devices.some((d) => d.side === side && d.state === 'ok' && /Звонилка/.test(d.name || ''))) return;
+  pill('📞 Обнови «Звонилку», иначе звонки через неё не пройдут — нажми, чтобы скачать', getDialer);
 }
 
 // Після оновлення — один раз: «обновилась, що нового». Перший запуск на телефоні — лише запамʼятати версію
@@ -1165,7 +1175,7 @@ async function start() {
   loadPlace();
   sealOld();
   // Пристрої (тест-пара й локально): записати цей чи попросити доступ (dev/docs/e2e-keys-plan.md)
-  if (devicesOn()) import('./devices.js').then((d) => d.devicesBoot()).catch(() => {});
+  if (devicesOn()) import('./devices.js').then((d) => d.devicesBoot()).then((st) => { if (st === 'ok') dialerNudge(); }).catch(() => {});
   noteUpdated();
   checkUpdate();
   markFestive();
