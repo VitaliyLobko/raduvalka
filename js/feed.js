@@ -24,7 +24,7 @@ import { loveConstellation } from './depth.js';
 import { bdayToday } from './theme.js';
 import { voiceCard, isVoice, voiceSecs, mmss, holdToRecord, canRecord } from './voicemsg.js';
 import { MIC } from './voice.js';
-import { isCircle, circleCard, circleMark, circleFrom, sexIcon } from './circle.js';
+import { isCircle, circleCard, circleMark, circleFrom, sexIcon, sexMark } from './circle.js';
 import { LOCKED_TEXT } from './seal.js';
 import { rich, plain, scratchOf } from './rich.js';
 import { mediaBlock, isMediaLink, mediaUrls } from './medialink.js';
@@ -1120,7 +1120,8 @@ function inBubble(l) {
     },
   },
   h('span', { class: 'feed-meta' },
-    h('span', {}, `${l.kind === 'date' ? '🎉' : '💌'} ${hhmm(l.at)}${l.edited ? ' · изменено' : ''}`),
+    // Від кого — значок половини (♂ синій / ♀ рожевий); святковий лишається 🎉
+    h('span', {}, l.kind === 'date' ? '🎉' : sexMark(DATA.side === 'vin' ? 'vona' : 'vin'), ` ${hhmm(l.at)}${l.edited ? ' · изменено' : ''}`),
     l.tpl ? h('span', {}, 'первое письмо') : null,
     newMark(!l.opened)),
   quoteLine(l.quote, l.created || l.at),
@@ -1241,7 +1242,9 @@ function outBubble(l, later) {
   const me = who();
   const e = (DATA.partnerEnvelopes || []).find((x) => x.id === l.env);
   const where = l.kind === 'env' ? `${e ? e.emoji : '✉'} ${hhmm(l.created)} · в конверт «${e ? e.label : '…'}»`
-      : `${l.stocked ? '📦 из запаса ·' : '➶'} ${hhmm(later ? l.created : l.at)}`;
+      : `${l.stocked ? '📦 из запаса · ' : ''}${hhmm(later ? l.created : l.at)}`;
+  // Свій звичайний лист — значок своєї половини замість ➶ (конверт і «из запаса» — зі своїми)
+  const mark = l.kind !== 'env' && !l.stocked ? sexMark(DATA.side) : null;
   let state;
   // «На утро» — о 8:00; «Ко времени» — той самий вид листа, але свій час
   if (l.kind === 'morning' && later) state = `${new Date(l.at).getHours() === 8 && !new Date(l.at).getMinutes() ? 'ждёт утра' : 'ждёт'} · ${dayWord(l.at)} в ${hhmm(l.at)}`;
@@ -1304,7 +1307,7 @@ function outBubble(l, later) {
     tube,
     linkChips(plain(l.text)),
     l.media ? h('p', { class: 'sent-att' }, l.media.gone ? '📎 вложение удалено' : sentAtt(l.media)) : null,
-    h('p', { class: 'feed-meta' }, h('span', {}, `${where} · ${state}`)),
+    h('p', { class: 'feed-meta' }, h('span', {}, mark, `${mark ? ' ' : ''}${where} · ${state}`)),
     l.reply ? h('p', { class: `sent-reply${isNew ? ' is-fresh' : ''}`, 'data-replied': l.replied || 0 },
       h('b', {}, `${cap(me.partner)} ответил${me.partner === 'она' ? 'а' : ''}: `), l.reply, newMark(isNew)) : null,
     h('div', { class: `feed-acts${wide ? ' is-wide' : ''}` }, ...acts)].filter(Boolean));

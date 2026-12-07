@@ -15,7 +15,8 @@ export const sexSvg = (side) => {
   return `<svg class="sex-badge is-${s}" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6.5"/><g fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${GLYPH[s]}</g></svg>`;
 };
 export const circleFrom = (m) => (m.mine ? DATA.side : DATA.side === 'vin' ? 'vona' : 'vin');
-export const circleMark = (m) => h('span', { class: 'cc-mark', 'aria-hidden': 'true', html: sexSvg(circleFrom(m)) });
+export const sexMark = (side) => h('span', { class: 'cc-mark', 'aria-hidden': 'true', html: sexSvg(side) });
+export const circleMark = (m) => sexMark(circleFrom(m));
 
 export const isCircle = (m) => !!m?.file && m.file.c === 1 && /^video\//.test(m.file.t || '');
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
