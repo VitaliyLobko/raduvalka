@@ -3,7 +3,7 @@
 import { DATA, who } from './data.js';
 import { h, toast, cap, ribbon, hhmm, dayMonth } from './ui.js';
 import { deliver, waiting } from './outbox.js';
-import { send } from './api.js';
+import { send, mineInlineOn } from './api.js';
 import { burst } from './fx.js';
 import { sosSlider, sosShown } from './sos.js';
 
@@ -75,6 +75,15 @@ function statusLine() {
   const fresh = at && Date.now() - at <= FRESH;
   // Сьогодні — пульс біжить; учора — блідий і спокійний; давніше — сіра рівна лінія
   const age = !at ? 'none' : isToday(at) ? 'today' : fresh ? 'old' : 'stale';
+  // На пробу (тест-пара): моя відмітка коротко в рядку з його — «Ты 08:12 ✓»; він відмітився пізніше — рядка нема,
+  // бо тоді він точно заходив і «увидел» нічого не каже
+  const short = mineInlineOn();
+  const mineToday = c.mine && isToday(c.mine) && !(short && at && at > c.mine);
+  const seenWord = c.mineSeen ? `${she ? 'она увидела' : 'он увидел'}` : `${she ? 'она' : 'он'} ещё не ${she ? 'видела' : 'видел'}`;
+  const mineShort = short && mineToday ? h('button', {
+    type: 'button', class: 'checkin-mine is-short', 'aria-label': `Твоя отметка в ${hhmm(c.mine)}: ${seenWord}`,
+    onclick: () => toast(`👌 Твоя отметка в ${hhmm(c.mine)} — ${seenWord}`),
+  }, `Ты ${MOODS[c.mineMood] ? `${c.mineMood} ` : ''}${hhmm(c.mine)}`, c.mineSeen ? h('b', { 'aria-hidden': 'true' }, ' ✓') : null) : null;
   return h('div', { class: 'checkin-status' },
     h('span', { class: `checkin-theirs is-${age}${Date.now() < flashUntil ? ' is-fresh' : ''}` },
       h('span', { class: 'checkin-pulse', html: fresh ? PULSE : FLAT }),
@@ -84,10 +93,11 @@ function statusLine() {
         : h('span', {}, at ? (she ? 'Отмечалась' : 'Отмечался') : 'Отметок пока не было'),
       // «сегодня в» у згорнутому рядку ховається — лишається час
       at ? h('span', { class: 'checkin-when' }, ...(isToday(at) ? [h('span', { class: 'checkin-day' }, 'сегодня в '), hhmm(at)] : [when(at)])) : null),
+    mineShort,
     // Спитали «как ты?» — відповісти одним тапом смайликом (це й відмітка «в порядке» з настроєм)
     c.asked ? h('span', { class: 'checkin-asked' }, `💬 ${she ? 'Она' : 'Он'} спрашивает, как ты:`, answerRow()) : null,
     // Моя сьогоднішня відмітка і чи її вже побачили
-    c.mine && isToday(c.mine) ? h('span', { class: 'checkin-mine' },
+    !short && mineToday ? h('span', { class: 'checkin-mine' },
       `👌 ты в ${hhmm(c.mine)}${MOODS[c.mineMood] ? ` ${c.mineMood}` : ''}`,
       c.mineSeen ? h('b', {}, ` · ${she ? 'увидела' : 'увидел'} ✓`) : null) : null,
     DATA.partnerPush === false ? h('span', { class: 'checkin-nopush' }, `🔕 У ${she ? 'неё' : 'него'} выключены уведомления`) : null,

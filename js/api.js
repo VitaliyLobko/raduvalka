@@ -48,6 +48,8 @@ function trialOn(flag) {
     return false;
   }
 }
+// Моя відмітка коротко в рядку з його (07.12.2026, на пробу) — js/checkin.js statusLine
+export const mineInlineOn = () => trialOn('radovalka:mine-inline');
 // Пристрої (dev/docs/e2e-keys-plan.md) — у всіх (захід 1, 07.12.2026); локально лише з прапорцем свого тесту:
 // записаний секретом пристрій показав би вікно привязки решті тестів
 export const devicesOn = () => !['127.0.0.1', 'localhost'].includes(location.hostname) || trialOn('radovalka:devices');
