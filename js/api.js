@@ -48,8 +48,6 @@ function trialOn(flag) {
     return false;
   }
 }
-// Охайніший верх «Писем» (07.12.2026, на пробу): блок відміток у два рядки, склеєні «в порядке», сам згортається під «Место»
-export const tidyOn = () => trialOn('radovalka:tidy');
 // Пристрої (dev/docs/e2e-keys-plan.md) — у всіх (захід 1, 07.12.2026); локально лише з прапорцем свого тесту:
 // записаний секретом пристрій показав би вікно привязки решті тестів
 export const devicesOn = () => !['127.0.0.1', 'localhost'].includes(location.hostname) || trialOn('radovalka:devices');

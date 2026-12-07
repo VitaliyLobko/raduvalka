@@ -3,7 +3,7 @@
 import { DATA, who } from './data.js';
 import { h, toast, cap, ribbon, hhmm, dayMonth } from './ui.js';
 import { deliver, waiting } from './outbox.js';
-import { send, tidyOn } from './api.js';
+import { send } from './api.js';
 import { burst } from './fx.js';
 import { sosSlider, sosShown } from './sos.js';
 
@@ -75,10 +75,7 @@ function statusLine() {
   const fresh = at && Date.now() - at <= FRESH;
   // Сьогодні — пульс біжить; учора — блідий і спокійний; давніше — сіра рівна лінія
   const age = !at ? 'none' : isToday(at) ? 'today' : fresh ? 'old' : 'stale';
-  // Охайний вигляд: моя відмітка «Ты 👌 11:25 · увидел ✓» в одному рядку з його, «уведомления выключены» — значком
-  const tidy = tidyOn();
-  const noPush = `У ${she ? 'неё' : 'него'} выключены уведомления`;
-  return h('div', { class: `checkin-status${tidy ? ' is-tidy' : ''}` },
+  return h('div', { class: 'checkin-status' },
     h('span', { class: `checkin-theirs is-${age}${Date.now() < flashUntil ? ' is-fresh' : ''}` },
       h('span', { class: 'checkin-pulse', html: fresh ? PULSE : FLAT }),
       // Коротко: «Он 👌», а з настроєм — його значок замість 👌 і слово поруч (у згорнутому слово ховається)
@@ -86,16 +83,14 @@ function statusLine() {
         MOODS[c.theirsMood] ? h('span', { class: 'checkin-moodword' }, ` ${MOODS[c.theirsMood][she ? 1 : 0]}`) : null)
         : h('span', {}, at ? (she ? 'Отмечалась' : 'Отмечался') : 'Отметок пока не было'),
       // «сегодня в» у згорнутому рядку ховається — лишається час
-      at ? h('span', { class: 'checkin-when' }, ...(isToday(at) ? [h('span', { class: 'checkin-day' }, 'сегодня в '), hhmm(at)] : [when(at)])) : null,
-      // Значок-бейдж на куті пігулки: рядка не займає
-      tidy && DATA.partnerPush === false ? h('button', { type: 'button', class: 'checkin-nopush is-icon', 'aria-label': noPush, title: noPush, onclick: () => toast(`🔕 ${noPush}: ${she ? 'она' : 'он'} увидит, только когда откроет Радовалку`) }, '🔕') : null),
+      at ? h('span', { class: 'checkin-when' }, ...(isToday(at) ? [h('span', { class: 'checkin-day' }, 'сегодня в '), hhmm(at)] : [when(at)])) : null),
     // Спитали «как ты?» — відповісти одним тапом смайликом (це й відмітка «в порядке» з настроєм)
     c.asked ? h('span', { class: 'checkin-asked' }, `💬 ${she ? 'Она' : 'Он'} спрашивает, как ты:`, answerRow()) : null,
     // Моя сьогоднішня відмітка і чи її вже побачили
     c.mine && isToday(c.mine) ? h('span', { class: 'checkin-mine' },
-      tidy ? `Ты ${MOODS[c.mineMood] ? c.mineMood : '👌'} ${hhmm(c.mine)}` : `👌 ты в ${hhmm(c.mine)}${MOODS[c.mineMood] ? ` ${c.mineMood}` : ''}`,
+      `👌 ты в ${hhmm(c.mine)}${MOODS[c.mineMood] ? ` ${c.mineMood}` : ''}`,
       c.mineSeen ? h('b', {}, ` · ${she ? 'увидела' : 'увидел'} ✓`) : null) : null,
-    !tidy && DATA.partnerPush === false ? h('span', { class: 'checkin-nopush' }, `🔕 У ${she ? 'неё' : 'него'} выключены уведомления`) : null,
+    DATA.partnerPush === false ? h('span', { class: 'checkin-nopush' }, `🔕 У ${she ? 'неё' : 'него'} выключены уведомления`) : null,
     n ? h('span', { class: 'checkin-wait' }, `📮 Ждёт связи: ${n === 1 ? 'одно письмо' : `${n} ${n < 5 ? 'письма' : 'писем'}`}`) : null);
 }
 
@@ -251,15 +246,10 @@ const UNFOLD = 'Развернуть: «Я в порядке» и «Нужна �
 let sosOpened = false;
 const sosOn = sosShown;
 const theRow = () => document.querySelector('.checkin-row');
-// Те саме з розгорнутою карткою «Места» на невисокому екрані (тест-пара): разом вони виштовхують «Написать…»
-let placeOpened = false;
-const placeOpen = () => tidyOn() && innerHeight < 720 && !!document.querySelector('.place-box:not(.is-folded) .place-card');
-
-const foldWanted = () => isFolded() || (sosOn() && !sosOpened) || (placeOpen() && !placeOpened);
 
 function paintFold(row = theRow()) {
   if (!row) return;
-  const on = foldWanted();
+  const on = isFolded() || (sosOn() && !sosOpened);
   row.classList.toggle('is-folded', on);
   const fold = row.querySelector('.checkin-fold');
   fold?.setAttribute('aria-expanded', String(!on));
@@ -269,7 +259,6 @@ function paintFold(row = theRow()) {
 
 function setFold(on) {
   if (!on && sosOn()) sosOpened = true;
-  if (!on && placeOpen()) placeOpened = true;
   try { localStorage.setItem(FOLD, on ? '1' : '0'); } catch { /* приватне вікно — просто не запам'ятає */ }
   paintFold();
 }
@@ -310,12 +299,6 @@ export function checkinRow() {
 }
 
 document.addEventListener('radovalka:sos', () => { if (!sosOn()) sosOpened = false; paintFold(); });
-// «Место» перемальовується раз на 30 с — шапку чіпаємо, лише коли справді треба згорнути чи розгорнути
-document.addEventListener('radovalka:place', () => {
-  if (!placeOpen()) placeOpened = false;
-  const row = theRow();
-  if (row && row.classList.contains('is-folded') !== foldWanted()) paintFold(row);
-});
 
 // Перемалювати стан і кнопку; повзунок не чіпаємо — його можуть саме тягнути
 export function paint() {
