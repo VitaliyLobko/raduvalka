@@ -316,19 +316,21 @@ async function openSettings(done) {
     save);
 }
 
-// Чип у шапці: фаза й день; у нього — «у неё …». Нема даних — чип схований
-export function paintCycleChip(chip) {
+// Вкладка «Цикл» знизу: на марці-календарі — день циклу, у куті — значок фази (місця в шапці не займає).
+// Нема даних — звичайна марка з краплею
+export function paintCycleTab(tab) {
+  if (!tab) return;
   const m = cycleModel();
-  if (!chip) return;
-  if (!m) { chip.hidden = true; return; }
+  const stamp = tab.querySelector('.stamp');
+  tab.querySelectorAll('.cy-tab-num, .cy-tab-badge').forEach((x) => x.remove());
+  tab.classList.toggle('has-day', !!m);
+  if (!m) { tab.removeAttribute('aria-label'); return; }
   const p = m.phase;
-  const icon = { per: '🩸', pms: '🌧️', ovu: '✨', late: '⏳' }[p] || '🌸';
-  const pre = her() ? '' : 'у неё ';
-  const word = p === 'pms' ? `${pre}ПМС` : p === 'late' && m.late > 2 ? `${pre}задержка` : '';
-  chip.className = `cycle-chip is-${p}`;
-  chip.replaceChildren(h('span', { 'aria-hidden': 'true' }, icon), word ? `${word} · ` : pre, h('b', {}, p === 'late' && m.late > 2 ? `+${m.late}` : `${m.day}-й день`));
-  chip.setAttribute('aria-label', `Цикл: ${TITLE[her() ? 'her' : 'him'][p]}, ${m.day}-й день`);
-  chip.hidden = false;
+  const icon = { per: '🩸', pms: '🌧️', ovu: '✨', late: '⏳' }[p];
+  stamp.append(h('span', { class: 'cy-tab-num', 'aria-hidden': 'true' }, String(m.day)));
+  if (icon) tab.append(h('span', { class: 'cy-tab-badge', 'aria-hidden': 'true' }, icon));
+  const title = p === 'late' && m.late <= 2 ? (her() ? 'ожидаются со дня на день' : 'у неё со дня на день') : TITLE[her() ? 'her' : 'him'][p].toLowerCase();
+  tab.setAttribute('aria-label', `Цикл: ${title}, ${m.day}-й день`);
 }
 
 // Перше за день відкриття в «теплі» фази — тост зі словами фази (раз на добу на половину)

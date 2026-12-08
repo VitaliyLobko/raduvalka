@@ -7746,14 +7746,11 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 }
 [data-side="vona"][data-dark] { --cy-per: #E57FA8; --cy-ovu: #F2C46B; }
 
-.cycle-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 4px 11px; border: 0; border-radius: 999px;
-  background: var(--chip); color: var(--ink); font: 500 .8rem/1.1 var(--ui); white-space: nowrap; }
-.cycle-chip[hidden] { display: none; }
-.cycle-chip b { font-weight: 700; }
-.cycle-chip.is-per { background: color-mix(in srgb, var(--cy-per) 22%, transparent); }
-.cycle-chip.is-pms { background: var(--cy-pms); color: var(--cy-pms-ink); }
-.cycle-chip.is-ovu { background: color-mix(in srgb, var(--cy-ovu) 30%, transparent); }
-.top.has-checkin .cycle-chip { order: 3; min-height: 32px; }
+/* Марка вкладки: день циклу замість краплі, значок фази в куті */
+.tab.has-day .stamp .fill { display: none; }
+.cy-tab-num { position: absolute; left: 0; right: 0; top: 50%; margin-top: -3px; font: 700 .62rem/1 var(--ui); text-align: center; color: currentColor; pointer-events: none; }
+.tab .stamp { position: relative; }
+.cy-tab-badge { position: absolute; top: -7px; left: calc(50% + 13px); font-size: .95rem; line-height: 1; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25)); }
 
 .cy-screen { display: grid; gap: 12px; padding-bottom: 12px; }
 .cy-head { display: flex; align-items: center; justify-content: space-between; }

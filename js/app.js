@@ -727,17 +727,16 @@ document.addEventListener('visibilitychange', () => {
   refreshAll();
 });
 
-// «🌸 Цикл» (поки лише тестова пара): вкладка, чип фази в шапці, тост «теплої» фази раз на добу
+// «🌸 Цикл» (поки лише тестова пара): вкладка з днем циклу й значком фази, тост «теплої» фази раз на добу
 let cycleMod = null;
-const cycleChip = document.getElementById('cycle-chip');
-cycleChip?.addEventListener('click', () => selectTab('cycle'));
+const cycleTab = document.querySelector('.tab[data-tab="cycle"]');
 function setupCycle() {
   if (!cycleOn() || cycleMod) return;
   document.body.classList.add('has-cycle');
   document.querySelector('.tab[data-tab="cycle"]').hidden = false;
   import('./cycle.js').then((m) => {
     cycleMod = m;
-    m.onCycle(() => m.paintCycleChip(cycleChip));
+    m.onCycle(() => m.paintCycleTab(cycleTab));
     return m.loadCycle().then(() => setTimeout(() => { if (!document.querySelector('.sheet, .ask, .welcome, .tour')) m.cycleHello(); }, 2500));
   }).catch(() => {});
 }
