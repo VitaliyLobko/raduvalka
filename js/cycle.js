@@ -87,6 +87,8 @@ async function change(fn, note) {
   for (let i = 0; i < 2; i += 1) {
     if (!doc) await loadCycle();
     const next = fn(doc.state);
+    // Нічого не змінилось (уже відмічено) — ні запису, ні push
+    if (JSON.stringify(next) === JSON.stringify(doc.state)) return 'same';
     try {
       const data = await seal(JSON.stringify(next));
       const r = await send('cycle', 'PUT', { data, rev: doc.rev, note });
@@ -190,13 +192,14 @@ export function renderCycle(screen, { write } = {}) {
   }, { passive: true });
 
   const today = todayIso();
-  const running = m && m.periods.some((p) => p.e == null && p.s <= today && p.end >= today);
+  const running = m && m.periods.some((p) => p.open && p.s <= today && p.end >= today);
   const mark = running
-    ? h('button', { type: 'button', class: 'btn cy-go', onclick: async () => { if (await change((s) => markEnd(s, today))) { toast('Отмечено: закончились'); } redraw(); } }, '✓ Закончились сегодня')
+    ? h('button', { type: 'button', class: 'btn cy-go', onclick: async () => { if ((await change((s) => markEnd(s, today))) === true) { toast('Отмечено: закончились'); } redraw(); } }, '✓ Закончились сегодня')
     : h('button', {
       type: 'button', class: 'btn cy-go', onclick: async () => {
         const ok = await change((s) => markStart(s, today, DATA.side), doc.state.set.hints ? 'start' : undefined);
-        if (ok) toast(her() ? 'Отмечено. Береги себя 🌸' : 'Отмечено — она увидит');
+        if (ok === true) toast(her() ? 'Отмечено. Береги себя 🌸' : 'Отмечено — она увидит');
+        else if (ok === 'same') toast('Уже отмечено');
         redraw();
       },
     }, '🩸 Начались сегодня');
