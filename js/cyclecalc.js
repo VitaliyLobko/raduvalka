@@ -11,8 +11,8 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 export const DEFAULTS = { cycle: 0, period: 0, pms: 6, soothe: true, tease: true, hints: true };
 export const SYMPTOMS = [
-  ['pain', '😣 Боль'], ['head', '🤕 Голова'], ['tired', '😴 Усталость'], ['tears', '😢 Хочется плакать'], ['angry', '😤 Всё бесит'],
-  ['sweet', '🍫 Хочу сладкого'], ['swell', '💧 Отёки'], ['energy', '⚡ Энергия'], ['love', '🔥 Хочется ласки'],
+  ['pain', 'Боль'], ['head', 'Голова'], ['tired', 'Усталость'], ['tears', 'Хочется плакать'], ['angry', 'Всё бесит'],
+  ['sweet', 'Хочу сладкого'], ['swell', 'Отёки'], ['energy', 'Энергия'], ['love', 'Хочется ласки'],
 ];
 const SYM_KEYS = new Set(SYMPTOMS.map(([k]) => k));
 const clampInt = (v, lo, hi, dflt) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= lo && n <= hi ? n : dflt; };

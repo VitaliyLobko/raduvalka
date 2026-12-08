@@ -4,6 +4,7 @@ import { get, send } from './api.js';
 import { seal, hasSecret, LOCKED_TEXT } from './seal.js';
 import { DATA, who } from './data.js';
 import { h, toast } from './ui.js';
+import { cyIcon, CY_PATHS } from './cycleicons.js';
 import {
   emptyCycle, normalize, model, kindOf, markStart, markEnd, toggleDay, setDay, setSettings, history,
   addDays, parse, todayIso, between, SYMPTOMS,
@@ -152,7 +153,7 @@ export function renderCycle(screen, { write } = {}) {
   const me = who();
   const paint = (...body) => screen.replaceChildren(h('div', { class: 'cy-screen' }, ...body.filter(Boolean)));
   const head = h('div', { class: 'cy-head' }, h('h2', { class: 'title' }, 'Цикл'),
-    h('button', { type: 'button', class: 'cy-gear', 'aria-label': 'Настройки цикла', onclick: () => openSettings(() => renderCycle(screen, { write })) }, '⚙️'));
+    h('button', { type: 'button', class: 'cy-gear', 'aria-label': 'Настройки цикла', onclick: () => openSettings(() => renderCycle(screen, { write })) }, cyIcon('sliders')));
   if (!doc) {
     paint(head, h('p', { class: 'mk-wait' }, 'Загружаю…'));
     loadCycle().then(() => { if (screen.isConnected) renderCycle(screen, { write }); }).catch(() => {
@@ -169,7 +170,7 @@ export function renderCycle(screen, { write } = {}) {
 
   const tip = m ? lineFor(m) : '';
   const now = h('section', { class: `cy-now is-${phase}` },
-    m ? ring(m) : h('div', { class: 'cy-ring is-empty', 'aria-hidden': 'true' }, h('span', {}, '🌸')),
+    m ? ring(m) : h('div', { class: 'cy-ring is-empty', 'aria-hidden': 'true' }, cyIcon('flower')),
     h('div', { class: 'cy-now-text' },
       h('b', {}, phase === 'late' && m.late <= 2 ? (her() ? 'Ожидаются со дня на день' : 'У неё со дня на день') : TITLE[side][phase]),
       h('span', {}, m ? subFor(m) : subFor({ phase: 'none' })),
@@ -197,7 +198,7 @@ export function renderCycle(screen, { write } = {}) {
   const today = todayIso();
   const running = m && m.periods.some((p) => p.open && p.s <= today && p.end >= today);
   const mark = running
-    ? h('button', { type: 'button', class: 'btn cy-go', onclick: async () => { if ((await change((s) => markEnd(s, today))) === true) { toast('Отмечено: закончились'); } redraw(); } }, '✓ Закончились сегодня')
+    ? h('button', { type: 'button', class: 'btn cy-go', onclick: async () => { if ((await change((s) => markEnd(s, today))) === true) { toast('Отмечено: закончились'); } redraw(); } }, cyIcon('check'), 'Закончились сегодня')
     : h('button', {
       type: 'button', class: 'btn cy-go', onclick: async () => {
         const ok = await change((s) => markStart(s, today, DATA.side), doc.state.set.hints ? 'start' : undefined);
@@ -205,9 +206,9 @@ export function renderCycle(screen, { write } = {}) {
         else if (ok === 'same') toast('Уже отмечено');
         redraw();
       },
-    }, '🩸 Начались сегодня');
+    }, cyIcon('drop'), 'Начались сегодня');
   const acts = h('div', { class: 'cy-acts' }, mark,
-    !her() && write ? h('button', { type: 'button', class: 'btn cy-soft', onclick: () => write() }, `💐 Написать ${me.partner === 'она' ? 'ей' : 'ему'}`)
+    !her() && write ? h('button', { type: 'button', class: 'btn cy-soft', onclick: () => write() }, cyIcon('letter'), `Написать ${me.partner === 'она' ? 'ей' : 'ему'}`)
       : h('button', { type: 'button', class: 'btn cy-soft', onclick: () => openDay(today, redraw) }, 'Как ты сегодня?'));
 
   const hist = m ? history(m).slice(0, 6) : [];
@@ -219,11 +220,18 @@ export function renderCycle(screen, { write } = {}) {
   paint(head, now, cal, acts, histEl, h('p', { class: 'cy-fine' }, 'Прогноз примерный — по прошлым циклам. Для защиты от беременности не подходит'));
 }
 
+// Шторка розділу: у заголовку свій значок замість емодзі
+function cySheet(gameSheet, icon, title) {
+  const sh = gameSheet({ icon: '', title, cls: 'cy-sheet' });
+  sh.body.parentElement.querySelector('.duel-head h2').replaceChildren(cyIcon(icon), title);
+  return sh;
+}
+
 // Шторка дня: місячні так/ні, самопочуття, замітка
 async function openDay(d, done) {
   const { gameSheet } = await import('./games.js');
   const now = todayIso();
-  const sh = gameSheet({ icon: '🌸', title: cap1(dm(d)), cls: 'cy-sheet' });
+  const sh = cySheet(gameSheet, 'flower', cap1(dm(d)));
   const m = doc.state.periods.length ? model(doc.state) : null;
   const k = m ? kindOf(m, d) : '';
   const cycleDay = m ? (() => { const st = m.periods.filter((p) => p.s <= d).pop(); return st ? between(st.s, d) + 1 : 0; })() : 0;
@@ -236,12 +244,12 @@ async function openDay(d, done) {
   const perBtn = h('button', {
     type: 'button', class: 'cy-per-toggle', 'aria-pressed': String(per), disabled: future,
     onclick: () => { per = !per; perBtn.setAttribute('aria-pressed', String(per)); },
-  }, '🩸 Месячные в этот день');
+  }, cyIcon('drop'), 'Месячные в этот день');
   const chips = h('div', { class: 'cy-sym', role: 'group', 'aria-label': 'Самочувствие' }, ...SYMPTOMS.map(([key, label]) => {
     const b = h('button', {
       type: 'button', class: 'cy-chip', 'aria-pressed': String(sym.has(key)),
       onclick: () => { if (sym.has(key)) sym.delete(key); else sym.add(key); b.setAttribute('aria-pressed', String(sym.has(key))); },
-    }, label);
+    }, cyIcon(key), label);
     return b;
   }));
   const note = h('textarea', { class: 'cy-note', rows: '2', maxlength: '200', placeholder: 'Заметка (видите оба)', 'aria-label': 'Заметка', 'data-voice': '' });
@@ -269,7 +277,7 @@ const cap1 = (s) => s[0].toUpperCase() + s.slice(1);
 async function openSettings(done) {
   if (!doc || doc.locked) return;
   const { gameSheet } = await import('./games.js');
-  const sh = gameSheet({ icon: '⚙️', title: 'Настройки цикла', cls: 'cy-sheet' });
+  const sh = cySheet(gameSheet, 'sliders', 'Настройки цикла');
   const s = { ...doc.state.set };
   const m = model(doc.state);
   const step = (label, key, lo, hi, auto) => {
@@ -317,12 +325,7 @@ async function openSettings(done) {
 }
 
 // Марки вкладки за фазою — тим самим лінійним стилем, що й інші вкладки (.fill — зафарбована частина)
-const TAB_ICONS = {
-  per: '<path d="M12 3.4c-3.3 4.3-5.4 7.4-5.4 10.2a5.4 5.4 0 0 0 10.8 0c0-2.8-2.1-5.9-5.4-10.2z"/><path class="fill" d="M7.5 12.8c1.6-.9 3.2.9 4.5 0s2.9-.9 4.5 0v.8a4.5 4.5 0 0 1-9 0z"/>',
-  pms: '<path d="M6.8 13.6h10a3.9 3.9 0 0 0 .3-7.8 5.6 5.6 0 0 0-10.7 1.5 3.1 3.1 0 0 0 .4 6.3z"/><path class="fill" d="M13.2 11.2l-3.5 5.6h2.7l-1.4 5.2 4.9-6.8h-2.9l2-4z"/><path d="M7.8 16.6l-1 2.2M17.6 16.6l-1 2.2"/>',
-  ovu: '<path d="M12 2.5c.6 3.2 5.5 5.4 5.5 10.6a5.5 5.5 0 0 1-11 0c0-2.4 1.2-4 2.5-5 .1 1.5.8 2.6 1.7 3C10.6 8.6 11 5.4 12 2.5z"/><path class="fill" d="M12 17c-1.6-1.1-2.5-2-2.5-2.9a1.25 1.25 0 0 1 2.5-.5 1.25 1.25 0 0 1 2.5.5c0 .9-.9 1.8-2.5 2.9z"/>',
-  late: '<path d="M7 3.4h10M7 20.6h10M8.2 3.4c0 4.2 7.6 4.6 7.6 8.6s-7.6 4.4-7.6 8.6M15.8 3.4c0 4.2-7.6 4.6-7.6 8.6s7.6 4.4 7.6 8.6"/><path class="fill" d="M9.6 19.4c.6-1.8 4.2-1.8 4.8 0z"/>',
-};
+const TAB_ICONS = { per: CY_PATHS.drop, pms: CY_PATHS.storm, ovu: CY_PATHS.flame, late: CY_PATHS.hourglass };
 
 // Вкладка «Цикл» знизу (замість чипа в шапці): у місячні, ПМС, овуляцію й коли «ожидаются» марка — знак фази
 // у її кольорі, в інші дні — календар із днем циклу. Нема даних — звичайна марка з краплею в календарі

@@ -7865,3 +7865,21 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cy-switch[aria-checked="true"] i { background: var(--cy-per); }
 .cy-switch[aria-checked="true"] i::after { transform: translateX(18px); }
 @media (prefers-reduced-motion: reduce) { .cy-switch i, .cy-switch i::after { transition: none; } }
+/* Значки «Цикла» замість емодзі: той самий лінійний стиль, що й марки вкладок */
+.cy-i { display: inline-flex; flex: none; }
+.cy-i svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cy-i .fill { fill: currentColor; stroke: none; }
+.cy-gear { display: inline-grid; place-items: center; color: var(--ink); }
+.cy-gear .cy-i svg { width: 22px; height: 22px; }
+.cy-ring.is-empty .cy-i { color: var(--cy-per); }
+.cy-ring.is-empty .cy-i svg { width: 40px; height: 40px; stroke-width: 1.5; }
+.cy-acts .btn { justify-content: center; }
+.cy-per-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.cy-per-toggle:not([aria-pressed="true"]) .cy-i { color: var(--cy-per); }
+.cy-chip { display: inline-flex; align-items: center; gap: 6px; }
+.cy-chip .cy-i svg { width: 18px; height: 18px; stroke-width: 1.7; }
+.cy-chip .cy-i { color: var(--cy-per); }
+[data-dark] .cy-chip .cy-i { color: var(--star); }
+.cy-sheet .duel-head h2 { display: flex; align-items: center; gap: 10px; }
+.cy-sheet .duel-head h2 .cy-i { color: var(--cy-per); }
+.cy-sheet .duel-head h2 .cy-i svg { width: 26px; height: 26px; stroke-width: 1.6; }
