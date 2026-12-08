@@ -7849,11 +7849,11 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cy-sheet .duel-body { display: grid; gap: 10px; }
 .cy-day-sub { margin: 0; color: var(--ink-soft); font-size: .9rem; }
 .cy-label { margin: 4px 0 0; font-weight: 600; font-size: .9rem; }
-.cy-sym { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.cy-tile { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 56px; padding: 6px 4px; border: 1.5px solid var(--lavender); border-radius: 14px;
-  background: transparent; color: var(--ink); font: 500 .74rem/1.1 var(--ui); text-align: center; }
+.cy-sym { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.cy-tile { display: grid; justify-items: center; align-content: start; gap: 3px; min-height: 58px; padding: 7px 2px 5px; border: 1.5px solid var(--lavender); border-radius: 14px;
+  background: transparent; color: var(--ink); font: 500 .66rem/1.1 var(--ui); text-align: center; overflow-wrap: anywhere; }
 .cy-tile .cy-i { color: var(--cy-per); }
-.cy-tile .cy-i svg { width: 24px; height: 24px; stroke-width: 1.6; }
+.cy-tile .cy-i svg { width: 22px; height: 22px; stroke-width: 1.65; }
 .cy-tile[aria-pressed="true"] { border-color: var(--cy-per); background: color-mix(in srgb, var(--cy-per) 16%, transparent); font-weight: 700; }
 [data-dark] .cy-tile .cy-i { color: var(--star); }
 [data-dark] .cy-tile[aria-pressed="true"] { border-color: var(--star); background: color-mix(in srgb, var(--star) 22%, transparent); }
@@ -7870,7 +7870,8 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cy-mark-soft .cy-i { color: var(--cy-per); }
 .cy-mark-soft .cy-i svg { width: 18px; height: 18px; }
 .cy-mark-soft.is-armed { background: var(--cy-per); color: #fff; }
-.cy-note { width: 100%; box-sizing: border-box; min-height: 60px; padding: 10px 12px; border: 1.5px solid var(--lavender); border-radius: 14px;
+.cy-sheet textarea.cy-note { min-height: 48px; }
+.cy-note { width: 100%; box-sizing: border-box; min-height: 48px; max-height: 110px; field-sizing: content; padding: 12px 12px; border: 1.5px solid var(--lavender); border-radius: 14px;
   background: var(--field); color: var(--plum); font: 400 .95rem/1.35 var(--ui); resize: none; }
 .cy-by { margin: 0; font-size: .78rem; color: var(--ink-soft); }
 .cy-step { display: grid; grid-template-columns: minmax(0, 1fr) 44px 84px 44px 44px; align-items: center; gap: 4px; }

@@ -7,7 +7,7 @@ import { h, toast } from './ui.js';
 import { cyIcon, CY_PATHS } from './cycleicons.js';
 import {
   emptyCycle, normalize, model, kindOf, marksFor, applyMark, setDay, setSettings, history,
-  addDays, parse, todayIso, between, SYMPTOMS,
+  addDays, parse, todayIso, between, SYMPTOMS, SCHEMA,
 } from './cyclecalc.js';
 
 let doc = null;
@@ -99,12 +99,13 @@ async function change(fn, note) {
     if (JSON.stringify(next) === JSON.stringify(doc.state)) return 'same';
     try {
       const data = await seal(JSON.stringify(next));
-      const r = await send('cycle', 'PUT', { data, rev: doc.rev, note });
+      const r = await send('cycle', 'PUT', { data, rev: doc.rev, note, schema: SCHEMA });
       doc = { state: next, rev: r.rev, locked: false };
       changed();
       return true;
     } catch (e) {
       if (e.status === 409 && i === 0) { await loadCycle().catch(() => {}); continue; }
+      if (e.status === 426) { toast('Есть новая версия — закрой Радовалку и открой снова'); return false; }
       toast(e.status ? 'Не сохранилось — попробуй ещё раз' : 'Не сохранилось — нет связи');
       return false;
     }
@@ -254,7 +255,7 @@ async function openDay(d, done) {
   sh.body.append(h('p', { class: 'cy-day-sub' }, [cycleDay ? `${cycleDay}-й день цикла` : '', KIND[k] || ''].filter(Boolean).join(' · ') || 'Обычный день'));
   const rec = doc.state.days[d] || { sym: [], note: '' };
   const sym = new Set(rec.sym);
-  const note = h('textarea', { class: 'cy-note', rows: '2', maxlength: '200', placeholder: 'Заметка (видите оба)', 'aria-label': 'Заметка', 'data-voice': '' });
+  const note = h('textarea', { class: 'cy-note', rows: '1', maxlength: '200', placeholder: 'Заметка (видите оба)', 'aria-label': 'Заметка', 'data-voice': '' });
   note.value = rec.note || '';
   const dayRec = () => ({ sym: SYMPTOMS.map(([key]) => key).filter((key) => sym.has(key)), note: note.value.trim() });
   const btns = [];
@@ -267,7 +268,11 @@ async function openDay(d, done) {
     busy(false);
     if (!ok) return;
     sh.close();
-    if (act) toast(markToast(act, d));
+    if (act) {
+      // Щойно відмітила сама — привітання фази на сьогодні вже зайве, хай не перекриває тост відмітки
+      try { localStorage.setItem(`radovalka:cycle-hi:${DATA.side}`, now); } catch { /* приватний режим */ }
+      toast(markToast(act, d));
+    }
     done?.();
   };
   const today = d === now ? 'сегодня' : 'в этот день';

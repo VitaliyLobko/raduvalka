@@ -6065,6 +6065,8 @@ function placeNote(from, mins) {
 // «🌸 Цикл»: один doc на пару, весь стан зашифрований ключем пари (e1.…) — сервер бачить лише рядок і rev.
 // Відмічати можуть обоє: запис зі старим rev — 409, телефон перечитує й повторює свою зміну
 const CYCLE_MAX = 60_000;
+// Формат стану: старий телефон при записі викинув би нові поля (обильність, нові стани) за всі дні — 426, хай оновиться
+const CYCLE_SCHEMA = 2;
 async function cycleRoute(req, db, side, notify) {
   const m = req.method;
   const cur = await getDoc(db, 'cycle');
@@ -6073,6 +6075,7 @@ async function cycleRoute(req, db, side, notify) {
     const b = await readJson(req, CYCLE_MAX + 1024);
     const data = String(b.data || '');
     if (!data.startsWith('e1.') || data.length > CYCLE_MAX) throw fail(400, 'data');
+    if (Number(b.schema || 1) < CYCLE_SCHEMA) throw fail(426, 'update');
     if (Number(b.rev || 0) !== (cur?.rev || 0)) throw fail(409, 'rev');
     const rev = Math.max(Date.now(), (cur?.rev || 0) + 1);
     await putDoc(db, 'cycle', { data, rev, by: side });
