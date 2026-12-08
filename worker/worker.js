@@ -239,7 +239,8 @@ export default {
       await wishReminders(env);
       await sosCleanup(env.DB);
       await env.DB.prepare('DELETE FROM notes WHERE at < ?').bind(at - 2 * DAY_MS).run().catch(() => {});
-      await env.DB.prepare('DELETE FROM gif_cache WHERE at < ?').bind(at - GIF_CACHE_MS).run().catch(() => {});
+      // Найдовше живе видача Pixabay (доба за їхніми правилами); гифки старші 12 год cachedPage і так не бере
+      await env.DB.prepare('DELETE FROM gif_cache WHERE at < ?').bind(at - Math.max(GIF_CACHE_MS, PX_CACHE_MS)).run().catch(() => {});
       // «⚙️ Техническое»: коли розклад востаннє дійшов сюди (раз на 10 хвилин — один запис)
       await putDoc(env.DB, 'cron-at', { at: Date.now() }).catch(() => {});
       // Місце рахується підсумовуванням усієї бази (усі рядки — у ліміт прочитаних), тож щогодини, не щодесять хвилин:
@@ -360,8 +361,9 @@ async function route(req, env, ctx, info = {}) {
       duo: duoBrief(await getDoc(env.DB, 'duo')),
       // Сховище файлів підключене — телефон показує «📎 Файл»
       files: !!env.FILES,
-      // Вкладка «Картинки» у шторці «Гифка»: без ключа Brave — вільні фото Openverse, тож є завжди
-      images: true,
+      // Вкладка «Картинки» у шторці «Гифка» є завжди; звідки картинки — 'pixabay' / 'brave' / 'openverse'
+      // (Openverse шукає лише англійською — телефон перекладає запит)
+      images: imageSource(env),
       // Набір питань «🔥 Совпадёт?» є в секретах — телефон показує плитку
       hot: !!hotBank(env),
       // Набір «🍓 Клубнички» є в секретах — плитка гри
@@ -2872,10 +2874,36 @@ const IMAGES_MAX = 50;
 const BRAVE_THUMB = /^https:\/\/imgs\.search\.brave\.com\//;
 const OV_THUMB = /^https:\/\/api\.openverse\.org\/v1\/images\/[\w-]+\/thumb\/$/;
 const OV_PAGE = 20;
+// Pixabay (є ключ — головний): шукає й російською (lang), ліміт 100 на хвилину — на ключ, не на спільну IP Cloudflare
+// (на ній Openverse віддає 429). Правила API: видачу кешувати добу (беремо 23 год — webformatURL живе 24),
+// показувати, що картинки з Pixabay, саму картинку — скачувати до себе (wish-image → наше фото), не вставляти посилання
+const PX_PAGE = 20;
+const PX_CACHE_MS = 23 * 3600 * 1000;
+const PX_THUMB = /^https:\/\/(cdn\.)?pixabay\.com\//;
+const imageSource = (env) => (env.PIXABAY_KEY ? 'pixabay' : env.BRAVE_KEY ? 'brave' : 'openverse');
+async function pixabayPage(env, { q, offset: page, limit }) {
+  const api = new URL('https://pixabay.com/api/');
+  api.search = new URLSearchParams({ key: env.PIXABAY_KEY, q, lang: cyr(q) ? 'ru' : 'en', image_type: 'all', safesearch: 'true', per_page: String(limit), page: String(page) });
+  const res = await fetch(api, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10000) })
+    .catch(() => { throw fail(502, 'pixabay fetch'); });
+  // Сторінка за межами видачі — Pixabay відповідає 400: це «більше нема»
+  if (res.status === 400 && page > 1) return [];
+  if (!res.ok) throw fail(502, `pixabay ${res.status}`);
+  const { hits = [] } = await res.json();
+  return hits.map((r) => ({
+    id: `p${Number(r?.id) || 0}`,
+    thumb: String(r?.webformatURL || r?.previewURL || ''),
+    url: publicUrl(r?.largeImageURL || r?.webformatURL)?.href || '',
+    title: String(r?.tags || '').trim().slice(0, 80),
+    source: 'pixabay',
+    by: 'pixabay',
+  })).filter((r) => PX_THUMB.test(r.thumb) && r.url);
+}
 async function imageSearch(url, env) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
   const page = Math.max(1, Math.min(10, Number(url.searchParams.get('page')) || 1));
   if (!q) return json([]);
+  if (env.PIXABAY_KEY) return json(await cachedPage(env, 'p', pixabayPage, { q, offset: page, limit: PX_PAGE }, PX_CACHE_MS));
   if (env.BRAVE_KEY) return json(page > 1 ? [] : await cachedPage(env, 'b', bravePage, { q, offset: 0, limit: IMAGES_MAX }));
   return json(await cachedPage(env, 'o', openversePage, { q, offset: page, limit: OV_PAGE }));
 }
@@ -2938,10 +2966,10 @@ async function gifFavs(req, db, side) {
 // витрачає ліміт GIPHY (бета-ключ — 100 запитів на годину). Caches API на workers.dev не працює — тому D1.
 // Порожнє й помилки не кладемо; старе прибирає cron
 const GIF_CACHE_MS = 12 * 3600e3;
-async function cachedPage(env, tag, fn, a) {
+async function cachedPage(env, tag, fn, a, ttl = GIF_CACHE_MS) {
   const k = `${tag}|${a.trending ? 'trending' : a.q.toLowerCase()}|${a.offset}|${a.limit}`;
   const hit = await env.DB.prepare('SELECT v, at FROM gif_cache WHERE k = ?').bind(k).first().catch(() => null);
-  if (hit && Date.now() - hit.at < GIF_CACHE_MS) return JSON.parse(hit.v);
+  if (hit && Date.now() - hit.at < ttl) return JSON.parse(hit.v);
   let list;
   try {
     list = await fn(env, a);

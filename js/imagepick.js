@@ -3,6 +3,7 @@
 // «Найти в Google» — Google Картинки в браузері; звідти «Поделиться → Радовалка» (приймає share_target)
 import { get, send, postBlob } from './api.js';
 import { h, toast } from './ui.js';
+import { DATA } from './data.js';
 
 const FULL = 20; // повна сторінка Openverse — може бути ще
 const cache = new Map();
@@ -12,13 +13,14 @@ const search = (q, page) => {
   return cache.get(key);
 };
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' };
-const BY = { openverse: 'Свободные фото из Openverse', brave: 'Картинки из поиска Brave' };
+const BY = { pixabay: 'Картинки с Pixabay', openverse: 'Свободные фото из Openverse', brave: 'Картинки из поиска Brave' };
 const cyr = (q) => /[а-яёіїєґ]/i.test(q);
 const googleUrl = (q) => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`;
 
-// Фотобанк шукає англійською: російські слова — у запит ШІ (той самий, що для гифок); ШІ мовчить 6 с — як є
+// Openverse шукає лише англійською: російські слова — у запит ШІ (той самий, що для гифок); ШІ мовчить 6 с — як є.
+// Pixabay і Brave розуміють російську — шукаємо як написано
 async function english(q) {
-  if (!cyr(q)) return q;
+  if (!cyr(q) || DATA.images !== 'openverse') return q;
   const qs = await Promise.race([
     send('meme-ideas', 'POST', { kind: 'gif-words', situation: q }).then((r) => (r?.queries || []).map((x) => x.q).filter(Boolean), () => []),
     new Promise((ok) => { setTimeout(() => ok([]), 6000); }),
