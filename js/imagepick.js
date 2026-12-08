@@ -1,21 +1,45 @@
-// Вкладка «Картинки» в шторці «Гифка»: пошук картинок через воркер (вільні фото Openverse, з ключем — Brave),
-// сітка превʼю, тап — картинку тягне воркер (wish-image), далі вона йде як звичайне фото (onFile → редактор).
+// Вкладка «Картинки» в шторці «Гифка»: пошук картинок — Pixabay прямо з телефона, інакше через воркер (Brave / Openverse),
+// сітка превʼю, тап — картинка скачується, далі вона йде як звичайне фото (onFile → редактор).
 // «Найти в Google» — Google Картинки в браузері; звідти «Поделиться → Радовалка» (приймає share_target)
 import { get, send, postBlob } from './api.js';
 import { h, toast } from './ui.js';
 import { DATA } from './data.js';
 
-const FULL = 20; // повна сторінка Openverse — може бути ще
-const cache = new Map();
-const search = (q, page) => {
-  const key = `${q.toLowerCase()}|${page}`;
-  if (!cache.has(key)) cache.set(key, get(`images?q=${encodeURIComponent(q)}&page=${page}`).catch((e) => { cache.delete(key); throw e; }));
-  return cache.get(key);
-};
+const FULL = 20; // повна сторінка (Pixabay, Openverse) — може бути ще
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' };
 const BY = { pixabay: 'Картинки с Pixabay', openverse: 'Свободные фото из Openverse', brave: 'Картинки из поиска Brave' };
 const cyr = (q) => /[а-яёіїєґ]/i.test(q);
 const googleUrl = (q) => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`;
+const PX_THUMB = /^https:\/\/(cdn\.)?pixabay\.com\//;
+
+// Pixabay воркер не пускає (адреси Cloudflare для нього — «Russia No Access»), тож шукає телефон сам ключем з boot.
+// Правила API: показувати, що картинки з Pixabay, картинку скачувати до себе (не посилання); сторінка за межами — 400
+async function pixabay(q, page) {
+  const api = new URL('https://pixabay.com/api/');
+  api.search = new URLSearchParams({ key: DATA.pxKey, q, lang: cyr(q) ? 'ru' : 'en', image_type: 'all', safesearch: 'true', per_page: String(FULL), page: String(page) });
+  const res = await fetch(api, { signal: AbortSignal.timeout(10000) });
+  if (res.status === 400 && page > 1) return [];
+  if (!res.ok) throw new Error(`pixabay ${res.status}`);
+  const { hits = [] } = await res.json();
+  return hits.map((r) => ({
+    id: `p${Number(r?.id) || 0}`,
+    thumb: String(r?.webformatURL || r?.previewURL || ''),
+    url: String(r?.largeImageURL || r?.webformatURL || ''),
+    title: String(r?.tags || '').trim().slice(0, 80),
+    by: 'pixabay',
+  })).filter((r) => PX_THUMB.test(r.thumb) && PX_THUMB.test(r.url));
+}
+
+// Видача живе до кінця сесії (Pixabay просить кешувати — повторний запит тих самих слів у мережу не йде)
+const cache = new Map();
+const search = (q, page) => {
+  const key = `${q.toLowerCase()}|${page}`;
+  if (!cache.has(key)) {
+    const go = DATA.images === 'pixabay' && DATA.pxKey ? pixabay(q, page) : get(`images?q=${encodeURIComponent(q)}&page=${page}`);
+    cache.set(key, go.catch((e) => { cache.delete(key); throw e; }));
+  }
+  return cache.get(key);
+};
 
 // Openverse шукає лише англійською: російські слова — у запит ШІ (той самий, що для гифок); ШІ мовчить 6 с — як є.
 // Pixabay і Brave розуміють російську — шукаємо як написано
@@ -28,10 +52,12 @@ async function english(q) {
   return qs[0] || q;
 }
 
-// Оригінал із сайту; сайт не віддав (заборона, завеликий) — превʼю з сервера пошуку, менше, але завжди є
+// Оригінал із сайту; сайт не віддав (заборона, завеликий) — превʼю з сервера пошуку, менше, але завжди є.
+// Pixabay — телефон качає сам (CORS дозволено, воркер туди не пускають); решту тягне воркер (wish-image)
+const direct = (url) => fetch(url, { signal: AbortSignal.timeout(20000) }).then((r) => (r.ok ? r.blob() : null));
 async function fetchPicture(p) {
   for (const url of [p.url, p.thumb]) {
-    const blob = await postBlob('wish-image', { url }).catch(() => null);
+    const blob = await (p.by === 'pixabay' ? direct(url) : postBlob('wish-image', { url })).catch(() => null);
     if (blob?.size && EXT[blob.type]) return new File([blob], `picture.${EXT[blob.type]}`, { type: blob.type });
   }
   return null;
