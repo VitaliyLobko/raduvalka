@@ -125,6 +125,12 @@ function ring(m) {
 }
 
 const SYM_LABEL = Object.fromEntries(SYMPTOMS);
+const SYM_GROUPS = [
+  ['Тело', ['pain', 'cramps', 'head', 'swell', 'tired', 'sleep', 'energy']],
+  ['Настроение', ['tears', 'angry', 'happy']],
+  ['Хочется', ['sweet', 'love', 'sex']],
+];
+const SYM_SHORT = { sweet: 'Сладкого', love: 'Ласки', sex: 'Секса' };
 function grid(m, base, onDay) {
   const first = new Date(base.getFullYear(), base.getMonth(), 1);
   const lead = (first.getDay() + 6) % 7;
@@ -148,10 +154,10 @@ function grid(m, base, onDay) {
       const e = i % 7 === 6 || band(kinds[i + 1]) !== b;
       const id = isoOf(d);
       const cls = ['cy-d', k && `is-${k}`, b && 'is-band', b && s && 'is-s', b && e && 'is-e',
-        d.getMonth() !== base.getMonth() && 'is-out', id === now && 'is-today', notes[id]?.note && !notes[id].sym.length && 'has-note', notes[id]?.sym.length && 'has-mood', notes[id]?.sym.length > 1 && 'is-more']
+        d.getMonth() !== base.getMonth() && 'is-out', id === now && 'is-today', notes[id]?.note && !notes[id].sym.length && 'has-note', notes[id]?.sym.length && 'has-mood', notes[id]?.sym.length > 1 && 'is-more', k === 'per' && notes[id]?.flow && `is-flow-${notes[id].flow}`]
         .filter(Boolean).join(' ');
       const mood = notes[id]?.sym || [];
-      const label = `${dm(id)}${k ? `, ${{ per: 'месячные', fc: 'прогноз месячных', ovu: 'овуляция', fert: 'плодный день', pms: 'ПМС' }[k]}` : ''}${id === now ? ', сегодня' : ''}${mood.length ? `, ${mood.map((x) => SYM_LABEL[x].toLowerCase()).join(', ')}` : ''}`;
+      const label = `${dm(id)}${k ? `, ${{ per: 'месячные', fc: 'прогноз месячных', ovu: 'овуляция', fert: 'плодный день', pms: 'ПМС' }[k]}` : ''}${id === now ? ', сегодня' : ''}${k === 'per' && notes[id]?.flow ? `, ${['слабые', 'средние', 'обильные'][notes[id].flow - 1]}` : ''}${mood.length ? `, ${mood.map((x) => SYM_LABEL[x].toLowerCase()).join(', ')}` : ''}`;
       return h('button', { type: 'button', class: cls, 'aria-label': label, onclick: () => onDay(id) },
         // Є самопочуття — значок крупно, число дрібно над ним
         mood.length ? h('i', {}, h('small', { class: 'cy-dn' }, String(d.getDate())), h('span', { class: 'cy-mood', 'aria-hidden': 'true' }, cyIcon(mood[0])))
@@ -257,7 +263,8 @@ async function openDay(d, done) {
   const sym = new Set(rec.sym);
   const note = h('textarea', { class: 'cy-note', rows: '1', maxlength: '200', placeholder: 'Заметка (видите оба)', 'aria-label': 'Заметка', 'data-voice': '' });
   note.value = rec.note || '';
-  const dayRec = () => ({ sym: SYMPTOMS.map(([key]) => key).filter((key) => sym.has(key)), note: note.value.trim() });
+  let flow = rec.flow || 0;
+  const dayRec = () => ({ sym: SYMPTOMS.map(([key]) => key).filter((key) => sym.has(key)), note: note.value.trim(), flow: k === 'per' ? flow : 0 });
   const btns = [];
   const busy = (on) => btns.forEach((b) => { b.disabled = on; });
   // Відмітка й самопочуття — одним записом; після — шторка закривається, у тості що вийшло
@@ -299,17 +306,31 @@ async function openDay(d, done) {
     if (i === 0) marks.append(b); else soft.append(b);
   });
   if (soft.childElementCount) marks.append(soft);
-  const tiles = h('div', { class: 'cy-sym', role: 'group', 'aria-label': 'Самочувствие' }, ...SYMPTOMS.map(([key, label]) => {
+  // Самопочуття групами; у «Хочется» — коротко, бо заголовок уже каже «хочется»
+  const tile = (key) => {
     const b = h('button', {
-      type: 'button', class: 'cy-tile', 'aria-pressed': String(sym.has(key)),
+      type: 'button', class: 'cy-tile', 'aria-pressed': String(sym.has(key)), 'aria-label': SYM_LABEL[key],
       onclick: () => { if (sym.has(key)) sym.delete(key); else sym.add(key); b.setAttribute('aria-pressed', String(sym.has(key))); },
-    }, cyIcon(key), h('small', {}, label));
+    }, cyIcon(key), h('small', { 'aria-hidden': 'true' }, SYM_SHORT[key] || SYM_LABEL[key]));
     return b;
-  }));
+  };
+  const tiles = SYM_GROUPS.map(([title, keys]) => h('section', { class: 'cy-group', 'aria-label': title },
+    h('h3', {}, title), h('div', { class: 'cy-sym' }, ...keys.map(tile))));
+  // Обильність — лише в дні місячних; тап по вибраній — зняти
+  const FLOWS = [[1, 'Слабые'], [2, 'Средние'], [3, 'Обильные']];
+  const flowRow = k === 'per' ? h('div', { class: 'cy-flow', role: 'group', 'aria-label': 'Обильность' }, ...FLOWS.map(([n, label]) => {
+    const b = h('button', {
+      type: 'button', class: 'cy-flow-btn', 'aria-pressed': String(flow === n), onclick: () => {
+        flow = flow === n ? 0 : n;
+        flowRow.querySelectorAll('.cy-flow-btn').forEach((x, i) => x.setAttribute('aria-pressed', String(flow === i + 1)));
+      },
+    }, h('span', { class: 'cy-flow-drops', 'aria-hidden': 'true' }, ...Array.from({ length: n }, () => cyIcon('flow'))), h('small', {}, label));
+    return b;
+  })) : null;
   const by = rec.by && (rec.sym.length || rec.note) ? h('p', { class: 'cy-by' }, rec.by === 'vin' ? 'Отметил он' : 'Отметила она') : null;
   const saveBtn = h('button', { type: 'button', class: 'btn btn-primary duel-go', onclick: () => save(null) }, 'Сохранить самочувствие');
   btns.push(saveBtn);
-  sh.body.append(marks, h('p', { class: 'cy-label' }, 'Самочувствие'), tiles, note, ...(by ? [by] : []), saveBtn);
+  sh.body.append(marks, ...(flowRow ? [h('p', { class: 'cy-label' }, 'Обильность'), flowRow] : []), ...tiles, note, ...(by ? [by] : []), saveBtn);
 }
 
 // Тост після відмітки — що тепер відмічено (з прогнозом, поки ще йдуть)

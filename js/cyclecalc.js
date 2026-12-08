@@ -11,8 +11,8 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 export const DEFAULTS = { cycle: 0, period: 0, pms: 6, soothe: true, tease: true, hints: true };
 export const SYMPTOMS = [
-  ['pain', 'Боль'], ['cramps', 'Спазмы'], ['head', 'Голова'], ['swell', 'Отёки'], ['tired', 'Усталость'],
-  ['sleep', 'Не спится'], ['tears', 'Хочется плакать'], ['angry', 'Всё бесит'], ['happy', 'Всё хорошо'], ['energy', 'Энергия'],
+  ['pain', 'Боль'], ['cramps', 'Спазмы'], ['head', 'Голова'], ['swell', 'Отёки'], ['tired', 'Усталость'], ['sleep', 'Не спится'],
+  ['energy', 'Энергия'], ['tears', 'Хочется плакать'], ['angry', 'Всё бесит'], ['happy', 'Всё хорошо'],
   ['sweet', 'Хочу сладкого'], ['love', 'Хочется ласки'], ['sex', 'Хочется секса'],
 ];
 const SYM_KEYS = new Set(SYMPTOMS.map(([k]) => k));
@@ -42,7 +42,9 @@ export function normalize(raw) {
     if (!ISO.test(d) || !v) continue;
     const sym = (Array.isArray(v.sym) ? v.sym : []).filter((k) => SYM_KEYS.has(k));
     const note = String(v.note || '').slice(0, 200);
-    if (sym.length || note) out.days[d] = { sym, note, by: v.by === 'vin' ? 'vin' : 'vona' };
+    // flow — обильність місячних цього дня: 1 слабкі, 2 середні, 3 рясні
+    const flow = [1, 2, 3].includes(v.flow) ? v.flow : 0;
+    if (sym.length || note || flow) out.days[d] = { sym, note, ...(flow ? { flow } : {}), by: v.by === 'vin' ? 'vin' : 'vona' };
   }
   return out;
 }
@@ -252,9 +254,9 @@ export function applyMark(state, d, act, by, now = todayIso()) {
   return normalize(s);
 }
 
-export function setDay(state, d, { sym, note }, by) {
+export function setDay(state, d, { sym, note, flow = 0 }, by) {
   const s = normalize(state);
-  s.days[d] = { sym, note, by };
+  s.days[d] = { sym, note, flow, by };
   return normalize(s);
 }
 
