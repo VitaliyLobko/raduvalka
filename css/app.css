@@ -2630,14 +2630,12 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 .feed-bubble > :is(.feed-text, .feed-meta, .sent-reply, .meme-cap) { margin: 8px 14px 0; }
 .feed-bubble > .feed-text:first-child { margin-top: 12px; }
 .feed-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: .8125rem; color: var(--ink-soft); }
+/* Лист — завжди цілим, без «…» (просив 08.12) */
 .feed-text {
-  display: -webkit-box;
+  display: block;
   margin: 0;
-  overflow: hidden;
   font: 400 1.35rem/1.28 var(--hand);
   white-space: pre-line;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
 }
 .feed-bubble.is-open .feed-text, .feed-bubble.is-full .feed-text { display: block; -webkit-line-clamp: unset; }
 /* Лист лише зі смайлів (1–3) — великими, як у месенджері */
@@ -3178,7 +3176,7 @@ body.is-chat-page { height: 100dvh; overflow-y: auto; }
 /* Пузирі чату: по ширині тексту, дрібніший почерк — на екран влазить більше розмови */
 .screen.is-chat .feed-bubble { width: auto; min-width: 46%; max-width: 84%; }
 .screen.is-chat .feed-row.is-meme .feed-bubble { width: 66%; }
-.screen.is-chat .feed-text { font-size: calc(1.1875rem * var(--msg-k, 1.12)); line-height: 1.25; -webkit-line-clamp: 4; }
+.screen.is-chat .feed-text { font-size: calc(1.1875rem * var(--msg-k, 1.12)); line-height: 1.25; }
 .feed-bubble .sent-reply, .feed-quote { font-size: calc(.875rem * var(--msg-k, 1.12)); }
 /* «Размер букв в письмах» у «О Радовалке»: зразок — як лист у чаті */
 .text-size-row { margin-bottom: 10px; }
@@ -7745,6 +7743,8 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
   --cy-card: rgba(var(--dk-shade-rgb), .62); --cy-rest: rgba(255, 255, 255, .12);
 }
 [data-side="vona"][data-dark] { --cy-per: #E57FA8; --cy-ovu: #F2C46B; }
+/* У нього нічні сцени яскраві (сяйво, Чумацький Шлях) — підкладка щільніша, щоб календар не тонув у фоні */
+[data-side="vin"][data-dark] { --cy-card: rgba(var(--dk-shade-rgb), .88); }
 
 /* Марка вкладки: день циклу замість краплі, значок фази в куті */
 .tab.has-day:not([class*="is-ph-"]) .stamp .fill { display: none; }

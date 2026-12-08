@@ -38,13 +38,28 @@ function touched() {
   send('push-seen', 'POST', {}).catch(() => { /* старий сервер чи нема зв'язку — сповіщення просто повисить */ });
 }
 
-// Розкритий лист, шторка або поле з курсором — перемальовка зараз забрала б це з-під пальця
+// Шторка або поле з курсором — повна перемальовка зараз забрала б це з-під пальця
 const inUse = () => !!(document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')
-  || document.querySelector('[role="dialog"], .feed-box .is-open'));
+  || document.querySelector('[role="dialog"]'));
+// Курсор у «Написать…» чату (після відправки він там лишається): стрічка перемальовує лише свої рядки, поле не чіпає, —
+// нове від другого показуємо одразу, а повне оновлення — коли поле відпустять
+const typingInChat = () => document.activeElement?.matches('.cbar-text') && onChat() && !document.querySelector('[role="dialog"]');
 
-function run() {
-  if (inUse()) { waiting = true; return; }
+// fresh — мітка змін щойно інша; стрічку поверх поля тягнемо раз на нову зміну, але й тоді, коли в мить зміни
+// ще щось заважало (шторка мигнула) — feedDue памʼятає, доки не покажемо
+let feedDue = false;
+function run(fresh = false) {
+  if (fresh) feedDue = true;
+  if (inUse()) {
+    waiting = true;
+    if (feedDue && typingInChat()) {
+      feedDue = false;
+      import('./feed.js').then((m) => m.refreshFeed()).catch(() => {});
+    }
+    return;
+  }
   waiting = false;
+  feedDue = false;
   refresh();
 }
 
@@ -77,7 +92,7 @@ export async function check() {
     if (free && (free.me !== DATA.free?.me || free.them !== DATA.free?.them)) setFree(free);
     // «Поменяться темами» — теж одразу; старий сервер поля не має
     if (swap !== undefined && (swap?.at || 0) !== swapAt) { swapAt = swap?.at || 0; setSwap(swap); }
-    if (v && v !== seen) { seen = v; unread = true; run(); } else if (waiting) run();
+    if (v && v !== seen) { seen = v; unread = true; run(true); } else if (waiting) run();
   } catch { /* старий сервер чи нема зв'язку — мовчки до наступного разу */ }
   busy = false;
 }

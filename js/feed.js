@@ -85,9 +85,12 @@ const unfolded = new Set();
 export function invalidateFeed() { stale = true; }
 
 // Тихо дотягнути свіже: перемальовується лише стрічка (якщо на екрані) і крапка на марці
+// Завантаження вже йде — воно могло піти до нового листа: дочекатись і взяти ще раз, інакше лист зʼявився б
+// лише після наступної зміни чи перезапуску (мітку змін live.js уже вважає побаченою)
 export function refreshFeed() {
   stale = true;
-  return load().then(settle).catch(() => {});
+  const fresh = () => load().then(settle);
+  return (loading ? loading.catch(() => {}).then(fresh) : fresh()).catch(() => {});
 }
 
 const repliesSeen = () => DATA.mine.repliesSeen || 0;
@@ -346,7 +349,7 @@ function draw(force = false, older = false) {
   const c = cleared();
   const shown = c ? all.filter((it) => keptAfterClear(it, c)) : all;
   const hiddenOld = all.length > shown.length;
-  // Найновіше змінилось: своє — донизу, щоб видно, що пішло; чуже, поки гортали вище, — «↓ Новое»
+  // Найновіше змінилось — донизу, до нього (і своє, і від другого)
   const top = shown[0];
   const arrived = !older && newest && top && top.key !== newest ? top : null;
   if (top) newest = top.key;
@@ -406,13 +409,14 @@ function draw(force = false, older = false) {
   ].filter(Boolean));
   watchFresh(nodes);
   restore();
-  stuck = wasStuck || !!mineNew;
+  // Нове — завжди до найновішого: і своє, і від другого, навіть коли гортали вище (просив 08.12)
+  stuck = wasStuck || !!arrived;
+  if (arrived) requestAnimationFrame(toEnd);
   if (mineNew) {
-    requestAnimationFrame(toEnd);
     // Щойно відправлене «живим» смайлом — анімація й у мене: видно, що побачить другий
     const live = arrived.type === 'out' && Date.now() - (arrived.l.created || arrived.at) < 60000 ? liveOf(plain(arrived.l.text)) : null;
     if (live) setTimeout(() => reactFx(rows.get(arrived.key)?.el.querySelector('.feed-bubble'), live), 350);
-  } else if (arrived && !wasStuck) jump.hidden = false;
+  }
   paintDown();
   // Прийшло від другого — шкатулка. «Пішло» грає сама відправка (тут своє могло й не стати найновішим)
   if (fromThem) sfx('letter', 0, 'them');
