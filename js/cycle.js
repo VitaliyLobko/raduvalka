@@ -358,6 +358,6 @@ export function cycleHello() {
     localStorage.setItem(slot, m.now);
   } catch { return; }
   const line = lineFor(m);
-  if (line) toast(`${{ per: '🩸', pms: '🌧️', ovu: '✨' }[m.phase]} ${line}`, null, 5000);
+  if (line) toast(`${{ per: '🩸', pms: '🌧️', ovu: '🔥' }[m.phase]} ${line}`, null, 5000);
 }
 
