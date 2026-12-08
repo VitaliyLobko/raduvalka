@@ -1,0 +1,340 @@
+// «🌸 Цикл»: її календар для обох — місячні, самопочуття, прогноз фаз; увесь стан шифрується ключем пари (сервер бачить рядок).
+// Відмічати можуть обоє; фаза дня — у чипі шапки, у словах розділу і в тості першого за день відкриття
+import { get, send } from './api.js';
+import { seal, hasSecret, LOCKED_TEXT } from './seal.js';
+import { DATA, who } from './data.js';
+import { h, toast } from './ui.js';
+import {
+  emptyCycle, normalize, model, kindOf, markStart, markEnd, toggleDay, setDay, setSettings, history,
+  addDays, parse, todayIso, between, SYMPTOMS,
+} from './cyclecalc.js';
+
+let doc = null;
+let month = null;
+const listeners = new Set();
+export const onCycle = (fn) => listeners.add(fn);
+const changed = () => listeners.forEach((fn) => { try { fn(); } catch { /* чужий слухач */ } });
+
+const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const dm = (d) => { const x = parse(d); return `${x.getDate()} ${GEN[x.getMonth()]}`; };
+const span = (a, b) => {
+  const x = parse(a); const y = parse(b);
+  return x.getMonth() === y.getMonth() ? `${x.getDate()}–${y.getDate()} ${GEN[y.getMonth()]}` : `${dm(a)} – ${dm(b)}`;
+};
+const days = (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дня' : 'дней'}`;
+const her = () => DATA.side === 'vona';
+
+// Слова фаз: їй — заспокоїти (ПМС, місячні) чи подражнити (овуляція); йому — підказка. Сталі на добу
+const LINES = {
+  her: {
+    per: ['Береги себя: грелка, чай и никаких подвигов', 'Сегодня можно лениться официально', 'Плед, сладкое и сериал — по рецепту'],
+    pms: ['Если всё бесит — это гормоны, а не ты', 'Сегодня можно капризничать, тебя всё равно любят', 'Шоколадка разрешена. Две — тоже'],
+    ovu: ['Ты сегодня огонь — он точно заметит', 'Сегодня ты особенно красивая. Это факт', 'Надень что-нибудь любимое — повод есть'],
+    fert: ['Энергии много — потрать её на себя', 'Хорошие дни: всё получается'],
+    calm: ['Лёгкие дни — самое время для планов', 'Всё спокойно, можно жить'],
+  },
+  him: {
+    per: ['Чай, плед и обнимашки. Посуду — сам', 'Ей сегодня не до подвигов — возьми быт на себя'],
+    pms: ['Будь нежнее и не спорь по мелочам', 'Шоколадка без повода сейчас работает лучше всего', 'Злится — обними, а не выясняй'],
+    ovu: ['Она сегодня особенно красивая — скажи ей это', 'Не теряйся 😏'],
+    fert: ['Хорошее время позвать её на свидание'],
+    calm: ['Всё спокойно. Порадуй просто так'],
+  },
+};
+const seed = (d) => [...d].reduce((s, c) => s + c.charCodeAt(0), 0);
+// Тумблери: без «успокаивать» — у місячні й ПМС спокійні слова; без «дразнить» — овуляція як звичайні дні; без «подсказок» йому — нічого
+function lineFor(m, side = her() ? 'her' : 'him') {
+  const set = doc?.state.set || {};
+  let ph = m.phase;
+  if (side === 'him' && !set.hints) return '';
+  if (side === 'her' && !set.soothe && (ph === 'per' || ph === 'pms')) return '';
+  if (!set.tease && ph === 'ovu') ph = 'fert';
+  const list = LINES[side][ph];
+  return list ? list[seed(m.now) % list.length] : '';
+}
+
+const TITLE = {
+  her: { per: 'Месячные', pms: 'Дни ПМС', ovu: 'Овуляция', fert: 'Плодные дни', calm: 'Лёгкие дни', late: 'Задержка', none: 'Цикл не отмечен' },
+  him: { per: 'У неё месячные', pms: 'У неё ПМС', ovu: 'У неё овуляция', fert: 'У неё плодные дни', calm: 'У неё лёгкие дни', late: 'У неё задержка', none: 'Цикл не отмечен' },
+};
+function subFor(m) {
+  if (m.phase === 'none') return her() ? 'Отметь первый день последних месячных — дальше посчитаю сама' : 'Пусть она отметит первый день, или отметь сам';
+  if (m.phase === 'late') return `Месячные задерживаются на ${days(m.late)}`;
+  if (m.phase === 'per') return m.toNext > 0 ? `${m.day}-й день · следующие через ${days(m.toNext)}` : `${m.day}-й день`;
+  if (m.toPms > 0) return `ПМС через ${days(m.toPms)} · месячные через ${days(m.toNext)}`;
+  return `Месячные через ${days(m.toNext)}`;
+}
+
+export async function loadCycle() {
+  const r = await get('cycle');
+  let state = emptyCycle();
+  let locked = false;
+  if (r?.data) {
+    if (r.data === LOCKED_TEXT) locked = true;
+    else { try { state = normalize(JSON.parse(r.data)); } catch { locked = true; } }
+  }
+  doc = { state, rev: r?.rev || 0, locked };
+  changed();
+  return doc;
+}
+export const cycleModel = () => (doc && !doc.locked && doc.state.periods.length ? model(doc.state) : null);
+
+// Записати зміну: fn(стан) → новий стан; чужий запис між нами (409) — перечитати й застосувати fn ще раз
+async function change(fn, note) {
+  if (!hasSecret()) { toast('🔒 Нужен ключ пары — открой Радовалку по полной ссылке'); return false; }
+  for (let i = 0; i < 2; i += 1) {
+    if (!doc) await loadCycle();
+    const next = fn(doc.state);
+    try {
+      const data = await seal(JSON.stringify(next));
+      const r = await send('cycle', 'PUT', { data, rev: doc.rev, note });
+      doc = { state: next, rev: r.rev, locked: false };
+      changed();
+      return true;
+    } catch (e) {
+      if (e.status === 409 && i === 0) { await loadCycle().catch(() => {}); continue; }
+      toast(e.status ? 'Не сохранилось — попробуй ещё раз' : 'Не сохранилось — нет связи');
+      return false;
+    }
+  }
+  return false;
+}
+
+function ring(m) {
+  const c = m.cycle;
+  const p = (x) => `${(Math.max(0, Math.min(c, x)) / c * 360).toFixed(1)}deg`;
+  const o = c - 14;
+  const at = Math.min(m.day, c);
+  return h('div', {
+    class: 'cy-ring', style: `--a1:${p(m.len)};--a2:${p(o - 5)};--a3:${p(o - 1)};--a4:${p(o)};--a5:${p(o + 1)};--a6:${p(c - m.pms)};--at:${p(at - 0.5)}`,
+    'aria-hidden': 'true',
+  }, h('i', { class: 'cy-dot' }), h('span', {}, String(m.day || '–'), h('small', {}, m.day ? `из ${m.cycle}` : '')));
+}
+
+function grid(m, base, onDay) {
+  const first = new Date(base.getFullYear(), base.getMonth(), 1);
+  const lead = (first.getDay() + 6) % 7;
+  const cells = [];
+  for (let i = 0; i < 42; i += 1) {
+    const d = new Date(first.getFullYear(), first.getMonth(), 1 + i - lead);
+    if (i >= 35 && d.getMonth() !== base.getMonth()) break;
+    cells.push(d);
+  }
+  const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const kinds = cells.map((d) => (m ? kindOf(m, isoOf(d)) : ''));
+  const band = (k) => (k === 'ovu' ? 'fert' : k);
+  const now = todayIso();
+  const notes = doc?.state.days || {};
+  return h('div', { class: 'cy-grid', role: 'grid', 'aria-label': `${MONTHS[base.getMonth()]} ${base.getFullYear()}` },
+    ...WD.map((w) => h('span', { class: 'cy-wd', 'aria-hidden': 'true' }, w)),
+    ...cells.map((d, i) => {
+      const k = kinds[i];
+      const b = band(k);
+      const s = i % 7 === 0 || band(kinds[i - 1]) !== b;
+      const e = i % 7 === 6 || band(kinds[i + 1]) !== b;
+      const id = isoOf(d);
+      const cls = ['cy-d', k && `is-${k}`, b && 'is-band', b && s && 'is-s', b && e && 'is-e',
+        d.getMonth() !== base.getMonth() && 'is-out', id === now && 'is-today', notes[id] && 'has-note'].filter(Boolean).join(' ');
+      const label = `${dm(id)}${k ? `, ${{ per: 'месячные', fc: 'прогноз месячных', ovu: 'овуляция', fert: 'плодный день', pms: 'ПМС' }[k]}` : ''}${id === now ? ', сегодня' : ''}`;
+      return h('button', { type: 'button', class: cls, 'aria-label': label, onclick: () => onDay(id) }, h('i', {}, String(d.getDate())));
+    }));
+}
+
+const LEGEND = [['per', 'месячные'], ['fert', 'плодные дни'], ['ovu', 'овуляция'], ['pms', 'ПМС'], ['fc', 'прогноз']];
+
+export function renderCycle(screen, { write } = {}) {
+  const me = who();
+  const paint = (...body) => screen.replaceChildren(h('div', { class: 'cy-screen' }, ...body.filter(Boolean)));
+  const head = h('div', { class: 'cy-head' }, h('h2', { class: 'title' }, 'Цикл'),
+    h('button', { type: 'button', class: 'cy-gear', 'aria-label': 'Настройки цикла', onclick: () => openSettings(() => renderCycle(screen, { write })) }, '⚙️'));
+  if (!doc) {
+    paint(head, h('p', { class: 'mk-wait' }, 'Загружаю…'));
+    loadCycle().then(() => { if (screen.isConnected) renderCycle(screen, { write }); }).catch(() => {
+      if (screen.isConnected) paint(head, h('p', { class: 'mk-wait' }, 'Не загрузилось — нет связи'));
+    });
+    return;
+  }
+  if (doc.locked) { paint(head, h('p', { class: 'cy-locked' }, LOCKED_TEXT)); return; }
+  const m = doc.state.periods.length ? model(doc.state) : null;
+  const side = her() ? 'her' : 'him';
+  const phase = m?.phase || 'none';
+  if (!month) { const t = new Date(); month = new Date(t.getFullYear(), t.getMonth(), 1); }
+  const redraw = () => renderCycle(screen, { write });
+
+  const tip = m ? lineFor(m) : '';
+  const now = h('section', { class: `cy-now is-${phase}` },
+    m ? ring(m) : h('div', { class: 'cy-ring is-empty', 'aria-hidden': 'true' }, h('span', {}, '🌸')),
+    h('div', { class: 'cy-now-text' },
+      h('b', {}, TITLE[side][phase]),
+      h('span', {}, m ? subFor(m) : subFor({ phase: 'none' })),
+      tip ? h('em', {}, tip) : null));
+
+  const shift = (n) => { month = new Date(month.getFullYear(), month.getMonth() + n, 1); redraw(); };
+  const cal = h('section', { class: 'cy-cal' },
+    h('div', { class: 'cy-month' },
+      h('button', { type: 'button', class: 'cy-arrow', 'aria-label': 'Прошлый месяц', onclick: () => shift(-1) }, '‹'),
+      h('b', {}, `${MONTHS[month.getMonth()]} ${month.getFullYear()}`),
+      h('button', { type: 'button', class: 'cy-arrow', 'aria-label': 'Следующий месяц', onclick: () => shift(1) }, '›')),
+    grid(m, month, (d) => openDay(d, redraw)),
+    h('div', { class: 'cy-legend' }, ...LEGEND.map(([k, t]) => h('span', {}, h('i', { class: `cy-sw is-${k}` }), t))));
+  // Свайп по календарю — сусідній місяць
+  let x0 = null;
+  cal.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  cal.addEventListener('touchend', (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    x0 = null;
+    if (Math.abs(dx) > 60) shift(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  const today = todayIso();
+  const running = m && m.periods.some((p) => p.e == null && p.s <= today && p.end >= today);
+  const mark = running
+    ? h('button', { type: 'button', class: 'btn cy-go', onclick: async () => { if (await change((s) => markEnd(s, today))) { toast('Отмечено: закончились'); } redraw(); } }, '✓ Закончились сегодня')
+    : h('button', {
+      type: 'button', class: 'btn cy-go', onclick: async () => {
+        const ok = await change((s) => markStart(s, today, DATA.side), doc.state.set.hints ? 'start' : undefined);
+        if (ok) toast(her() ? 'Отмечено. Береги себя 🌸' : 'Отмечено — она увидит');
+        redraw();
+      },
+    }, '🩸 Начались сегодня');
+  const acts = h('div', { class: 'cy-acts' }, mark,
+    !her() && write ? h('button', { type: 'button', class: 'btn cy-soft', onclick: () => write() }, `💐 Написать ${me.partner === 'она' ? 'ей' : 'ему'}`)
+      : h('button', { type: 'button', class: 'btn cy-soft', onclick: () => openDay(today, redraw) }, 'Как ты сегодня?'));
+
+  const hist = m ? history(m).slice(0, 6) : [];
+  const avg = m ? h('p', { class: 'cy-avg' }, `В среднем: цикл ${days(m.cycle)}, месячные ${days(m.len)}${m.known ? '' : ' (пока по умолчанию)'}`) : null;
+  const histEl = hist.length ? h('section', { class: 'cy-hist' }, h('h3', {}, 'История'), avg,
+    h('ul', {}, ...hist.map((r) => h('li', {},
+      h('b', {}, span(r.s, r.e)), h('span', {}, r.open ? 'идут' : days(r.days)), h('span', {}, r.cycle ? `цикл ${r.cycle}` : ''))))) : null;
+
+  paint(head, now, cal, acts, histEl, h('p', { class: 'cy-fine' }, 'Прогноз примерный — по прошлым циклам. Для защиты от беременности не подходит'));
+}
+
+// Шторка дня: місячні так/ні, самопочуття, замітка
+async function openDay(d, done) {
+  const { gameSheet } = await import('./games.js');
+  const now = todayIso();
+  const sh = gameSheet({ icon: '🌸', title: cap1(dm(d)), cls: 'cy-sheet' });
+  const m = doc.state.periods.length ? model(doc.state) : null;
+  const k = m ? kindOf(m, d) : '';
+  const cycleDay = m ? (() => { const st = m.periods.filter((p) => p.s <= d).pop(); return st ? between(st.s, d) + 1 : 0; })() : 0;
+  const KIND = { per: 'месячные', fc: 'ожидаются месячные', ovu: 'овуляция (примерно)', fert: 'плодный день (примерно)', pms: 'дни ПМС' };
+  sh.body.append(h('p', { class: 'cy-day-sub' }, [cycleDay ? `${cycleDay}-й день цикла` : '', KIND[k] || ''].filter(Boolean).join(' · ') || 'Обычный день'));
+  const rec = doc.state.days[d] || { sym: [], note: '' };
+  const sym = new Set(rec.sym);
+  let per = k === 'per';
+  const future = d > now;
+  const perBtn = h('button', {
+    type: 'button', class: 'cy-per-toggle', 'aria-pressed': String(per), disabled: future,
+    onclick: () => { per = !per; perBtn.setAttribute('aria-pressed', String(per)); },
+  }, '🩸 Месячные в этот день');
+  const chips = h('div', { class: 'cy-sym', role: 'group', 'aria-label': 'Самочувствие' }, ...SYMPTOMS.map(([key, label]) => {
+    const b = h('button', {
+      type: 'button', class: 'cy-chip', 'aria-pressed': String(sym.has(key)),
+      onclick: () => { if (sym.has(key)) sym.delete(key); else sym.add(key); b.setAttribute('aria-pressed', String(sym.has(key))); },
+    }, label);
+    return b;
+  }));
+  const note = h('textarea', { class: 'cy-note', rows: '2', maxlength: '200', placeholder: 'Заметка (видите оба)', 'aria-label': 'Заметка', 'data-voice': '' });
+  note.value = rec.note || '';
+  const by = rec.by && (rec.sym.length || rec.note) ? h('p', { class: 'cy-by' }, rec.by === 'vin' ? 'Отметил он' : 'Отметила она') : null;
+  const saveBtn = h('button', {
+    type: 'button', class: 'btn btn-primary duel-go', onclick: async () => {
+      saveBtn.disabled = true;
+      const wasPer = k === 'per';
+      const ok = await change((s) => {
+        let x = s;
+        if (!future && per !== wasPer) x = toggleDay(x, d, per, DATA.side, now);
+        return setDay(x, d, { sym: [...sym], note: note.value.trim() }, DATA.side);
+      });
+      saveBtn.disabled = false;
+      if (ok) { sh.close(); done?.(); }
+    },
+  }, 'Сохранить');
+  sh.body.append(future ? h('p', { class: 'cy-day-sub' }, 'Будущий день — месячные отмечаются по факту') : perBtn,
+    h('p', { class: 'cy-label' }, 'Самочувствие'), chips, note, ...(by ? [by] : []), saveBtn);
+}
+const cap1 = (s) => s[0].toUpperCase() + s.slice(1);
+
+// Налаштування: довжини (авто чи вручну), ПМС, тумблери тону
+async function openSettings(done) {
+  if (!doc || doc.locked) return;
+  const { gameSheet } = await import('./games.js');
+  const sh = gameSheet({ icon: '⚙️', title: 'Настройки цикла', cls: 'cy-sheet' });
+  const s = { ...doc.state.set };
+  const m = model(doc.state);
+  const step = (label, key, lo, hi, auto) => {
+    const val = h('b', {});
+    const show = () => { val.textContent = s[key] ? days(s[key]) : `авто · ${auto}`; };
+    const btn = (t, d, aria) => h('button', {
+      type: 'button', class: 'cy-step-btn', 'aria-label': aria, onclick: () => {
+        const cur = s[key] || auto;
+        const n = Math.max(lo, Math.min(hi, cur + d));
+        s[key] = n;
+        show();
+      },
+    }, t);
+    show();
+    return h('div', { class: 'cy-step' }, h('span', {}, label), btn('−', -1, `${label}: меньше`), val, btn('+', 1, `${label}: больше`),
+      auto != null ? h('button', { type: 'button', class: 'cy-auto', onclick: () => { s[key] = 0; show(); } }, 'авто') : null);
+  };
+  const sw = (label, key, about) => {
+    const b = h('button', { type: 'button', class: 'cy-switch', role: 'switch', 'aria-checked': String(s[key]), onclick: () => { s[key] = !s[key]; b.setAttribute('aria-checked', String(s[key])); } },
+      h('span', {}, h('b', {}, label), h('small', {}, about)), h('i', { 'aria-hidden': 'true' }));
+    return b;
+  };
+  const pmsStep = (() => {
+    const val = h('b', {}, days(s.pms));
+    const btn = (t, d, aria) => h('button', { type: 'button', class: 'cy-step-btn', 'aria-label': aria, onclick: () => { s.pms = Math.max(2, Math.min(10, s.pms + d)); val.textContent = days(s.pms); } }, t);
+    return h('div', { class: 'cy-step' }, h('span', {}, 'ПМС'), btn('−', -1, 'ПМС: меньше'), val, btn('+', 1, 'ПМС: больше'));
+  })();
+  const save = h('button', {
+    type: 'button', class: 'btn btn-primary duel-go', onclick: async () => {
+      save.disabled = true;
+      const ok = await change((st) => setSettings(st, s));
+      save.disabled = false;
+      if (ok) { sh.close(); done?.(); }
+    },
+  }, 'Сохранить');
+  sh.body.append(
+    step('Цикл', 'cycle', 20, 45, m.autoCycle),
+    step('Месячные', 'period', 2, 10, m.autoLen),
+    pmsStep,
+    sw('Успокаивать в ПМС и месячные', 'soothe', 'Тёплые слова ей в эти дни'),
+    sw('Дразнить в овуляцию', 'tease', 'Немного флирта в эти дни'),
+    sw('Подсказки ему', 'hints', 'Как вести себя в каждую фазу и push о начале'),
+    h('p', { class: 'cy-fine' }, '«Авто» — по среднему из прошлых циклов. Настройки общие для обоих'),
+    save);
+}
+
+// Чип у шапці: фаза й день; у нього — «у неё …». Нема даних — чип схований
+export function paintCycleChip(chip) {
+  const m = cycleModel();
+  if (!chip) return;
+  if (!m) { chip.hidden = true; return; }
+  const p = m.phase;
+  const icon = { per: '🩸', pms: '🌧️', ovu: '✨', late: '⏳' }[p] || '🌸';
+  const pre = her() ? '' : 'у неё ';
+  const word = p === 'pms' ? `${pre}ПМС` : p === 'late' ? `${pre}задержка` : '';
+  chip.className = `cycle-chip is-${p}`;
+  chip.replaceChildren(h('span', { 'aria-hidden': 'true' }, icon), word ? `${word} · ` : pre, h('b', {}, p === 'late' ? `+${m.late}` : `${m.day}-й день`));
+  chip.setAttribute('aria-label', `Цикл: ${TITLE[her() ? 'her' : 'him'][p]}, ${m.day}-й день`);
+  chip.hidden = false;
+}
+
+// Перше за день відкриття в «теплі» фази — тост зі словами фази (раз на добу на половину)
+export function cycleHello() {
+  const m = cycleModel();
+  if (!m || !['per', 'pms', 'ovu'].includes(m.phase)) return;
+  const slot = `radovalka:cycle-hi:${DATA.side}`;
+  try {
+    if (localStorage.getItem(slot) === m.now) return;
+    localStorage.setItem(slot, m.now);
+  } catch { return; }
+  const line = lineFor(m);
+  if (line) toast(`${{ per: '🩸', pms: '🌧️', ovu: '✨' }[m.phase]} ${line}`, null, 5000);
+}
+
