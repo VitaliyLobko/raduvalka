@@ -5715,13 +5715,18 @@ async function tarotRoute(req, env, side, rest, notify) {
   // «Без запретов» — та сама згода, що в «🎲 Кубиках» (doc dice-xxx): рівень xxx — лише коли обоє ввімкнули
   const consent = (await getDoc(db, 'dice-xxx')) || {};
   if (req.method === 'GET' && !rest) return json({ spreads: bank.spreads, levels: bank.levels, xxx: { me: !!consent[side], them: !!consent[other(side)] } });
-  // Хто гадає — фото Поліни: секретами TAROT_READER_<фото>_<шматок> (у публічний репозиторій не йде), лише за ключем пари
+  // Хто гадає — фото Поліни: приватне сховище FILES, ключі reader-1.webp… (кладе deploy.mjs), лише за ключем пари
   if (req.method === 'GET' && rest === '/reader') {
+    if (!env.FILES) throw fail(404, 'reader');
+    const keys = (await env.FILES.list({ prefix: 'reader-' })).objects.map((o) => o.key).filter((k) => /^reader-\d+\.webp$/.test(k));
     const imgs = [];
-    for (let n = 0; env[`TAROT_READER_${n}_0`]; n += 1) {
-      let b64 = '';
-      for (let i = 0; env[`TAROT_READER_${n}_${i}`]; i += 1) b64 += env[`TAROT_READER_${n}_${i}`];
-      imgs.push(`data:image/webp;base64,${b64}`);
+    for (const k of keys) {
+      const o = await env.FILES.get(k);
+      if (!o) continue;
+      const bytes = new Uint8Array(await new Response(o.body).arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      imgs.push(`data:image/webp;base64,${btoa(bin)}`);
     }
     if (!imgs.length) throw fail(404, 'reader');
     return json({ imgs });
