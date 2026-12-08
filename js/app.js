@@ -1,6 +1,6 @@
 // Старт: ключ → дані з сервера → екрани; без ключа — замок
 import { DATA, SIDES, who } from './data.js';
-import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer, dialerGone, dialerOn, devicesOn } from './api.js';
+import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer, dialerGone, dialerOn, devicesOn, cycleOn } from './api.js';
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
@@ -367,6 +367,10 @@ function render() {
     screen.prepend(...[sosBox(), placeBox(), checkinRow()].filter(Boolean));
   }
   else if (tab === 'envelopes') renderEnvelopes(screen);
+  else if (tab === 'cycle') {
+    screen.replaceChildren();
+    import('./cycle.js').then((m) => { if (tab === 'cycle') m.renderCycle(screen, { write: () => { selectTab('letter'); openWrite({}); } }); }).catch(() => {});
+  }
   else if (tab === 'plans') {
     // Планы: збережене одразу, свіже — слідом (друга половина могла проголосувати чи додати)
     renderPlans(screen);
@@ -436,7 +440,7 @@ initVoice();
 document.addEventListener('radovalka:marked', () => refreshFeed());
 document.addEventListener('radovalka:sent', () => { invalidateFeed(); if (tab === 'letter') render(); else refreshFeed(); });
 // Тап по сповіщенню при відкритій Радовалці — на «Письма», свіже дотягне visibilitychange
-const GO_TABS = ['letter', 'wish', 'plans'];
+const GO_TABS = ['letter', 'wish', 'plans', 'cycle'];
 // «env:<id>» — сповіщення про порожній конверт: «Написать» одразу в цей конверт; «write» — відкрила конверт-сигнал
 function goTo(go) {
   const envId = String(go || '').startsWith('env:') ? go.slice(4) : null;
@@ -699,6 +703,7 @@ function refreshAll() {
   }).catch(() => {});
   if (tab !== 'wish') loadWishes().then(markWishes).catch(() => {});
   if (tab === 'plans') refreshPlans(screen).catch(() => {}); else loadPlans().then(markPlans).catch(() => {});
+  cycleMod?.loadCycle().then(() => { if (tab === 'cycle' && !document.querySelector('.cy-sheet')) render(); }).catch(() => {});
   // Стрічка перемальовує лише себе — відкритий лист дня не зсувається
   refreshFeed();
 }
@@ -721,6 +726,20 @@ document.addEventListener('visibilitychange', () => {
   if (Date.now() - hiddenAt < 30000) return;
   refreshAll();
 });
+
+// «🌸 Цикл» (поки лише тестова пара): вкладка з днем циклу й значком фази, тост «теплої» фази раз на добу
+let cycleMod = null;
+const cycleTab = document.querySelector('.tab[data-tab="cycle"]');
+function setupCycle() {
+  if (!cycleOn() || cycleMod) return;
+  document.body.classList.add('has-cycle');
+  document.querySelector('.tab[data-tab="cycle"]').hidden = false;
+  import('./cycle.js').then((m) => {
+    cycleMod = m;
+    m.onCycle(() => m.paintCycleTab(cycleTab));
+    return m.loadCycle().then(() => setTimeout(() => { if (!document.querySelector('.sheet, .ask, .welcome, .tour')) m.cycleHello(); }, 2500));
+  }).catch(() => {});
+}
 
 // «☀️ Карта дня»: раз на добу завести свою (сервер вдруге нічого не змінює) — у чаті з'явиться сорочкою догори
 function tarotToday() {
@@ -1141,6 +1160,7 @@ async function start() {
   loadPlans().then(markPlans).catch(() => {});
   markLetter();
   markEnvelopes();
+  setupCycle();
   render();
   tarotToday();
   // Посилання з ?firstday — перший день наново на цьому пристрої (репетиція в обох): ключ і секрет уже збережені, тож

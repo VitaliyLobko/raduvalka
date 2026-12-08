@@ -406,6 +406,7 @@ async function route(req, env, ctx, info = {}) {
   if (m === 'POST' && path === 'checkin/ask') return checkinAsk(req, env.DB, side, notify);
   if (path === 'sos' || path.startsWith('sos/')) return sosRoute(req, env.DB, side, path, notify);
   if (path === 'place') return placeRoute(req, env.DB, side, notify);
+  if (path === 'cycle') return cycleRoute(req, env.DB, side, notify);
   if (m === 'GET' && path === 'envelopes') return json(await myEnvelopes(env.DB, side));
   // own=1 — і його листи з «Написать» (0.4.192+); старий телефон їх не бачить: його кнопки адресують записку позицією
   if (m === 'GET' && path === 'envelopes/theirs') return json(await theirTemplates(env.DB, side, url.searchParams.get('own') === '1'));
@@ -6059,6 +6060,28 @@ const placeView = (p, now = Date.now()) => (placeLive(p, now)
 function placeNote(from, mins) {
   const span = mins < 60 ? `${mins} мин` : `${mins / 60} ч`;
   return { title: '📍 Место', body: `${sender(from, 'Он делится', 'Она делится')} местом на ${span}. Открой Радовалку`, tag: 'place', go: 'letter' };
+}
+
+// «🌸 Цикл»: один doc на пару, весь стан зашифрований ключем пари (e1.…) — сервер бачить лише рядок і rev.
+// Відмічати можуть обоє: запис зі старим rev — 409, телефон перечитує й повторює свою зміну
+const CYCLE_MAX = 60_000;
+async function cycleRoute(req, db, side, notify) {
+  const m = req.method;
+  const cur = await getDoc(db, 'cycle');
+  if (m === 'GET') return json({ data: cur?.data || null, rev: cur?.rev || 0, by: cur?.by || null });
+  if (m === 'PUT') {
+    const b = await readJson(req, CYCLE_MAX + 1024);
+    const data = String(b.data || '');
+    if (!data.startsWith('e1.') || data.length > CYCLE_MAX) throw fail(400, 'data');
+    if (Number(b.rev || 0) !== (cur?.rev || 0)) throw fail(409, 'rev');
+    const rev = Math.max(Date.now(), (cur?.rev || 0) + 1);
+    await putDoc(db, 'cycle', { data, rev, by: side });
+    // Push — лише на «началось», коли телефон сам попросив (у неї ввімкнені підказки йому). Текст нейтральний:
+    // його видно на екрані блокування, і він іде через сервіс push — про цикл у ньому ні слова
+    if (b.note === 'start') notify.send(other(side), { title: '🌸 Радовалка', body: 'Загляни, там кое-что для тебя', tag: 'cycle', go: 'cycle' });
+    return json({ rev });
+  }
+  throw fail(405, 'method');
 }
 
 async function placeRoute(req, db, side, notify) {

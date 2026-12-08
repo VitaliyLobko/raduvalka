@@ -73,6 +73,8 @@ export const mineInlineOn = () => !['127.0.0.1', 'localhost'].includes(location.
 export const devicesOn = () => !['127.0.0.1', 'localhost'].includes(location.hostname) || trialOn('radovalka:devices');
 // «Место» (dev/docs/place-share-plan.md) — у всіх; локально лише з прапорцем свого тесту: рядок «Поделиться» в «＋»
 // зсунув би плитки решти тестів
+// «🌸 Цикл» (js/cycle.js) — у всіх з 08.12.2026; локально лише з прапорцем свого тесту: п'ята вкладка зсунула б решту тестів
+export const cycleOn = () => !['127.0.0.1', 'localhost'].includes(location.hostname) || trialOn('radovalka:cycle');
 export const placeOn = () => !['127.0.0.1', 'localhost'].includes(location.hostname) || trialOn('radovalka:place');
 
 export function getKey() {
@@ -223,7 +225,7 @@ async function request(path, init = {}, key = getKey(), enrolled = false) {
 // Читання без зв'язку: останні відповіді цих запитів лежать у кеші телефона (Cache Storage — не localStorage:
 // його 5 МБ ділять усі застосунки на цьому сайті). Нема мережі — віддаємо збережене і кажемо, що це воно
 const DATA_CACHE = 'data-radovalka';
-const OFFLINE_PATHS = /^(boot|letter|envelopes|feed(\?berry=1&call=1&ticket=1&safe=1&tarot=4)?|plans|wishes)$/;
+const OFFLINE_PATHS = /^(boot|letter|envelopes|feed(\?berry=1&call=1&ticket=1&safe=1&tarot=4)?|plans|wishes|cycle)$/;
 let offline = false;
 export const isOffline = () => offline;
 
