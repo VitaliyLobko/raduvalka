@@ -6076,12 +6076,9 @@ async function cycleRoute(req, db, side, notify) {
     if (Number(b.rev || 0) !== (cur?.rev || 0)) throw fail(409, 'rev');
     const rev = Math.max(Date.now(), (cur?.rev || 0) + 1);
     await putDoc(db, 'cycle', { data, rev, by: side });
-    // Push — лише на «началось» (без дат і подробиць), коли телефон сам попросив (у неї ввімкнені підказки йому)
-    if (b.note === 'start') {
-      notify.send(other(side), side === 'vona'
-        ? { title: '🌸 Новый цикл', body: 'Она отметила начало. Сегодня — чай, плед и обнимашки', tag: 'cycle', go: 'cycle' }
-        : { title: '🌸 Новый цикл', body: 'Он отметил начало твоего цикла — загляни в «Цикл»', tag: 'cycle', go: 'cycle' });
-    }
+    // Push — лише на «началось», коли телефон сам попросив (у неї ввімкнені підказки йому). Текст нейтральний:
+    // його видно на екрані блокування, і він іде через сервіс push — про цикл у ньому ні слова
+    if (b.note === 'start') notify.send(other(side), { title: '🌸 Радовалка', body: 'Загляни — там кое-что для тебя', tag: 'cycle', go: 'cycle' });
     return json({ rev });
   }
   throw fail(405, 'method');
