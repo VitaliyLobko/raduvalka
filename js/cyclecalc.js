@@ -44,7 +44,8 @@ export function normalize(raw) {
     const note = String(v.note || '').slice(0, 200);
     // flow — обильність місячних цього дня: 1 слабкі, 2 середні, 3 рясні
     const flow = [1, 2, 3].includes(v.flow) ? v.flow : 0;
-    if (sym.length || note || flow) out.days[d] = { sym, note, ...(flow ? { flow } : {}), by: v.by === 'vin' ? 'vin' : 'vona' };
+    // own — «скрыть от него / от неё»: самопочуття й замітка дня лежать в особистому записі сторони (splitOwn)
+    if (sym.length || note || flow) out.days[d] = { sym, note, ...(flow ? { flow } : {}), by: v.by === 'vin' ? 'vin' : 'vona', ...(v.own === true ? { own: true } : {}) };
   }
   return out;
 }
@@ -254,9 +255,9 @@ export function applyMark(state, d, act, by, now = todayIso()) {
   return normalize(s);
 }
 
-export function setDay(state, d, { sym, note, flow = 0 }, by) {
+export function setDay(state, d, { sym, note, flow = 0, own = false }, by) {
   const s = normalize(state);
-  s.days[d] = { sym, note, flow, by };
+  s.days[d] = { sym, note, flow, by, own };
   return normalize(s);
 }
 
@@ -330,3 +331,21 @@ export function readBackup(text) {
 }
 // Копія доливається до поточного: місячні — обʼєднання, самопочуття дня — поточне важливіше, налаштування — поточні
 export const mergeBackup = (cur, inc) => normalize({ set: cur.set, periods: [...cur.periods, ...inc.periods], days: { ...inc.days, ...cur.days } });
+
+// Особисте окремо від спільного: у спільному від схованого дня лишається тільки обильність (від неї залежить прогноз і
+// підказки йому), самопочуття й замітка — в особистому записі сторони. joinOwn — назад, для екрана, аналітики й копії
+export function splitOwn(state) {
+  const shared = { ...state, days: {} };
+  const own = {};
+  for (const [d, r] of Object.entries(state.days)) {
+    if (!r.own) { shared.days[d] = r; continue; }
+    own[d] = { sym: r.sym, note: r.note, by: r.by, own: true };
+    if (r.flow) shared.days[d] = { sym: [], note: '', flow: r.flow, by: r.by };
+  }
+  return { shared: normalize(shared), own: normalize({ days: own }).days };
+}
+export function joinOwn(shared, ownDays) {
+  const days = { ...shared.days };
+  for (const [d, r] of Object.entries(ownDays || {})) days[d] = { ...r, own: true, ...(days[d]?.flow ? { flow: days[d].flow } : {}) };
+  return normalize({ ...shared, days });
+}

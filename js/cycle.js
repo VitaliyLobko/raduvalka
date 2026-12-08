@@ -7,7 +7,7 @@ import { h, toast } from './ui.js';
 import { cyIcon, CY_PATHS } from './cycleicons.js';
 import {
   emptyCycle, normalize, model, kindOf, marksFor, applyMark, setDay, setSettings, history,
-  addDays, parse, todayIso, between, SYMPTOMS, SCHEMA, backupOf, readBackup, mergeBackup,
+  addDays, parse, todayIso, between, SYMPTOMS, SCHEMA, backupOf, readBackup, mergeBackup, splitOwn, joinOwn,
 } from './cyclecalc.js';
 
 let doc = null;
@@ -85,15 +85,24 @@ function subFor(m) {
   return `Месячные через ${days(m.toNext)}`;
 }
 
+// Два записи: спільний (обидва) і особистий цієї сторони («Скрыть от него / от неё»), на екрані — разом.
+// own.ok = false — особисте не прочиталось (старий сервер, без звʼязку, не той ключ): тоді його не перезаписуємо
 export async function loadCycle() {
-  const r = await get('cycle');
+  const [r, o] = await Promise.all([get('cycle'), get('cycle/own').catch(() => null)]);
   let state = emptyCycle();
   let locked = false;
   if (r?.data) {
     if (r.data === LOCKED_TEXT) locked = true;
     else { try { state = normalize(JSON.parse(r.data)); } catch { locked = true; } }
   }
-  doc = { state, rev: r?.rev || 0, locked };
+  let own = {};
+  let ok = !!o;
+  if (o?.data) {
+    // Не відкривається ключем — як і спільний (ключ один): тоді, як і спільний, його можна лише замінити копією
+    if (o.data === LOCKED_TEXT) ok = locked;
+    else { try { own = normalize({ days: JSON.parse(o.data).days }).days; } catch { ok = locked; } }
+  }
+  doc = { state: locked ? state : joinOwn(state, own), rev: r?.rev || 0, locked, own: { rev: o?.rev || 0, ok } };
   changed();
   return doc;
 }
@@ -109,19 +118,31 @@ export const cycleModel = () => (doc && !doc.locked && doc.state.periods.length 
 // Записати зміну: fn(стан) → новий стан; чужий запис між нами (409) — перечитати й застосувати fn ще раз
 async function change(fn, note) {
   if (!hasSecret()) { toast('🔒 Нужен ключ пары — открой Радовалку по полной ссылке'); return false; }
-  for (let i = 0; i < 2; i += 1) {
+  // Три спроби: 409 може прийти окремо від особистого й від спільного запису
+  for (let i = 0; i < 3; i += 1) {
     if (!doc) await loadCycle();
     const next = fn(doc.state);
     // Нічого не змінилось (уже відмічено) — ні запису, ні push
     if (JSON.stringify(next) === JSON.stringify(doc.state)) return 'same';
+    const want = splitOwn(next);
+    const have = splitOwn(doc.state);
+    const ownChanged = JSON.stringify(want.own) !== JSON.stringify(have.own);
+    if (ownChanged && !doc.own.ok) { toast('Скрытое сейчас не сохранить — нет связи или нужна новая версия'); return false; }
     try {
-      const data = await seal(JSON.stringify(next));
-      const r = await send('cycle', 'PUT', { data, rev: doc.rev, note, schema: SCHEMA });
-      doc = { state: next, rev: r.rev, locked: false };
+      // Спершу особисте: обірветься звʼязок між двома записами — день побуде у двох місцях, але не загубиться
+      if (ownChanged) {
+        const r = await send('cycle/own', 'PUT', { data: await seal(JSON.stringify({ days: want.own })), rev: doc.own.rev });
+        doc.own = { rev: r.rev, ok: true };
+      }
+      if (JSON.stringify(want.shared) !== JSON.stringify(have.shared)) {
+        const r = await send('cycle', 'PUT', { data: await seal(JSON.stringify(want.shared)), rev: doc.rev, note, schema: SCHEMA });
+        doc.rev = r.rev;
+      }
+      doc = { ...doc, state: next, locked: false };
       changed();
       return true;
     } catch (e) {
-      if (e.status === 409 && i === 0) { await loadCycle().catch(() => {}); continue; }
+      if (e.status === 409 && i < 2) { await loadCycle().catch(() => {}); continue; }
       if (e.status === 426) { toast('Есть новая версия — закрой Радовалку и открой снова'); return false; }
       toast(e.status ? 'Не сохранилось — попробуй ещё раз' : 'Не сохранилось — нет связи');
       return false;
@@ -294,7 +315,17 @@ async function openDay(d, done) {
   const note = h('textarea', { class: 'cy-note', rows: '1', maxlength: '200', placeholder: 'Заметка (видите оба)', 'aria-label': 'Заметка', 'data-voice': '' });
   note.value = rec.note || '';
   let flow = rec.flow || 0;
-  const dayRec = () => ({ sym: SYMPTOMS.map(([key]) => key).filter((key) => sym.has(key)), note: note.value.trim(), flow: k === 'per' ? flow : 0 });
+  // «Скрыть от него / от неё» — самопочуття й замітка цього дня лише в цієї сторони; місячні й обильність лишаються спільними
+  let own = !!rec.own;
+  const hideBtn = doc.own.ok ? h('button', {
+    type: 'button', class: 'cy-switch cy-hide', role: 'switch', 'aria-checked': String(own), onclick: () => {
+      own = !own;
+      hideBtn.setAttribute('aria-checked', String(own));
+      note.placeholder = own ? 'Заметка (только у тебя)' : 'Заметка (видите оба)';
+    },
+  }, h('span', {}, h('b', {}, her() ? 'Скрыть от него' : 'Скрыть от неё'), h('small', {}, 'Самочувствие и заметка — только у тебя')), h('i', { 'aria-hidden': 'true' })) : null;
+  if (own) note.placeholder = 'Заметка (только у тебя)';
+  const dayRec = () => ({ sym: SYMPTOMS.map(([key]) => key).filter((key) => sym.has(key)), note: note.value.trim(), flow: k === 'per' ? flow : 0, own });
   const btns = [];
   const busy = (on) => btns.forEach((b) => { b.disabled = on; });
   // Відмітка й самопочуття — одним записом; після — шторка закривається, у тості що вийшло
@@ -360,7 +391,7 @@ async function openDay(d, done) {
   const by = rec.by && (rec.sym.length || rec.note) ? h('p', { class: 'cy-by' }, rec.by === 'vin' ? 'Отметил он' : 'Отметила она') : null;
   const saveBtn = h('button', { type: 'button', class: 'btn btn-primary duel-go', onclick: () => save(null) }, 'Сохранить самочувствие');
   btns.push(saveBtn);
-  sh.body.append(marks, ...(flowRow ? [h('p', { class: 'cy-label' }, 'Обильность'), flowRow] : []), ...tiles, note, ...(by ? [by] : []), saveBtn);
+  sh.body.append(marks, ...(flowRow ? [h('p', { class: 'cy-label' }, 'Обильность'), flowRow] : []), ...tiles, note, ...(hideBtn ? [hideBtn] : []), ...(by ? [by] : []), saveBtn);
 }
 
 // Тост після відмітки — що тепер відмічено (з прогнозом, поки ще йдуть)

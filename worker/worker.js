@@ -407,6 +407,7 @@ async function route(req, env, ctx, info = {}) {
   if (path === 'sos' || path.startsWith('sos/')) return sosRoute(req, env.DB, side, path, notify);
   if (path === 'place') return placeRoute(req, env.DB, side, notify);
   if (path === 'cycle') return cycleRoute(req, env.DB, side, notify);
+  if (path === 'cycle/own') return cycleOwnRoute(req, env.DB, side);
   if (m === 'GET' && path === 'envelopes') return json(await myEnvelopes(env.DB, side));
   // own=1 — і його листи з «Написать» (0.4.192+); старий телефон їх не бачить: його кнопки адресують записку позицією
   if (m === 'GET' && path === 'envelopes/theirs') return json(await theirTemplates(env.DB, side, url.searchParams.get('own') === '1'));
@@ -6082,6 +6083,24 @@ async function cycleRoute(req, db, side, notify) {
     // Push — лише на «началось», коли телефон сам попросив (у неї ввімкнені підказки йому). Текст нейтральний:
     // його видно на екрані блокування, і він іде через сервіс push — про цикл у ньому ні слова
     if (b.note === 'start') notify.send(other(side), { title: '🌸 Радовалка', body: 'Загляни, там кое-что для тебя', tag: 'cycle', go: 'cycle' });
+    return json({ rev });
+  }
+  throw fail(405, 'method');
+}
+
+// «Скрыть от него / от неё»: самопочуття й замітки окремих днів — окремий запис кожної сторони, сервер віддає його
+// лише власникові. Зашифровано тим самим ключем пари: це сховано в застосунку, а не секрет від власника сервера
+async function cycleOwnRoute(req, db, side) {
+  const key = `cycle-own:${side}`;
+  const cur = await getDoc(db, key);
+  if (req.method === 'GET') return json({ data: cur?.data || null, rev: cur?.rev || 0 });
+  if (req.method === 'PUT') {
+    const b = await readJson(req, CYCLE_MAX + 1024);
+    const data = String(b.data || '');
+    if (!data.startsWith('e1.') || data.length > CYCLE_MAX) throw fail(400, 'data');
+    if (Number(b.rev || 0) !== (cur?.rev || 0)) throw fail(409, 'rev');
+    const rev = Math.max(Date.now(), (cur?.rev || 0) + 1);
+    await putDoc(db, key, { data, rev });
     return json({ rev });
   }
   throw fail(405, 'method');
