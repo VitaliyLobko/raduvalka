@@ -80,7 +80,14 @@ export async function loadCycle() {
   changed();
   return doc;
 }
-export const cycleModel = () => (doc && !doc.locked && doc.state.periods.length ? model(doc.state) : null);
+// Розрахунок фаз — раз на стан і день: стан щоразу новий обʼєкт (зміни йдуть через копію), тож порівнюємо посилання
+let memo = { st: null, day: '', m: null };
+function modelOf(st) {
+  const day = todayIso();
+  if (memo.st !== st || memo.day !== day) memo = { st, day, m: model(st) };
+  return memo.m;
+}
+export const cycleModel = () => (doc && !doc.locked && doc.state.periods.length ? modelOf(doc.state) : null);
 
 // Записати зміну: fn(стан) → новий стан; чужий запис між нами (409) — перечитати й застосувати fn ще раз
 async function change(fn, note) {
@@ -162,7 +169,7 @@ export function renderCycle(screen, { write } = {}) {
     return;
   }
   if (doc.locked) { paint(head, h('p', { class: 'cy-locked' }, LOCKED_TEXT)); return; }
-  const m = doc.state.periods.length ? model(doc.state) : null;
+  const m = doc.state.periods.length ? modelOf(doc.state) : null;
   const side = her() ? 'her' : 'him';
   const phase = m?.phase || 'none';
   if (!month) { const t = new Date(); month = new Date(t.getFullYear(), t.getMonth(), 1); }
@@ -176,13 +183,22 @@ export function renderCycle(screen, { write } = {}) {
       h('span', {}, m ? subFor(m) : subFor({ phase: 'none' })),
       tip ? h('em', {}, tip) : null));
 
-  const shift = (n) => { month = new Date(month.getFullYear(), month.getMonth() + n, 1); redraw(); };
+  // Перегортання міняє лише заголовок і сітку — решта екрана (кільце, кнопки, історія) та сама, браузер не перемальовує все
+  const title = h('b', {}, `${MONTHS[month.getMonth()]} ${month.getFullYear()}`);
+  let monthGrid = grid(m, month, (d) => openDay(d, redraw));
+  const shift = (n) => {
+    month = new Date(month.getFullYear(), month.getMonth() + n, 1);
+    title.textContent = `${MONTHS[month.getMonth()]} ${month.getFullYear()}`;
+    const g = grid(m, month, (d) => openDay(d, redraw));
+    monthGrid.replaceWith(g);
+    monthGrid = g;
+  };
   const cal = h('section', { class: 'cy-cal' },
     h('div', { class: 'cy-month' },
       h('button', { type: 'button', class: 'cy-arrow', 'aria-label': 'Прошлый месяц', onclick: () => shift(-1) }, '‹'),
-      h('b', {}, `${MONTHS[month.getMonth()]} ${month.getFullYear()}`),
+      title,
       h('button', { type: 'button', class: 'cy-arrow', 'aria-label': 'Следующий месяц', onclick: () => shift(1) }, '›')),
-    grid(m, month, (d) => openDay(d, redraw)),
+    monthGrid,
     h('div', { class: 'cy-legend', 'aria-hidden': 'true' }, ...LEGEND.map(([k, t, n]) => h('span', { class: 'cy-key' },
       h('span', { class: `cy-key-d is-${k}` }, h('i', {}, n)), h('small', {}, t)))));
   // Свайп по календарю — сусідній місяць
@@ -232,7 +248,7 @@ async function openDay(d, done) {
   const { gameSheet } = await import('./games.js');
   const now = todayIso();
   const sh = cySheet(gameSheet, 'flower', cap1(dm(d)));
-  const m = doc.state.periods.length ? model(doc.state) : null;
+  const m = doc.state.periods.length ? modelOf(doc.state) : null;
   const k = m ? kindOf(m, d) : '';
   const cycleDay = m ? (() => { const st = m.periods.filter((p) => p.s <= d).pop(); return st ? between(st.s, d) + 1 : 0; })() : 0;
   const KIND = { per: 'месячные', fc: 'ожидаются месячные', ovu: 'овуляция (примерно)', fert: 'плодный день (примерно)', pms: 'дни ПМС' };
@@ -279,7 +295,7 @@ async function openSettings(done) {
   const { gameSheet } = await import('./games.js');
   const sh = cySheet(gameSheet, 'sliders', 'Настройки цикла');
   const s = { ...doc.state.set };
-  const m = model(doc.state);
+  const m = modelOf(doc.state);
   const step = (label, key, lo, hi, auto) => {
     const val = h('b', {});
     const show = () => { val.textContent = s[key] ? days(s[key]) : `авто · ${auto}`; };
@@ -338,7 +354,7 @@ export function paintCycleTab(tab) {
   tab.querySelectorAll('.cy-tab-num').forEach((x) => x.remove());
   tab.className = tab.className.replace(/\s*is-ph-\w+/g, '');
   tab.classList.toggle('has-day', !!m);
-  if (!m) { svg.innerHTML = tabPlain; tab.removeAttribute('aria-label'); return; }
+  if (!m) { svg.innerHTML = tabPlain; tab.setAttribute('aria-label', 'Цикл'); return; }
   const p = m.phase;
   const icon = TAB_ICONS[p];
   svg.innerHTML = icon || CY_PATHS.cal;
