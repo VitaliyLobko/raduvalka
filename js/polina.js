@@ -7,7 +7,7 @@ const reader = () => (once ||= get('tarot/reader').catch(() => null));
 
 // Поліна каже: кругле фото (одне з кількох, навмання) зліва, текст (el) поруч; фото нема — лишається сам текст
 export function polinaSays(el) {
-  const pic = h('img', { class: 'tr-polina-pic', alt: 'Полина', width: '48', height: '48', hidden: true });
+  const pic = h('img', { class: 'tr-polina-pic', alt: 'Полина', width: '64', height: '64', hidden: true });
   reader().then((r) => {
     if (!r?.imgs?.length) return;
     pic.src = r.imgs[Math.floor(Math.random() * r.imgs.length)];
