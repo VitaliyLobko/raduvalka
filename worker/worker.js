@@ -6639,8 +6639,8 @@ function dicePickNote(from) {
 }
 // «🎫 Лотерея желаний»: без текстів желаний — їх видно лише в чаті
 function tarotNote(from, what) {
-  if (what === 'new') return { tag: 'tarot', go: 'letter', title: '🔮 Таро', body: sender(from, 'Он разложил для тебя карты — вытяни свои', 'Она разложила для тебя карты — вытяни свои') };
-  if (what === 'each') return { tag: 'tarot', go: 'letter', title: '🔮 Таро', body: sender(from, 'Он зовёт гадать друг другу — вытяни карту для него', 'Она зовёт гадать друг другу — вытяни карту для неё') };
+  if (what === 'new') return { tag: 'tarot', go: 'letter', title: '🔮 Таро', body: sender(from, 'Полина принесла тебе карты от него — вытяни свои', 'Полина принесла тебе карты от неё — вытяни свои') };
+  if (what === 'each') return { tag: 'tarot', go: 'letter', title: '🔮 Таро', body: sender(from, 'Полина зовёт гадать друг другу — вытяни карту для него', 'Полина зовёт гадать друг другу — вытяни карту для неё') };
   if (what === 'eachopen') return { tag: 'tarot', go: 'letter', title: '🔮 Карты открыты', body: sender(from, 'Он вытянул карту для тебя — посмотри обе', 'Она вытянула карту для тебя — посмотри обе') };
   if (what === 'open') return { tag: 'tarot', go: 'letter', title: '🔮 Карты открыты', body: sender(from, 'Он открыл все карты — посмотри, что выпало', 'Она открыла все карты — посмотри, что выпало') };
   const say = { yes: '🔮 Сбудется', maybe: '😏 Посмотрим', wow: '🙈 Откуда они знают' }[what] || '';

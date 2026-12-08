@@ -732,6 +732,13 @@ function tarotToday() {
     if (!r?.tday) return;
     try { localStorage.setItem(k, r.tday.date); } catch { /* приватне вікно */ }
     document.dispatchEvent(new CustomEvent('radovalka:marked'));
+    // Перший за день захід — Поліна виносить карту на весь екран; зайнято іншим вікном — лишається в чаті
+    if (!r.tday.opened) {
+      setTimeout(() => {
+        if (document.querySelector('.sheet, .ask, .welcome, .tour')) return;
+        import('./tarotday.js').then((m) => m.tdayPop(r.tday)).catch(() => {});
+      }, 1200);
+    }
   }).catch(() => {});
 }
 const newsList = (list) => h('ul', { class: 'news' }, ...list.map(([v, text]) => h('li', {}, h('b', {}, v), h('span', {}, text))));

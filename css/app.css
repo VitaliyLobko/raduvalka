@@ -7718,3 +7718,16 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .tr-polina-pic { flex: none; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #E8C06A, 0 3px 10px rgba(0, 0, 0, .35); }
 .tr-polina-pic[hidden] { display: none; }
 .tr-polina:has(.tr-polina-pic:not([hidden])) > p { text-align: left; }
+/* Поліна: менше фото в картці чату, її репліка окремим рядком */
+.tr-polina-pic.is-small { width: 40px; height: 40px; }
+.tk-card-top .tr-polina { justify-content: flex-start; gap: 8px; }
+.tr-quip { display: block; margin-bottom: 2px; color: #F3CD85; font-weight: 700; }
+/* «Колода Поліни»: медальйон з її фото в центрі сорочки */
+.has-polina .tr-back::after { content: ''; position: absolute; left: 50%; top: 50%; width: 40%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: var(--polina-back) center / cover; box-shadow: 0 0 0 2px #2a0613, 0 0 0 3.5px #E8C06A, 0 0 10px rgba(232, 192, 106, .45); filter: sepia(.25); }
+.has-polina .tr-back.is-mini::after { box-shadow: 0 0 0 1px #2a0613, 0 0 0 2px #E8C06A; }
+/* Вікно карти дня: велика карта по центру */
+.tr-day-big { display: grid; justify-items: center; margin: 8px 0; }
+.tr-day-big .tr-card { width: 150px; }
+.tr-day-flip { cursor: pointer; border-radius: 12px; }
+.tr-day-flip:focus-visible { outline: 2px solid #F3CD85; outline-offset: 4px; }

@@ -2,6 +2,7 @@
 import { who } from './data.js';
 import { h, toast, cap } from './ui.js';
 import { LEVEL, REACT, spreadTitle, tarotHead, faceEl, backEl, slotPicked, myReact, theirReact } from './tarotart.js';
+import { polinaSays } from './polina.js';
 
 const partner = () => who().partner;
 const did = (verb) => `${verb}${partner() === 'она' ? 'а' : ''}`;
@@ -48,7 +49,7 @@ export function tarotCard(n) {
     const done = each ? myReact(t) && theirReact(t) : t.react;
     card.className = `duel-card tk-card tr-feed${turn ? ' is-turn' : done ? ' is-done' : ''}`;
     card.replaceChildren(
-      h('div', { class: 'tk-card-top' }, h('span', { class: 'duel-card-head' }, tarotHead(t))),
+      h('div', { class: 'tk-card-top' }, t.mine ? h('span', { class: 'duel-card-head' }, tarotHead(t)) : polinaSays(h('span', { class: 'duel-card-head' }, tarotHead(t)), true)),
       minis(),
       h('p', { class: 'tk-status' }, text),
       h('div', { class: 'tk-actions' }, go));

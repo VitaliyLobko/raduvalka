@@ -1,9 +1,19 @@
-// «☀️ Карта дня» в чаті: своя — сорочкою, «Открыть» — лице й світлі слова Уейта; чужа приходить, лише коли відкрита
+// «☀️ Карта дня» в чаті: своя — сорочкою, «Открыть» — лице й світлі слова Уейта; чужа приходить, лише коли відкрита.
+// Першого за день відкриття — вікно на весь екран: Поліна з картою, тап перевертає
 import { who } from './data.js';
 import { h, toast } from './ui.js';
 import { send } from './api.js';
 import { faceEl, backEl, arcName } from './tarotart.js';
-import { polinaSays } from './polina.js';
+import { polinaSays, polinaLine } from './polina.js';
+
+// Репліка карти дня — стала на добу (за датою), щоб картка в чаті не міняла слова
+const daySeed = (date) => [...String(date || '')].reduce((s, c) => s + c.charCodeAt(0), 0);
+const openDay = async (n) => {
+  const r = await send('tarot/today/open', 'POST');
+  if (r?.tday) Object.assign(n, r.tday);
+  document.dispatchEvent(new CustomEvent('radovalka:marked'));
+};
+const opened = (n) => h('p', { class: 'tk-status tr-day-text' }, h('b', {}, arcName(n.arc)), h('span', {}, n.text));
 
 export function tdayCard(n) {
   const card = h('div', { class: 'duel-card tk-card tr-feed tr-day' });
@@ -11,11 +21,7 @@ export function tdayCard(n) {
   const open = async () => {
     if (busy) return;
     busy = true;
-    try {
-      const r = await send('tarot/today/open', 'POST');
-      if (r?.tday) Object.assign(n, r.tday);
-      paint();
-    } catch { toast('Не открылось — нет связи'); } finally { busy = false; }
+    try { await openDay(n); paint(); } catch { toast('Не открылось — нет связи'); } finally { busy = false; }
   };
   function paint() {
     const head = n.mine ? '☀️ Твоя карта дня' : `☀️ ${who().partner === 'она' ? 'Её' : 'Его'} карта дня`;
@@ -24,10 +30,34 @@ export function tdayCard(n) {
     card.replaceChildren(...[
       h('div', { class: 'tk-card-top' }, h('span', { class: 'duel-card-head' }, head)),
       h('div', { class: 'tr-minis' }, n.opened ? faceEl(n.arc, 'is-mini') : backEl('is-mini')),
-      n.opened ? h('p', { class: 'tk-status tr-day-text' }, h('b', {}, arcName(n.arc)), h('span', {}, n.text)) : polinaSays(h('p', { class: 'tk-status' }, n.mine ? 'Полина вытянула тебе карту дня' : 'Карта лежит рубашкой вверх')),
+      n.opened ? opened(n) : polinaSays(h('p', { class: 'tk-status' }, n.mine ? polinaLine('day', daySeed(n.date)) : 'Карта лежит рубашкой вверх')),
       shut ? h('div', { class: 'tk-actions' }, h('button', { type: 'button', class: 'duel-card-go', onclick: open }, '☀️ Открыть')) : null,
     ].filter(Boolean));
   }
   paint();
   return card;
+}
+
+// Вікно першого за день відкриття: Поліна, велика сорочка; тап — перевернути (відкрити на сервері), ✕ — потім, із чату
+export async function tdayPop(n) {
+  const { gameSheet } = await import('./games.js');
+  const sh = gameSheet({ icon: '☀️', title: 'Карта дня', cls: 'tk-sheet tr-sheet tr-day-pop' });
+  let busy = false;
+  const slot = h('div', { class: 'tr-day-big' });
+  const tip = h('p', { class: 'tr-hint' }, 'Тапни по карте, чтобы перевернуть');
+  const done = h('button', { type: 'button', class: 'btn btn-primary duel-go', onclick: () => sh.close() }, 'Нормально 👌');
+  async function flip() {
+    if (busy || n.opened) return;
+    busy = true;
+    try { await openDay(n); paint(); } catch { toast('Не открылось — нет связи'); } finally { busy = false; }
+  }
+  function paint() {
+    slot.replaceChildren(n.opened ? faceEl(n.arc) : h('div', {
+      class: 'tr-day-flip', role: 'button', tabindex: '0', 'aria-label': 'Перевернуть карту', onclick: flip,
+      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } },
+    }, backEl('is-glow')));
+    if (n.opened) tip.replaceWith(opened(n));
+  }
+  sh.body.append(polinaSays(h('p', { class: 'tr-sub' }, polinaLine('day', daySeed(n.date)))), slot, tip, done);
+  paint();
 }

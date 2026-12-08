@@ -1,6 +1,7 @@
 // «🔮 Таро»: 22 аркани (римська цифра й імʼя), лице карти — картинка art/tarot/<id>.webp під нашою рамкою, і сорочка
-import { h, cap } from './ui.js';
+import { h } from './ui.js';
 import { who } from './data.js';
+import { polinaDeck } from './polina.js';
 
 export const LEVEL = { classic: '🃏 Классика', fun: '😜 Смешно', soft: '💗 Нежно', hot: '🔥 Горячо', fire: '🌶️ Огонь', xxx: '🔞 Без запретов' };
 export const PLACES = { evening: ['Начало', 'Главное', 'Финал'], mind: ['Мысли', 'Желание', 'Тайна'], day: ['Карта дня'] };
@@ -24,8 +25,9 @@ export function spreadTitle(t) {
   return t.level === 'classic' ? 'Три карты' : 'Расклад на вечер';
 }
 // Хто кому розклав — заголовок картки в чаті
-export const tarotHead = (t) => (t.spread === 'each' ? '🔮 Гадаем друг другу' : t.mine ? `🔮 Твой расклад для ${who().partner === 'она' ? 'неё' : 'него'}`
-  : `🔮 ${cap(who().partner)} ${who().partner === 'она' ? 'разложила' : 'разложил'} для тебя карты`);
+// Хто кому розклав — заголовок картки в чаті; розклад від другого «приносить» Поліна
+export const tarotHead = (t) => (t.spread === 'each' ? (t.mine ? '🔮 Гадаем друг другу' : '🔮 Полина зовёт гадать друг другу')
+  : t.mine ? `🔮 Твой расклад для ${who().partner === 'она' ? 'неё' : 'него'}` : `🔮 Полина принесла тебе карты от ${who().partner === 'она' ? 'неё' : 'него'}`);
 
 export const ARCANA = {
   fool: ['0', 'Шут'], magician: ['I', 'Маг'], priestess: ['II', 'Жрица'], empress: ['III', 'Императрица'], emperor: ['IV', 'Император'],
@@ -61,4 +63,5 @@ const BACK = `<svg class="tr-ic" viewBox="-30 -50 60 100" aria-hidden="true"><ci
   <path d="M5-9a10 10 0 1 0 0 18 8 8 0 0 1 0-18Z"/>
   <path d="M0-44l1.2 3 3 1.2-3 1.2L0-35.6l-1.2-3-3-1.2 3-1.2Z"/><path d="M0 35.6l1.2 3 3 1.2-3 1.2L0 44l-1.2-3-3-1.2 3-1.2Z"/>
   <path d="M-24 -40h.01M24 -40h.01M-24 40h.01M24 40h.01" stroke-width="2.4"/></svg>`;
-export const backEl = (cls = '') => h('div', { class: `tr-card tr-back ${cls}`.trim(), html: BACK });
+// Сорочка; перша ж — підтягує медальйон Поліни (polinaDeck, раз за запуск)
+export const backEl = (cls = '') => { polinaDeck(); return h('div', { class: `tr-card tr-back ${cls}`.trim(), html: BACK }); };

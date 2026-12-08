@@ -7,7 +7,7 @@ import { h, toast, reduceMotion, cap } from './ui.js';
 import { sfx } from './sound.js';
 import { burst } from './fx.js';
 import { gameSheet } from './games.js';
-import { polinaSays } from './polina.js';
+import { polinaSays, polinaLine } from './polina.js';
 import { ARCANA, LEVEL, REACT, spreadTitle, faceEl, backEl, placesOf, mySlot, slotPicked, myReact, theirReact } from './tarotart.js';
 
 const LEVELS = [['classic', '🃏', 'Классика'], ['fun', '😜', 'Смешно'], ['soft', '💗', 'Нежно'], ['hot', '🔥', 'Горячо'], ['fire', '🌶️', 'Огонь'], ['xxx', '🔞', 'Без запретов']];
@@ -31,7 +31,7 @@ const cardsWord = (n) => (n === 1 ? 'карту' : 'карты');
 // Той, хто гадає: розклад, рівень і «Разложить»
 export async function openTarot() {
   const sh = gameSheet({ icon: '🔮', title: 'Таро', cls: 'tk-sheet tr-sheet' });
-  sh.body.append(polinaSays(h('p', { class: 'tr-sub' }, 'Полина тасует колоду…')));
+  sh.body.append(polinaSays(h('p', { class: 'tr-sub' }, polinaLine('shuffle'))));
   let info;
   try { info = await get('tarot'); } catch { sh.body.replaceChildren(h('p', { class: 'tr-sub' }, 'Нет связи — попробуй позже')); return; }
   if (!sh.body.isConnected) return;
@@ -81,7 +81,7 @@ export async function openTarot() {
     } catch { toast('Не отправилось — нет связи'); busy = false; paint(); }
   }
   sh.body.replaceChildren(
-    polinaSays(h('p', { class: 'tk-about' }, `Гадает Полина. Выбери расклад, ${partner()} вытянет карты из веера. Что выпадет, не знает никто`)),
+    polinaSays(h('p', { class: 'tk-about' }, h('b', { class: 'tr-quip' }, polinaLine('setup')), `Выбери расклад, ${partner()} вытянет карты из веера. Что выпадет, не знает никто`)),
     spreadsEl,
     levelLabel,
     levels,
@@ -172,6 +172,7 @@ export function playTarot(t, onChange = () => {}) {
   let busy = false;
 
   const sub = h('p', { class: 'tr-sub' });
+  let quip = { mood: undefined, text: '' };
   const spreadEl = h('div', { class: `tr-spread is-n${t.n}` });
   const take = h('button', { type: 'button', class: 'btn btn-primary tr-take', disabled: true, onclick: () => pick(fan.lifted()) }, '🔮 Взять карту');
   const fan = fanEl(() => t.taken, (i) => { take.disabled = busy || i < 0; }, (i) => pick(i));
@@ -184,7 +185,11 @@ export function playTarot(t, onChange = () => {}) {
   function paint() {
     const k = t.cards.length;
     const now = each ? (picking() ? mySlot(t) : -1) : picking() ? t.taken.length : k < t.taken.length ? k : -1;
+    // Реплика Поліни — під стан (тягнемо / чекаємо / відкрито); та сама, поки стан не зміниться
+    const mood = picking() ? 'pick' : k >= t.n ? 'done' : each ? 'wait' : null;
+    if (mood !== quip.mood) quip = { mood, text: mood ? polinaLine(mood) : '' };
     sub.replaceChildren(
+      quip.text ? h('b', { class: 'tr-quip' }, quip.text) : '',
       each ? (picking() ? `Вытяни карту для ${ofThem()}` : k < t.n ? `Ждём, когда ${partner()} вытянет карту для тебя` : 'Карты сказали своё')
         : picking() ? `Вытяни ${t.n} ${cardsWord(t.n)}` : !reader() ? `Для ${ofThem()}` : k < t.n ? 'Тапни по карте, чтобы открыть' : 'Карты сказали своё',
       // «Классика» тепер єдина — плашка лише в старих страсних розкладах
