@@ -7,7 +7,7 @@ import { h, toast, reduceMotion, cap } from './ui.js';
 import { sfx } from './sound.js';
 import { burst } from './fx.js';
 import { gameSheet } from './games.js';
-import { ARCANA, LEVEL, REACT, spreadTitle, faceEl, backEl, placesOf } from './tarotart.js';
+import { ARCANA, LEVEL, REACT, spreadTitle, faceEl, backEl, placesOf, mySlot, slotPicked, myReact, theirReact } from './tarotart.js';
 
 const LEVELS = [['classic', '🃏', 'Классика'], ['fun', '😜', 'Смешно'], ['soft', '💗', 'Нежно'], ['hot', '🔥', 'Горячо'], ['fire', '🌶️', 'Огонь'], ['xxx', '🔞', 'Без запретов']];
 // Розклади для того, хто гадає: «на уме» — його власні думки
@@ -15,6 +15,8 @@ const SPREADS = [
   ['evening', '🌙', 'Расклад на вечер', '3 карты: начало, главное, финал'],
   ['mind', '💭', 'Что у меня на уме', '3 карты: мысли, желание, тайна'],
   ['day', '☀️', 'Карта дня', 'Одна карта — что сулит день'],
+  // Опис — з родом другого, у paint
+  ['each', '🤝', 'Друг другу', ''],
 ];
 
 // «Классика» — звичайне гадання за Уейтом: опис розкладів без вечора-пристрасті
@@ -45,7 +47,8 @@ export async function openTarot() {
     spreadsEl.replaceChildren(...offered.map(([k, icon, title, about]) => h('button', {
       type: 'button', class: 'tr-spread-pick', 'aria-pressed': String(k === spread), onclick: () => { spread = k; paint(); },
     }, h('span', { class: 'tr-spread-ic', 'aria-hidden': 'true' }, icon), h('span', {}, h('b', {}, classic && k === 'evening' ? 'Три карты' : title),
-      h('small', {}, classic ? CLASSIC_ABOUT[k] || about : about)))));
+      h('small', {}, k === 'each' ? `По карте: ты тянешь для ${ofThem()}, ${partner()} — для тебя` : classic ? CLASSIC_ABOUT[k] || about : about)))));
+    go.textContent = spread === 'each' ? '🤝 Гадать друг другу' : `🔮 Разложить для ${ofThem()}`;
     // Рівні з текстами для цього розкладу (старий воркер без levels — усі)
     const have = LEVELS.filter(([k]) => !info.levels || info.levels[spread]?.includes(k));
     if (!have.some(([k]) => k === level)) level = 'hot';
@@ -64,10 +67,12 @@ export async function openTarot() {
     if (go.disabled) return;
     busy = true; paint();
     try {
-      await send('tarot', 'POST', { spread, level });
+      const r = await send('tarot', 'POST', { spread, level });
       document.dispatchEvent(new CustomEvent('radovalka:marked'));
-      toast(`🔮 Карты у ${ofThem()} в чате`);
       sh.close();
+      // «Друг другу»: свою карту для другого тягнеш одразу
+      if (spread === 'each' && r?.tarot) playTarot(r.tarot);
+      else toast(`🔮 Карты у ${ofThem()} в чате`);
     } catch { toast('Не отправилось — нет связи'); busy = false; paint(); }
   }
   sh.body.replaceChildren(
@@ -157,7 +162,8 @@ export function playTarot(t, onChange = () => {}) {
   const play = (el, kf, opt) => { if (reduceMotion || !el) return null; const a = el.animate(kf, opt); anims.add(a); a.finished.then(() => anims.delete(a), () => anims.delete(a)); return a; };
   const places = placesOf(t);
   const reader = () => !t.mine;
-  const picking = () => reader() && t.taken.length < t.n;
+  const each = t.spread === 'each';
+  const picking = () => (each ? !t.each?.me : reader() && t.taken.length < t.n);
   let busy = false;
 
   const sub = h('p', { class: 'tr-sub' });
@@ -172,22 +178,23 @@ export function playTarot(t, onChange = () => {}) {
   const slots = () => [...spreadEl.querySelectorAll('.tr-place > .tr-card, .tr-place > .tr-slot')];
   function paint() {
     const k = t.cards.length;
-    const now = picking() ? t.taken.length : k < t.taken.length ? k : -1;
+    const now = each ? (picking() ? mySlot(t) : -1) : picking() ? t.taken.length : k < t.taken.length ? k : -1;
     sub.replaceChildren(
-      picking() ? `Вытяни ${t.n} ${cardsWord(t.n)}` : !reader() ? `Для ${ofThem()}` : k < t.n ? 'Тапни по карте, чтобы открыть' : 'Карты сказали своё',
+      each ? (picking() ? `Вытяни карту для ${ofThem()}` : k < t.n ? `Ждём, когда ${partner()} вытянет карту для тебя` : 'Карты сказали своё')
+        : picking() ? `Вытяни ${t.n} ${cardsWord(t.n)}` : !reader() ? `Для ${ofThem()}` : k < t.n ? 'Тапни по карте, чтобы открыть' : 'Карты сказали своё',
       h('span', { class: 'tr-lvl' }, LEVEL[t.level] || ''));
     // Повністю — одне тлумачення: щойно відкрите або те, на яке тапнули (карта чи рядок); решта — в один рядок
     const full = focus >= 0 && focus < k ? focus : k - 1;
     const show = (i) => () => { focus = i; paint(); };
     spreadEl.className = `tr-spread is-n${t.n}${k ? ' is-reading' : ''}`;
     // Наступну карту відкриває тап по ній самій (як кнопка «Открыть»); відкриту — показує її тлумачення
-    const nextAt = (i) => reader() && !picking() && i === k && i < t.taken.length;
+    const nextAt = (i) => !each && reader() && !picking() && i === k && i < t.taken.length;
     spreadEl.replaceChildren(...places.map((label, i) => h('div', {
       class: `tr-place${i === now ? ' is-now' : ''}${t.cards[i] && i === full && k > 1 ? ' is-full' : ''}${nextAt(i) ? ' is-next' : ''}`,
       onclick: t.cards[i] ? show(i) : nextAt(i) ? openNext : null,
       ...(nextAt(i) ? { role: 'button', tabindex: '0', 'aria-label': `Открыть «${label}»`, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNext(); } } } : {}),
     },
-    t.cards[i] ? faceEl(t.cards[i].arc, '', t.cards[i].rev) : i < t.taken.length ? backEl(i === now && reader() ? 'is-glow' : '') : h('div', { class: 'tr-slot' }),
+    t.cards[i] ? faceEl(t.cards[i].arc, '', t.cards[i].rev) : slotPicked(t, i) ? backEl(i === now && reader() ? 'is-glow' : '') : h('div', { class: 'tr-slot' }),
     h('small', {}, label))));
     fan.el.hidden = !picking();
     hint.hidden = !picking();
@@ -200,6 +207,7 @@ export function playTarot(t, onChange = () => {}) {
   function actions() {
     const k = t.cards.length;
     if (picking()) return [take];
+    if (each) return eachActions(k);
     if (reader() && k < t.n) return [h('button', { type: 'button', class: 'btn btn-primary', disabled: busy, onclick: openNext }, `🔮 Открыть «${places[k]}»`)];
     if (reader() && !t.react) {
       return [h('p', { class: 'tr-ask' }, 'Что скажешь картам?'),
@@ -218,6 +226,18 @@ export function playTarot(t, onChange = () => {}) {
           : `⏳ ${She()} открывает карты: ${k} из ${t.n}`;
     return [h('p', { class: 'tr-said' }, note), h('button', { type: 'button', class: 'btn btn-primary', onclick: () => sh.close() }, 'Закрыть')];
   }
+  // «Друг другу»: чекаємо другого, потім відповідають обоє
+  function eachActions(k) {
+    const close = h('button', { type: 'button', class: 'btn btn-primary', onclick: () => sh.close() }, 'Закрыть');
+    if (k < t.n) return [h('p', { class: 'tr-said' }, `⏳ Твоя карта для ${ofThem()} на столе. Ждём, когда ${partner()} вытянет карту для тебя`), close];
+    const mine = myReact(t);
+    const their = theirReact(t);
+    if (!mine) {
+      return [h('p', { class: 'tr-ask' }, 'Что скажешь картам?'),
+        h('div', { class: 'tr-reacts' }, ...Object.entries(REACT).map(([r, text]) => h('button', { type: 'button', class: 'btn tr-react', disabled: busy, onclick: () => react(r) }, text)))];
+    }
+    return [h('p', { class: 'tr-said' }, `Твой ответ: ${REACT[mine]}${their ? ` · ${She()}: ${REACT[their]}` : ''}`), close];
+  }
   async function call(path, body) {
     busy = true; act.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     try {
@@ -234,14 +254,14 @@ export function playTarot(t, onChange = () => {}) {
   async function pick(i) {
     if (busy || i < 0 || !picking()) return;
     const from = fan.card(i);
-    const to = slots()[t.taken.length];
+    const to = slots()[each ? mySlot(t) : t.taken.length];
     // Карта летить з віяла на своє місце
     if (from && to) {
       const a = from.getBoundingClientRect(); const b = to.getBoundingClientRect();
       play(from, [{ translate: '0 -16px' }, { translate: `${b.left - a.left}px ${b.top - a.top}px`, scale: String(b.width / a.width), opacity: 0.4 }], { duration: 320, easing: 'cubic-bezier(.3,.7,.2,1)' });
     }
     sfx('tock');
-    if (await call('pick', { i })) paint(); else fan.paint();
+    if (await call('pick', { i })) { paint(); if (each && t.cards.length === t.n) burst(spreadEl, '✨', 8); } else fan.paint();
   }
   async function openNext() {
     if (busy) return;

@@ -2305,7 +2305,13 @@ async function feedPage(db, side, url) {
   // «🔮 Таро» — лише новій Радовалці
   const tarotV = Number(url.searchParams.get('tarot')) || 0;
   if (!tarotV) marks.results = marks.results.filter((r) => r.kind !== 'tarot');
-  else if (tarotV < 2) marks.results = marks.results.filter((r) => r.kind !== 'tarot' || JSON.parse(r.mood).level !== 'classic');
+  else if (tarotV < 3) {
+    marks.results = marks.results.filter((r) => {
+      if (r.kind !== 'tarot') return true;
+      const t = JSON.parse(r.mood);
+      return t.spread !== 'each' && (tarotV >= 2 || t.level !== 'classic');
+    });
+  }
   // Колесо в чаті: запрошення від другого (поки чекає) і останнє обертання — в обох
   const wheel = [];
   const inv = await todayInvite(db);
@@ -5564,7 +5570,8 @@ async function safeRoute(req, env, side, rest, notify) {
 // mood { id, spread, level, deck, picks, seen, react }: deck — порядок арканів, picks — місця у віялі, seen — тексти відкритих
 const TAROT_ARC = ['fool', 'magician', 'priestess', 'empress', 'emperor', 'hierophant', 'lovers', 'chariot', 'strength', 'hermit', 'wheel',
   'justice', 'hanged', 'death', 'temperance', 'devil', 'tower', 'star', 'moon', 'sun', 'judgement', 'world'];
-const TAROT_SPREADS = { evening: ['start', 'main', 'end'], mind: ['thoughts', 'desire', 'secret'], day: ['day'] };
+// each — «Друг другу»: місце 0 — карта, яку той, хто почав, тягне для другого; місце 1 — яку другий тягне для нього
+const TAROT_SPREADS = { evening: ['start', 'main', 'end'], mind: ['thoughts', 'desire', 'secret'], day: ['day'], each: ['day', 'day'] };
 const TAROT_LEVELS = ['fun', 'soft', 'hot', 'fire', 'xxx'];
 // Без цих рівнів розкладу нема; «Смешно» (fun) необов'язковий: є тексти — є кнопка
 const TAROT_MUST = ['soft', 'hot', 'fire', 'xxx'];
@@ -5652,10 +5659,12 @@ function tarotView(t, by, side) {
   return {
     id: t.id, mine: by === side, spread: t.spread, level: t.level, n: TAROT_SPREADS[t.spread].length,
     // Зайняті місця у віялі — без того, що під ними; відкриті карти — з текстом
-    taken: t.picks,
+    taken: t.spread === 'each' ? (t.pk || []).filter((x) => x != null) : t.picks,
     // rev — карта лягла перевернутою («Классика»); до відкриття не видно навіть цього
     cards: t.seen.map((text, k) => ({ arc: TAROT_ARC[t.deck[t.picks[k]]], text, ...(t.sr?.[k] ? { rev: true } : {}) })),
     react: t.react || null,
+    // «Друг другу»: хто вже витягнув (без того, що саме), і відповідь того, хто почав
+    ...(t.spread === 'each' ? { each: { me: t.pk?.[by === side ? 0 : 1] != null, them: t.pk?.[by === side ? 1 : 0] != null }, reactBy: t.reactBy || null } : {}),
   };
 }
 const tarotKey = (id) => `tarot-${id}`;
@@ -5679,11 +5688,12 @@ async function tarotRoute(req, env, side, rest, notify) {
     if (!bank.spreads.includes(spread) || !bank.levels[spread].includes(level)) throw fail(400, 'tarot');
     if (level === 'xxx' && !(consent.vin && consent.vona)) throw fail(403, 'consent');
     const t = { id: newId(), spread, level, deck: tarotShuffle(), picks: [], seen: [], react: null };
+    if (spread === 'each') t.pk = [null, null];
     // «Классика»: як лягла кожна карта колоди — вирішено при тасуванні, лишається в рядку, назовні — лише відкрите
     if (level === 'classic') { const r = crypto.getRandomValues(new Uint8Array(TAROT_ARC.length)); t.rv = [...r].map((x) => x & 1); t.sr = []; }
     await db.prepare('INSERT INTO marks (id, side, kind, mood, at) VALUES (?, ?, ?, ?, ?)')
       .bind(tarotKey(t.id), side, 'tarot', JSON.stringify(t), Date.now()).run();
-    if (reaches) notify.send(other(side), tarotNote(side, 'new'));
+    if (reaches) notify.send(other(side), tarotNote(side, spread === 'each' ? 'each' : 'new'));
     return json({ tarot: tarotView(t, side, side) }, 201);
   }
   const id = String(b.id || '');
@@ -5692,8 +5702,40 @@ async function tarotRoute(req, env, side, rest, notify) {
     const row = await tarotRow(db, id);
     if (!row) throw fail(409, 'gone');
     const { by, mood, t } = row;
-    if (by === side) throw fail(403, 'forbidden');
     const pos = TAROT_SPREADS[t.spread];
+    // Текст карти k (заморожується в рядку): «Классика» — пряма чи перевернута, решта — з набору рівня
+    const reveal = (k2) => {
+      const card = t.deck[t.picks[k2]];
+      if (t.level !== 'classic') { t.seen = [...t.seen, bank.texts[`${t.level}.${pos[k2]}`][card]]; return; }
+      const rev = !!t.rv[t.picks[k2]];
+      t.seen = [...t.seen, TAROT_CLASSIC[rev ? 'rev' : 'up'][card]];
+      t.sr = [...t.sr, rev ? 1 : 0];
+    };
+    let opened = false;
+    if (t.spread === 'each') {
+      // «Друг другу»: кожен тягне одну карту для другого; обидві відкриваються разом, коли витягнуто обидві
+      const slot = by === side ? 0 : 1;
+      if (rest === '/pick') {
+        const i = Number(b.i);
+        if (!Number.isInteger(i) || i < 0 || i >= TAROT_ARC.length) throw fail(400, 'tarot');
+        if (t.pk[slot] != null) throw fail(409, 'full');
+        if (t.pk.includes(i)) throw fail(409, 'taken');
+        t.pk = t.pk.map((x, k) => (k === slot ? i : x));
+        if (t.pk.every((x) => x != null)) { t.picks = [...t.pk]; reveal(0); reveal(1); opened = true; }
+      } else if (rest === '/react') {
+        if (!TAROT_REACT.includes(b.r)) throw fail(400, 'tarot');
+        if (t.seen.length < 2) throw fail(409, 'open');
+        const f = by === side ? 'reactBy' : 'react';
+        if (t[f]) return json({ tarot: tarotView(t, by, side) });
+        t[f] = b.r;
+      } else throw fail(404, 'not found');
+      const res = await db.prepare("UPDATE marks SET mood = ? WHERE id = ? AND kind = 'tarot' AND mood = ?").bind(JSON.stringify(t), tarotKey(id), mood).run();
+      if (!res.meta?.changes) continue;
+      if (reaches && opened) notify.send(other(side), tarotNote(side, 'eachopen'));
+      else if (reaches && rest === '/react') notify.send(other(side), tarotNote(side, b.r));
+      return json({ tarot: tarotView(t, by, side) });
+    }
+    if (by === side) throw fail(403, 'forbidden');
     if (rest === '/pick') {
       const i = Number(b.i);
       if (!Number.isInteger(i) || i < 0 || i >= TAROT_ARC.length) throw fail(400, 'tarot');
@@ -5704,11 +5746,7 @@ async function tarotRoute(req, env, side, rest, notify) {
       const k2 = t.seen.length;
       if (k2 >= t.picks.length) throw fail(409, 'pick');
       // Текст заморожується в рядку: зміна набору в секретах не переписує вже відкрите
-      if (t.level === 'classic') {
-        const rev = !!t.rv[t.picks[k2]];
-        t.seen = [...t.seen, TAROT_CLASSIC[rev ? 'rev' : 'up'][t.deck[t.picks[k2]]]];
-        t.sr = [...t.sr, rev ? 1 : 0];
-      } else t.seen = [...t.seen, bank.texts[`${t.level}.${pos[k2]}`][t.deck[t.picks[k2]]]];
+      reveal(k2);
     } else if (rest === '/react') {
       if (!TAROT_REACT.includes(b.r)) throw fail(400, 'tarot');
       if (t.seen.length < pos.length) throw fail(409, 'open');
@@ -6534,6 +6572,8 @@ function dicePickNote(from) {
 // «🎫 Лотерея желаний»: без текстів желаний — їх видно лише в чаті
 function tarotNote(from, what) {
   if (what === 'new') return { tag: 'tarot', go: 'letter', title: '🔮 Таро', body: sender(from, 'Он разложил для тебя карты — вытяни свои', 'Она разложила для тебя карты — вытяни свои') };
+  if (what === 'each') return { tag: 'tarot', go: 'letter', title: '🔮 Таро', body: sender(from, 'Он зовёт гадать друг другу — вытяни карту для него', 'Она зовёт гадать друг другу — вытяни карту для неё') };
+  if (what === 'eachopen') return { tag: 'tarot', go: 'letter', title: '🔮 Карты открыты', body: sender(from, 'Он вытянул карту для тебя — посмотри обе', 'Она вытянула карту для тебя — посмотри обе') };
   if (what === 'open') return { tag: 'tarot', go: 'letter', title: '🔮 Карты открыты', body: sender(from, 'Он открыл все карты — посмотри, что выпало', 'Она открыла все карты — посмотри, что выпало') };
   const say = { yes: '🔮 Сбудется', maybe: '😏 Посмотрим', wow: '🙈 Откуда они знают' }[what] || '';
   return { tag: 'tarot', go: 'letter', title: '🔮 Таро', body: `${sender(from, 'Он ответил', 'Она ответила')}: ${say}` };

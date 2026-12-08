@@ -5,16 +5,26 @@ import { who } from './data.js';
 export const LEVEL = { classic: '🃏 Классика', fun: '😜 Смешно', soft: '💗 Нежно', hot: '🔥 Горячо', fire: '🌶️ Огонь', xxx: '🔞 Без запретов' };
 export const PLACES = { evening: ['Начало', 'Главное', 'Финал'], mind: ['Мысли', 'Желание', 'Тайна'], day: ['Карта дня'] };
 // «Классика»: вечірній розклад — звичні три карти
-export const placesOf = (t) => (t.level === 'classic' && t.spread === 'evening' ? ['Прошлое', 'Настоящее', 'Будущее'] : PLACES[t.spread] || []);
+export const placesOf = (t) => {
+  // «Друг другу»: місце 0 — карта від того, хто почав, для другого; місце 1 — від другого для нього
+  if (t.spread === 'each') return t.mine ? [`Для ${who().partner === 'она' ? 'неё' : 'него'}`, 'Для тебя'] : ['Для тебя', `Для ${who().partner === 'она' ? 'неё' : 'него'}`];
+  return t.level === 'classic' && t.spread === 'evening' ? ['Прошлое', 'Настоящее', 'Будущее'] : PLACES[t.spread] || [];
+};
+// «Друг другу»: моє місце (що тягну я), чи витягнуто карту на місці i, моя й чужа відповідь
+export const mySlot = (t) => (t.mine ? 0 : 1);
+export const slotPicked = (t, i) => (t.spread === 'each' ? (i === mySlot(t) ? !!t.each?.me : !!t.each?.them) : i < t.taken.length);
+export const myReact = (t) => (t.spread === 'each' && t.mine ? t.reactBy : t.react);
+export const theirReact = (t) => (t.spread === 'each' ? (t.mine ? t.react : t.reactBy) : null);
 export const REACT = { yes: '🔮 Сбудется', maybe: '😏 Посмотрим', wow: '🙈 Откуда они знают' };
 // Назва розкладу з погляду цього телефона: «на уме» — у того, хто гадає
 export function spreadTitle(t) {
   if (t.spread === 'mind') return t.mine ? 'Что у меня на уме' : `Что у ${who().partner === 'она' ? 'неё' : 'него'} на уме`;
   if (t.spread === 'day') return 'Карта дня';
+  if (t.spread === 'each') return 'Друг другу';
   return t.level === 'classic' ? 'Три карты' : 'Расклад на вечер';
 }
 // Хто кому розклав — заголовок картки в чаті
-export const tarotHead = (t) => (t.mine ? `🔮 Твой расклад для ${who().partner === 'она' ? 'неё' : 'него'}`
+export const tarotHead = (t) => (t.spread === 'each' ? '🔮 Гадаем друг другу' : t.mine ? `🔮 Твой расклад для ${who().partner === 'она' ? 'неё' : 'него'}`
   : `🔮 ${cap(who().partner)} ${who().partner === 'она' ? 'разложила' : 'разложил'} для тебя карты`);
 
 export const ARCANA = {
