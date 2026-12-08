@@ -525,8 +525,8 @@ async function route(req, env, ctx, info = {}) {
   // Лотерея, сейф, таро, загадане бажання (і купон «Кубиков») — прибрати з чату в обох, як «Завершить» у дуелі. Без push
   if (m === 'POST' && path === 'games/drop') {
     const id = String((await readJson(req)).id || '');
-    if (!/^(ticket|safe|tarot|gwish)-\S{1,120}$/.test(id)) throw fail(400, 'id');
-    await env.DB.prepare("DELETE FROM marks WHERE id = ? AND kind IN ('ticket', 'safe', 'tarot', 'gwish')").bind(id).run();
+    if (!/^(ticket|safe|tarot|gwish|tday)-\S{1,120}$/.test(id)) throw fail(400, 'id');
+    await env.DB.prepare("DELETE FROM marks WHERE id = ? AND kind IN ('ticket', 'safe', 'tarot', 'gwish', 'tday')").bind(id).run();
     return json({ ok: true });
   }
   if (m === 'PUT' && path === 'together') {
@@ -2304,6 +2304,15 @@ async function feedPage(db, side, url) {
   if (url.searchParams.get('safe') !== '1') marks.results = marks.results.filter((r) => r.kind !== 'safe');
   // «🔮 Таро» — лише новій Радовалці
   const tarotV = Number(url.searchParams.get('tarot')) || 0;
+  {
+    const today = kyivDay();
+    marks.results = marks.results.filter((r) => {
+      if (r.kind !== 'tday') return true;
+      if (tarotV < 4) return false;
+      const m = JSON.parse(r.mood);
+      return m.date === today && (r.side === side || !!m.opened);
+    });
+  }
   if (!tarotV) marks.results = marks.results.filter((r) => r.kind !== 'tarot');
   else if (tarotV < 3) {
     marks.results = marks.results.filter((r) => {
@@ -2385,6 +2394,7 @@ async function feedPage(db, side, url) {
       : r.kind === 'safe' ? { kind: 'safe', id: r.id, safe: safeView(JSON.parse(r.mood), r.side, side), at: r.t }
       // Таро — без колоди: лише відкриті карти (mood рядка далі не йде)
       : r.kind === 'tarot' ? { kind: 'tarot', id: r.id, tarot: tarotView(JSON.parse(r.mood), r.side, side), at: r.t }
+      : r.kind === 'tday' ? { kind: 'tday', ...tdayView(JSON.parse(r.mood), r.side, side, r.id), at: r.t }
       : r.kind === 'gwish' ? { kind: 'gwish', id: r.id, game: JSON.parse(r.mood).game, wish: gwishView(wishes.get(JSON.parse(r.mood).game), side), at: r.t }
       : r.titles
       ? { kind: r.kind, id: r.id, titles: [...r.titles].reverse(), at: r.t }
@@ -5628,6 +5638,36 @@ const TAROT_CLASSIC = {
   ],
 };
 const TAROT_REACT = ['yes', 'maybe', 'wow'];
+// «☀️ Карта дня» — сама, раз на добу кожному: лише світлі слова з переліку Уейта (прямі значення);
+// null — карти без світлого тлумачення (Шут, Смерть, Дьявол, Башня, Луна) картою дня не випадають
+const TAROT_DAY = [
+  null,
+  "Мастерство, дипломатия, ловкость; уверенность в себе, воля",
+  "Тайны, загадка, ещё не открывшееся будущее; мудрость, знание",
+  "Плодородие, действие, почин, долголетие",
+  "Устойчивость, сила, защита, воплощение задуманного; помощь, разум, убеждённость",
+  "Союз; милосердие и доброта; вдохновение",
+  "Влечение, любовь, красота, преодолённые испытания",
+  "Помощь, провидение, торжество",
+  "Сила, энергия, действие, отвага, великодушие; полный успех и почести",
+  "Благоразумие, осмотрительность",
+  "Судьба, удача, успех, подъём, везение, блаженство",
+  "Справедливость, правота, честность",
+  "Мудрость, проницательность, интуиция, прорицание",
+  null,
+  "Бережливость, умеренность, хозяйственность, уступчивость",
+  null,
+  null,
+  "Надежда и светлые перспективы",
+  null,
+  "Материальное счастье, удачный брак, довольство",
+  "Перемена положения, обновление, итог",
+  "Верный успех, награда, путешествие, дорога"
+];
+// Рядок marks kind tday, id tday-<сторона>-<київська дата>: що випало — видно, лише коли власник відкрив
+function tdayView(m, owner, side, id) {
+  return { id, mine: owner === side, date: m.date, opened: m.opened || null, ...(m.opened ? { arc: TAROT_ARC[m.arc], text: TAROT_DAY[m.arc] } : {}) };
+}
 let tarotCache = null;
 // Розклад є, коли для кожного обов'язкового рівня є всі його позиції по 22 тексти; жодного — гри нема.
 // levels — рівні з повним набором текстів, окремо для кожного розкладу
@@ -5680,6 +5720,22 @@ async function tarotRoute(req, env, side, rest, notify) {
   const consent = (await getDoc(db, 'dice-xxx')) || {};
   if (req.method === 'GET' && !rest) return json({ spreads: bank.spreads, levels: bank.levels, xxx: { me: !!consent[side], them: !!consent[other(side)] } });
   if (req.method !== 'POST') throw fail(404, 'not found');
+  // Карта дня: today — завести (вдруге нічого не змінює), today/open — відкрити свою. Без push
+  if (rest === '/today' || rest === '/today/open') {
+    const day = kyivDay();
+    const id = `tday-${side}-${day}`;
+    if (rest === '/today') {
+      const ok = TAROT_DAY.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
+      const arc = ok[crypto.getRandomValues(new Uint32Array(1))[0] % ok.length];
+      await db.prepare('INSERT OR IGNORE INTO marks (id, side, kind, mood, at) VALUES (?, ?, ?, ?, ?)')
+        .bind(id, side, 'tday', JSON.stringify({ date: day, arc, opened: null }), Date.now()).run();
+    } else {
+      await db.prepare("UPDATE marks SET mood = json_set(mood, '$.opened', ?) WHERE id = ? AND kind = 'tday' AND json_extract(mood, '$.opened') IS NULL")
+        .bind(Date.now(), id).run();
+    }
+    const row = await db.prepare("SELECT side, mood FROM marks WHERE id = ? AND kind = 'tday'").bind(id).first();
+    return json({ tday: row ? tdayView(JSON.parse(row.mood), row.side, side, id) : null });
+  }
   const b = await readJson(req);
   const reaches = await hasPush(db, other(side));
   if (!rest) {

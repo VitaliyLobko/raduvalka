@@ -17,6 +17,7 @@ import { duelCard, duelSig, openDuel, gwishCard, duelKind } from './duel.js';
 import { ticketCard } from './ticket.js';
 import { safeCard } from './safecard.js';
 import { tarotCard } from './tarotcard.js';
+import { tdayCard } from './tarotday.js';
 import { sameCard, sameSig, openSame } from './same.js';
 import { hotCard, hotSig, openHot } from './hot.js';
 import { berryCard, berrySig, openBerry } from './berry.js';
@@ -166,7 +167,7 @@ function merge(p, older = false) {
 
 function load() {
   if (!loading) {
-    loading = get('feed?berry=1&call=1&ticket=1&safe=1&tarot=3')
+    loading = get('feed?berry=1&call=1&ticket=1&safe=1&tarot=4')
       .then((p) => {
         merge(p);
         stale = false;
@@ -183,7 +184,7 @@ async function showMore(btn, have) {
     btn.disabled = true;
     btn.textContent = 'Загружаю…';
     try {
-      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=3`), true);
+      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=4`), true);
     } catch {
       btn.disabled = false;
       btn.textContent = 'Показать раньше';
@@ -607,6 +608,7 @@ function newsRow(n) {
   const drop = (card, done) => gameRow(n, { id: n.id, done: !!done }, card, 'games/drop');
   if (n.kind === 'ticket') return drop(ticketCard(n), n.ticket?.done || n.ticket?.declined);
   if (n.kind === 'safe') return drop(safeCard(n), n.safe?.done);
+  if (n.kind === 'tday') return drop(tdayCard(n), n.opened);
   if (n.kind === 'tarot') return drop(tarotCard(n), n.tarot && n.tarot.cards.length >= n.tarot.n && n.tarot.react);
   if (n.kind === 'gwish') return n.wish ? drop(gwishCard(n), n.wish.done) : h('li', { class: 'feed-news feed-duel', hidden: true });
   // «Подарено»: хто подарив і що; тап — у «Хотелки»
@@ -911,7 +913,7 @@ async function toQuoted(q, at) {
   // Не підвантажене — гортаємо історію з сервера, поки не знайдеться (не більше кількох сторінок)
   for (let i = 0; !found && page.more && i < 6; i += 1) {
     try {
-      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=3`), true);
+      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=4`), true);
     } catch {
       toast('Не загрузилось — нет связи');
       return;
@@ -987,7 +989,7 @@ export const feedHasMore = () => !!page?.more;
 // Наступна (старіша) сторінка з сервера — пошук іде по всій історії
 export async function loadOlderLetters() {
   if (!page?.more) return;
-  merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=3`), true);
+  merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=4`), true);
 }
 export function jumpToLetter(key) {
   const found = items().find((it) => it.key === key);

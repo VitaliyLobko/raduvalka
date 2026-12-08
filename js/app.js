@@ -717,10 +717,23 @@ document.addEventListener('radovalka:offline', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
   if (!getKey() || document.body.classList.contains('is-booting')) return;
+  tarotToday();
   if (Date.now() - hiddenAt < 30000) return;
   refreshAll();
 });
 
+// «☀️ Карта дня»: раз на добу завести свою (сервер вдруге нічого не змінює) — у чаті з'явиться сорочкою догори
+function tarotToday() {
+  if (!DATA.tarot) return;
+  const k = `radovalka:tday:${DATA.side}`;
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date());
+  try { if (localStorage.getItem(k) === day) return; } catch { /* приватне вікно */ }
+  send('tarot/today', 'POST').then((r) => {
+    if (!r?.tday) return;
+    try { localStorage.setItem(k, r.tday.date); } catch { /* приватне вікно */ }
+    document.dispatchEvent(new CustomEvent('radovalka:marked'));
+  }).catch(() => {});
+}
 const newsList = (list) => h('ul', { class: 'news' }, ...list.map(([v, text]) => h('li', {}, h('b', {}, v), h('span', {}, text))));
 // Розгортка, вміст якої будується лише при першому відкритті: сотні версій «Ранее» гальмували відкриття меню
 function lazyDetails(cls, label, build) {
@@ -1122,6 +1135,7 @@ async function start() {
   markLetter();
   markEnvelopes();
   render();
+  tarotToday();
   // Посилання з ?firstday — перший день наново на цьому пристрої (репетиція в обох): ключ і секрет уже збережені, тож
   // забуваємо слід першого дня й відкриваємось без параметра й без ключа в адресі
   // Або мітка з сервера (DATA.firstday) новіша за ту, що цей пристрій уже відпрацював, — так само, без посилання
