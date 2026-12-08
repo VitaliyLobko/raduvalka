@@ -61,7 +61,7 @@ const TITLE = {
 };
 function subFor(m) {
   if (m.phase === 'none') return her() ? 'Отметь первый день последних месячных — дальше посчитаю сама' : 'Пусть она отметит первый день, или отметь сам';
-  if (m.phase === 'late') return `Месячные задерживаются на ${days(m.late)}`;
+  if (m.phase === 'late') return m.late <= 2 ? `Обычно цикл ${days(m.cycle)}, сегодня ${m.day}-й день` : `Месячные задерживаются на ${days(m.late)}`;
   if (m.phase === 'per') return m.toNext > 0 ? `${m.day}-й день · следующие через ${days(m.toNext)}` : `${m.day}-й день`;
   if (m.toPms > 0) return `ПМС через ${days(m.toPms)} · месячные через ${days(m.toNext)}`;
   return `Месячные через ${days(m.toNext)}`;
@@ -169,7 +169,7 @@ export function renderCycle(screen, { write } = {}) {
   const now = h('section', { class: `cy-now is-${phase}` },
     m ? ring(m) : h('div', { class: 'cy-ring is-empty', 'aria-hidden': 'true' }, h('span', {}, '🌸')),
     h('div', { class: 'cy-now-text' },
-      h('b', {}, TITLE[side][phase]),
+      h('b', {}, phase === 'late' && m.late <= 2 ? (her() ? 'Ожидаются со дня на день' : 'У неё со дня на день') : TITLE[side][phase]),
       h('span', {}, m ? subFor(m) : subFor({ phase: 'none' })),
       tip ? h('em', {}, tip) : null));
 
@@ -321,9 +321,9 @@ export function paintCycleChip(chip) {
   const p = m.phase;
   const icon = { per: '🩸', pms: '🌧️', ovu: '✨', late: '⏳' }[p] || '🌸';
   const pre = her() ? '' : 'у неё ';
-  const word = p === 'pms' ? `${pre}ПМС` : p === 'late' ? `${pre}задержка` : '';
+  const word = p === 'pms' ? `${pre}ПМС` : p === 'late' && m.late > 2 ? `${pre}задержка` : '';
   chip.className = `cycle-chip is-${p}`;
-  chip.replaceChildren(h('span', { 'aria-hidden': 'true' }, icon), word ? `${word} · ` : pre, h('b', {}, p === 'late' ? `+${m.late}` : `${m.day}-й день`));
+  chip.replaceChildren(h('span', { 'aria-hidden': 'true' }, icon), word ? `${word} · ` : pre, h('b', {}, p === 'late' && m.late > 2 ? `+${m.late}` : `${m.day}-й день`));
   chip.setAttribute('aria-label', `Цикл: ${TITLE[her() ? 'her' : 'him'][p]}, ${m.day}-й день`);
   chip.hidden = false;
 }
