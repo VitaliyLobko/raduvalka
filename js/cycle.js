@@ -2,7 +2,7 @@
 // Відмічати можуть обоє; фаза дня — у чипі шапки, у словах розділу і в тості першого за день відкриття
 import { get, send } from './api.js';
 import { seal, hasSecret, LOCKED_TEXT } from './seal.js';
-import { DATA, who } from './data.js';
+import { DATA } from './data.js';
 import { h, toast } from './ui.js';
 import { cyIcon, CY_PATHS } from './cycleicons.js';
 import {
@@ -179,16 +179,15 @@ function grid(m, base, onDay) {
 const LEGEND = [['per', 'месячные', '3'], ['fert', 'плодные', '12'], ['ovu', 'овуляция', '16'], ['pms', 'ПМС', '25'],
   ['fc', 'прогноз', '9'], ['today', 'сегодня', '8'], ['note', 'заметка', '5']];
 
-export function renderCycle(screen, { write } = {}) {
-  const me = who();
+export function renderCycle(screen) {
   const paint = (...body) => screen.replaceChildren(h('div', { class: 'cy-screen' }, ...body.filter(Boolean)));
   const head = h('div', { class: 'cy-head' }, h('h2', { class: 'title' }, 'Цикл'),
     h('span', { class: 'cy-head-acts' },
       h('button', { type: 'button', class: 'cy-gear', 'aria-label': 'Аналитика', onclick: () => openStats() }, cyIcon('chart')),
-      h('button', { type: 'button', class: 'cy-gear', 'aria-label': 'Настройки цикла', onclick: () => openSettings(() => renderCycle(screen, { write })) }, cyIcon('sliders'))));
+      h('button', { type: 'button', class: 'cy-gear', 'aria-label': 'Настройки цикла', onclick: () => openSettings(() => renderCycle(screen)) }, cyIcon('sliders'))));
   if (!doc) {
     paint(head, h('p', { class: 'mk-wait' }, 'Загружаю…'));
-    loadCycle().then(() => { if (screen.isConnected) renderCycle(screen, { write }); }).catch(() => {
+    loadCycle().then(() => { if (screen.isConnected) renderCycle(screen); }).catch(() => {
       if (screen.isConnected) paint(head, h('p', { class: 'mk-wait' }, 'Не загрузилось — нет связи'));
     });
     return;
@@ -198,7 +197,7 @@ export function renderCycle(screen, { write } = {}) {
   const side = her() ? 'her' : 'him';
   const phase = m?.phase || 'none';
   if (!month) { const t = new Date(); month = new Date(t.getFullYear(), t.getMonth(), 1); }
-  const redraw = () => renderCycle(screen, { write });
+  const redraw = () => renderCycle(screen);
 
   const tip = m ? lineFor(m) : '';
   const ahead = aheadFor(m);
@@ -240,9 +239,8 @@ export function renderCycle(screen, { write } = {}) {
   }, { passive: true });
 
   const today = todayIso();
-  const acts = h('div', { class: 'cy-acts' },
-    !her() && write ? h('button', { type: 'button', class: 'btn cy-soft', onclick: () => write() }, cyIcon('letter'), `Написать ${me.partner === 'она' ? 'ей' : 'ему'}`)
-      : h('button', { type: 'button', class: 'btn cy-soft', onclick: () => openDay(today, redraw) }, 'Как ты сегодня?'));
+  const acts = her() ? h('div', { class: 'cy-acts' },
+    h('button', { type: 'button', class: 'btn cy-soft', onclick: () => openDay(today, redraw) }, 'Как ты сегодня?')) : null;
 
   const hist = m ? history(m).slice(0, 6) : [];
   const avg = m ? h('p', { class: 'cy-avg' }, `В среднем: цикл ${days(m.cycle)}, месячные ${days(m.len)}${m.known ? '' : ' (пока по умолчанию)'}`) : null;

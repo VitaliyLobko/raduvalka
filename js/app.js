@@ -369,7 +369,7 @@ function render() {
   else if (tab === 'envelopes') renderEnvelopes(screen);
   else if (tab === 'cycle') {
     screen.replaceChildren();
-    import('./cycle.js').then((m) => { if (tab === 'cycle') m.renderCycle(screen, { write: () => { selectTab('letter'); openWrite({}); } }); }).catch(() => {});
+    import('./cycle.js').then((m) => { if (tab === 'cycle') m.renderCycle(screen); }).catch(() => {});
   }
   else if (tab === 'plans') {
     // Планы: збережене одразу, свіже — слідом (друга половина могла проголосувати чи додати)
