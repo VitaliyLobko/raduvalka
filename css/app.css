@@ -7771,6 +7771,10 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cy-now-text b { font: 600 1.05rem/1.2 var(--ui); }
 .cy-now-text span { font-size: .86rem; line-height: 1.3; color: var(--ink-soft); }
 .cy-now-text em { font: 500 1.3rem/1.15 var(--hand); color: var(--ink); }
+.cy-ahead { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; padding: 6px 10px; border-radius: 12px; font-size: .84rem; font-weight: 600; line-height: 1.25;
+  background: color-mix(in srgb, var(--cy-per) 14%, transparent); color: var(--ink); }
+.cy-ahead .cy-i { color: var(--cy-per); }
+.cy-ahead .cy-i svg { width: 18px; height: 18px; }
 .cy-ring { position: relative; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;
   background: conic-gradient(var(--cy-per) var(--a1), var(--cy-rest) 0 var(--a2), var(--cy-fert) 0 var(--a3), var(--cy-ovu) 0 var(--a5),
     var(--cy-rest) 0 var(--a6), var(--cy-pms) 0); }

@@ -56,6 +56,16 @@ function lineFor(m, side = her() ? 'her' : 'him') {
   return list ? list[seed(m.now) % list.length] : '';
 }
 
+// Йому заздалегідь (лише в застосунку — сервер дат не знає): за 1–2 дні до ПМС і до місячних. Під тумблером «Подсказки ему».
+// У затримку toNext завжди 1 — тоді мовчимо; у ПМС toPms від'ємний — тоді лише про місячні
+function aheadFor(m) {
+  if (her() || !doc?.state.set.hints || !m || m.phase === 'late' || m.phase === 'per') return '';
+  const when = (n) => (n === 1 ? 'Завтра' : `Через ${days(n)}`);
+  if (m.phase === 'pms' && m.toNext >= 1 && m.toNext <= 2) return `${when(m.toNext)} у неё месячные — грелка и чай наготове`;
+  if (m.phase !== 'pms' && m.toPms >= 1 && m.toPms <= 2) return `${when(m.toPms)} у неё ПМС — запасись шоколадкой и терпением`;
+  return '';
+}
+
 const TITLE = {
   her: { per: 'Месячные', pms: 'Дни ПМС', ovu: 'Овуляция', fert: 'Плодные дни', calm: 'Лёгкие дни', late: 'Задержка', none: 'Цикл не отмечен' },
   him: { per: 'У неё месячные', pms: 'У неё ПМС', ovu: 'У неё овуляция', fert: 'У неё плодные дни', calm: 'У неё лёгкие дни', late: 'У неё задержка', none: 'Цикл не отмечен' },
@@ -189,12 +199,14 @@ export function renderCycle(screen, { write } = {}) {
   const redraw = () => renderCycle(screen, { write });
 
   const tip = m ? lineFor(m) : '';
+  const ahead = aheadFor(m);
   const now = h('section', { class: `cy-now is-${phase}` },
     m ? ring(m) : h('div', { class: 'cy-ring is-empty', 'aria-hidden': 'true' }, cyIcon('flower')),
     h('div', { class: 'cy-now-text' },
       h('b', {}, phase === 'late' && m.late <= 2 ? (her() ? 'Ожидаются со дня на день' : 'У неё со дня на день') : TITLE[side][phase]),
       h('span', {}, m ? subFor(m) : subFor({ phase: 'none' })),
-      tip ? h('em', {}, tip) : null));
+      tip ? h('em', {}, tip) : null,
+      ahead ? h('p', { class: 'cy-ahead' }, cyIcon('hourglass'), ahead) : null));
 
   // Перегортання міняє лише заголовок і сітку — решта екрана (кільце, кнопки, історія) та сама, браузер не перемальовує все
   const title = h('b', {}, `${MONTHS[month.getMonth()]} ${month.getFullYear()}`);
@@ -422,12 +434,14 @@ export function paintCycleTab(tab) {
 // Перше за день відкриття в «теплі» фази — тост зі словами фази (раз на добу на половину)
 export function cycleHello() {
   const m = cycleModel();
-  if (!m || !['per', 'pms', 'ovu'].includes(m.phase)) return;
+  const ahead = aheadFor(m);
+  if (!m || (!ahead && !['per', 'pms', 'ovu'].includes(m.phase))) return;
   const slot = `radovalka:cycle-hi:${DATA.side}`;
   try {
     if (localStorage.getItem(slot) === m.now) return;
     localStorage.setItem(slot, m.now);
   } catch { return; }
+  if (ahead) { toast(`⏳ ${ahead}`, null, 6000); return; }
   const line = lineFor(m);
   if (line) toast(`${{ per: '🩸', pms: '🌧️', ovu: '🔥' }[m.phase]} ${line}`, null, 5000);
 }
