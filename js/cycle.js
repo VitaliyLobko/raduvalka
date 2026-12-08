@@ -138,9 +138,9 @@ const SYM_LABEL = Object.fromEntries(SYMPTOMS);
 const SYM_GROUPS = [
   ['Тело', ['pain', 'cramps', 'head', 'swell', 'tired', 'sleep', 'energy']],
   ['Настроение', ['tears', 'angry', 'happy']],
-  ['Хочется', ['sweet', 'love', 'sex']],
+  ['Хочется', ['sweet', 'love', 'sex', 'belt']],
 ];
-const SYM_SHORT = { sweet: 'Сладкого', love: 'Ласки', sex: 'Секса' };
+const SYM_SHORT = { sweet: 'Сладкого', love: 'Ласки', sex: 'Секса', belt: 'Ремня' };
 function grid(m, base, onDay) {
   const first = new Date(base.getFullYear(), base.getMonth(), 1);
   const lead = (first.getDay() + 6) % 7;

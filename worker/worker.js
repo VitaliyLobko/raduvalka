@@ -6066,7 +6066,7 @@ function placeNote(from, mins) {
 // Відмічати можуть обоє: запис зі старим rev — 409, телефон перечитує й повторює свою зміну
 const CYCLE_MAX = 60_000;
 // Формат стану: старий телефон при записі викинув би нові поля (обильність, нові стани) за всі дні — 426, хай оновиться
-const CYCLE_SCHEMA = 2;
+const CYCLE_SCHEMA = 3;
 async function cycleRoute(req, db, side, notify) {
   const m = req.method;
   const cur = await getDoc(db, 'cycle');

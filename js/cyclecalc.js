@@ -13,13 +13,13 @@ export const DEFAULTS = { cycle: 0, period: 0, pms: 6, soothe: true, tease: true
 export const SYMPTOMS = [
   ['pain', 'Боль'], ['cramps', 'Спазмы'], ['head', 'Голова'], ['swell', 'Отёки'], ['tired', 'Усталость'], ['sleep', 'Не спится'],
   ['energy', 'Энергия'], ['tears', 'Хочется плакать'], ['angry', 'Всё бесит'], ['happy', 'Всё хорошо'],
-  ['sweet', 'Хочу сладкого'], ['love', 'Хочется ласки'], ['sex', 'Хочется секса'],
+  ['sweet', 'Хочу сладкого'], ['love', 'Хочется ласки'], ['sex', 'Хочется секса'], ['belt', 'Хочется ремня'],
 ];
 const SYM_KEYS = new Set(SYMPTOMS.map(([k]) => k));
 const clampInt = (v, lo, hi, dflt) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= lo && n <= hi ? n : dflt; };
 
 // Версія формату: сервер не приймає запис від старих телефонів, бо їхній normalize викинув би нові поля за всі дні
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 
 export const emptyCycle = () => ({ v: 1, periods: [], days: {}, set: { ...DEFAULTS } });
 
