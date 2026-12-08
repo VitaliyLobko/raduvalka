@@ -7750,6 +7750,7 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .tab.has-day:not([class*="is-ph-"]) .stamp .fill { display: none; }
 .cy-tab-num { position: absolute; left: 0; right: 0; top: 50%; margin-top: -3px; font: 700 .62rem/1 var(--ui); text-align: center; color: currentColor; pointer-events: none; }
 .tab .stamp { position: relative; }
+.tab[class*="is-ph-"] .stamp svg { width: 28px; height: 28px; stroke-width: 1.55; }
 /* Знак фази на марці: колір фази, тло марки — її відтінок */
 .tab[class*="is-ph-"] .stamp { --stamp-bg: color-mix(in srgb, var(--ph) 22%, var(--stamp-off)); color: var(--ph); }
 .tab[class*="is-ph-"].is-active .stamp { --stamp-bg: color-mix(in srgb, var(--ph) 34%, var(--stamp-off)); }
