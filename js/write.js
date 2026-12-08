@@ -108,6 +108,9 @@ export function prewarmWrite() {
 export function openWrite(preset = {}) {
   const reply = preset.reply || null;
   const edit = preset.edit || null;
+  // fix — { text, save(text) → true/false }: правка свого листа з чату (✏️ у рядку → ⤢): той самий текст, «Сохранить»
+  // зберігає правку, а не шле новий лист; ні конверта, ні «Когда», ні хто понесе
+  const fix = !edit && !reply && preset.fix ? preset.fix : null;
   const fixFest = !!(edit && !edit.env);
   const me = who();
   const envs = DATA.partnerEnvelopes || [];
@@ -129,6 +132,7 @@ export function openWrite(preset = {}) {
   const area = h('textarea', { class: 'write-text', 'data-voice': true, 'aria-label': reply ? 'Текст ответа' : 'Текст письма', placeholder: reply ? 'Пару слов в ответ…' : said });
   // Чернетка — лише в листа: відповідь коротка й прив'язана до свого повідомлення
   if (edit) area.value = edit.note.text || '';
+  else if (fix) area.value = fix.text || '';
   else if (!reply) {
     area.value = draft.get();
     area.addEventListener('input', () => draft.set(area.value));
@@ -178,6 +182,7 @@ export function openWrite(preset = {}) {
       return;
     }
     if (edit) { note.textContent = `Ещё не открыто — ${me.partner} увидит уже исправленное.`; return; }
+    if (fix) { note.textContent = `${cap(me.partner)} увидит исправленное, с пометкой «изменено».`; return; }
     note.textContent = where === 'now'
       ? `Появится у ${me.partner === 'он' ? 'него' : 'неё'}, как только ${me.partner} откроет Радовалку.`
       : where === 'env'
@@ -292,7 +297,7 @@ export function openWrite(preset = {}) {
   const helper = h('div', { class: 'write-helper' });
   // «✨ Помочь» з рядка — лише помічник: узяли чернетку чи поправку — вікно закривається, текст іде в рядок
   mountHelper(helper, area, preset.help ? { solo: true, onTake: () => close() } : {});
-  const go = h('button', { type: 'button', class: 'btn btn-primary write-go', html: edit ? 'Сохранить' : `${ARROW}Отправить` });
+  const go = h('button', { type: 'button', class: 'btn btn-primary write-go', html: edit || fix ? 'Сохранить' : `${ARROW}Отправить` });
   const dropBtn = edit ? h('button', { type: 'button', class: 'btn write-drop', onclick: () => dropEdit() }, '🗑 Убрать') : null;
 
   // Esc — лише верхнє вікно: правка листа відкривається поверх списку конверта й поверх іншого «Написать»
@@ -497,6 +502,13 @@ export function openWrite(preset = {}) {
   // quiet — «🤫 Тихо» (утримання «Отправить»): у неї без звуку й вібрації, і коли лист прийде на свій час
   const submit = async (quiet = false) => {
     if (edit) { saveEdit(); return; }
+    if (fix) {
+      const t = area.value.trim();
+      if (!t) { toast('Пустым письмо не оставить — лучше забрать его'); area.focus(); return; }
+      go.disabled = true;
+      if (await fix.save(t)) { sentOk = true; close(); } else go.disabled = false;
+      return;
+    }
     const text = area.value.trim();
     const withAtt = attOk() && atts.length > 0;
     if (!text && !withAtt) { area.focus(); return; }
@@ -535,10 +547,10 @@ export function openWrite(preset = {}) {
   };
   go.addEventListener('click', () => submit());
   // У конверт push нема — там і «тихо» ні до чого; правка — не відправка
-  if (!edit) import('./quiet.js').then(({ quietHold }) => quietHold(go, { ok: () => where !== 'env' && !go.disabled, send: () => submit(true) }));
+  if (!edit && !fix) import('./quiet.js').then(({ quietHold }) => quietHold(go, { ok: () => where !== 'env' && !go.disabled, send: () => submit(true) }));
 
   // На весь екран, як у месенджері: заголовок, переписка (або цитата), інструменти, поле, знизу — «Когда», хто понесе, «Отправить»
-  const title = preset.help ? '✨ Помочь написать' : reply ? 'Ответ' : fixFest ? '🎉 Правка письма' : edit ? 'Правка письма' : festive ? '🎉 Праздничное письмо' : where === 'env' ? 'Письмо в конверт' : `Письмо ${me.toWhom}`;
+  const title = preset.help ? '✨ Помочь написать' : reply ? 'Ответ' : fixFest ? '🎉 Правка письма' : edit || fix ? 'Правка письма' : festive ? '🎉 Праздничное письмо' : where === 'env' ? 'Письмо в конверт' : `Письмо ${me.toWhom}`;
   // 😊 — ті самі смайли, що в «Написать…» («Живые» оживають у чаті); панель знизу поверх вікна, тап у поле — клавіатура
   const emoBtn = h('button', { type: 'button', class: 'mk-chip write-emo', 'aria-label': 'Смайлы', 'aria-expanded': 'false', onclick: () => (emoPanel ? (closeEmo(), area.focus()) : openEmo()) }, '😊');
   const backdrop = h('div', { class: 'backdrop', onclick: () => close() });
@@ -551,14 +563,15 @@ export function openWrite(preset = {}) {
       ctx,
       split?.bar,
       envCard,
-      tools,
+      // Правка — лише текст: фото, гифка, ігри й «Помочь» надіслали б нове
+      fix ? null : tools,
       // Оформлення й 😊 — над полем (js/fmt.js)
       h('div', { class: 'write-fmt', role: 'toolbar', 'aria-label': 'Оформление' }, ...fmtKit(area).buttons('mk-chip'), emoBtn),
       area,
       attBox,
       h('div', { class: 'write-dock' }, ...[
-        where === 'env' || (fixFest && !canMove) ? null : whereRow, note,
-        h('div', { class: 'write-send' }, ...(edit ? [dropBtn, go] : [pets.length ? petRow : null, go]).filter(Boolean)),
+        where === 'env' || (fixFest && !canMove) || fix ? null : whereRow, note,
+        h('div', { class: 'write-send' }, ...(edit ? [dropBtn, go] : fix ? [go] : [pets.length ? petRow : null, go]).filter(Boolean)),
       ].filter(Boolean)),
     ].filter(Boolean)));
   document.body.append(backdrop, sheet);

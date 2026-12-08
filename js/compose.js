@@ -497,6 +497,15 @@ function memeReply() {
 // Велике вікно з тим, що вже в рядку: текст (лист — через спільну чернетку), хто несе, цитата
 function big(preset = {}) {
   closePlus();
+  // Правка свого листа — у великому вікні той самий текст правки, «Сохранить» — це ➤ рядка; закрили — текст назад у рядок
+  if (editing) {
+    const e0 = editing;
+    openWrite({
+      fix: { text: ui.area.value, save: (t) => { ui.area.value = t; return saveEdit(); } },
+      onClose: (saved, text) => { if (!saved && editing === e0) ui.area.value = text; grow(); paint(); },
+    });
+    return;
+  }
   const r0 = reply;
   openWrite({
     where: when === 'time' ? 'time' : when === 'morning' ? 'morning' : undefined,
@@ -755,20 +764,23 @@ function endEdit() {
   grow();
   paint();
 }
+// true — збережено (чи нічого не змінилось), false — ні: для великого вікна, щоб знало, чи закриватись
 async function saveEdit() {
   const { area, act } = ui;
   const text = area.value.trim();
   const e0 = editing;
-  if (!text) { toast('Пустым письмо не оставить — лучше забрать его'); area.focus(); return; }
-  if (text === e0.text.trim()) { endEdit(); return; }
+  if (!text) { toast('Пустым письмо не оставить — лучше забрать его'); area.focus(); return false; }
+  if (text === e0.text.trim()) { endEdit(); return true; }
   act.disabled = true;
   try {
     const r = await send(`letters/${e0.id}`, 'PUT', { text });
     (await import('./feed.js')).letterEdited(e0.id, text, r.edited);
     if (editing === e0) endEdit();
     toast('Исправлено ✓');
+    return true;
   } catch (err) {
     toast(err.status === 409 ? 'Поздно: исправить можно в течение суток' : 'Не сохранилось — нет связи');
+    return false;
   } finally {
     act.disabled = false;
   }
