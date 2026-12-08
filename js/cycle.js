@@ -144,7 +144,9 @@ function grid(m, base, onDay) {
     }));
 }
 
-const LEGEND = [['per', 'месячные'], ['fert', 'плодные дни'], ['ovu', 'овуляция'], ['pms', 'ПМС'], ['fc', 'прогноз']];
+// Легенда — зразки самих клітинок календаря (те самі кольори й позначки), підпис під кожним
+const LEGEND = [['per', 'месячные', '3'], ['fert', 'плодные', '12'], ['ovu', 'овуляция', '16'], ['pms', 'ПМС', '25'],
+  ['fc', 'прогноз', '9'], ['today', 'сегодня', '8'], ['note', 'заметка', '5']];
 
 export function renderCycle(screen, { write } = {}) {
   const me = who();
@@ -180,7 +182,8 @@ export function renderCycle(screen, { write } = {}) {
       h('b', {}, `${MONTHS[month.getMonth()]} ${month.getFullYear()}`),
       h('button', { type: 'button', class: 'cy-arrow', 'aria-label': 'Следующий месяц', onclick: () => shift(1) }, '›')),
     grid(m, month, (d) => openDay(d, redraw)),
-    h('div', { class: 'cy-legend' }, ...LEGEND.map(([k, t]) => h('span', {}, h('i', { class: `cy-sw is-${k}` }), t))));
+    h('div', { class: 'cy-legend', 'aria-hidden': 'true' }, ...LEGEND.map(([k, t, n]) => h('span', { class: 'cy-key' },
+      h('span', { class: `cy-key-d is-${k}` }, h('i', {}, n)), h('small', {}, t)))));
   // Свайп по календарю — сусідній місяць
   let x0 = null;
   cal.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });

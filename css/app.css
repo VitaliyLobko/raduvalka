@@ -7738,11 +7738,11 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .has-cycle .stamp { width: 44px; }
 :root {
   --cy-per: #D9628F; --cy-fert: #E4D8FB; --cy-ovu: #EDB949; --cy-ovu-ink: #3a2410; --cy-pms: #F8E1D1; --cy-pms-ink: #9A5A38;
-  --cy-card: rgba(255, 255, 255, .72); --cy-rest: rgba(74, 37, 69, .1);
+  --cy-card: rgba(255, 255, 255, .88); --cy-rest: rgba(74, 37, 69, .1);
 }
 [data-dark] {
-  --cy-per: #E07AA0; --cy-fert: rgba(201, 182, 242, .24); --cy-ovu: #EDB949; --cy-pms: rgba(246, 180, 140, .18); --cy-pms-ink: #F6C19E;
-  --cy-card: rgba(255, 255, 255, .06); --cy-rest: rgba(255, 255, 255, .12);
+  --cy-per: #E07AA0; --cy-fert: rgba(184, 160, 240, .34); --cy-ovu: #EDB949; --cy-pms: rgba(246, 170, 125, .27); --cy-pms-ink: #FAD0B0;
+  --cy-card: rgba(var(--dk-shade-rgb), .62); --cy-rest: rgba(255, 255, 255, .12);
 }
 [data-side="vona"][data-dark] { --cy-per: #E57FA8; --cy-ovu: #F2C46B; }
 
@@ -7799,19 +7799,27 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cy-d.is-fc.is-s::before { border-left-width: 1.5px; }
 .cy-d.is-fc.is-e::before { border-right-width: 1.5px; }
 .cy-d.is-ovu i { background: var(--cy-ovu); color: var(--cy-ovu-ink); font-weight: 700; box-shadow: 0 0 0 3px color-mix(in srgb, var(--cy-ovu) 35%, transparent); }
-.cy-d.is-ovu i::after { content: '✨'; position: absolute; top: -6px; right: -7px; font-size: .7rem; }
-.cy-d.is-today i { box-shadow: 0 0 0 2.5px var(--ink); }
-.cy-d.is-today::after { content: 'сегодня'; position: absolute; bottom: -5px; z-index: 2; font: 600 .52rem/1 var(--ui); color: var(--ink); }
-.cy-d.has-note i::before { content: ''; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .7; }
+.cy-d.is-ovu i::after { content: '✨'; position: absolute; top: -5px; right: -5px; font-size: .62rem; }
+/* Сьогодні — кільце кольору тексту й жирне число (без підпису: є в легенді) */
+.cy-d.is-today i { box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 3px color-mix(in srgb, var(--ink) 14%, transparent); font-weight: 800; }
+.cy-d.is-ovu.is-today i { box-shadow: inset 0 0 0 2px var(--cy-ovu-ink), 0 0 0 3px color-mix(in srgb, var(--cy-ovu) 45%, transparent); }
+/* Замітка чи самопочуття — крапка під числом */
+.cy-d.has-note i::before { content: ''; position: absolute; bottom: 4px; left: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .85; }
 .cy-d:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 12px; }
-.cy-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 10px 4px 0; font-size: .74rem; color: var(--ink-soft); }
-.cy-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.cy-sw { display: inline-block; width: 14px; height: 10px; border-radius: 6px; }
-.cy-sw.is-per { background: var(--cy-per); }
-.cy-sw.is-fert { background: var(--cy-fert); outline: 1px solid color-mix(in srgb, var(--lavender) 70%, transparent); }
-.cy-sw.is-ovu { width: 10px; border-radius: 50%; background: var(--cy-ovu); }
-.cy-sw.is-pms { background: var(--cy-pms); outline: 1px solid color-mix(in srgb, var(--cy-pms-ink) 35%, transparent); }
-.cy-sw.is-fc { border: 1.5px dashed var(--cy-per); }
+
+.cy-legend { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 4px; margin: 12px 2px 2px; padding-top: 12px; border-top: 1px dashed var(--rule); }
+.cy-key { display: grid; justify-items: center; gap: 5px; }
+.cy-key small { font-size: .72rem; line-height: 1; color: var(--ink-soft); }
+.cy-key-d { position: relative; display: grid; place-items: center; width: 44px; height: 28px; border-radius: 14px; font: 600 .78rem/1 var(--ui); color: var(--ink); }
+.cy-key-d i { position: relative; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-style: normal; }
+.cy-key-d.is-per { background: var(--cy-per); color: #fff; font-weight: 700; }
+.cy-key-d.is-fert { background: var(--cy-fert); }
+.cy-key-d.is-pms { background: var(--cy-pms); color: var(--cy-pms-ink); }
+.cy-key-d.is-fc { border: 1.5px dashed var(--cy-per); color: var(--cy-per); font-weight: 700; }
+.cy-key-d.is-ovu i { background: var(--cy-ovu); color: var(--cy-ovu-ink); font-weight: 700; box-shadow: 0 0 0 3px color-mix(in srgb, var(--cy-ovu) 35%, transparent); }
+.cy-key-d.is-ovu i::after { content: '✨'; position: absolute; top: -6px; right: -6px; font-size: .58rem; }
+.cy-key-d.is-today i { box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 3px color-mix(in srgb, var(--ink) 14%, transparent); font-weight: 800; }
+.cy-key-d.is-note i::before { content: ''; position: absolute; bottom: 2px; left: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .85; }
 
 .cy-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cy-acts .btn { justify-content: center; border: 0; border-radius: 14px; font-weight: 600; }
