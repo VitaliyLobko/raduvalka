@@ -198,6 +198,56 @@ export function toggleDay(state, d, on, by, now = todayIso()) {
   return normalize(s);
 }
 
+// Відмітки тапом по дню (лише минулі й сьогодні). Що можна зробити з днем d:
+// start — нові місячні з цього дня; from — ці почались цього дня (зсув початку); end — закінчились цього дня; drop — прибрати ці
+const MAX_LEN = 10;
+const SHIFT = 7;
+export function marksFor(state, d, now = todayIso()) {
+  const s = normalize(state);
+  if (d > now) return { acts: [], i: -1, p: null };
+  const len = averages(s).len;
+  const ps = s.periods;
+  const i = ps.findIndex((p) => d >= p.s && d <= endOf(p, len, now));
+  if (i >= 0) {
+    const p = { ...ps[i], end: endOf(ps[i], len, now) };
+    const acts = [];
+    if (d !== p.end || p.open) acts.push('end');
+    if (d !== p.s) acts.push('from');
+    acts.push('drop');
+    return { acts, i, p, len };
+  }
+  // Кілька днів після кінця (до 10 від початку, нових не було) — ті самі тривали довше
+  const prev = ps.filter((p) => p.s < d).pop();
+  if (prev && between(prev.s, d) < MAX_LEN) return { acts: ['end'], i: ps.indexOf(prev), p: { ...prev, end: endOf(prev, len, now) }, len };
+  // За тиждень до відмічених — це їхній справжній початок
+  const next = ps.find((p) => p.s > d);
+  if (next && between(d, next.s) <= SHIFT) return { acts: ['from'], i: ps.indexOf(next), p: { ...next, end: endOf(next, len, now) }, len };
+  return { acts: ['start'], i: -1, p: null, len };
+}
+
+export function applyMark(state, d, act, by, now = todayIso()) {
+  const s = normalize(state);
+  const { acts, i, len } = marksFor(s, d, now);
+  if (!acts.includes(act)) return s;
+  const p = s.periods[i];
+  if (act === 'start') {
+    // Давні (є пізніші) — одразу закриті звичною тривалістю; останні — «ще йдуть», попередні закриваються
+    const later = s.periods.find((x) => x.s > d);
+    if (later) {
+      const e = addDays(d, len - 1);
+      const cap = addDays(later.s, -2);
+      s.periods.push({ s: d, e: e < cap ? e : cap, open: false, by });
+    } else {
+      for (const x of s.periods) if (x.open) { x.e = endOf(x, len, d < now ? d : now); x.open = false; }
+      s.periods.push({ s: d, e: d, open: true, by });
+    }
+  } else if (act === 'end') { p.e = d; p.open = false; } else if (act === 'from') {
+    p.s = d;
+    if (p.e < d) p.e = d;
+  } else s.periods.splice(i, 1);
+  return normalize(s);
+}
+
 export function setDay(state, d, { sym, note }, by) {
   const s = normalize(state);
   s.days[d] = { sym, note, by };

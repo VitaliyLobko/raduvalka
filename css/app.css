@@ -7810,6 +7810,14 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cy-d.is-ovu.is-today i { box-shadow: inset 0 0 0 2px var(--cy-ovu-ink), 0 0 0 3px color-mix(in srgb, var(--cy-ovu) 45%, transparent); }
 /* Замітка чи самопочуття — крапка під числом */
 .cy-d.has-note i::before { content: ''; position: absolute; bottom: 4px; left: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .85; }
+.cy-d.has-mood i { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.cy-dn { display: flex; align-items: center; gap: 2px; font: 700 .64rem/.9 var(--ui); font-variant-numeric: tabular-nums; }
+.cy-mood { display: grid; place-items: center; }
+.cy-mood .cy-i svg { width: 18px; height: 18px; stroke-width: 1.9; }
+.cy-d.has-mood:not(.is-per, .is-ovu) .cy-mood { color: var(--cy-per); }
+[data-dark] .cy-d.has-mood:not(.is-per, .is-ovu) .cy-mood { color: var(--star); }
+.cy-d.is-more .cy-dn::after { content: ''; width: 3.5px; height: 3.5px; border-radius: 50%; background: currentColor; opacity: .85; }
+.cy-tap { margin: 6px 4px 0; font-size: .76rem; line-height: 1.3; color: var(--ink-soft); text-align: center; }
 .cy-d:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 12px; }
 
 .cy-legend { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 4px; margin: 12px 2px 2px; padding-top: 12px; border-top: 1px dashed var(--rule); }
@@ -7826,9 +7834,8 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cy-key-d.is-today i { box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 3px color-mix(in srgb, var(--ink) 14%, transparent); font-weight: 800; }
 .cy-key-d.is-note i::before { content: ''; position: absolute; bottom: 2px; left: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .85; }
 
-.cy-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cy-acts { display: grid; gap: 8px; }
 .cy-acts .btn { justify-content: center; border: 0; border-radius: 14px; font-weight: 600; }
-.cy-go { background: var(--cy-per); color: #fff; }
 .cy-soft { background: var(--chip); color: var(--ink); }
 
 .cy-hist { padding: 10px 14px; border-radius: 20px; background: var(--cy-card); }
@@ -7842,12 +7849,27 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cy-sheet .duel-body { display: grid; gap: 10px; }
 .cy-day-sub { margin: 0; color: var(--ink-soft); font-size: .9rem; }
 .cy-label { margin: 4px 0 0; font-weight: 600; font-size: .9rem; }
-.cy-per-toggle { min-height: 48px; border: 1.5px solid var(--cy-per); border-radius: 14px; background: transparent; color: var(--ink); font: 600 .95rem/1 var(--ui); }
-.cy-per-toggle[aria-pressed="true"] { background: var(--cy-per); color: #fff; }
-.cy-sym { display: flex; flex-wrap: wrap; gap: 6px; }
-.cy-chip { min-height: 40px; padding: 0 12px; border: 1.5px solid var(--lavender); border-radius: 999px; background: transparent; color: var(--ink); font: 500 .85rem/1 var(--ui); }
-.cy-chip[aria-pressed="true"] { border-color: var(--wax); background: color-mix(in srgb, var(--powder) 45%, transparent); }
-[data-dark] .cy-chip[aria-pressed="true"] { border-color: var(--star); background: color-mix(in srgb, var(--star) 22%, transparent); }
+.cy-sym { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cy-tile { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 56px; padding: 6px 4px; border: 1.5px solid var(--lavender); border-radius: 14px;
+  background: transparent; color: var(--ink); font: 500 .74rem/1.1 var(--ui); text-align: center; }
+.cy-tile .cy-i { color: var(--cy-per); }
+.cy-tile .cy-i svg { width: 24px; height: 24px; stroke-width: 1.6; }
+.cy-tile[aria-pressed="true"] { border-color: var(--cy-per); background: color-mix(in srgb, var(--cy-per) 16%, transparent); font-weight: 700; }
+[data-dark] .cy-tile .cy-i { color: var(--star); }
+[data-dark] .cy-tile[aria-pressed="true"] { border-color: var(--star); background: color-mix(in srgb, var(--star) 22%, transparent); }
+.cy-marks { display: grid; gap: 8px; }
+.cy-mark-info { margin: 0; font-size: .86rem; font-weight: 600; color: var(--cy-per); }
+.cy-mark-go, .cy-mark-soft { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; border: 0; border-radius: 14px; text-align: left; }
+.cy-mark-go { background: var(--cy-per); color: #fff; }
+.cy-mark-go > span, .cy-mark-soft > span { display: grid; gap: 3px; }
+.cy-mark-go b { font-size: .98rem; }
+.cy-mark-go small { font-size: .78rem; font-weight: 500; opacity: .92; }
+.cy-mark-go .cy-i svg { width: 24px; height: 24px; }
+.cy-mark-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.cy-mark-soft { min-height: 44px; padding: 0 10px; background: var(--chip); color: var(--ink); font-size: .84rem; text-align: center; }
+.cy-mark-soft .cy-i { color: var(--cy-per); }
+.cy-mark-soft .cy-i svg { width: 18px; height: 18px; }
+.cy-mark-soft.is-armed { background: var(--cy-per); color: #fff; }
 .cy-note { width: 100%; box-sizing: border-box; min-height: 60px; padding: 10px 12px; border: 1.5px solid var(--lavender); border-radius: 14px;
   background: var(--field); color: var(--plum); font: 400 .95rem/1.35 var(--ui); resize: none; }
 .cy-by { margin: 0; font-size: .78rem; color: var(--ink-soft); }
@@ -7875,12 +7897,6 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cy-ring.is-empty .cy-i { color: var(--cy-per); }
 .cy-ring.is-empty .cy-i svg { width: 40px; height: 40px; stroke-width: 1.5; }
 .cy-acts .btn { justify-content: center; }
-.cy-per-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.cy-per-toggle:not([aria-pressed="true"]) .cy-i { color: var(--cy-per); }
-.cy-chip { display: inline-flex; align-items: center; gap: 6px; }
-.cy-chip .cy-i svg { width: 18px; height: 18px; stroke-width: 1.7; }
-.cy-chip .cy-i { color: var(--cy-per); }
-[data-dark] .cy-chip .cy-i { color: var(--star); }
 .cy-sheet .duel-head h2 { display: flex; align-items: center; gap: 10px; }
 .cy-sheet .duel-head h2 .cy-i { color: var(--cy-per); }
 .cy-sheet .duel-head h2 .cy-i svg { width: 26px; height: 26px; stroke-width: 1.6; }
