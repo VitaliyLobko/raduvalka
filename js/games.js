@@ -44,8 +44,6 @@ const adultGames = (go) => [
   DATA.ticket ? ['🎫', 'Лотерея желаний', 'Сотри 3 клетки из 6: подарок или должок', go(() => import('./ticket.js').then((x) => x.openTicket())), 'ticket'] : null,
   // «🔐 Сейф» — відкритий обом з 0.7.81
   DATA.safe ? ['🔐', 'Сейф', 'Желание за кодом из 4 картинок: откроешь вовремя?', go(() => import('./safe.js').then((x) => x.openSafe())), 'safe'] : null,
-  // «🔮 Таро» — відкрите обом з 0.7.86 (тексти — секрети TAROT_0… воркера; нема — плитки нема)
-  DATA.tarot ? ['🔮', 'Таро', 'Гадает Полина — по классическим значениям Уэйта, карты тянут из веера', go(() => import('./tarot.js').then((x) => x.openTarot())), 'tarot'] : null,
 ].filter(Boolean);
 
 export function openGames() {
@@ -62,6 +60,8 @@ export function openGames() {
     tile('🐾', 'Найди пару', 'Карточки с нашими питомцами: открывайте по две и ищите пары', go(() => openDuel({ game: 'mm' })), 'mm'),
     tile('🧩', 'Пазл вместе', 'Картина Радовалки или своё фото кусочками: собираете вдвоём, каждый со своего телефона',
       go(() => import('./surprise.js').then((x) => x.openJigsaw())), 'jig'),
+    // «🔮 Таро» — лише «Классика» Уейта, тож не 18+ (з 0.7.151); нема набору на воркері — плитки нема
+    ...(DATA.tarot ? [tile('🔮', 'Таро', 'Гадает Полина — по классическим значениям Уэйта, карты тянут из веера', go(() => import('./tarot.js').then((x) => x.openTarot())), 'tarot')] : []),
   );
   get('duel').then((r) => {
     for (const [k, turn] of Object.entries(r.live || {})) {
