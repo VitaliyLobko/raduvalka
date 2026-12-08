@@ -7682,3 +7682,22 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .env-hint-go .bubble { margin: 0 0 6px; padding: 8px 12px; font-size: .875rem; }
 .env-hint-go:active .bubble { transform: scale(.98); }
 .env-hint-x { flex: none; width: 44px; height: 44px; margin-bottom: 2px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-soft); font-size: 1rem; }
+
+/* Устройства: группы «Мои» / «Её», давні — під «Ещё», Звонилка рядком у своєму телефоні */
+.dev-group { margin-top: 12px; text-align: left; }
+.dev-sum { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 44px; padding: 8px 4px; cursor: pointer; list-style: none; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+.dev-sum::-webkit-details-marker { display: none; }
+.dev-sum b { font-size: 1.0625rem; }
+.dev-sum b::before { content: "▸"; display: inline-block; width: 1.1em; transition: transform .15s; }
+.dev-group[open] > .dev-sum b::before { transform: rotate(90deg); }
+.dev-sum span { font-size: .875rem; opacity: .75; }
+.dev-group > .dev-rows { margin-top: 8px; }
+.dev-row.is-me { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--lavender) 70%, transparent); }
+.dev-kid { margin-top: 4px; font-size: .8125rem; opacity: .85; }
+.dev-head { margin: 4px 0 0; font-weight: 700; }
+.dev-waiting { text-align: left; }
+.dev-old > summary { min-height: 40px; display: flex; align-items: center; padding: 0 4px; font-size: .875rem; opacity: .8; cursor: pointer; }
+.dev-old[open] { display: grid; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .dev-sum b::before { transition: none; } }
+.dev-row.is-wait { flex-wrap: wrap; }
+.dev-row.is-wait .dev-ok { flex: 1 0 100%; }

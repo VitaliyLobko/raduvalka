@@ -4,7 +4,7 @@
 // Крок 3: привязаний пристрій ходить своїм токеном (сервер знає лише відбиток), стати привязаним без підтвердження
 // можна, лише довівши секрет; новий звіряє отриманий секрет із відбитком доказу — чужий не візьме.
 // Поки що — лише тестова пара й локальний тест пристроїв (devicesOn в api.js)
-import { h, toast } from './ui.js';
+import { h, toast, cap, hhmm, dayMonth } from './ui.js';
 import { get, send, devicesOn, getKey, isTestKey, tokenFor, setToken, dialerOn, dialerHere, dialerTokOn, dialSaved, saveDialer } from './api.js';
 import { getSecret, setSecret, SECRET_RE } from './seal.js';
 import { DATA } from './data.js';
@@ -253,6 +253,14 @@ function showWaiting(id, alone = false) {
   poll();
 }
 
+// Коли заходило: «сегодня в 06:11», «вчера в 22:02», «7 декабря»
+const day = (t) => dayMonth(t);
+function ago(t) {
+  const d = new Date(t).toDateString();
+  const y = new Date(Date.now() - 864e5).toDateString();
+  return d === new Date().toDateString() ? `сегодня в ${hhmm(t)}` : d === y ? `вчера в ${hhmm(t)}` : dayMonth(t);
+}
+
 // Список пристроїв обох половин; у тих, що чекають, — «Подтвердить» (лише з пристрою, що має секрет)
 export async function openDevices() {
   document.querySelector('.dev-list')?.remove();
@@ -262,7 +270,7 @@ export async function openDevices() {
     h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
     h('div', { class: 'ask-card dev-card' },
       h('h2', { class: 'title' }, '🔐 Устройства'),
-      h('p', { class: 'dev-sub' }, 'Где открыта Радовалка. Новое устройство получает ключ переписки только после твоего подтверждения.'),
+      h('p', { class: 'dev-sub' }, 'Новое устройство получит ключ переписки только после подтверждения.'),
       list));
   document.body.append(el);
   const paint = async () => {
@@ -270,20 +278,46 @@ export async function openDevices() {
     let linkKey = {};
     let strict = false;
     try { ({ devices, linkKey = {}, strict = false } = await get('devices')); } catch { list.replaceChildren(h('p', { class: 'dev-note' }, 'Нет связи')); return; }
-    const day = (t) => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-    const rows = devices.map((d) => {
-      const whose = d.side === DATA.side ? 'Твоё' : (DATA.side === 'vin' ? 'Её' : 'Его');
-      const state = d.me ? 'это устройство' : d.state === 'wait' ? 'ждёт подтверждения' : `подключено ${day(d.created)}`;
+    const whose = (d) => (d.side === DATA.side ? 'Твоё' : (DATA.side === 'vin' ? 'Её' : 'Его'));
+    // Звонилка, заведена Радовалкою телефона, — рядком усередині того телефона, не окремим пристроєм
+    const parentOf = (d) => d.by && /Звонилка/.test(d.name || '') && devices.find((x) => x.id === d.by && x.state === 'ok');
+    const kidsOf = (d) => devices.filter((x) => x.state === 'ok' && parentOf(x) === d);
+    const row = (d) => {
+      const name = d.name || 'устройство';
+      const state = d.me ? 'это устройство' : d.state === 'wait' ? `просит доступ · ${ago(d.created)}`
+        : `${d.seen ? cap(ago(d.seen)) : 'ещё не заходило'} · с ${day(d.created)}`;
       // Крок 5: відключений сам по секрету не повернеться — кнопка лише тоді (раніше «Отключить» було б для вигляду)
       const ok = d.state === 'wait' && getSecret()
         ? h('button', { type: 'button', class: 'btn btn-star dev-ok', onclick: () => confirmDevice(d, paint) }, 'Подтвердить')
         : d.state === 'ok' && !d.me && strict
-          ? h('button', { type: 'button', class: 'btn dev-off', onclick: () => askOff(d, `${whose} · ${d.name || 'устройство'}`, devices, paint) }, 'Отключить') : null;
-      return h('div', { class: `dev-row${d.state === 'wait' ? ' is-wait' : ''}` },
+          ? h('button', { type: 'button', class: 'btn dev-off', onclick: () => askOff(d, `${whose(d)} · ${name}`, devices, paint) }, 'Отключить') : null;
+      const kids = kidsOf(d).map((k) => h('span', { class: 'dev-kid' }, `📞 Звонилка — ${k.seen ? ago(k.seen) : 'ещё не звонила с новым ключом'}`));
+      return h('div', { class: `dev-row${d.state === 'wait' ? ' is-wait' : ''}${d.me ? ' is-me' : ''}` },
         h('span', { class: 'dev-ic', 'aria-hidden': 'true' }, /Android|iPhone/.test(d.name) ? '📱' : '💻'),
-        h('span', { class: 'dev-main' }, h('b', {}, `${whose} · ${d.name || 'устройство'}`), h('span', {}, state)), ok);
-    });
-    list.replaceChildren(...(rows.length ? rows : [h('p', { class: 'dev-note' }, 'Пока пусто')]), linkNote(linkKey));
+        h('span', { class: 'dev-main' }, h('b', {}, d.state === 'wait' ? `${whose(d)} · ${name}` : name), h('span', {}, state), ...kids), ok);
+    };
+    // Спершу це устройство, далі — хто заходив найсвіжіше; давні (місяць без входу) — під «Ещё»
+    const order = (a, b) => (b.me - a.me) || ((b.seen || b.created) - (a.seen || a.created));
+    const OLD = 30 * 864e5;
+    const group = (side, title, open) => {
+      const all = devices.filter((d) => d.side === side && d.state === 'ok' && !parentOf(d)).sort(order);
+      if (!all.length) return null;
+      const fresh = all.filter((d) => d.me || Date.now() - (d.seen || d.created) < OLD);
+      const old = all.filter((d) => !fresh.includes(d));
+      const last = Math.max(...all.map((d) => d.seen || d.created));
+      return h('details', { class: 'dev-group', open },
+        h('summary', { class: 'dev-sum' }, h('b', {}, title), h('span', {}, `${all.length} · ${ago(last)}`)),
+        h('div', { class: 'dev-rows' }, ...fresh.map(row),
+          old.length ? h('details', { class: 'dev-old' }, h('summary', {}, `Ещё ${old.length} — больше месяца не открывались`), ...old.map(row)) : null));
+    };
+    const wait = devices.filter((d) => d.state === 'wait').map(row);
+    const other = DATA.side === 'vin' ? 'vona' : 'vin';
+    const parts = [
+      wait.length ? h('div', { class: 'dev-rows dev-waiting' }, h('p', { class: 'dev-head' }, 'Ждут подтверждения'), ...wait) : null,
+      group(DATA.side, 'Мои', true),
+      group(other, DATA.side === 'vin' ? 'Её' : 'Его', false),
+    ].filter(Boolean);
+    list.replaceChildren(...(parts.length ? parts : [h('p', { class: 'dev-note' }, 'Пока пусто')]), linkNote(linkKey));
   };
   paint();
 }
