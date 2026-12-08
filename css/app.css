@@ -7724,7 +7724,7 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .tr-quip { display: block; margin-bottom: 2px; color: #F3CD85; font-weight: 700; }
 /* «Колода Поліни»: медальйон з її фото в центрі сорочки */
 .has-polina .tr-back::after { content: ''; position: absolute; left: 50%; top: 50%; width: 40%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
-  background: var(--polina-back) center / cover; box-shadow: 0 0 0 2px #2a0613, 0 0 0 3.5px #E8C06A, 0 0 10px rgba(232, 192, 106, .45); filter: sepia(.25); }
+  background: var(--polina-back) center / cover; box-shadow: 0 0 0 2px #2a0613, 0 0 0 3.5px #E8C06A, 0 0 10px rgba(232, 192, 106, .45); }
 .has-polina .tr-back.is-mini::after { box-shadow: 0 0 0 1px #2a0613, 0 0 0 2px #E8C06A; }
 /* Вікно карти дня: велика карта по центру */
 .tr-day-big { display: grid; justify-items: center; margin: 8px 0; }
