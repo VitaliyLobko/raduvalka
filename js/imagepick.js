@@ -1,18 +1,32 @@
-// Вкладка «Картинки» в шторці «Гифка»: пошук картинок (Brave, через воркер), сітка превʼю, тап — картинку
-// тягне воркер (wish-image), далі вона йде як звичайне фото (onFile → редактор фото з підписом)
-import { get, postBlob } from './api.js';
+// Вкладка «Картинки» в шторці «Гифка»: пошук картинок через воркер (вільні фото Openverse, з ключем — Brave),
+// сітка превʼю, тап — картинку тягне воркер (wish-image), далі вона йде як звичайне фото (onFile → редактор).
+// «Найти в Google» — Google Картинки в браузері; звідти «Поделиться → Радовалка» (приймає share_target)
+import { get, send, postBlob } from './api.js';
 import { h, toast } from './ui.js';
 
-const PAGE = 12;
+const FULL = 20; // повна сторінка Openverse — може бути ще
 const cache = new Map();
-const search = (q) => {
-  const key = q.toLowerCase();
-  if (!cache.has(key)) cache.set(key, get(`images?q=${encodeURIComponent(q)}`).catch((e) => { cache.delete(key); throw e; }));
+const search = (q, page) => {
+  const key = `${q.toLowerCase()}|${page}`;
+  if (!cache.has(key)) cache.set(key, get(`images?q=${encodeURIComponent(q)}&page=${page}`).catch((e) => { cache.delete(key); throw e; }));
   return cache.get(key);
 };
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' };
+const BY = { openverse: 'Свободные фото из Openverse', brave: 'Картинки из поиска Brave' };
+const cyr = (q) => /[а-яёіїєґ]/i.test(q);
+const googleUrl = (q) => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`;
 
-// Оригінал із сайту; сайт не віддав (заборона, завеликий) — превʼю з проксі Brave, менше, але завжди є
+// Фотобанк шукає англійською: російські слова — у запит ШІ (той самий, що для гифок); ШІ мовчить 6 с — як є
+async function english(q) {
+  if (!cyr(q)) return q;
+  const qs = await Promise.race([
+    send('meme-ideas', 'POST', { kind: 'gif-words', situation: q }).then((r) => (r?.queries || []).map((x) => x.q).filter(Boolean), () => []),
+    new Promise((ok) => { setTimeout(() => ok([]), 6000); }),
+  ]);
+  return qs[0] || q;
+}
+
+// Оригінал із сайту; сайт не віддав (заборона, завеликий) — превʼю з сервера пошуку, менше, але завжди є
 async function fetchPicture(p) {
   for (const url of [p.url, p.thumb]) {
     const blob = await postBlob('wish-image', { url }).catch(() => null);
@@ -24,10 +38,14 @@ async function fetchPicture(p) {
 export function imagePanel(onFile) {
   const input = h('input', { type: 'search', maxlength: '80', placeholder: 'Например, котик в пледе', 'aria-label': 'Найти картинку', enterkeyhint: 'search' });
   const form = h('form', { class: 'mk-gif-search', role: 'search' }, input, h('button', { type: 'submit', class: 'btn', 'aria-label': 'Искать' }, '🔎'));
+  const google = h('a', { class: 'mk-chip mk-google', href: googleUrl(''), target: '_blank', rel: 'noopener noreferrer' }, 'Найти в Google');
+  const googleHint = h('p', { class: 'mk-google-hint' }, 'Там зажми картинку → «Поделиться» → Радовалка');
+  input.addEventListener('input', () => { google.href = googleUrl(input.value.trim()); });
   const grid = h('div', { class: 'mk-gifs mk-imgs' }, h('p', { class: 'mk-wait' }, 'Напиши, что найти, — картинка уйдёт как обычное фото.'));
   const more = h('button', { type: 'button', class: 'btn mk-more', hidden: true }, 'Ещё картинки');
-  let list = [];
-  let shown = 0;
+  const by = h('p', { class: 'mk-giphy' });
+  let words = '';
+  let page = 1;
   let seq = 0;
   let busy = false;
 
@@ -49,12 +67,29 @@ export function imagePanel(onFile) {
     btn.addEventListener('click', () => take(p, btn));
     return h('span', { class: 'mk-gif-cell' }, btn);
   };
-  const page = () => {
-    grid.append(...list.slice(shown, shown + PAGE).map(cell));
-    shown = Math.min(list.length, shown + PAGE);
-    more.hidden = shown >= list.length;
+
+  const load = async (append) => {
+    const my = ++seq;
+    more.hidden = true;
+    if (!append) grid.replaceChildren(h('p', { class: 'mk-wait' }, 'Ищу картинки…'));
+    let list;
+    try {
+      list = await search(words, page);
+      if (!Array.isArray(list)) list = [];
+    } catch {
+      if (my !== seq) return;
+      if (append) { page -= 1; more.hidden = false; toast('Не загрузилось — попробуй ещё раз'); return; }
+      grid.replaceChildren(h('p', { class: 'mk-wait' }, 'Картинки не загрузились — попробуй ещё раз или найди в Google.'));
+      return;
+    }
+    if (my !== seq) return;
+    if (!append) grid.replaceChildren();
+    if (!list.length && !append) { grid.append(h('p', { class: 'mk-wait' }, 'Ничего не нашлось — попробуй другие слова или найди в Google.')); return; }
+    grid.append(...list.map(cell));
+    by.textContent = BY[list[0]?.by] || '';
+    more.hidden = list.length < FULL;
   };
-  more.addEventListener('click', page);
+  more.addEventListener('click', () => { page += 1; load(true); });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -64,24 +99,14 @@ export function imagePanel(onFile) {
     const my = ++seq;
     more.hidden = true;
     grid.replaceChildren(h('p', { class: 'mk-wait' }, 'Ищу картинки…'));
-    try {
-      const got = await search(q);
-      if (my !== seq) return;
-      list = Array.isArray(got) ? got : [];
-    } catch (err) {
-      if (my !== seq) return;
-      grid.replaceChildren(h('p', { class: 'mk-wait' }, err.status === 503
-        ? 'Поиск картинок ещё не подключён.'
-        : 'Картинки не загрузились — попробуй ещё раз.'));
-      return;
-    }
-    shown = 0;
-    grid.replaceChildren();
-    if (!list.length) { grid.append(h('p', { class: 'mk-wait' }, 'Ничего не нашлось — попробуй другие слова.')); return; }
-    page();
+    const w = await english(q);
+    if (my !== seq) return;
+    words = w;
+    page = 1;
+    load(false);
   });
 
   return {
-    el: h('div', { class: 'mk-gif-panel mk-img-panel' }, form, grid, more, h('p', { class: 'mk-giphy' }, 'Картинки из поиска Brave')),
+    el: h('div', { class: 'mk-gif-panel mk-img-panel' }, form, h('div', { class: 'mk-google-row' }, google, googleHint), grid, more, by),
   };
 }

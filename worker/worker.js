@@ -360,8 +360,8 @@ async function route(req, env, ctx, info = {}) {
       duo: duoBrief(await getDoc(env.DB, 'duo')),
       // Сховище файлів підключене — телефон показує «📎 Файл»
       files: !!env.FILES,
-      // Ключ пошуку картинок є — у шторці «Гифка» вкладка «Картинки»
-      images: !!env.BRAVE_KEY,
+      // Вкладка «Картинки» у шторці «Гифка»: без ключа Brave — вільні фото Openverse, тож є завжди
+      images: true,
       // Набір питань «🔥 Совпадёт?» є в секретах — телефон показує плитку
       hot: !!hotBank(env),
       // Набір «🍓 Клубнички» є в секретах — плитка гри
@@ -2864,17 +2864,38 @@ async function gifSearch(url, env) {
   for (let i = 0; i < Math.max(g.value.length, k.value.length); i += 1) out.push(...[g.value[i], k.value[i]].filter(Boolean));
   return json(out);
 }
-// Пошук картинок (вкладка «Картинки» в шторці «Гифка»): Brave Search, ключ лише тут, у Worker. Одна видача до
-// IMAGES_MAX — далі гортає телефон (чи вміє Brave зсув для картинок, не перевірено); кеш 12 год, як у гифок —
-// кожен запит до Brave платний. Фільтр строгий. Превʼю — з проксі Brave (imgs.search.brave.com), не з чужих сайтів;
-// саму картинку телефон тягне через wish-image
+// Пошук картинок (вкладка «Картинки» в шторці «Гифка»). Є ключ Brave — Brave (схоже на Google, платно), нема —
+// Openverse: вільні фото (Flickr, Wikimedia…), без ключа, 20 на сторінку, 1000 запитів на добу. Кеш 12 год, як у
+// гифок. Превʼю — лише з сервера пошуку (imgs.search.brave.com / api.openverse.org), не з чужих сайтів;
+// саму картинку телефон тягне через wish-image. Шукаємо англійською — перекладає телефон (ШІ, як для гифок)
 const IMAGES_MAX = 50;
 const BRAVE_THUMB = /^https:\/\/imgs\.search\.brave\.com\//;
+const OV_THUMB = /^https:\/\/api\.openverse\.org\/v1\/images\/[\w-]+\/thumb\/$/;
+const OV_PAGE = 20;
 async function imageSearch(url, env) {
-  if (!env.BRAVE_KEY) throw fail(503, 'nokey');
   const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
+  const page = Math.max(1, Math.min(10, Number(url.searchParams.get('page')) || 1));
   if (!q) return json([]);
-  return json(await cachedPage(env, 'b', bravePage, { q, offset: 0, limit: IMAGES_MAX }));
+  if (env.BRAVE_KEY) return json(page > 1 ? [] : await cachedPage(env, 'b', bravePage, { q, offset: 0, limit: IMAGES_MAX }));
+  return json(await cachedPage(env, 'o', openversePage, { q, offset: page, limit: OV_PAGE }));
+}
+async function openversePage(env, { q, offset: page, limit }) {
+  const api = new URL('https://api.openverse.org/v1/images/');
+  api.search = new URLSearchParams({ q, page_size: String(limit), page: String(page), mature: 'false' });
+  const res = await fetch(api, { headers: { accept: 'application/json', 'user-agent': 'Radovalka/1.0' }, signal: AbortSignal.timeout(10000) })
+    .catch(() => { throw fail(502, 'openverse fetch'); });
+  // Сторінок менше, ніж просимо, — Openverse відповідає помилкою: це просто «більше нема»
+  if (res.status === 400 && page > 1) return [];
+  if (!res.ok) throw fail(502, `openverse ${res.status}`);
+  const { results = [] } = await res.json();
+  return results.filter((r) => !r?.mature).map((r) => ({
+    id: `o${String(r?.id || '').slice(0, 40)}`,
+    thumb: String(r?.thumbnail || ''),
+    url: publicUrl(r?.url)?.href || '',
+    title: String(r?.title || '').trim().slice(0, 80),
+    source: String(r?.source || '').slice(0, 60),
+    by: 'openverse',
+  })).filter((r) => OV_THUMB.test(r.thumb) && r.url);
 }
 async function bravePage(env, { q, limit }) {
   const api = new URL('https://api.search.brave.com/res/v1/images/search');
@@ -2888,6 +2909,7 @@ async function bravePage(env, { q, limit }) {
     url: publicUrl(r?.properties?.url)?.href || '',
     title: String(r?.title || '').trim().slice(0, 80),
     source: String(r?.source || '').slice(0, 60),
+    by: 'brave',
   })).filter((r) => BRAVE_THUMB.test(r.thumb) && r.url).map((r, i) => ({ id: `b${i}`, ...r }));
 }
 // ⭐ Улюблені гифки: свої в кожного, на сервері (не губляться разом із телефоном); нові — першими, до 60.

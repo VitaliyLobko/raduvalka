@@ -1513,6 +1513,9 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
 .mk-more { display: flex; justify-content: center; width: 100%; margin-top: 10px; }
 /* Перемикач «Гифки | Картинки» над шторкою; картинка, що качається, — притемнена з крутилкою */
 .mk-pick-tabs { margin: 0 0 10px; }
+.mk-google-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.mk-google { flex: none; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.mk-google-hint { margin: 0; min-width: 0; font-size: .78rem; line-height: 1.25; color: var(--ink-soft); }
 .mk-gif { position: relative; }
 .mk-gif.is-busy img { opacity: .45; }
 .mk-gif.is-busy::after { content: ''; position: absolute; inset: 0; margin: auto; width: 26px; height: 26px; border-radius: 50%;
