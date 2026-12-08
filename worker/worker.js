@@ -6078,7 +6078,7 @@ async function cycleRoute(req, db, side, notify) {
     await putDoc(db, 'cycle', { data, rev, by: side });
     // Push — лише на «началось», коли телефон сам попросив (у неї ввімкнені підказки йому). Текст нейтральний:
     // його видно на екрані блокування, і він іде через сервіс push — про цикл у ньому ні слова
-    if (b.note === 'start') notify.send(other(side), { title: '🌸 Радовалка', body: 'Загляни — там кое-что для тебя', tag: 'cycle', go: 'cycle' });
+    if (b.note === 'start') notify.send(other(side), { title: '🌸 Радовалка', body: 'Загляни, там кое-что для тебя', tag: 'cycle', go: 'cycle' });
     return json({ rev });
   }
   throw fail(405, 'method');
