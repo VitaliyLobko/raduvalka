@@ -316,19 +316,31 @@ async function openSettings(done) {
     save);
 }
 
-// Вкладка «Цикл» знизу: на марці-календарі — день циклу, у куті — значок фази (місця в шапці не займає).
-// Нема даних — звичайна марка з краплею
+// Марки вкладки за фазою — тим самим лінійним стилем, що й інші вкладки (.fill — зафарбована частина)
+const TAB_ICONS = {
+  per: '<path d="M12 3.4c-3.3 4.3-5.4 7.4-5.4 10.2a5.4 5.4 0 0 0 10.8 0c0-2.8-2.1-5.9-5.4-10.2z"/><path class="fill" d="M7.5 12.8c1.6-.9 3.2.9 4.5 0s2.9-.9 4.5 0v.8a4.5 4.5 0 0 1-9 0z"/>',
+  pms: '<path d="M7.4 15.2h9.4a3.6 3.6 0 0 0 .3-7.2 5.2 5.2 0 0 0-9.9 1.4 2.9 2.9 0 0 0 .2 5.8z"/><path d="M9 18l-1 2.4M12.6 18l-1 2.4M16.2 18l-1 2.4"/>',
+  ovu: '<path d="M11 4.5l1.8 5.6 5.7 1.9-5.7 1.9L11 19.5l-1.8-5.6-5.7-1.9 5.7-1.9z"/><path class="fill" d="M18.6 2.8l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z"/>',
+  late: '<path d="M7 3.4h10M7 20.6h10M8.2 3.4c0 4.2 7.6 4.6 7.6 8.6s-7.6 4.4-7.6 8.6M15.8 3.4c0 4.2-7.6 4.6-7.6 8.6s7.6 4.4 7.6 8.6"/><path class="fill" d="M9.6 19.4c.6-1.8 4.2-1.8 4.8 0z"/>',
+};
+
+// Вкладка «Цикл» знизу (замість чипа в шапці): у місячні, ПМС, овуляцію й коли «ожидаются» марка — знак фази
+// у її кольорі, в інші дні — календар із днем циклу. Нема даних — звичайна марка з краплею в календарі
+let tabPlain = null;
 export function paintCycleTab(tab) {
   if (!tab) return;
   const m = cycleModel();
-  const stamp = tab.querySelector('.stamp');
-  tab.querySelectorAll('.cy-tab-num, .cy-tab-badge').forEach((x) => x.remove());
+  const svg = tab.querySelector('.stamp svg');
+  tabPlain ??= svg.innerHTML;
+  tab.querySelectorAll('.cy-tab-num').forEach((x) => x.remove());
+  tab.className = tab.className.replace(/\s*is-ph-\w+/g, '');
   tab.classList.toggle('has-day', !!m);
-  if (!m) { tab.removeAttribute('aria-label'); return; }
+  if (!m) { svg.innerHTML = tabPlain; tab.removeAttribute('aria-label'); return; }
   const p = m.phase;
-  const icon = { per: '🩸', pms: '🌧️', ovu: '✨', late: '⏳' }[p];
-  stamp.append(h('span', { class: 'cy-tab-num', 'aria-hidden': 'true' }, String(m.day)));
-  if (icon) tab.append(h('span', { class: 'cy-tab-badge', 'aria-hidden': 'true' }, icon));
+  const icon = TAB_ICONS[p];
+  svg.innerHTML = icon || tabPlain;
+  if (icon) tab.classList.add(`is-ph-${p}`);
+  else tab.querySelector('.stamp').append(h('span', { class: 'cy-tab-num', 'aria-hidden': 'true' }, String(m.day)));
   const title = p === 'late' && m.late <= 2 ? (her() ? 'ожидаются со дня на день' : 'у неё со дня на день') : TITLE[her() ? 'her' : 'him'][p].toLowerCase();
   tab.setAttribute('aria-label', `Цикл: ${title}, ${m.day}-й день`);
 }
