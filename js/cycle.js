@@ -183,7 +183,9 @@ export function renderCycle(screen, { write } = {}) {
   const me = who();
   const paint = (...body) => screen.replaceChildren(h('div', { class: 'cy-screen' }, ...body.filter(Boolean)));
   const head = h('div', { class: 'cy-head' }, h('h2', { class: 'title' }, 'Цикл'),
-    h('button', { type: 'button', class: 'cy-gear', 'aria-label': 'Настройки цикла', onclick: () => openSettings(() => renderCycle(screen, { write })) }, cyIcon('sliders')));
+    h('span', { class: 'cy-head-acts' },
+      h('button', { type: 'button', class: 'cy-gear', 'aria-label': 'Аналитика', onclick: () => openStats() }, cyIcon('chart')),
+      h('button', { type: 'button', class: 'cy-gear', 'aria-label': 'Настройки цикла', onclick: () => openSettings(() => renderCycle(screen, { write })) }, cyIcon('sliders'))));
   if (!doc) {
     paint(head, h('p', { class: 'mk-wait' }, 'Загружаю…'));
     loadCycle().then(() => { if (screen.isConnected) renderCycle(screen, { write }); }).catch(() => {
@@ -355,6 +357,14 @@ function markToast(act, d) {
   return p.fcEnd ? `Начались ${dm(p.s)} · примерно до ${dm(p.fcEnd)}` : `Отмечено: ${span(p.s, p.end)} · ${days(between(p.s, p.end) + 1)}`;
 }
 const cap1 = (s) => s[0].toUpperCase() + s.slice(1);
+
+// «Аналитика» — окремий модуль, вантажиться лише на тап
+async function openStats() {
+  if (!doc || doc.locked) return;
+  const [{ gameSheet }, { openAnalytics }] = await Promise.all([import('./games.js'), import('./cycleanalytics.js')]);
+  const sh = cySheet(gameSheet, 'chart', 'Аналитика');
+  openAnalytics(sh, doc.state, { dm, span, days, label: (k) => SYM_LABEL[k] });
+}
 
 // Налаштування: довжини (авто чи вручну), ПМС, тумблери тону
 async function openSettings(done) {

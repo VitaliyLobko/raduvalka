@@ -273,3 +273,46 @@ export function history(m) {
     cycle: m.periods[i + 1] ? between(p.s, m.periods[i + 1].s) : null,
   })).reverse();
 }
+
+// Аналітика: останні 12 циклів (між початками; поза 18–45 — «дивні», ймовірно пропущені відмітки), закінчені місячні,
+// обильність за днем місячних, самопочуття — скільки разів і в яку фазу частіше
+export function stats(state, now = todayIso()) {
+  const m = model(state, now);
+  const ps = m.periods.filter((p) => p.s <= now);
+  const cycles = [];
+  for (let i = 1; i < ps.length; i += 1) {
+    const len = between(ps[i - 1].s, ps[i].s);
+    cycles.push({ s: ps[i - 1].s, e: addDays(ps[i].s, -1), len, odd: len < 18 || len > 45 });
+  }
+  const last = cycles.slice(-12);
+  const ok = last.filter((c) => !c.odd).map((c) => c.len);
+  const periods = ps.filter((p) => !(p.open && p.end >= now)).map((p) => ({ s: p.s, e: p.end, days: between(p.s, p.end) + 1 }))
+    .filter((p) => p.days <= 10).slice(-12);
+  const lens = periods.map((p) => p.days);
+  const flow = [];
+  for (const p of ps) {
+    for (let k = 0; k < 10; k += 1) {
+      const d = addDays(p.s, k);
+      if (d > p.end) break;
+      const f = state.days[d]?.flow;
+      if (f) { flow[k] ??= { sum: 0, n: 0 }; flow[k].sum += f; flow[k].n += 1; }
+    }
+  }
+  const flowByDay = Array.from({ length: flow.length }, (_, k) => ({ day: k + 1, avg: flow[k] ? flow[k].sum / flow[k].n : 0, n: flow[k]?.n || 0 }));
+  const sym = {};
+  for (const [d, v] of Object.entries(state.days)) {
+    for (const k of v.sym) {
+      const x = (sym[k] ??= { n: 0, per: 0, pms: 0 });
+      x.n += 1;
+      const kd = kindOf(m, d);
+      if (kd === 'per') x.per += 1; else if (kd === 'pms') x.pms += 1;
+    }
+  }
+  const mostly = (x) => (x.n < 3 ? '' : x.per / x.n >= 0.6 ? 'per' : x.pms / x.n >= 0.6 ? 'pms' : '');
+  const symptoms = Object.entries(sym).map(([k, x]) => ({ k, ...x, mostly: mostly(x) })).sort((a, b) => b.n - a.n || (a.k < b.k ? -1 : 1));
+  return {
+    m, cycles: last, avgCycle: ok.length ? mean(ok) : null, minCycle: ok.length ? Math.min(...ok) : null, maxCycle: ok.length ? Math.max(...ok) : null,
+    periods, avgLen: lens.length ? mean(lens) : null, minLen: lens.length ? Math.min(...lens) : null, maxLen: lens.length ? Math.max(...lens) : null,
+    flowByDay, symptoms, total: ps.length, first: ps[0]?.s || null,
+  };
+}
