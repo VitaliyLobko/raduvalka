@@ -7,7 +7,7 @@ import { h, toast } from './ui.js';
 import { cyIcon, CY_PATHS } from './cycleicons.js';
 import {
   emptyCycle, normalize, model, kindOf, marksFor, applyMark, setDay, setSettings, history,
-  addDays, parse, todayIso, between, SYMPTOMS, SCHEMA,
+  addDays, parse, todayIso, between, SYMPTOMS, SCHEMA, backupOf, readBackup, mergeBackup,
 } from './cyclecalc.js';
 
 let doc = null;
@@ -192,7 +192,11 @@ export function renderCycle(screen) {
     });
     return;
   }
-  if (doc.locked) { paint(head, h('p', { class: 'cy-locked' }, LOCKED_TEXT)); return; }
+  // Ключ є, а дані не відкриваються (пару створили наново) — лишається відновити з файла
+  if (doc.locked) {
+    paint(head, h('p', { class: 'cy-locked' }, LOCKED_TEXT), hasSecret() ? backupBtn('restore', 'Восстановить из файла', () => restoreBackup(() => renderCycle(screen))) : null);
+    return;
+  }
   const m = doc.state.periods.length ? modelOf(doc.state) : null;
   const side = her() ? 'her' : 'him';
   const phase = m?.phase || 'none';
@@ -364,6 +368,67 @@ async function openStats() {
   openAnalytics(sh, doc.state, { dm, span, days, label: (k) => SYM_LABEL[k] });
 }
 
+const backupBtn = (icon, text, onclick) => h('button', { type: 'button', class: 'btn cy-mark-soft', onclick }, cyIcon(icon), h('b', {}, text));
+
+// Резервна копія у файл: на Android — «Поделиться» (Диск, Telegram), інакше — завантаження в «Загрузки»
+async function saveBackup() {
+  if (!doc || doc.locked) return;
+  const name = `radovalka-cycle-${todayIso()}.json`;
+  const file = new File([backupOf(doc.state)], name, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'Цикл — резервная копия' });
+      toast('Копия сохранена');
+      return;
+    } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(file);
+  const a = h('a', { href: url, download: name, hidden: true });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast('Копия сохранена в «Загрузки»');
+}
+
+// Відновлення з файла: доливає до відміченого, нічого не стирає; дані, що не відкриваються ключем, — замінює
+const countOf = (st) => ({ p: st.periods.length, d: Object.keys(st.days).length });
+function restoreBackup(done) {
+  const input = h('input', { type: 'file', accept: '.json,application/json', hidden: true });
+  input.addEventListener('change', async () => {
+    const f = input.files?.[0];
+    input.remove();
+    if (!f) return;
+    const b = f.size < 4e6 ? readBackup(await f.text().catch(() => '')) : null;
+    if (!b) { toast('Это не резервная копия «Цикла»'); return; }
+    const n = countOf(b.state);
+    const first = b.state.periods[0]?.s;
+    const what = `${b.saved ? `Копия от ${dm(b.saved)} ${b.saved.slice(0, 4)}. ` : ''}Месячных: ${n.p}${first ? ` (с ${first.slice(0, 4)} года)` : ''}${n.d ? `, дней с самочувствием: ${n.d}` : ''}`;
+    // Свіжий стан із сервера: інакше злиття порівнюється зі старою копією в памʼяті й нічого не пише («уже есть»)
+    try { await loadCycle(); } catch { toast('Не загрузилось — нет связи'); return; }
+    const replace = doc.locked;
+    const { ask } = await import('./ask.js');
+    const yes = await ask({
+      title: replace ? 'Заменить копией?' : 'Добавить из копии?',
+      text: replace ? `Сейчас «Цикл» не открывается ключом этого телефона. ${what}` : `${what}. Уже отмеченное останется`,
+      yes: replace ? 'Заменить' : 'Добавить', no: 'Отмена', danger: replace,
+    });
+    if (!yes) return;
+    const before = replace ? { p: 0, d: 0 } : countOf(doc.state);
+    const ok = await change((st) => mergeBackup(st, b.state));
+    if (ok === 'same') toast('Всё из копии уже есть');
+    else if (ok) {
+      const after = countOf(doc.state);
+      const dp = Math.max(0, after.p - before.p);
+      const dd = Math.max(0, after.d - before.d);
+      toast(`Добавлено из копии. ${[dp ? `Месячных: ${dp}` : '', dd ? `дней с самочувствием: ${dd}` : ''].filter(Boolean).join(', ') || 'Новых отметок не было'}`);
+    }
+    if (ok) done?.();
+  });
+  document.body.append(input);
+  input.click();
+}
+
 // Налаштування: довжини (авто чи вручну), ПМС, тумблери тону
 async function openSettings(done) {
   if (!doc || doc.locked) return;
@@ -412,7 +477,12 @@ async function openSettings(done) {
     sw('Дразнить в овуляцию', 'tease', 'Немного флирта в эти дни'),
     sw('Подсказки ему', 'hints', 'Как вести себя в каждую фазу и уведомление, когда начались'),
     h('p', { class: 'cy-fine' }, '«Авто» — по среднему из прошлых циклов. Настройки общие для обоих'),
-    save);
+    save,
+    h('section', { class: 'cy-backup' }, h('h3', {}, 'Резервная копия'),
+      h('div', { class: 'cy-backup-acts' },
+        backupBtn('save', 'Сохранить копию в файл', () => saveBackup()),
+        backupBtn('restore', 'Восстановить из файла', () => restoreBackup(() => { sh.close(); done?.(); }))),
+      h('p', { class: 'cy-fine' }, 'Файл не зашифрован: в нём даты и самочувствие. Храни у себя, например на Google Диске')));
 }
 
 // Марки вкладки за фазою — тим самим лінійним стилем, що й інші вкладки (.fill — зафарбована частина)

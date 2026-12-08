@@ -316,3 +316,17 @@ export function stats(state, now = todayIso()) {
     flowByDay, symptoms, total: ps.length, first: ps[0]?.s || null,
   };
 }
+
+// Резервна копія — звичайний JSON (вибір користувача: без шифрування), щоб пережила втрату ключа пари
+export const BACKUP_APP = 'radovalka-cycle';
+export const backupOf = (state, at = new Date().toISOString()) => JSON.stringify({ app: BACKUP_APP, v: 1, schema: SCHEMA, saved: at, state }, null, 1);
+export function readBackup(text) {
+  let raw;
+  try { raw = JSON.parse(text); } catch { return null; }
+  if (!raw || raw.app !== BACKUP_APP || !raw.state) return null;
+  const state = normalize(raw.state);
+  if (!state.periods.length && !Object.keys(state.days).length) return null;
+  return { state, saved: ISO.test(String(raw.saved).slice(0, 10)) ? String(raw.saved).slice(0, 10) : null };
+}
+// Копія доливається до поточного: місячні — обʼєднання, самопочуття дня — поточне важливіше, налаштування — поточні
+export const mergeBackup = (cur, inc) => normalize({ set: cur.set, periods: [...cur.periods, ...inc.periods], days: { ...inc.days, ...cur.days } });

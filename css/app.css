@@ -7803,6 +7803,10 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cya-copy { margin-top: 4px; }
 .cy-gear { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--chip); font-size: 1.15rem; }
 .cy-locked { margin: 0; color: var(--ink-soft); }
+.cy-backup { display: grid; gap: 8px; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--chip); }
+.cy-backup h3 { margin: 0; font-size: .86rem; color: var(--ink-soft); }
+.cy-backup-acts { display: grid; gap: 8px; }
+.cy-screen > .cy-mark-soft { justify-self: start; }
 
 .cy-now { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; padding: 12px 14px; border-radius: 20px; background: var(--cy-card); }
 .cy-now-text { display: grid; gap: 3px; min-width: 0; }
