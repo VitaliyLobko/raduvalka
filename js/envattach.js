@@ -94,7 +94,7 @@ export function pickGif(onAtt) {
   openGifs(async (gif) => {
     const { gifEditor } = await import('./gifedit.js');
     gifEditor(gif, { label: LABEL, fail: sendError, send: async (cap, style, stick) => onAtt({ k: 'gif', gif, cap: cap || null, style, stick }) });
-  });
+  }, { onImage: (file) => pickPhoto(file, onAtt) });
 }
 
 // Шторка поверх «Написать»: заголовок, ✕, тіло; onClose — прибрати мікрофон

@@ -382,7 +382,7 @@ export function openWrite(preset = {}) {
       onclick: async () => {
         if (attOk()) { (await lazyAttach()).pickGif(setAtt); return; }
         close(true);
-        openGifs((gif) => composeGif(gif, memeSent, re));
+        openGifs((gif) => composeGif(gif, memeSent, re), { onImage: (file) => composeMeme(file, memeSent, re) });
       },
     }, ...tile('🎞️', 'Гифка')),
     musicBtn,
