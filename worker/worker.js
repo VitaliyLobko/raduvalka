@@ -522,6 +522,13 @@ async function route(req, env, ctx, info = {}) {
   if (path === 'ticket' || path.startsWith('ticket/')) return ticketRoute(req, env, side, path.slice(6), notify);
   if (path === 'safe' || path.startsWith('safe/')) return safeRoute(req, env, side, path.slice(4), notify);
   if (path === 'tarot' || path.startsWith('tarot/')) return tarotRoute(req, env, side, path.slice(5), notify);
+  // Лотерея, сейф, таро, загадане бажання (і купон «Кубиков») — прибрати з чату в обох, як «Завершить» у дуелі. Без push
+  if (m === 'POST' && path === 'games/drop') {
+    const id = String((await readJson(req)).id || '');
+    if (!/^(ticket|safe|tarot|gwish)-\S{1,120}$/.test(id)) throw fail(400, 'id');
+    await env.DB.prepare("DELETE FROM marks WHERE id = ? AND kind IN ('ticket', 'safe', 'tarot', 'gwish')").bind(id).run();
+    return json({ ok: true });
+  }
   if (m === 'PUT' && path === 'together') {
     const patch = pick(await readJson(req), TOGETHER_FIELDS);
     // Дні народження — лише дата або null (стерли)

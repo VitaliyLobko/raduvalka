@@ -603,10 +603,12 @@ function newsRow(n) {
   if (n.kind === 'berry') return gameRow(n, n.berry, berryCard(n.berry, () => openBerry(n.berry)), 'berry/cancel');
   // «🎁 Желание» з гри «на желание»: висить, поки не відмітять «Исполнено ✓»
   // «🎫 Лотерея желаний»: білет — стерти, що випало, «Исполнено ✓»
-  if (n.kind === 'ticket') return h('li', { class: 'feed-news feed-duel' }, ticketCard(n));
-  if (n.kind === 'safe') return h('li', { class: 'feed-news feed-duel' }, safeCard(n));
-  if (n.kind === 'tarot') return h('li', { class: 'feed-news feed-duel' }, tarotCard(n));
-  if (n.kind === 'gwish') return h('li', { class: 'feed-news feed-duel', hidden: !n.wish }, n.wish ? gwishCard(n) : null);
+  // Свайп уліво, як у дуелі: не дограно — прибрати в обох (games/drop), дограно — лише в себе
+  const drop = (card, done) => gameRow(n, { id: n.id, done: !!done }, card, 'games/drop');
+  if (n.kind === 'ticket') return drop(ticketCard(n), n.ticket?.done || n.ticket?.declined);
+  if (n.kind === 'safe') return drop(safeCard(n), n.safe?.done);
+  if (n.kind === 'tarot') return drop(tarotCard(n), n.tarot && n.tarot.cards.length >= n.tarot.n && n.tarot.react);
+  if (n.kind === 'gwish') return n.wish ? drop(gwishCard(n), n.wish.done) : h('li', { class: 'feed-news feed-duel', hidden: true });
   // «Подарено»: хто подарив і що; тап — у «Хотелки»
   if (n.kind === 'gifted') {
     const text = n.mine ? `🎁 Подарено: «${n.title}»` : `✨ ${cap(who().partner)} ${she ? 'подарила' : 'подарил'}: «${n.title}»`;
@@ -1653,7 +1655,7 @@ export function swipeable(row, bubble, { onLeft, onRight, canRight = () => true,
   };
   bubble.addEventListener('pointerdown', (e) => {
     if (e.button || e.clientX < EDGE || e.clientX > innerWidth - EDGE) return;
-    if (e.target.closest('textarea, input, .feed-voice')) return;
+    if (e.target.closest('textarea, input, canvas, .feed-voice')) return;
     x0 = e.clientX;
     y0 = e.clientY;
     dx = 0;
