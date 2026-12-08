@@ -737,7 +737,7 @@ function setupCycle() {
   import('./cycle.js').then((m) => {
     cycleMod = m;
     m.onCycle(() => m.paintCycleTab(cycleTab));
-    return m.loadCycle().then(() => setTimeout(() => { if (!document.querySelector('.sheet, .ask, .welcome, .tour')) m.cycleHello(); }, 2500));
+    return m.loadCycle().then(() => setTimeout(() => { if (!document.querySelector('.sheet, .ask, .welcome, .tour')) m.cycleHello({ open: () => selectTab('cycle') }); }, 2500));
   }).catch(() => {});
 }
 

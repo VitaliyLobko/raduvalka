@@ -66,6 +66,13 @@ function aheadFor(m) {
   return '';
 }
 
+// Їй — коли прогноз минув, а початку не відмічено (у застосунку, без пуша). Тост раз на день лише перші LATE_TOAST дні:
+// далі щоденне «Начались?» тиснуло б — затримка буває й з інших причин; рядок у картці лишається, поки не відмічено
+const LATE_TOAST = 5;
+const lateNudge = (m) => her() && m?.phase === 'late';
+let lastScreen = null;
+const openToday = () => openDay(todayIso(), () => { if (lastScreen?.isConnected) renderCycle(lastScreen); });
+
 const TITLE = {
   her: { per: 'Месячные', pms: 'Дни ПМС', ovu: 'Овуляция', fert: 'Плодные дни', calm: 'Лёгкие дни', late: 'Задержка', none: 'Цикл не отмечен' },
   him: { per: 'У неё месячные', pms: 'У неё ПМС', ovu: 'У неё овуляция', fert: 'У неё плодные дни', calm: 'У неё лёгкие дни', late: 'У неё задержка', none: 'Цикл не отмечен' },
@@ -202,6 +209,7 @@ export function renderCycle(screen) {
   const phase = m?.phase || 'none';
   if (!month) { const t = new Date(); month = new Date(t.getFullYear(), t.getMonth(), 1); }
   const redraw = () => renderCycle(screen);
+  lastScreen = screen;
 
   const tip = m ? lineFor(m) : '';
   const ahead = aheadFor(m);
@@ -211,7 +219,10 @@ export function renderCycle(screen) {
       h('b', {}, phase === 'late' && m.late <= 2 ? (her() ? 'Ожидаются со дня на день' : 'У неё со дня на день') : TITLE[side][phase]),
       h('span', {}, m ? subFor(m) : subFor({ phase: 'none' })),
       tip ? h('em', {}, tip) : null,
-      ahead ? h('p', { class: 'cy-ahead' }, cyIcon('hourglass'), ahead) : null));
+      ahead ? h('p', { class: 'cy-ahead' }, cyIcon('hourglass'), ahead) : null,
+      lateNudge(m) ? h('div', { class: 'cy-ahead cy-nudge' },
+        h('span', {}, 'Если уже начались — отметь'),
+        h('button', { type: 'button', class: 'btn cy-mark-soft', onclick: () => openDay(todayIso(), redraw) }, cyIcon('drop'), h('b', {}, 'Начались сегодня'))) : null));
 
   // Перегортання міняє лише заголовок і сітку — решта екрана (кільце, кнопки, історія) та сама, браузер не перемальовує все
   const title = h('b', {}, `${MONTHS[month.getMonth()]} ${month.getFullYear()}`);
@@ -510,16 +521,23 @@ export function paintCycleTab(tab) {
 }
 
 // Перше за день відкриття в «теплі» фази — тост зі словами фази (раз на добу на половину)
-export function cycleHello() {
+// open — перейти на вкладку «Цикл» (знає app.js): кнопка «Отметить» у тості про невідмічений початок
+export function cycleHello({ open } = {}) {
   const m = cycleModel();
   const ahead = aheadFor(m);
-  if (!m || (!ahead && !['per', 'pms', 'ovu'].includes(m.phase))) return;
+  const late = lateNudge(m) && m.late <= LATE_TOAST;
+  if (!m || (!ahead && !late && !['per', 'pms', 'ovu'].includes(m.phase))) return;
   const slot = `radovalka:cycle-hi:${DATA.side}`;
   try {
     if (localStorage.getItem(slot) === m.now) return;
     localStorage.setItem(slot, m.now);
   } catch { return; }
   if (ahead) { toast(`⏳ ${ahead}`, null, 6000); return; }
+  if (late) {
+    // Коротко: тост із кнопкою не переносить рядки (white-space: nowrap) — довгий текст виштовхне «Отметить» за екран 360 px
+    toast('🩸 Месячные начались?', { label: 'Отметить', run: () => { open?.(); openToday(); } }, 8000);
+    return;
+  }
   const line = lineFor(m);
   if (line) toast(`${{ per: '🩸', pms: '🌧️', ovu: '🔥' }[m.phase]} ${line}`, null, 5000);
 }

@@ -7817,6 +7817,8 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
   background: color-mix(in srgb, var(--cy-per) 14%, transparent); color: var(--ink); }
 .cy-ahead .cy-i { color: var(--cy-per); }
 .cy-ahead .cy-i svg { width: 18px; height: 18px; }
+.cy-nudge { display: grid; gap: 8px; padding: 8px 10px; }
+.cy-nudge .cy-mark-soft { min-height: 44px; background: var(--cy-card); font-size: .84rem; white-space: nowrap; }
 .cy-ring { position: relative; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;
   background: conic-gradient(var(--cy-per) var(--a1), var(--cy-rest) 0 var(--a2), var(--cy-fert) 0 var(--a3), var(--cy-ovu) 0 var(--a5),
     var(--cy-rest) 0 var(--a6), var(--cy-pms) 0); }
