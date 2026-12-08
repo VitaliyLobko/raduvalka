@@ -201,7 +201,10 @@ export function renderCycle(screen) {
   }
   // Ключ є, а дані не відкриваються (пару створили наново) — лишається відновити з файла
   if (doc.locked) {
-    paint(head, h('p', { class: 'cy-locked' }, LOCKED_TEXT), hasSecret() ? backupBtn('restore', 'Восстановить из файла', () => restoreBackup(() => renderCycle(screen))) : null);
+    const own = hasSecret();
+    paint(head, h('section', { class: 'cy-locked-box' },
+      h('p', { class: 'cy-locked' }, own ? 'История не открывается ключом этого телефона. Если пару подключали заново — восстанови её из резервной копии' : LOCKED_TEXT),
+      own ? backupBtn('restore', 'Восстановить из файла', () => restoreBackup(() => renderCycle(screen))) : null));
     return;
   }
   const m = doc.state.periods.length ? modelOf(doc.state) : null;
