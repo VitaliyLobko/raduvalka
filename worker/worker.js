@@ -2303,7 +2303,9 @@ async function feedPage(db, side, url) {
   // «🔐 Сейф» — лише новій Радовалці
   if (url.searchParams.get('safe') !== '1') marks.results = marks.results.filter((r) => r.kind !== 'safe');
   // «🔮 Таро» — лише новій Радовалці
-  if (url.searchParams.get('tarot') !== '1') marks.results = marks.results.filter((r) => r.kind !== 'tarot');
+  const tarotV = Number(url.searchParams.get('tarot')) || 0;
+  if (!tarotV) marks.results = marks.results.filter((r) => r.kind !== 'tarot');
+  else if (tarotV < 2) marks.results = marks.results.filter((r) => r.kind !== 'tarot' || JSON.parse(r.mood).level !== 'classic');
   // Колесо в чаті: запрошення від другого (поки чекає) і останнє обертання — в обох
   const wheel = [];
   const inv = await todayInvite(db);
@@ -5566,6 +5568,58 @@ const TAROT_SPREADS = { evening: ['start', 'main', 'end'], mind: ['thoughts', 'd
 const TAROT_LEVELS = ['fun', 'soft', 'hot', 'fire', 'xxx'];
 // Без цих рівнів розкладу нема; «Смешно» (fun) необов'язковий: є тексти — є кнопка
 const TAROT_MUST = ['soft', 'hot', 'fire', 'xxx'];
+// «🃏 Классика»: Уэйт, «The Pictorial Key to the Tarot» (Gutenberg #43548, вид. 1918, суспільне надбання), ч. III «Старші аркани
+// та їх значення у ворожінні» — переклад близько до тексту, порядок TAROT_ARC. Лише тут карта може лягти перевернутою
+const TAROT_CLASSIC = {
+  up: [
+    "Безрассудство, одержимость, сумасбродство, опьянение, бред, неистовство, выдача тайны",
+    "Мастерство, дипломатия, ловкость, тонкость; болезнь, боль, утрата, беда, козни врагов; уверенность в себе, воля",
+    "Тайны, загадка, ещё не открывшееся будущее; молчание, стойкость; мудрость, знание",
+    "Плодородие, действие, почин, долголетие; неведомое, тайное; а также трудности, сомнение, неведение",
+    "Устойчивость, сила, защита, воплощение задуманного; важная особа; помощь, разум, убеждённость; а также власть и воля",
+    "Брак, союз, плен, служение; по другому толкованию — милосердие и доброта; вдохновение",
+    "Влечение, любовь, красота, преодолённые испытания",
+    "Помощь, провидение; а также война, торжество, самонадеянность, месть, беспокойство",
+    "Сила, энергия, действие, отвага, великодушие; а также полный успех и почести",
+    "Благоразумие, осмотрительность; а также, и особенно, измена, притворство, плутовство, порча",
+    "Судьба, удача, успех, подъём, везение, блаженство",
+    "Справедливость, правота, честность, исполнительность; победа правой стороны в суде",
+    "Мудрость, осмотрительность, проницательность, испытания, жертва, интуиция, прорицание, пророчество",
+    "Конец, смертность, разрушение, порча; для мужчины — потеря покровителя, для женщины — многие невзгоды, для девушки — расстроенная свадьба",
+    "Бережливость, умеренность, скромность, хозяйственность, уступчивость",
+    "Опустошение, насилие, неистовство, чрезвычайные усилия, сила, рок; предначертанное, но оттого не злое",
+    "Несчастье, бедствие, нищета, невзгоды, беда, позор, обман, крах; карта внезапной катастрофы",
+    "Потеря, кража, лишения, покинутость; по другому толкованию — надежда и светлые перспективы",
+    "Тайные враги, опасность, клевета, тьма, ужас, обман, тёмные силы, ошибка",
+    "Материальное счастье, удачный брак, довольство",
+    "Перемена положения, обновление, итог; по другому толкованию — полная потеря в тяжбе",
+    "Верный успех, награда, путешествие, дорога, переселение, бегство, перемена места",
+  ],
+  rev: [
+    "Небрежность, отсутствие, рассеяние, беспечность, апатия, пустота, тщеславие",
+    "Врач, маг, душевный недуг, позор, беспокойство",
+    "Страсть, душевный или телесный пыл, самомнение, поверхностное знание",
+    "Свет, истина, распутывание запутанного, всеобщее ликование; по другому толкованию — колебания",
+    "Доброжелательность, сострадание, доверие; а также смятение врагов, препятствие, незрелость",
+    "Общество, взаимопонимание, согласие, излишняя мягкость, слабость",
+    "Неудача, глупые замыслы; по другому толкованию — расстроенный брак и всяческие помехи",
+    "Бунт, ссора, спор, тяжба, поражение",
+    "Деспотизм, злоупотребление властью, слабость, разлад, порой даже позор",
+    "Скрытность, маскировка, расчёт, страх, неразумная осторожность",
+    "Прибыль, изобилие, избыток",
+    "Закон во всех его видах, судебные сложности, нетерпимость, пристрастность, чрезмерная строгость",
+    "Себялюбие, толпа, общество",
+    "Инертность, сон, летаргия, оцепенение, лунатизм; разрушенная надежда",
+    "Всё, что связано с церковью, религией, сектами, духовенством; а также разлад, неудачные сочетания, соперничество интересов",
+    "Злой рок, слабость, мелочность, слепота",
+    "По одному толкованию — то же в меньшей мере; а также гнёт, заточение, тирания",
+    "Высокомерие, надменность, бессилие",
+    "Неустойчивость, непостоянство, молчание, обман и ошибки в меньшей мере",
+    "То же, но в меньшей мере",
+    "Слабость, малодушие, простодушие; а также раздумье, решение, приговор",
+    "Инертность, неподвижность, застой, постоянство",
+  ],
+};
 const TAROT_REACT = ['yes', 'maybe', 'wow'];
 let tarotCache = null;
 // Розклад є, коли для кожного обов'язкового рівня є всі його позиції по 22 тексти; жодного — гри нема.
@@ -5576,10 +5630,11 @@ function tarotBank(env) {
       const texts = {};
       for (let i = 0; env[`TAROT_${i}`]; i += 1) Object.assign(texts, JSON.parse(env[`TAROT_${i}`]));
       const full = (l, sp) => TAROT_SPREADS[sp].every((p) => texts[`${l}.${p}`]?.length === TAROT_ARC.length);
-      const spreads = Object.keys(TAROT_SPREADS).filter((sp) => TAROT_MUST.every((l) => full(l, sp)));
-      const levels = Object.fromEntries(spreads.map((sp) => [sp, TAROT_LEVELS.filter((l) => full(l, sp))]));
-      tarotCache = spreads.length ? { texts, spreads, levels } : false;
-    } catch { tarotCache = false; }
+      const spreads = Object.keys(TAROT_SPREADS);
+      const hot = (sp) => TAROT_MUST.every((l) => full(l, sp));
+      const levels = Object.fromEntries(spreads.map((sp) => [sp, ['classic', ...(hot(sp) ? TAROT_LEVELS.filter((l) => full(l, sp)) : [])]]));
+      tarotCache = { texts, spreads, levels };
+    } catch { tarotCache = { texts: {}, spreads: Object.keys(TAROT_SPREADS), levels: Object.fromEntries(Object.keys(TAROT_SPREADS).map((sp) => [sp, ['classic']])) }; }
   }
   return tarotCache || null;
 }
@@ -5598,7 +5653,8 @@ function tarotView(t, by, side) {
     id: t.id, mine: by === side, spread: t.spread, level: t.level, n: TAROT_SPREADS[t.spread].length,
     // Зайняті місця у віялі — без того, що під ними; відкриті карти — з текстом
     taken: t.picks,
-    cards: t.seen.map((text, k) => ({ arc: TAROT_ARC[t.deck[t.picks[k]]], text })),
+    // rev — карта лягла перевернутою («Классика»); до відкриття не видно навіть цього
+    cards: t.seen.map((text, k) => ({ arc: TAROT_ARC[t.deck[t.picks[k]]], text, ...(t.sr?.[k] ? { rev: true } : {}) })),
     react: t.react || null,
   };
 }
@@ -5623,6 +5679,8 @@ async function tarotRoute(req, env, side, rest, notify) {
     if (!bank.spreads.includes(spread) || !bank.levels[spread].includes(level)) throw fail(400, 'tarot');
     if (level === 'xxx' && !(consent.vin && consent.vona)) throw fail(403, 'consent');
     const t = { id: newId(), spread, level, deck: tarotShuffle(), picks: [], seen: [], react: null };
+    // «Классика»: як лягла кожна карта колоди — вирішено при тасуванні, лишається в рядку, назовні — лише відкрите
+    if (level === 'classic') { const r = crypto.getRandomValues(new Uint8Array(TAROT_ARC.length)); t.rv = [...r].map((x) => x & 1); t.sr = []; }
     await db.prepare('INSERT INTO marks (id, side, kind, mood, at) VALUES (?, ?, ?, ?, ?)')
       .bind(tarotKey(t.id), side, 'tarot', JSON.stringify(t), Date.now()).run();
     if (reaches) notify.send(other(side), tarotNote(side, 'new'));
@@ -5646,7 +5704,11 @@ async function tarotRoute(req, env, side, rest, notify) {
       const k2 = t.seen.length;
       if (k2 >= t.picks.length) throw fail(409, 'pick');
       // Текст заморожується в рядку: зміна набору в секретах не переписує вже відкрите
-      t.seen = [...t.seen, bank.texts[`${t.level}.${pos[k2]}`][t.deck[t.picks[k2]]]];
+      if (t.level === 'classic') {
+        const rev = !!t.rv[t.picks[k2]];
+        t.seen = [...t.seen, TAROT_CLASSIC[rev ? 'rev' : 'up'][t.deck[t.picks[k2]]]];
+        t.sr = [...t.sr, rev ? 1 : 0];
+      } else t.seen = [...t.seen, bank.texts[`${t.level}.${pos[k2]}`][t.deck[t.picks[k2]]]];
     } else if (rest === '/react') {
       if (!TAROT_REACT.includes(b.r)) throw fail(400, 'tarot');
       if (t.seen.length < pos.length) throw fail(409, 'open');

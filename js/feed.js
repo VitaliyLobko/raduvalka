@@ -166,7 +166,7 @@ function merge(p, older = false) {
 
 function load() {
   if (!loading) {
-    loading = get('feed?berry=1&call=1&ticket=1&safe=1&tarot=1')
+    loading = get('feed?berry=1&call=1&ticket=1&safe=1&tarot=2')
       .then((p) => {
         merge(p);
         stale = false;
@@ -183,7 +183,7 @@ async function showMore(btn, have) {
     btn.disabled = true;
     btn.textContent = 'Загружаю…';
     try {
-      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=1`), true);
+      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=2`), true);
     } catch {
       btn.disabled = false;
       btn.textContent = 'Показать раньше';
@@ -911,7 +911,7 @@ async function toQuoted(q, at) {
   // Не підвантажене — гортаємо історію з сервера, поки не знайдеться (не більше кількох сторінок)
   for (let i = 0; !found && page.more && i < 6; i += 1) {
     try {
-      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=1`), true);
+      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=2`), true);
     } catch {
       toast('Не загрузилось — нет связи');
       return;
@@ -987,7 +987,7 @@ export const feedHasMore = () => !!page?.more;
 // Наступна (старіша) сторінка з сервера — пошук іде по всій історії
 export async function loadOlderLetters() {
   if (!page?.more) return;
-  merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=1`), true);
+  merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=2`), true);
 }
 export function jumpToLetter(key) {
   const found = items().find((it) => it.key === key);

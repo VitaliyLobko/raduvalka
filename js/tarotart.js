@@ -2,13 +2,16 @@
 import { h, cap } from './ui.js';
 import { who } from './data.js';
 
-export const LEVEL = { fun: '😜 Смешно', soft: '💗 Нежно', hot: '🔥 Горячо', fire: '🌶️ Огонь', xxx: '🔞 Без запретов' };
+export const LEVEL = { classic: '🃏 Классика', fun: '😜 Смешно', soft: '💗 Нежно', hot: '🔥 Горячо', fire: '🌶️ Огонь', xxx: '🔞 Без запретов' };
 export const PLACES = { evening: ['Начало', 'Главное', 'Финал'], mind: ['Мысли', 'Желание', 'Тайна'], day: ['Карта дня'] };
+// «Классика»: вечірній розклад — звичні три карти
+export const placesOf = (t) => (t.level === 'classic' && t.spread === 'evening' ? ['Прошлое', 'Настоящее', 'Будущее'] : PLACES[t.spread] || []);
 export const REACT = { yes: '🔮 Сбудется', maybe: '😏 Посмотрим', wow: '🙈 Откуда они знают' };
 // Назва розкладу з погляду цього телефона: «на уме» — у того, хто гадає
 export function spreadTitle(t) {
   if (t.spread === 'mind') return t.mine ? 'Что у меня на уме' : `Что у ${who().partner === 'она' ? 'неё' : 'него'} на уме`;
-  return t.spread === 'day' ? 'Карта дня' : 'Расклад на вечер';
+  if (t.spread === 'day') return 'Карта дня';
+  return t.level === 'classic' ? 'Три карты' : 'Расклад на вечер';
 }
 // Хто кому розклав — заголовок картки в чаті
 export const tarotHead = (t) => (t.mine ? `🔮 Твой расклад для ${who().partner === 'она' ? 'неё' : 'него'}`
@@ -31,11 +34,13 @@ const FRAME = `<rect class="tr-g" x="3" y="3" width="84" height="144" rx="6"/><r
   <path class="tr-ribbon" d="M13 130H77L73 136 77 142H13L17 136Z"/><path class="tr-g tr-gt tr-ribbon-line" d="M17 131.6H73M17 140.4H73"/>`;
 
 // Лице: картинка вписана між картушем і стрічкою, краї тануть в оксамит (маска в CSS)
-export function faceEl(arc, cls = '') {
+// rev — перевернута карта («Классика»): картинка догори ногами, рамка з назвою — як є
+export function faceEl(arc, cls = '', rev = false) {
   const [num, name] = ARCANA[arc] || ['', ''];
+  if (rev) cls = `${cls} is-rev`.trim();
   const fit = name.length > 9 ? ' textLength="52" lengthAdjust="spacingAndGlyphs"' : '';
   return h('div', {
-    class: `tr-card tr-face ${cls}`.trim(), role: 'img', 'aria-label': `${num} ${name}`,
+    class: `tr-card tr-face ${cls}`.trim(), role: 'img', 'aria-label': `${num} ${name}${rev ? ', перевёрнутая' : ''}`,
     html: `<img class="tr-pic" src="art/tarot/${arc}.webp" alt="" decoding="async"><svg class="tr-frame" viewBox="0 0 90 150" aria-hidden="true">${FRAME}<text class="tr-num" x="45" y="18">${num}</text><text class="tr-name" x="45" y="139"${fit}>${name}</text></svg>`,
   });
 }

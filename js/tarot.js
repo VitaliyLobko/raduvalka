@@ -7,15 +7,18 @@ import { h, toast, reduceMotion, cap } from './ui.js';
 import { sfx } from './sound.js';
 import { burst } from './fx.js';
 import { gameSheet } from './games.js';
-import { ARCANA, LEVEL, PLACES, REACT, spreadTitle, faceEl, backEl } from './tarotart.js';
+import { ARCANA, LEVEL, REACT, spreadTitle, faceEl, backEl, placesOf } from './tarotart.js';
 
-const LEVELS = [['fun', '😜', 'Смешно'], ['soft', '💗', 'Нежно'], ['hot', '🔥', 'Горячо'], ['fire', '🌶️', 'Огонь'], ['xxx', '🔞', 'Без запретов']];
+const LEVELS = [['classic', '🃏', 'Классика'], ['fun', '😜', 'Смешно'], ['soft', '💗', 'Нежно'], ['hot', '🔥', 'Горячо'], ['fire', '🌶️', 'Огонь'], ['xxx', '🔞', 'Без запретов']];
 // Розклади для того, хто гадає: «на уме» — його власні думки
 const SPREADS = [
   ['evening', '🌙', 'Расклад на вечер', '3 карты: начало, главное, финал'],
   ['mind', '💭', 'Что у меня на уме', '3 карты: мысли, желание, тайна'],
   ['day', '☀️', 'Карта дня', 'Одна карта — что сулит день'],
 ];
+
+// «Классика» — звичайне гадання за Уейтом: опис розкладів без вечора-пристрасті
+const CLASSIC_ABOUT = { evening: '3 карты: прошлое, настоящее, будущее', mind: '3 карты: мысли, желание, тайна', day: 'Одна карта на сегодня' };
 
 const partner = () => who().partner;
 const ofThem = () => (partner() === 'она' ? 'неё' : 'него');
@@ -38,13 +41,16 @@ export async function openTarot() {
   const levels = h('div', { class: 'tk-levels', role: 'group', 'aria-label': 'Насколько откровенно' });
   const go = h('button', { type: 'button', class: 'btn btn-primary duel-go', onclick: submit }, `🔮 Разложить для ${ofThem()}`);
   function paint() {
+    const classic = level === 'classic';
     spreadsEl.replaceChildren(...offered.map(([k, icon, title, about]) => h('button', {
       type: 'button', class: 'tr-spread-pick', 'aria-pressed': String(k === spread), onclick: () => { spread = k; paint(); },
-    }, h('span', { class: 'tr-spread-ic', 'aria-hidden': 'true' }, icon), h('span', {}, h('b', {}, title), h('small', {}, about)))));
+    }, h('span', { class: 'tr-spread-ic', 'aria-hidden': 'true' }, icon), h('span', {}, h('b', {}, classic && k === 'evening' ? 'Три карты' : title),
+      h('small', {}, classic ? CLASSIC_ABOUT[k] || about : about)))));
     // Рівні з текстами для цього розкладу (старий воркер без levels — усі)
     const have = LEVELS.filter(([k]) => !info.levels || info.levels[spread]?.includes(k));
     if (!have.some(([k]) => k === level)) level = 'hot';
-    levels.style.gridTemplateColumns = `repeat(${have.length}, minmax(0, 1fr))`;
+    // Шість рівнів в один ряд не влазять (слова рвуться) — тоді два ряди по три
+    levels.style.gridTemplateColumns = `repeat(${have.length > 5 ? 3 : have.length}, minmax(0, 1fr))`;
     levels.replaceChildren(...have.map(([k, icon, name]) => h('button', {
       type: 'button', class: 'tk-level', 'aria-pressed': String(k === level), 'aria-label': name,
       onclick: () => {
@@ -67,7 +73,7 @@ export async function openTarot() {
   sh.body.replaceChildren(
     h('p', { class: 'tk-about' }, `Ты тасуешь колоду, ${partner()} тянет карты из веера. Что выпадет, не знает никто`),
     spreadsEl,
-    h('span', { class: 'tk-field-label tr-label' }, 'Насколько откровенно'),
+    h('span', { class: 'tk-field-label tr-label' }, 'Какое гадание'),
     levels,
     go);
   paint();
@@ -149,7 +155,7 @@ export function playTarot(t, onChange = () => {}) {
     onClose: () => { anims.forEach((a) => a.cancel()); stage?.remove(); stage = null; },
   });
   const play = (el, kf, opt) => { if (reduceMotion || !el) return null; const a = el.animate(kf, opt); anims.add(a); a.finished.then(() => anims.delete(a), () => anims.delete(a)); return a; };
-  const places = PLACES[t.spread] || [];
+  const places = placesOf(t);
   const reader = () => !t.mine;
   const picking = () => reader() && t.taken.length < t.n;
   let busy = false;
@@ -181,14 +187,14 @@ export function playTarot(t, onChange = () => {}) {
       onclick: t.cards[i] ? show(i) : nextAt(i) ? openNext : null,
       ...(nextAt(i) ? { role: 'button', tabindex: '0', 'aria-label': `Открыть «${label}»`, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNext(); } } } : {}),
     },
-    t.cards[i] ? faceEl(t.cards[i].arc) : i < t.taken.length ? backEl(i === now && reader() ? 'is-glow' : '') : h('div', { class: 'tr-slot' }),
+    t.cards[i] ? faceEl(t.cards[i].arc, '', t.cards[i].rev) : i < t.taken.length ? backEl(i === now && reader() ? 'is-glow' : '') : h('div', { class: 'tr-slot' }),
     h('small', {}, label))));
     fan.el.hidden = !picking();
     hint.hidden = !picking();
     if (picking()) fan.paint();
     // Тлумачення: найсвіжіше — зверху
     reads.replaceChildren(...t.cards.map((c, i) => h('div', { class: `tr-read${i !== full ? ' is-old' : ''}`, onclick: i !== full ? show(i) : null },
-      h('small', {}, `${places[i]} · ${ARCANA[c.arc]?.[0]} ${ARCANA[c.arc]?.[1]}`), h('p', {}, c.text))).reverse());
+      h('small', {}, `${places[i]} · ${ARCANA[c.arc]?.[0]} ${ARCANA[c.arc]?.[1]}${c.rev ? ' · перевёрнутая' : ''}`), h('p', {}, c.text))).reverse());
     act.replaceChildren(...actions());
   }
   function actions() {
@@ -248,7 +254,7 @@ export function playTarot(t, onChange = () => {}) {
     paint();
     if (!ok) return;
     const face = slots()[k];
-    if (!(await reveal(face, t.cards[k].arc))) {
+    if (!(await reveal(face, t.cards[k].arc, t.cards[k].rev))) {
       play(face, [{ transform: 'rotateY(-90deg)' }, { transform: 'rotateY(0)' }], { duration: 260, easing: 'ease-out' });
       sfx('spin');
       navigator.vibrate?.(12);
@@ -257,11 +263,11 @@ export function playTarot(t, onChange = () => {}) {
   }
   // Відкрита карта виринає зі свого місця крупно посеред екрана, трохи стоїть (тап — далі) і лягає назад.
   // false — без анімації (зменшений рух)
-  async function reveal(slot, arc) {
+  async function reveal(slot, arc, rev = false) {
     if (reduceMotion || !slot) return false;
     const r = slot.getBoundingClientRect();
     const w = Math.round(Math.min(240, innerWidth * 0.66, (innerHeight - 120) * 0.6));
-    const card = faceEl(arc, 'tr-big');
+    const card = faceEl(arc, 'tr-big', rev);
     card.style.width = `${w}px`;
     card.style.borderRadius = `${Math.round(w * 0.1)}px`;
     let skip;

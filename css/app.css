@@ -7701,3 +7701,6 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 @media (prefers-reduced-motion: reduce) { .dev-sum b::before { transition: none; } }
 .dev-row.is-wait { flex-wrap: wrap; }
 .dev-row.is-wait .dev-ok { flex: 1 0 100%; }
+
+/* Таро «Классика»: перевернута карта — картинка догори ногами, рамка з назвою лишається */
+.tr-face.is-rev .tr-pic { transform: rotate(180deg); }

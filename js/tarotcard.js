@@ -29,7 +29,7 @@ export function tarotCard(n) {
   }
   // Мініатюри: відкрита — лице, взята — сорочка, вільне місце — пунктир
   const minis = () => h('div', { class: 'tr-minis', 'aria-hidden': 'true' },
-    ...Array.from({ length: t.n }, (_, i) => (t.cards[i] ? faceEl(t.cards[i].arc, 'is-mini') : i < t.taken.length ? backEl('is-mini') : h('div', { class: 'tr-slot is-mini' }))));
+    ...Array.from({ length: t.n }, (_, i) => (t.cards[i] ? faceEl(t.cards[i].arc, 'is-mini', t.cards[i].rev) : i < t.taken.length ? backEl('is-mini') : h('div', { class: 'tr-slot is-mini' }))));
   function paint() {
     const [text, go] = state();
     const turn = !t.mine && !t.react;
