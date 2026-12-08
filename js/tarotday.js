@@ -3,6 +3,7 @@ import { who } from './data.js';
 import { h, toast } from './ui.js';
 import { send } from './api.js';
 import { faceEl, backEl, arcName } from './tarotart.js';
+import { polinaSays } from './polina.js';
 
 export function tdayCard(n) {
   const card = h('div', { class: 'duel-card tk-card tr-feed tr-day' });
@@ -23,7 +24,7 @@ export function tdayCard(n) {
     card.replaceChildren(...[
       h('div', { class: 'tk-card-top' }, h('span', { class: 'duel-card-head' }, head)),
       h('div', { class: 'tr-minis' }, n.opened ? faceEl(n.arc, 'is-mini') : backEl('is-mini')),
-      n.opened ? h('p', { class: 'tk-status tr-day-text' }, h('b', {}, arcName(n.arc)), h('span', {}, n.text)) : h('p', { class: 'tk-status' }, 'Карта лежит рубашкой вверх'),
+      n.opened ? h('p', { class: 'tk-status tr-day-text' }, h('b', {}, arcName(n.arc)), h('span', {}, n.text)) : polinaSays(h('p', { class: 'tk-status' }, n.mine ? 'Полина вытянула тебе карту дня' : 'Карта лежит рубашкой вверх')),
       shut ? h('div', { class: 'tk-actions' }, h('button', { type: 'button', class: 'duel-card-go', onclick: open }, '☀️ Открыть')) : null,
     ].filter(Boolean));
   }

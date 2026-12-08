@@ -7713,3 +7713,8 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 /* Одна-дві карти — місця вдосталь; карта дня в чаті — одна, тож більша */
 .tr-spread.is-n1 .tr-card, .tr-spread.is-n1 .tr-slot, .tr-spread.is-n2 .tr-card, .tr-spread.is-n2 .tr-slot { width: 120px; }
 .tr-day .tr-card.is-mini { width: 84px; }
+/* Таро гадає Поліна: кругле фото зліва від її слів */
+.tr-polina { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.tr-polina-pic { flex: none; width: 48px; height: 48px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #E8C06A, 0 3px 10px rgba(0, 0, 0, .35); }
+.tr-polina-pic[hidden] { display: none; }
+.tr-polina:has(.tr-polina-pic:not([hidden])) > p { text-align: left; }

@@ -5715,6 +5715,17 @@ async function tarotRoute(req, env, side, rest, notify) {
   // «Без запретов» — та сама згода, що в «🎲 Кубиках» (doc dice-xxx): рівень xxx — лише коли обоє ввімкнули
   const consent = (await getDoc(db, 'dice-xxx')) || {};
   if (req.method === 'GET' && !rest) return json({ spreads: bank.spreads, levels: bank.levels, xxx: { me: !!consent[side], them: !!consent[other(side)] } });
+  // Хто гадає — фото Поліни: секретами TAROT_READER_<фото>_<шматок> (у публічний репозиторій не йде), лише за ключем пари
+  if (req.method === 'GET' && rest === '/reader') {
+    const imgs = [];
+    for (let n = 0; env[`TAROT_READER_${n}_0`]; n += 1) {
+      let b64 = '';
+      for (let i = 0; env[`TAROT_READER_${n}_${i}`]; i += 1) b64 += env[`TAROT_READER_${n}_${i}`];
+      imgs.push(`data:image/webp;base64,${b64}`);
+    }
+    if (!imgs.length) throw fail(404, 'reader');
+    return json({ imgs });
+  }
   if (req.method !== 'POST') throw fail(404, 'not found');
   // Карта дня: today — завести (вдруге нічого не змінює), today/open — відкрити свою. Без push
   if (rest === '/today' || rest === '/today/open') {

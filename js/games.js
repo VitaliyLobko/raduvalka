@@ -45,7 +45,7 @@ const adultGames = (go) => [
   // «🔐 Сейф» — відкритий обом з 0.7.81
   DATA.safe ? ['🔐', 'Сейф', 'Желание за кодом из 4 картинок: откроешь вовремя?', go(() => import('./safe.js').then((x) => x.openSafe())), 'safe'] : null,
   // «🔮 Таро» — відкрите обом з 0.7.86 (тексти — секрети TAROT_0… воркера; нема — плитки нема)
-  DATA.tarot ? ['🔮', 'Таро', 'Гадание по классическим значениям Уэйта: карты тянут из веера', go(() => import('./tarot.js').then((x) => x.openTarot())), 'tarot'] : null,
+  DATA.tarot ? ['🔮', 'Таро', 'Гадает Полина — по классическим значениям Уэйта, карты тянут из веера', go(() => import('./tarot.js').then((x) => x.openTarot())), 'tarot'] : null,
 ].filter(Boolean);
 
 export function openGames() {

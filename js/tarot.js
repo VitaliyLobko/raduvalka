@@ -7,6 +7,7 @@ import { h, toast, reduceMotion, cap } from './ui.js';
 import { sfx } from './sound.js';
 import { burst } from './fx.js';
 import { gameSheet } from './games.js';
+import { polinaSays } from './polina.js';
 import { ARCANA, LEVEL, REACT, spreadTitle, faceEl, backEl, placesOf, mySlot, slotPicked, myReact, theirReact } from './tarotart.js';
 
 const LEVELS = [['classic', '🃏', 'Классика'], ['fun', '😜', 'Смешно'], ['soft', '💗', 'Нежно'], ['hot', '🔥', 'Горячо'], ['fire', '🌶️', 'Огонь'], ['xxx', '🔞', 'Без запретов']];
@@ -30,7 +31,7 @@ const cardsWord = (n) => (n === 1 ? 'карту' : 'карты');
 // Той, хто гадає: розклад, рівень і «Разложить»
 export async function openTarot() {
   const sh = gameSheet({ icon: '🔮', title: 'Таро', cls: 'tk-sheet tr-sheet' });
-  sh.body.append(h('p', { class: 'tr-sub' }, 'Тасую колоду…'));
+  sh.body.append(polinaSays(h('p', { class: 'tr-sub' }, 'Полина тасует колоду…')));
   let info;
   try { info = await get('tarot'); } catch { sh.body.replaceChildren(h('p', { class: 'tr-sub' }, 'Нет связи — попробуй позже')); return; }
   if (!sh.body.isConnected) return;
@@ -80,7 +81,7 @@ export async function openTarot() {
     } catch { toast('Не отправилось — нет связи'); busy = false; paint(); }
   }
   sh.body.replaceChildren(
-    h('p', { class: 'tk-about' }, `Ты тасуешь колоду, ${partner()} тянет карты из веера. Что выпадет, не знает никто`),
+    polinaSays(h('p', { class: 'tk-about' }, `Гадает Полина. Выбери расклад, ${partner()} вытянет карты из веера. Что выпадет, не знает никто`)),
     spreadsEl,
     levelLabel,
     levels,
@@ -177,7 +178,7 @@ export function playTarot(t, onChange = () => {}) {
   const hint = h('p', { class: 'tr-hint' }, 'Проведи пальцем по вееру и отпусти на своей карте');
   const reads = h('div', { class: 'tr-reads' });
   const act = h('div', { class: 'tr-act' });
-  sh.body.append(sub, spreadEl, fan.el, hint, reads, act);
+  sh.body.append(polinaSays(sub), spreadEl, fan.el, hint, reads, act);
 
   const slots = () => [...spreadEl.querySelectorAll('.tr-place > .tr-card, .tr-place > .tr-slot')];
   function paint() {
@@ -186,7 +187,8 @@ export function playTarot(t, onChange = () => {}) {
     sub.replaceChildren(
       each ? (picking() ? `Вытяни карту для ${ofThem()}` : k < t.n ? `Ждём, когда ${partner()} вытянет карту для тебя` : 'Карты сказали своё')
         : picking() ? `Вытяни ${t.n} ${cardsWord(t.n)}` : !reader() ? `Для ${ofThem()}` : k < t.n ? 'Тапни по карте, чтобы открыть' : 'Карты сказали своё',
-      h('span', { class: 'tr-lvl' }, LEVEL[t.level] || ''));
+      // «Классика» тепер єдина — плашка лише в старих страсних розкладах
+      t.level === 'classic' ? '' : h('span', { class: 'tr-lvl' }, LEVEL[t.level] || ''));
     // Повністю — одне тлумачення: щойно відкрите або те, на яке тапнули (карта чи рядок); решта — в один рядок
     const full = focus >= 0 && focus < k ? focus : k - 1;
     const show = (i) => () => { focus = i; paint(); };
