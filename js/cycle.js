@@ -264,7 +264,7 @@ export function renderCycle(screen) {
       title,
       h('button', { type: 'button', class: 'cy-arrow', 'aria-label': 'Следующий месяц', onclick: () => shift(1) }, '›')),
     monthGrid,
-    h('p', { class: 'cy-tap' }, 'Нажми на день — отметить начало и конец месячных или самочувствие'),
+    h('p', { class: 'cy-tap' }, her() ? 'Нажми на день — отметить начало и конец месячных или самочувствие' : 'Нажми на день — увидеть, что она отметила'),
     h('div', { class: 'cy-legend', 'aria-hidden': 'true' }, ...LEGEND.map(([k, t, n]) => h('span', { class: 'cy-key' },
       h('span', { class: `cy-key-d is-${k}` }, h('i', {}, n)), h('small', {}, t)))));
   // Свайп по календарю — сусідній місяць
@@ -317,7 +317,7 @@ async function openDay(d, done) {
   let flow = rec.flow || 0;
   // «Скрыть от него / от неё» — самопочуття й замітка цього дня лише в цієї сторони; місячні й обильність лишаються спільними
   let own = !!rec.own;
-  const hideBtn = doc.own.ok ? h('button', {
+  const hideBtn = doc.own.ok && her() ? h('button', {
     type: 'button', class: 'cy-switch cy-hide', role: 'switch', 'aria-checked': String(own), onclick: () => {
       own = !own;
       hideBtn.setAttribute('aria-checked', String(own));
@@ -332,7 +332,8 @@ async function openDay(d, done) {
   const save = async (act) => {
     busy(true);
     const push = act === 'start' && d >= addDays(now, -1) && doc.state.set.hints ? 'start' : undefined;
-    const ok = await change((s) => setDay(act ? applyMark(s, d, act, DATA.side, now) : s, d, dayRec(), DATA.side), push);
+    // Він самопочуття не веде — його відмітка місячних запис дня не чіпає
+    const ok = await change((s) => { const s2 = act ? applyMark(s, d, act, DATA.side, now) : s; return her() ? setDay(s2, d, dayRec(), DATA.side) : s2; }, push);
     busy(false);
     if (!ok) return;
     sh.close();
@@ -367,6 +368,12 @@ async function openDay(d, done) {
     if (i === 0) marks.append(b); else soft.append(b);
   });
   if (soft.childElementCount) marks.append(soft);
+  // Самопочуття й замітки веде лише вона (так вирішив він): йому — її відмітки без правки, сам він відмічає хіба місячні
+  if (!her()) {
+    const view = herView(rec, k === 'per' ? rec.flow : 0);
+    sh.body.append(marks, view || h('p', { class: 'cy-day-sub' }, d > now ? '' : 'Самочувствие она в этот день не отмечала'));
+    return;
+  }
   // Самопочуття групами; у «Хочется» — коротко, бо заголовок уже каже «хочется»
   const tile = (key) => {
     const b = h('button', {
@@ -392,6 +399,15 @@ async function openDay(d, done) {
   const saveBtn = h('button', { type: 'button', class: 'btn btn-primary duel-go', onclick: () => save(null) }, 'Сохранить самочувствие');
   btns.push(saveBtn);
   sh.body.append(marks, ...(flowRow ? [h('p', { class: 'cy-label' }, 'Обильность'), flowRow] : []), ...tiles, note, ...(hideBtn ? [hideBtn] : []), ...(by ? [by] : []), saveBtn);
+}
+
+// Її запис дня для нього — лише перегляд: обильність, значки з назвами, замітка
+function herView(rec, flow) {
+  if (!rec.sym?.length && !rec.note && !flow) return null;
+  return h('section', { class: 'cy-her-view' }, h('h3', {}, rec.by === 'vin' ? 'Отмечено тобой' : 'Она отметила'),
+    flow ? h('p', { class: 'cy-her-flow' }, cyIcon('flow'), ['Слабые', 'Средние', 'Обильные'][flow - 1]) : null,
+    rec.sym.length ? h('ul', { class: 'cy-her-sym' }, ...rec.sym.map((x) => h('li', {}, cyIcon(x), SYM_LABEL[x]))) : null,
+    rec.note ? h('p', { class: 'cy-her-note' }, rec.note) : null);
 }
 
 // Тост після відмітки — що тепер відмічено (з прогнозом, поки ще йдуть)

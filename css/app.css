@@ -7806,6 +7806,13 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cy-backup { display: grid; gap: 8px; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--chip); }
 .cy-backup h3 { margin: 0; font-size: .86rem; color: var(--ink-soft); }
 .cy-backup-acts { display: grid; gap: 8px; }
+.cy-her-view { display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--chip); }
+.cy-her-view h3 { margin: 0; font-size: .86rem; color: var(--ink-soft); }
+.cy-her-sym { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; list-style: none; }
+.cy-her-sym li, .cy-her-flow { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; font-size: .9rem; }
+.cy-her-sym .cy-i, .cy-her-flow .cy-i { color: var(--cy-per); }
+.cy-her-sym .cy-i svg, .cy-her-flow .cy-i svg { width: 22px; height: 22px; }
+.cy-her-note { margin: 0; font: 1.05rem/1.35 var(--hand); white-space: pre-wrap; }
 .cy-locked-box { display: grid; gap: 12px; padding: 14px; border-radius: 20px; background: var(--cy-card); }
 
 .cy-now { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; padding: 12px 14px; border-radius: 20px; background: var(--cy-card); }
