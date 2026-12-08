@@ -37,10 +37,11 @@ export async function openTarot() {
   const both = !!(info.xxx?.me && info.xxx?.them);
   const offered = SPREADS.filter(([k]) => info.spreads.includes(k));
   let spread = offered[0]?.[0];
-  let level = 'hot';
+  let level = 'classic';
   let busy = false;
   const spreadsEl = h('div', { class: 'tr-spreads', role: 'group', 'aria-label': 'Расклад' });
   const levels = h('div', { class: 'tk-levels', role: 'group', 'aria-label': 'Насколько откровенно' });
+  const levelLabel = h('span', { class: 'tk-field-label tr-label' }, 'Какое гадание');
   const go = h('button', { type: 'button', class: 'btn btn-primary duel-go', onclick: submit }, `🔮 Разложить для ${ofThem()}`);
   function paint() {
     const classic = level === 'classic';
@@ -51,7 +52,10 @@ export async function openTarot() {
     go.textContent = spread === 'each' ? '🤝 Гадать друг другу' : `🔮 Разложить для ${ofThem()}`;
     // Рівні з текстами для цього розкладу (старий воркер без levels — усі)
     const have = LEVELS.filter(([k]) => !info.levels || info.levels[spread]?.includes(k));
-    if (!have.some(([k]) => k === level)) level = 'hot';
+    if (!have.some(([k]) => k === level)) level = have[0]?.[0] || 'classic';
+    // Один рівень — вибирати нічого
+    levelLabel.hidden = have.length < 2;
+    levels.hidden = have.length < 2;
     // Шість рівнів в один ряд не влазять (слова рвуться) — тоді два ряди по три
     levels.style.gridTemplateColumns = `repeat(${have.length > 5 ? 3 : have.length}, minmax(0, 1fr))`;
     levels.replaceChildren(...have.map(([k, icon, name]) => h('button', {
@@ -78,7 +82,7 @@ export async function openTarot() {
   sh.body.replaceChildren(
     h('p', { class: 'tk-about' }, `Ты тасуешь колоду, ${partner()} тянет карты из веера. Что выпадет, не знает никто`),
     spreadsEl,
-    h('span', { class: 'tk-field-label tr-label' }, 'Какое гадание'),
+    levelLabel,
     levels,
     go);
   paint();

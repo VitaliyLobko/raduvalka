@@ -5582,9 +5582,6 @@ const TAROT_ARC = ['fool', 'magician', 'priestess', 'empress', 'emperor', 'hiero
   'justice', 'hanged', 'death', 'temperance', 'devil', 'tower', 'star', 'moon', 'sun', 'judgement', 'world'];
 // each — «Друг другу»: місце 0 — карта, яку той, хто почав, тягне для другого; місце 1 — яку другий тягне для нього
 const TAROT_SPREADS = { evening: ['start', 'main', 'end'], mind: ['thoughts', 'desire', 'secret'], day: ['day'], each: ['day', 'day'] };
-const TAROT_LEVELS = ['fun', 'soft', 'hot', 'fire', 'xxx'];
-// Без цих рівнів розкладу нема; «Смешно» (fun) необов'язковий: є тексти — є кнопка
-const TAROT_MUST = ['soft', 'hot', 'fire', 'xxx'];
 // «🃏 Классика»: Уэйт, «The Pictorial Key to the Tarot» (Gutenberg #43548, вид. 1918, суспільне надбання), ч. III «Старші аркани
 // та їх значення у ворожінні» — переклад близько до тексту, порядок TAROT_ARC. Лише тут карта може лягти перевернутою
 const TAROT_CLASSIC = {
@@ -5676,10 +5673,9 @@ function tarotBank(env) {
     try {
       const texts = {};
       for (let i = 0; env[`TAROT_${i}`]; i += 1) Object.assign(texts, JSON.parse(env[`TAROT_${i}`]));
-      const full = (l, sp) => TAROT_SPREADS[sp].every((p) => texts[`${l}.${p}`]?.length === TAROT_ARC.length);
       const spreads = Object.keys(TAROT_SPREADS);
-      const hot = (sp) => TAROT_MUST.every((l) => full(l, sp));
-      const levels = Object.fromEntries(spreads.map((sp) => [sp, ['classic', ...(hot(sp) ? TAROT_LEVELS.filter((l) => full(l, sp)) : [])]]));
+      // 08.12: страсні рівні прибрано (тексти не вдались) — нові розклади лише «Классика»; тексти лишаються для вже розкладених
+      const levels = Object.fromEntries(spreads.map((sp) => [sp, ['classic']]));
       tarotCache = { texts, spreads, levels };
     } catch { tarotCache = { texts: {}, spreads: Object.keys(TAROT_SPREADS), levels: Object.fromEntries(Object.keys(TAROT_SPREADS).map((sp) => [sp, ['classic']])) }; }
   }
@@ -5740,9 +5736,9 @@ async function tarotRoute(req, env, side, rest, notify) {
   const reaches = await hasPush(db, other(side));
   if (!rest) {
     const spread = String(b.spread || '');
-    const level = String(b.level || '');
-    if (!bank.spreads.includes(spread) || !bank.levels[spread].includes(level)) throw fail(400, 'tarot');
-    if (level === 'xxx' && !(consent.vin && consent.vona)) throw fail(403, 'consent');
+    // Старий застосунок ще може попросити страсний рівень — гадаємо «Классикою»
+    const level = bank.levels[spread]?.includes(String(b.level)) ? String(b.level) : 'classic';
+    if (!bank.spreads.includes(spread)) throw fail(400, 'tarot');
     const t = { id: newId(), spread, level, deck: tarotShuffle(), picks: [], seen: [], react: null };
     if (spread === 'each') t.pk = [null, null];
     // «Классика»: як лягла кожна карта колоди — вирішено при тасуванні, лишається в рядку, назовні — лише відкрите
