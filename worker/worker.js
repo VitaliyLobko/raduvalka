@@ -360,6 +360,8 @@ async function route(req, env, ctx, info = {}) {
       duo: duoBrief(await getDoc(env.DB, 'duo')),
       // Сховище файлів підключене — телефон показує «📎 Файл»
       files: !!env.FILES,
+      // Ключ пошуку картинок є — у шторці «Гифка» вкладка «Картинки»
+      images: !!env.BRAVE_KEY,
       // Набір питань «🔥 Совпадёт?» є в секретах — телефон показує плитку
       hot: !!hotBank(env),
       // Набір «🍓 Клубнички» є в секретах — плитка гри
@@ -440,6 +442,7 @@ async function route(req, env, ctx, info = {}) {
   if (m === 'POST' && path === 'transcribe') return transcribe(req, env);
   if (m === 'POST' && path === 'wish-image') return wishImage(req);
   if (m === 'GET' && path === 'gifs') return gifSearch(url, env);
+  if (m === 'GET' && path === 'images') return imageSearch(url, env);
   if (path === 'gif-favs') return gifFavs(req, env.DB, side);
   if (m === 'GET' && path === 'feed') return json(await feedPage(env.DB, side, url));
 
@@ -2860,6 +2863,32 @@ async function gifSearch(url, env) {
   const out = [];
   for (let i = 0; i < Math.max(g.value.length, k.value.length); i += 1) out.push(...[g.value[i], k.value[i]].filter(Boolean));
   return json(out);
+}
+// Пошук картинок (вкладка «Картинки» в шторці «Гифка»): Brave Search, ключ лише тут, у Worker. Одна видача до
+// IMAGES_MAX — далі гортає телефон (чи вміє Brave зсув для картинок, не перевірено); кеш 12 год, як у гифок —
+// кожен запит до Brave платний. Фільтр строгий. Превʼю — з проксі Brave (imgs.search.brave.com), не з чужих сайтів;
+// саму картинку телефон тягне через wish-image
+const IMAGES_MAX = 50;
+const BRAVE_THUMB = /^https:\/\/imgs\.search\.brave\.com\//;
+async function imageSearch(url, env) {
+  if (!env.BRAVE_KEY) throw fail(503, 'nokey');
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
+  if (!q) return json([]);
+  return json(await cachedPage(env, 'b', bravePage, { q, offset: 0, limit: IMAGES_MAX }));
+}
+async function bravePage(env, { q, limit }) {
+  const api = new URL('https://api.search.brave.com/res/v1/images/search');
+  api.search = new URLSearchParams({ q, count: String(limit), safesearch: 'strict' });
+  const res = await fetch(api, { headers: { accept: 'application/json', 'x-subscription-token': env.BRAVE_KEY }, signal: AbortSignal.timeout(10000) })
+    .catch(() => { throw fail(502, 'brave fetch'); });
+  if (!res.ok) throw fail(502, `brave ${res.status}`);
+  const { results = [] } = await res.json();
+  return results.map((r) => ({
+    thumb: String(r?.thumbnail?.src || ''),
+    url: publicUrl(r?.properties?.url)?.href || '',
+    title: String(r?.title || '').trim().slice(0, 80),
+    source: String(r?.source || '').slice(0, 60),
+  })).filter((r) => BRAVE_THUMB.test(r.thumb) && r.url).map((r, i) => ({ id: `b${i}`, ...r }));
 }
 // ⭐ Улюблені гифки: свої в кожного, на сервері (не губляться разом із телефоном); нові — першими, до 60.
 // PUT { gif, on } — поставити чи зняти зірочку; лише посилання GIPHY / KLIPY, як і в мемчиках

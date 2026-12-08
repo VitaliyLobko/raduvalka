@@ -6,6 +6,7 @@ import { h, toast } from './ui.js';
 import { media, gifFrame, gifOver, freeStyle, prepare, prepareError, sendError } from './memes.js';
 import { openGifs } from './maker.js';
 import { recType } from './voicemsg.js';
+import { mediaCard, ytOf, stopMedia } from './medialink.js';
 
 const VOICE_MAX = 60;
 const SONG_MAX = 25 * 1024 * 1024;
@@ -421,6 +422,8 @@ async function renderOne(id, a, opts) {
   if (a.k === 'link') {
     const url = songLink(a.url);
     if (!url) return { el: h('p', { class: 'ea-gone' }, '🔗 Ссылка на песню не открылась'), stop: () => {} };
+    // YouTube / YouTube Music — та сама картка, що в чаті: ▶ грає тут же, у листі; решта — відкриває застосунок
+    if (ytOf(url)) return { el: h('div', { class: 'ea-yt' }, mediaCard(url)), stop: stopMedia };
     return {
       el: h('a', { class: 'ea-song-link', href: url, target: '_blank', rel: 'noopener noreferrer' },
         h('span', { class: 'ea-song-play', 'aria-hidden': 'true' }, '▶'),

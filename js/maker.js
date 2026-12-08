@@ -2,6 +2,8 @@
 // і помічник підпису для шторки «що надсилаю» — варіанти від ШІ одразу, настрій чипами
 import { send, get } from './api.js';
 import { h, toast, ribbon } from './ui.js';
+import { DATA } from './data.js';
+import { imagePanel } from './imagepick.js';
 
 
 const RECENT_KEY = 'radovalka:gifs-recent';
@@ -154,14 +156,32 @@ export function captionHelper(field, { about = '', image = null, onPick }) {
   return { el: h('div', { class: 'cap-assist' }, grid, res) };
 }
 
-// Шторка вибору гифки; onGif(gif) — обрали
-export function openGifs(onGif) {
+// Шторка вибору гифки; onGif(gif) — обрали. onImage(file) — є вкладка «Картинки» (лише в чаті й коли на сервері
+// є ключ пошуку): обрану картинку віддаємо файлом, як фото з галереї
+export function openGifs(onGif, { onImage } = {}) {
   const close = () => { sheet.remove(); backdrop.remove(); };
   const panel = gifPanel((g) => { close(); onGif(g); });
   const backdrop = h('div', { class: 'backdrop', onclick: close });
+  const title = h('h2', {}, 'Гифка');
+  const body = h('div', { class: 'sheet-inner' }, title);
   const sheet = h('div', { class: 'sheet sheet-maker', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Гифка' },
-    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
-    h('div', { class: 'sheet-inner' }, h('h2', {}, 'Гифка'), panel.el));
+    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'), body);
+  if (onImage && DATA.images) {
+    let pics = null;
+    const tab = (v, label) => h('button', { type: 'button', role: 'tab', class: 'help-tab', 'data-v': v, onclick: () => show(v) }, label);
+    const tabs = h('div', { class: 'help-tabs mk-pick-tabs', role: 'tablist', 'aria-label': 'Что прислать' }, tab('gif', 'Гифки'), tab('pic', 'Картинки'));
+    const show = (v) => {
+      // Панель картинок — з першим переходом на вкладку
+      if (v === 'pic' && !pics) { pics = imagePanel((file) => { close(); onImage(file); }); body.append(pics.el); }
+      panel.el.hidden = v !== 'gif';
+      if (pics) pics.el.hidden = v !== 'pic';
+      title.textContent = v === 'pic' ? 'Картинка' : 'Гифка';
+      sheet.setAttribute('aria-label', title.textContent);
+      tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === v)));
+    };
+    body.append(tabs, panel.el);
+    show('gif');
+  } else body.append(panel.el);
   document.body.append(backdrop, sheet);
   panel.start();
 }

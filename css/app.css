@@ -1511,6 +1511,14 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
 .mk-gif-star:focus-visible { outline: 2px solid var(--wax); outline-offset: -3px; border-radius: 50%; }
 
 .mk-more { display: flex; justify-content: center; width: 100%; margin-top: 10px; }
+/* Перемикач «Гифки | Картинки» над шторкою; картинка, що качається, — притемнена з крутилкою */
+.mk-pick-tabs { margin: 0 0 10px; }
+.mk-gif { position: relative; }
+.mk-gif.is-busy img { opacity: .45; }
+.mk-gif.is-busy::after { content: ''; position: absolute; inset: 0; margin: auto; width: 26px; height: 26px; border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, .85); border-top-color: transparent; animation: mk-spin .8s linear infinite; }
+@keyframes mk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mk-gif.is-busy::after { animation-duration: 2.4s; } }
 .mk-giphy { margin: 10px 0 0; font-size: .75rem; color: var(--ink-soft); text-align: center; }
 
 .meme-feed { display: grid; gap: 16px; }

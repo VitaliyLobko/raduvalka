@@ -587,7 +587,7 @@ function openPlus() {
       fileTile(camera, '📷', 'Камера'),
       DATA.files && canRecord ? tile(sexSvg(DATA.side), 'Кружок', async () => { closePlus(); (await import('./circlerec.js')).recordCircle({ re, sent }); }) : null,
       DATA.files ? fileTile(filePicker, '📎', 'Файл') : null,
-      tile('🎞', 'Гифка', () => { closePlus(); openGifs((gif) => composeGif(gif, sent, re)); }),
+      tile('🎞', 'Гифка', () => { closePlus(); openGifs((gif) => composeGif(gif, sent, re), { onImage: (file) => composeMeme(file, sent, re) }); }),
       reply ? null : tile('🎲', 'Игры', () => { closePlus(); openGames(); }),
     ]),
     h('p', { class: 'cbar-plus-label' }, 'Особое письмо'),
