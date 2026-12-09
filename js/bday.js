@@ -99,26 +99,44 @@ const WISH_HIM = [
 ];
 let wishBox = null;
 let wishOff = 0;
-function petWish() {
+const any = (list) => list[Math.floor(Math.random() * list.length)];
+const anyPet = () => { const pets = Object.keys(DATA.mascots || {}); return pets.length ? any(pets) : null; };
+// Хмаринка зверху: обличчя (улюбленець, його аватарка, а без улюбленців — шарик) і рядок
+function say(face, who, line, ms = 4200) {
   if (document.hidden) return;
-  const pets = Object.keys(DATA.mascots || {});
-  if (!pets.length) return;
-  const pet = pets[Math.floor(Math.random() * pets.length)];
-  const mine = (html.dataset.side === 'vin') === html.classList.contains('is-hisday');
-  const any = (list) => list[Math.floor(Math.random() * list.length)];
-  // У її день на її телефоні — через раз він сам, якщо поставив аватарку
-  const him = mine && html.dataset.side === 'vona' && avatarOf('vin');
-  const fromHim = him && Math.random() < 0.5;
-  const line = fromHim ? any(WISH_HIM) : petLine(pet, mine ? 'bdaywish' : 'bdaywish-for', any(mine ? WISH_MINE : WISH_FOR))
-    .replaceAll('{w}', html.classList.contains('is-hisday') ? 'его' : 'её');
   wishBox?.remove();
   clearTimeout(wishOff);
-  const face = fromHim ? h('span', { class: 'mascot', 'aria-hidden': 'true' }, h('img', { src: him, alt: '' })) : h('span', { class: 'mascot', 'aria-hidden': 'true', html: mascotImg(pet) });
-  const box = h('div', { class: 'bday-wish', role: 'status' }, face,
-    h('span', { class: 'bubble' }, h('b', {}, fromHim ? 'Он: ' : `${petName(pet)}: `), line));
+  const box = h('div', { class: 'bday-wish', role: 'status' }, face, h('span', { class: 'bubble' }, who ? h('b', {}, `${who}: `) : null, line));
   wishBox = box;
   document.body.append(box);
-  wishOff = setTimeout(() => { box.classList.add('is-out'); setTimeout(() => box.remove(), 400); }, 4200);
+  wishOff = setTimeout(() => { box.classList.add('is-out'); setTimeout(() => box.remove(), 400); }, ms);
+}
+const petFace = (pet) => (pet ? h('span', { class: 'mascot', 'aria-hidden': 'true', html: mascotImg(pet) }) : h('span', { class: 'mascot bday-wish-ball', 'aria-hidden': 'true' }, '🎈'));
+function petWish() {
+  const pet = anyPet();
+  const mine = (html.dataset.side === 'vin') === html.classList.contains('is-hisday');
+  // У її день на її телефоні — через раз він сам, якщо поставив аватарку
+  const him = mine && html.dataset.side === 'vona' && avatarOf('vin');
+  if (him && Math.random() < 0.5) { say(h('span', { class: 'mascot', 'aria-hidden': 'true' }, h('img', { src: him, alt: '' })), 'Он', any(WISH_HIM)); return; }
+  const text = any(mine ? WISH_MINE : WISH_FOR).replaceAll('{w}', html.classList.contains('is-hisday') ? 'его' : 'её');
+  say(petFace(pet), pet ? petName(pet) : '', pet ? petLine(pet, mine ? 'bdaywish' : 'bdaywish-for', text) : text);
+}
+// Шарики летять після торта: у того, хто народився, — коли закрив ритуал; у другого й після ритуалу сьогодні — одразу.
+// Перша хвиля — з підказкою, що їх треба лускати
+let freed = false;
+let hinted = false;
+export function balloonsGo() {
+  freed = true;
+  // Поки відкритий торт чи шторка — чекати: підказка під ними пропала б
+  const go = () => {
+    if (html.classList.contains('is-covered') || document.querySelector('.cw-stage')) { setTimeout(go, 1500); return; }
+    balloons();
+    if (hinted || !isBday()) return;
+    hinted = true;
+    const pet = anyPet();
+    setTimeout(() => say(petFace(pet), pet ? petName(pet) : '', 'Лопай шарики — в каждом пожелание 🎈', 6000), 1800);
+  };
+  setTimeout(go, 700);
 }
 function pop(b) {
   const r = b.getBoundingClientRect();
@@ -147,9 +165,7 @@ export function tapBday(x, y) {
 const salute = () => { if (isBday()) fireworks(); };
 // Проба з «Отладки»: шари, салют і ритуал торта, як у сам день у того, хто народився
 export function bdayNow() {
-  balloons();
-  setTimeout(salute, 1500);
-  setTimeout(() => blowCandles(true), 2500);
+  setTimeout(() => blowCandles(true), 600);
 }
 // У сам день у того, хто народився, ритуал почнеться сам — раз на день, коли екран вільний (без шторок і перших вікон).
 // Кличуть на старті, коли приїхали дати з «Вместе» (markFestive) і коли застосунок знову на екрані.
@@ -158,9 +174,12 @@ const WISHED = 'radovalka:cake-wished';
 let waiting = false;
 export function wishToday() {
   const side = html.dataset.side;
-  if (waiting || !isBday() || bdayToday() !== (side === 'vin' ? 'hisday' : 'herday')) return;
+  if (waiting || !isBday()) return;
+  // Не мій день або ритуал сьогодні вже був — шарикам чекати торта нема чого
+  const free = () => { if (!freed) balloonsGo(); };
+  if (bdayToday() !== (side === 'vin' ? 'hisday' : 'herday')) { free(); return; }
   const day = new Date().toDateString();
-  try { if (localStorage.getItem(WISHED) === day) return; } catch { return; }
+  try { if (localStorage.getItem(WISHED) === day) { free(); return; } } catch { free(); return; }
   waiting = true;
   const go = () => {
     // Згорнули застосунок — чекання до повернення (visibilitychange нижче кличе знову)
@@ -177,5 +196,6 @@ export function wishToday() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wishToday(); });
 export function bdayLoop() {
   loop(salute, 3500, 60000, 0.5);
-  loop(balloons, 6000, 50000, 0.7);
+  // Шарики — хвиля за хвилею без пропусків: щойно екран вільний (закрили торт, шторку) — нова за кілька секунд
+  setInterval(() => { if (freed) balloons(); }, 4000);
 }

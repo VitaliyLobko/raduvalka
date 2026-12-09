@@ -5980,6 +5980,7 @@ html.is-bday[data-side] .depth .sgr { left: 57%; top: 12%; width: 130px; }
 @media (prefers-reduced-motion: reduce) { .bc-bulb, .bc-photos { animation: none; } }
 .bday-wish { position: fixed; z-index: 30; top: calc(env(safe-area-inset-top) + 96px); left: 12px; right: 12px; max-width: 420px; margin: 0 auto; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; animation: bday-wish-in .35s cubic-bezier(.2, .9, .3, 1.2) both; transition: opacity .4s, transform .4s; }
 .bday-wish .mascot { width: 52px; height: 52px; }
+.bday-wish .bday-wish-ball { display: grid; place-items: center; font-size: 40px; line-height: 1; }
 .bday-wish .bubble { margin: 0 0 6px; padding: 8px 12px; font-size: .9375rem; }
 .bday-wish.is-out { opacity: 0; transform: translateY(-8px); }
 @keyframes bday-wish-in { from { opacity: 0; transform: translateY(-10px) scale(.96); } }

@@ -3,7 +3,7 @@
 // нічого не пише й не надсилає, закривається на кожному виході. Лише transform/opacity
 import { h, reduceMotion, toast } from './ui.js';
 import { sfx, soundOn, SONG_MS, samplesReady, myInstrument } from './sound.js';
-import { WICKS, cakeOut } from './bday.js';
+import { WICKS, cakeOut, balloonsGo } from './bday.js';
 import { rocket, rnd } from './nysky.js';
 import { festiveToday, openFromFeed } from './feed.js';
 import { bdayPhotos } from './bdaycollage.js';
@@ -124,6 +124,8 @@ export function cakeWish({ demo = false } = {}) {
     el.classList.add('is-gone');
     setTimeout(() => el.remove(), 360);
     cur = null;
+    // Після торта — шарики з побажаннями
+    balloonsGo();
   }
   const onHide = () => { if (document.hidden) close(); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };

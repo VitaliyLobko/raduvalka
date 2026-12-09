@@ -75,8 +75,8 @@ function previewBday(mine) {
   root.classList.add('is-bday');
   root.classList.toggle('is-hisday', mine);
   bdayNow();
-  toast('День рождения — на минуту 🎂 Тапни по торту и шарам');
-  setTimeout(() => { root.className = was; }, 60000);
+  toast('День рождения — на 3 минуты 🎂 Задуй свечи, потом лопай шарики');
+  setTimeout(() => { root.className = was; }, 180000);
 }
 
 // Його новорічне побажання їй: до 200 знаків, зашифроване; вона отримає його в новорічній печеньці 1 січня
@@ -211,8 +211,8 @@ export function openDebug() {
     aboutGroup('Хэллоуин', aboutRow('🎃', 'Показать Хэллоуин у неё', '31 октября тыква становится Джеком-фонарём, летают мыши и ведьма, привидение пугается хохота — 20 секунд', () => { close(); setTimeout(previewHalloween, 300); })),
     aboutGroup('14 февраля', aboutRow('❤️‍🔥', 'Показать День влюблённых', 'Фон, который 14 февраля будет у вас обоих, — на минуту', () => { close(); setTimeout(previewLove, 300); })),
     aboutGroup('Дни рождения',
-      aboutRow('🔥', 'Показать твой день рождения', 'Фон, шары, салют и торт: песенка, желание, задуть свечи (с уровнем микрофона) — на минуту', () => { close(); setTimeout(() => previewBday(true), 300); }),
-      aboutRow('🌹', 'Показать её день рождения', 'Тоже на минуту', () => { close(); setTimeout(() => previewBday(false), 300); })),
+      aboutRow('🔥', 'Показать твой день рождения', 'Фон, шары, салют и торт: песенка, желание, задуть свечи (с уровнем микрофона) — на 3 минуты', () => { close(); setTimeout(() => previewBday(true), 300); }),
+      aboutRow('🌹', 'Показать её день рождения', 'Тоже на 3 минуты', () => { close(); setTimeout(() => previewBday(false), 300); })),
     aboutGroup('Звездопад',
       aboutRow('🌠', 'Показать звездопад', 'Как в ночь Геминид, 13–14 декабря, — 30 секунд в твоём небе', () => { close(); setTimeout(() => previewShower(false), 300); }),
       aboutRow('💗', 'Звездопад у неё', 'Её ночное небо с розовыми звёздами — 30 секунд', () => { close(); setTimeout(() => previewShower(true), 300); })),
