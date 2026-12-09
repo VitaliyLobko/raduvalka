@@ -4,6 +4,7 @@ import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyF
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
+import { perfWatch, perfMark, perfPause } from './perfmark.js';
 import { setFree } from './free.js';
 import { mascotImg, petName, petFor, petLine, loadPets, firstPose, letterPose } from './icons.js';
 import { openWrite, prewarmWrite } from './write.js';
@@ -1111,8 +1112,10 @@ async function start() {
     return;
   }
   let restPets = null;
+  perfWatch();
   try {
     Object.assign(DATA, await get('boot'));
+    perfMark('boot');
     setFree(DATA.free);
     restPets = await loadPets();
   } catch (e) {
@@ -1127,7 +1130,10 @@ async function start() {
     return;
   }
   // Замок (PIN / відбиток) — до будь-якого екрана з листами; на ньому — «Нужна помощь»
+  const locked = performance.now();
   await lock(lockSos);
+  // Чекали PIN чи відбиток — це час людини, не телефона: у замір запуску не йде
+  perfPause(performance.now() - locked);
   prepLetter(DATA.letter);
   // Старий воркер (або збережений до 0.1.74 boot без мережі) привітального окремо не віддає
   if (!('welcome' in DATA)) DATA.welcome = DATA.letter && !DATA.letter.id ? DATA.letter : null;
@@ -1162,6 +1168,7 @@ async function start() {
   markEnvelopes();
   setupCycle();
   render();
+  perfMark('screen');
   tarotToday();
   // Посилання з ?firstday — перший день наново на цьому пристрої (репетиція в обох): ключ і секрет уже збережені, тож
   // забуваємо слід першого дня й відкриваємось без параметра й без ключа в адресі

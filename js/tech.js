@@ -4,6 +4,7 @@ import { who } from './data.js';
 import { ask } from './ask.js';
 import { h, toast, hhmm } from './ui.js';
 import { fileSize } from './files.js';
+import { perfLast } from './perfmark.js';
 
 const GB = 1024 ** 3;
 // Нерозривний пробіл: «350 МБ» не розривається між рядками
@@ -140,7 +141,8 @@ function spaceCard(s) {
       line('📖', 'Чтение базы', `${num(plan.rowsRead)} строк`, 'в сутки'),
       line('✍️', 'Запись в базу', `${num(plan.rowsWritten)} строк`, 'в сутки'),
       line('📦', 'Операции с файлами', `${num(plan.r2A)} + ${num(plan.r2B)}`, 'запись + чтение в месяц'),
-      h('p', { class: 'tech-hint' }, `Суточные лимиты обнуляются в ${hhmm(reset.getTime())}. Сколько из них уже потрачено, станет видно, когда подключим статистику Cloudflare`)));
+      h('p', { class: 'tech-hint' }, `Суточные лимиты обнуляются в ${hhmm(reset.getTime())}. Сколько из них уже потрачено, станет видно, когда подключим статистику Cloudflare`),
+      ...perfLines()));
 }
 
 function cleanCard(days, reload) {
@@ -205,6 +207,25 @@ function cleanCard(days, reload) {
   return h('div', { class: 'about-card tech-clean' }, kinds, ages, h('div', { class: 'tech-clean-foot' }, preview, go));
 }
 
+// «Запуск этого телефона»: останній замір (js/perfmark.js) і попередні — лише з localStorage, без сервера
+const sec = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} с`;
+// Підрозділ «Запуск этого телефона» у «Сервисы и лимиты» (окремий рядок шторці на один екран 360×640 не влазить)
+function perfLines() {
+  const [r, ...old] = perfLast();
+  const head = h('p', { class: 'about-sub' }, 'Запуск этого телефона');
+  if (!r) return [head, h('p', { class: 'tech-hint' }, 'Замера ещё нет — закрой Радовалку и открой снова')];
+  const parts = [`экран ${sec(r.screen)}`, `ответ сервера ${sec(r.boot)}`];
+  if (r.wait > 999) parts.push(`PIN не считается (${sec(r.wait)})`);
+  return [head,
+    line('⏱', 'До чата', sec(r.chat), parts.join(', ')),
+    r.loaf ? line('🧩', 'Код', `${num(r.js)} мс`, 'Скрипты в долгих кадрах (дольше 50 мс), до чата и 3 с после') : null,
+    r.loaf ? line('📐', 'Стили и раскладка', `${num(r.layout)} мс`, 'Перестройка страницы в тех же кадрах') : null,
+    line('🐢', 'Подвисания', r.longN ? `${r.longN} шт, ${num(r.longMs)} мс` : 'нет', 'Задачи дольше 50 мс — экран в это время не отвечает'),
+    r.loaf ? null : h('p', { class: 'tech-hint' }, 'Браузер не делит время на код и раскладку — обнови Chrome'),
+    h('p', { class: 'tech-hint' }, `${at(r.at)}, версия ${r.v}${r.cores ? `, ${r.cores} ядер` : ''}${r.mem ? `, ${r.mem} ГБ памяти` : ''}`),
+    old.length ? h('p', { class: 'tech-hint' }, `Прошлые запуски до чата: ${old.map((x) => sec(x.chat)).join(', ')}`) : null].filter(Boolean);
+}
+
 export function openTech() {
   document.querySelector('.tech-sheet')?.remove();
   const onKey = (e) => { if (e.key === 'Escape') close(); };
@@ -226,7 +247,7 @@ export function openTech() {
         h('section', { class: 'about-group', 'aria-label': 'Место' }, spaceCard(s)),
         h('section', { class: 'about-group', 'aria-label': 'Очистка' }, h('h3', { class: 'about-group-title' }, 'Очистка'), cleanCard(s.days, load)));
     } catch {
-      if (box.isConnected) body.replaceChildren(h('p', { class: 'tech-hint' }, 'Не загрузилось — нет связи'));
+      if (box.isConnected) body.replaceChildren(h('p', { class: 'tech-hint' }, 'Не загрузилось — нет связи'), h('div', { class: 'about-card tech-fold-body' }, ...perfLines()));
     }
   }
   document.body.append(backdrop, box);
