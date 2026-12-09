@@ -7,7 +7,6 @@ import { calm, rnd, px, skyBox } from './nysky.js';
 const html = document.documentElement;
 const has = (c) => html.classList.contains(c);
 const hers = () => html.dataset.side === 'vona';
-const dark = () => html.hasAttribute('data-dark');
 export const isLove = () => has('is-love');
 const isAutumn = () => hers() && has('is-autumn');
 const isSpooky = () => isAutumn() && has('is-halloween');

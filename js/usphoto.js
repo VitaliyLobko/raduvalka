@@ -151,9 +151,13 @@ function makeAlbum(name) {
 export const US = makeAlbum('us');
 export const HER = makeAlbum('her');
 export const HIS = makeAlbum('his');
-export const ALBUMS = { us: US, her: HER, his: HIS };
+// Аватарки: свою веде кожен сам
+export const AVIN = makeAlbum('avin');
+export const AVONA = makeAlbum('avona');
+export const ALBUMS = { us: US, her: HER, his: HIS, avin: AVIN, avona: AVONA };
+// Аватарка половини (vin / vona) — остання завантажена; blob-URL або null
+export const avatarOf = (side) => (side === 'vin' ? AVIN : AVONA).list().at(-1)?.url || null;
 
 // Для fx.js і старих тестів
 export const usPhoto = (seed) => US.pick(seed);
 export const setUsPhoto = (blob) => US.set(blob);
-export const syncUsPhoto = (at) => US.sync(at);

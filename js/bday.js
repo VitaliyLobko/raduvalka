@@ -5,6 +5,9 @@ import { sfx } from './sound.js';
 import { calm, rnd, px, fireworks } from './nysky.js';
 import { take, stage, above, move, loop } from './skylife.js';
 import { bdayToday } from './theme.js';
+import { DATA } from './data.js';
+import { petLine, petName, mascotImg } from './icons.js';
+import { avatarOf } from './usphoto.js';
 
 const html = document.documentElement;
 export const isBday = () => html.classList.contains('is-bday');
@@ -63,12 +66,67 @@ function balloons() {
     box.append(b);
   }
 }
+// Лопнув шарик — улюбленець каже побажання: тому, хто народився, — йому самому; другому — про нього ({w} — його/її)
+const WISH_MINE = [
+  'С днём рождения! Этот шарик был со счастьем — оно твоё 🎈',
+  'Желаю, чтобы сегодня всё было вкусным, как торт 🎂',
+  'Пусть радости будет больше, чем шариков в небе',
+  'Лопнул — значит, желание уже летит исполняться ✨',
+  'От меня — обнимашки без счёта весь год 🐾',
+  'Желаю выходных без будильника и завтраков в постель',
+  'Пусть год будет тёплым, как мой бок на диване',
+  'Самый вкусный кусок торта — тебе. Ну, почти весь 🎂',
+  'Желаю, чтобы мечты сбывались быстрее, чем я ем',
+  'Ещё шарик — ещё одно желание. Лопай дальше! 🎈',
+];
+const WISH_FOR = [
+  'Этот шарик — за {w} улыбку 🎈',
+  'Лопнул за {w} счастье! Ещё парочку? 🎈',
+  'Обними {w} покрепче: сегодня можно дважды',
+  'Шарик за {w} мечты — пусть сбываются ✨',
+  'Сегодня {w} день. Торт делим честно: мне кусочек 🎂',
+];
+// Його побажання їй у її день (чернетка — він править): з його аватаркою, через раз із улюбленцями
+const WISH_HIM = [
+  'С днём рождения, любимая! Ты — лучшее, что со мной случилось ❤️',
+  'Загадывай что угодно — я помогу, чтобы сбылось ✨',
+  'Каждый шарик — это поцелуй от меня 😘',
+  'Спасибо, что ты у меня есть. Сегодня весь мир — твой',
+  'Пусть этот год будет таким же тёплым, как твоя улыбка',
+  'Ещё шарик — ещё одно «люблю». Лопай, их много 🎈',
+  'Ты самая красивая именинница на свете 🌹',
+  'Обнимаю крепко-крепко, где бы я ни был',
+];
+let wishBox = null;
+let wishOff = 0;
+function petWish() {
+  if (document.hidden) return;
+  const pets = Object.keys(DATA.mascots || {});
+  if (!pets.length) return;
+  const pet = pets[Math.floor(Math.random() * pets.length)];
+  const mine = (html.dataset.side === 'vin') === html.classList.contains('is-hisday');
+  const any = (list) => list[Math.floor(Math.random() * list.length)];
+  // У її день на її телефоні — через раз він сам, якщо поставив аватарку
+  const him = mine && html.dataset.side === 'vona' && avatarOf('vin');
+  const fromHim = him && Math.random() < 0.5;
+  const line = fromHim ? any(WISH_HIM) : petLine(pet, mine ? 'bdaywish' : 'bdaywish-for', any(mine ? WISH_MINE : WISH_FOR))
+    .replaceAll('{w}', html.classList.contains('is-hisday') ? 'его' : 'её');
+  wishBox?.remove();
+  clearTimeout(wishOff);
+  const face = fromHim ? h('span', { class: 'mascot', 'aria-hidden': 'true' }, h('img', { src: him, alt: '' })) : h('span', { class: 'mascot', 'aria-hidden': 'true', html: mascotImg(pet) });
+  const box = h('div', { class: 'bday-wish', role: 'status' }, face,
+    h('span', { class: 'bubble' }, h('b', {}, fromHim ? 'Он: ' : `${petName(pet)}: `), line));
+  wishBox = box;
+  document.body.append(box);
+  wishOff = setTimeout(() => { box.classList.add('is-out'); setTimeout(() => box.remove(), 400); }, 4200);
+}
 function pop(b) {
   const r = b.getBoundingClientRect();
   // Анімація знятого вузла йшла б далі, ще й у головному потоці
   b.getAnimations().forEach((a) => a.cancel());
   b.remove();
   sfx('pop');
+  petWish();
   if (calm()) return;
   const { box, at } = above(1500);
   sparks(box, at(r.left + r.width / 2, r.top + r.width / 2), 18, r.width * 1.1, ['#FFE0A0', '#FF8FB4', '#FF5A6E']);

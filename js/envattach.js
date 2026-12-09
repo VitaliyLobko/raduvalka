@@ -15,8 +15,6 @@ const LABEL = 'Прикрепить';
 export const hasBytes = (a) => (Array.isArray(a) ? a.some(hasBytes) : ['photo', 'voice', 'song'].includes(a?.k));
 // Скільки можна прикласти до одного листа (сервер теж тримає цю межу)
 export const MAX_ATT = 6;
-// Вкладення листа списком: кілька ({ k: 'multi', items }) чи одне (старий вигляд)
-export const attachItems = (m) => (!m ? [] : m.k === 'multi' ? m.items || [] : [m]);
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 

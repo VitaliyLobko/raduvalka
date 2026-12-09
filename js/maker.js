@@ -191,6 +191,19 @@ let favs = null;
 const isFav = (g) => !!favs?.some((x) => x.url === g.url);
 
 const PER = 4; // з кожного пошуку суміші — по 4, разом 12
+// Той самий пошук удруге — з тих, що ще не показували: запамʼятовуємо, докуди догортали (по кожному запиту),
+// і починаємо далі; дійшли до кінця — знову з початку. Порядок у сторінці щоразу інший
+const GIF_START = 'radovalka:gif-start';
+const starts = () => { try { return JSON.parse(localStorage.getItem(GIF_START)) || {}; } catch { return {}; } };
+const startOf = (key) => Number(starts()[key]) || 0;
+function seenTo(key, next) {
+  const all = starts();
+  all[key] = next > 180 ? 0 : next;
+  const keys = Object.keys(all);
+  if (keys.length > 60) delete all[keys[0]];
+  try { localStorage.setItem(GIF_START, JSON.stringify(all)); } catch { /* приватний режим — щоразу з початку */ }
+}
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const gifCache = new Map();
 async function gifPage(params) {
   const key = new URLSearchParams(params).toString();
@@ -232,7 +245,7 @@ function gifPanel(done) {
   const keyOf = (s) => (s.mood ? `m:${s.mood.label}` : s.favs ? 'favs' : s.recent ? 'recent' : s.trending ? 'trending' : `q:${s.q}`);
   const pick = (src) => {
     source = src;
-    offset = 0;
+    offset = src.favs || src.recent ? 0 : startOf(keyOf(src));
     if (src.fromChip || !src.q) input.value = '';
     draw();
     load(false);
@@ -340,6 +353,9 @@ function gifPanel(done) {
       return;
     }
     if (my !== seq) return;
+    // Почали з місця, де минулого разу зупинились, а там уже порожньо — з початку
+    if (!append && !list.length && offset > 0 && !source.favs && !source.recent) { offset = 0; seenTo(keyOf(source), 0); load(false); return; }
+    if (!source.favs && !source.recent) list = shuffle([...list]);
     // Гифка й зірочка — сусіди в комірці: кнопка в кнопці не можна
     const tiles = list.map((g) => {
       const star = h('button', { type: 'button', class: 'mk-gif-star', onclick: () => toggleFav(g, star) });
@@ -352,6 +368,7 @@ function gifPanel(done) {
     if (append) grid.append(...tiles);
     else grid.replaceChildren(...tiles);
     more.hidden = !full;
+    if (!source.favs && !source.recent) seenTo(keyOf(source), full ? offset + 12 : 0);
     if (!list.length && !append) grid.replaceChildren(h('p', { class: 'mk-wait' }, 'Ничего не нашлось — попробуй другое слово.'));
   };
   more.addEventListener('click', () => { offset += 12; load(true); });
@@ -388,6 +405,6 @@ function gifPanel(done) {
 
   return {
     el: h('div', { class: 'mk-gif-panel' }, moods, aiRow, form, grid, more, h('p', { class: 'mk-giphy' }, 'Powered by GIPHY и KLIPY')),
-    start() { draw(); load(false); if (!favs) loadFavs(); },
+    start() { offset = startOf(keyOf(source)); draw(); load(false); if (!favs) loadFavs(); },
   };
 }

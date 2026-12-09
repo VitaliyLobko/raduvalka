@@ -5,7 +5,7 @@ import { sfx, soundOn } from './sound.js';
 import { usPhoto, US, HER, HIS } from './usphoto.js';
 import { GALAXY } from './galaxy.js';
 import { milkyLayers } from './sky.js';
-import { burst, DUR } from './fx.js';
+import { DUR } from './fx.js';
 
 // «💞 Люблю тебя!» побачили вперше: рядок б'ється, як серце, і з нього злітають угору сердечка, погойдуючись
 const LOVE = ['💞', '❤️', '💗', '💖', '💕', '💘'];
@@ -142,7 +142,6 @@ function big(glyph, x, y, frames, dur, size = '5rem') {
   gone(s)(s.animate(frames.map((f) => ({ ...f, transform: `${C} ${f.transform || ''}` })), { duration: dur, easing: 'ease-out', fill: 'forwards' }));
   return s;
 }
-const shake = (el, frames, dur) => el?.isConnected && el.animate(frames, { duration: dur, easing: 'ease-in-out' });
 
 function shape(cls, x, y, html = '') {
   const s = document.createElement('span');
@@ -2630,4 +2629,95 @@ REACT_FX['🎁'] = (el, x, y) => {
     { transform: `${C} scale(0)`, opacity: 0 }, { transform: 'translate(-50%, calc(-50% - 70px)) scale(1.25)', opacity: 1, offset: 0.35 },
     { transform: 'translate(-50%, calc(-50% - 80px)) scale(1)', opacity: 1, offset: 0.8 }, { transform: 'translate(-50%, calc(-50% - 100px)) scale(.8)', opacity: 0 },
   ], { duration: 1100, delay: open + 60, easing: 'ease-out', fill: 'backwards' }));
+};
+
+// ── Ряд «Ответ» (09.12): да, нет, договорились, позже ─────────────
+// «Принято» ✅: галочка падає печаткою на лист — гуп, хвиля, іскри і «Принято!»
+REACT_FX['✅'] = (el, x, y) => {
+  big('✅', x, y, [
+    { transform: 'translateY(-60px) scale(2.2) rotate(-14deg)', opacity: 0 }, { transform: 'translateY(-30px) scale(1.8) rotate(-10deg)', opacity: 1, offset: 0.12 },
+    { transform: 'scale(.92) rotate(0)', offset: 0.24 }, { transform: 'scale(1.06)', offset: 0.3 }, { transform: 'scale(1)', opacity: 1, offset: 0.86 }, { transform: 'scale(.7)', opacity: 0 },
+  ], 2600, '5.4rem');
+  ring(x, y, 600, 'is-gold');
+  jolt(el, [{ transform: 'none' }, { transform: 'translateY(3px) scale(.985)' }, { transform: 'none' }], 240, 600);
+  spray(x, y, ['✨', '💚', '✨'], 10, { dist: 130, size: '1.3rem', delay: 640 });
+  shout('Принято!', x, y - 84, 760, 1500, '1.9rem');
+};
+// «Нет, отмена» ❌: хрестик перекреслює лист навскоси, лист хитається «ні-ні», «Отмена»
+REACT_FX['❌'] = (el, x, y) => {
+  big('❌', x, y, [
+    { transform: 'scale(2.4) rotate(90deg)', opacity: 0 }, { transform: 'scale(.95) rotate(0)', opacity: 1, offset: 0.18 },
+    { transform: 'translateX(-10px) rotate(-8deg)', offset: 0.3 }, { transform: 'translateX(10px) rotate(8deg)', offset: 0.4 },
+    { transform: 'translateX(-6px) rotate(-4deg)', offset: 0.5 }, { transform: 'translateX(0) rotate(0)', opacity: 1, offset: 0.86 }, { transform: 'scale(.6)', opacity: 0 },
+  ], 2500, '5rem');
+  jolt(el, [{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], 420, 700);
+  shout('Отмена', x, y - 80, 800, 1400, '1.8rem');
+};
+// «Не нравится» 👎: палець опускається згори і двічі тисне вниз, лист трохи осідає
+REACT_FX['👎'] = (el, x, y) => {
+  big('👎', x, y - 10, [
+    { transform: 'translateY(-90px) scale(.4) rotate(20deg)', opacity: 0 }, { transform: 'translateY(10px) scale(1.1) rotate(-4deg)', opacity: 1, offset: 0.16 },
+    { transform: 'translateY(0) scale(1)', offset: 0.26 }, { transform: 'translateY(16px) scale(1.12, .9)', offset: 0.36 }, { transform: 'translateY(0) scale(1)', offset: 0.44 },
+    { transform: 'translateY(16px) scale(1.12, .9)', offset: 0.54 }, { transform: 'translateY(4px) scale(1)', opacity: 1, offset: 0.86 }, { transform: 'translateY(40px) scale(.7)', opacity: 0 },
+  ], 2400, '5.4rem');
+  [0.36, 0.54].forEach((o) => jolt(el, [{ transform: 'none' }, { transform: 'translateY(4px)' }, { transform: 'none' }], 200, o * 2400));
+  shout('Не-а', x + 60, y - 60, 900, 1200, '1.6rem');
+};
+// «Договорились» 🤝: руки двічі тиснуться, іскри по боках, «Договорились!»
+REACT_FX['🤝'] = (el, x, y) => {
+  big('🤝', x, y + 10, [
+    { transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.1)', opacity: 1, offset: 0.14 }, { transform: 'scale(1)', offset: 0.2 },
+    { transform: 'translateY(-14px) rotate(-4deg)', offset: 0.28 }, { transform: 'translateY(10px) rotate(3deg)', offset: 0.36 },
+    { transform: 'translateY(-14px) rotate(-4deg)', offset: 0.44 }, { transform: 'translateY(10px) rotate(3deg)', offset: 0.52 },
+    { transform: 'translateY(0) rotate(0)', opacity: 1, offset: 0.86 }, { transform: 'scale(.7)', opacity: 0 },
+  ], 2800, '5.6rem');
+  [0.36, 0.52].forEach((o, i) => { twinkle('✨', x + (i ? 56 : -56), y - 20, '1.4rem', o * 2800); });
+  ring(x, y + 10, 1460, 'is-gold');
+  shout('Договорились!', x, y - 84, 1400, 1300, '1.7rem');
+};
+// «Позже» ⏳: пісочний годинник двічі перевертається, піщинки сиплються, «Позже»
+REACT_FX['⏳'] = (el, x, y) => {
+  big('⏳', x, y, [
+    { transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.05)', opacity: 1, offset: 0.12 }, { transform: 'rotate(0)', offset: 0.26 },
+    { transform: 'rotate(180deg)', offset: 0.38, easing: 'cubic-bezier(.5, 0, .3, 1.4)' }, { transform: 'rotate(180deg)', offset: 0.56 },
+    { transform: 'rotate(360deg)', offset: 0.68 }, { transform: 'rotate(360deg)', opacity: 1, offset: 0.88 }, { transform: 'rotate(360deg) scale(.7)', opacity: 0 },
+  ], 3000, '5rem');
+  for (let i = 0; i < 14; i += 1) {
+    const g = shape('fx-kernel', x + (Math.random() - 0.5) * 14, y + 34);
+    gone(g)(g.animate([{ transform: `${C} scale(.5)`, opacity: 0 }, { transform: `${C} scale(.6)`, opacity: 0.9, offset: 0.2 },
+      { transform: `translate(calc(-50% + ${(Math.random() - 0.5) * 50}px), calc(-50% + ${50 + Math.random() * 40}px)) scale(.4)`, opacity: 0 }],
+    { duration: 700, delay: 1200 + i * 90, easing: 'ease-in', fill: 'backwards' }));
+  }
+  shout('Позже', x, y - 80, 1300, 1400, '1.8rem');
+};
+// «Надеюсь» 🤞: пальці тремтять на удачу, навколо мерехтять зірочки й конюшина
+REACT_FX['🤞'] = (el, x, y) => {
+  const shake = [];
+  for (let k = 0; k < 10; k += 1) shake.push({ transform: `rotate(${k % 2 ? 7 : -7}deg) scale(1.05)`, offset: 0.2 + k * 0.05 });
+  big('🤞', x, y + 10, [
+    { transform: 'translateY(60px) scale(.3)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.14 }, ...shake,
+    { transform: 'rotate(0) scale(1)', opacity: 1, offset: 0.86 }, { transform: 'scale(.7)', opacity: 0 },
+  ], 2700, '5.6rem');
+  [[-58, -50, 500], [60, -36, 760], [-20, -96, 1020], [44, -104, 1280]].forEach(([dx, dy, d]) => twinkle('✨', x + dx, y + dy, '1.3rem', d));
+  rise(x, y, ['🍀', '✨', '🍀'], 6, { delay: 1300, up: 220, spread: 200, size: 1.2 });
+};
+// «Ни за что» 🙅: схрещені руки, рішуче «ні» головою, дрібні хрестики врізнобіч
+REACT_FX['🙅'] = (el, x, y) => {
+  big('🙅', x, y + 10, [
+    { transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: 0.14 }, { transform: 'scale(1)', offset: 0.22 },
+    { transform: 'rotate(-12deg)', offset: 0.3 }, { transform: 'rotate(12deg)', offset: 0.38 }, { transform: 'rotate(-12deg)', offset: 0.46 },
+    { transform: 'rotate(10deg)', offset: 0.54 }, { transform: 'rotate(0)', opacity: 1, offset: 0.86 }, { transform: 'scale(.7)', opacity: 0 },
+  ], 2700, '5.6rem');
+  spray(x, y, ['❌', '✖️'], 8, { dist: 120, size: '1.1rem', delay: 700 });
+  shout('Ни за что!', x, y - 86, 900, 1500, '1.8rem');
+};
+// «Дурачусь» 🤪: смайлик хитається, розплющується й пружинить, навколо крутяться зірочки
+REACT_FX['🤪'] = (el, x, y) => {
+  big('🤪', x, y, [
+    { transform: 'scale(.3) rotate(-40deg)', opacity: 0 }, { transform: 'scale(1.1) rotate(20deg)', opacity: 1, offset: 0.14 },
+    { transform: 'scale(1.2, .8) rotate(-22deg)', offset: 0.26 }, { transform: 'scale(.85, 1.15) rotate(18deg)', offset: 0.38 },
+    { transform: 'scale(1.15, .85) rotate(-14deg)', offset: 0.5 }, { transform: 'scale(1) rotate(8deg)', offset: 0.62 },
+    { transform: 'scale(1) rotate(0)', opacity: 1, offset: 0.86 }, { transform: 'scale(.7) rotate(-20deg)', opacity: 0 },
+  ], 2600, '5.4rem');
+  orbit(x, y, ['💫', '⭐', '💫'], 3, 70, 400, 1800);
 };

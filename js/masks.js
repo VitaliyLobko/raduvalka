@@ -106,7 +106,6 @@ export function loadMesh(onProgress) {
   }
   return meshEngine;
 }
-export const meshLoaded = () => flag(MESH_READY);
 
 // Колір волосся: модель знаходить волосся (~0,8 МБ), фарбуємо лише його — пасма й світло лишаються свої, міняється
 // відтінок (color), а lift — наскільки висвітлити, щоб і темне волосся стало помітно кольоровим

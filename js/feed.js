@@ -1080,7 +1080,6 @@ function linkChips(t) {
 }
 
 function inBubble(l) {
-  const me = who();
   const it = { type: 'in', key: l.tpl ? welcomeKey(l) : `l:${l.id}`, l };
   const text = h('p', { class: textClass(l.text) }, ...rich(l.text, {
     id: l.tpl ? null : l.id, open: !!l.scratched, onScratch: scratchOf(liveLetter(l)), map: shortText,

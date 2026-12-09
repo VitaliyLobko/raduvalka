@@ -27,8 +27,6 @@ function grab(view) {
 }
 const LEN = 2 * Math.PI * R;
 
-export const canCircle = () => !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder && recType());
-
 // re — відповідь (цитата), sent — після відправки (як у фото й файлів)
 export function recordCircle({ re = null, sent = null } = {}) {
   if (document.querySelector('.crec')) return;

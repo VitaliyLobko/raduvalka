@@ -252,47 +252,6 @@
 .plan-note .mascot { width: 76px; height: 76px; }
 .plan-note .bubble { padding-block: 8px; }
 
-.plan-disc {
-  display: block;
-  width: 100%;
-  height: 100%;
-  transform-origin: 50% 50%;
-  /* Тривалість — як SPIN_MS у plans.js */
-  transition: transform 3.2s cubic-bezier(.12, .72, .16, 1);
-  filter: drop-shadow(0 16px 22px rgba(74, 37, 69, .35));
-}
-
-.plan-rim { fill: var(--paper); stroke: var(--wax); stroke-width: 2; }
-.plan-sector path { stroke: var(--paper); stroke-width: 1.2; }
-.plan-sector-0 path { fill: var(--lavender); }
-.plan-sector-1 path { fill: var(--powder); }
-.plan-sector-2 path { fill: #E4D6FA; }
-.plan-sector-3 path { fill: #FBD6E6; }
-.plan-sector text { fill: var(--plum); font: 500 8px var(--ui); }
-
-[data-side="vin"] .plan-disc { filter: drop-shadow(0 16px 22px rgba(0, 0, 0, .5)); }
-[data-side="vin"] .plan-rim { fill: var(--night); stroke: var(--star); }
-[data-side="vin"] .plan-sector path { stroke: rgba(237, 185, 73, .55); }
-[data-side="vin"] .plan-sector-0 path { fill: #1b4f63; }
-[data-side="vin"] .plan-sector-1 path { fill: #123f52; }
-[data-side="vin"] .plan-sector-2 path { fill: #24617a; }
-[data-side="vin"] .plan-sector-3 path { fill: #0f3646; }
-[data-side="vin"] .plan-sector text { fill: var(--cream); }
-
-/* Стрілка вгорі — нерухома, колесо крутиться під нею */
-.plan-pin {
-  position: absolute;
-  top: -10px;
-  left: 50%;
-  z-index: 1;
-  width: 26px;
-  height: 32px;
-  transform: translateX(-50%);
-  background: var(--wax);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-}
-[data-side="vin"] .plan-pin { background: var(--star); }
-
 .plan-hub {
   position: absolute;
   top: 50%;
@@ -377,7 +336,6 @@
 
 /* Шторка «Планы», якщо вхід — кнопкою, а не вкладкою */
 .plan-sheet .plan-screen .title { margin-top: 0; }
-
 
 /* Улюбленець-наліпка в куті картки колоди */
 .plan-card-pet { position: absolute; top: 14px; right: 16px; width: 68px; height: 68px; pointer-events: none; }

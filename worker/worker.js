@@ -75,7 +75,7 @@ const VOICE_PER_DAY = 200;
 const FILES_BYTES_PER_DAY = 1024 ** 3;
 const DAY_MS = 24 * 3600 * 1000;
 // Реакції на лист і фото (ставить отримувач; старі 😂 і ❤️ мемчиків — серед них)
-const REACTIONS = ['❤️', '😍', '😂', '🥺', '🍓', '🫦', '🙏', '😎', '🫡', '🤯', '🤷', '🔥', '😴', '🤗', '😢', '🙃', '🍀', '💯', '😘', '🫶', '👏', '🎉', '💪', '🙈', '👀', '😱', '🤔', '🌹', '☕', '😇', '👍', '☀️', '🌙', '🍷', '🍕', '🥶', '🥵', '🤒', '🌈', '😏', '🪐', '🏹', '🐾', '🧸', '🤣', '🫣', '🌸', '⭐', '🎖️', '🛡️', '🚀', '🍿', '💊', '🤮', '🌌', '😉', '🍒', '🪖', '🎁', '👌'];
+const REACTIONS = ['❤️', '😍', '😂', '🥺', '🍓', '🫦', '🙏', '😎', '🫡', '🤯', '🤷', '🔥', '😴', '🤗', '😢', '🙃', '🍀', '💯', '😘', '🫶', '👏', '🎉', '💪', '🙈', '👀', '😱', '🤔', '🌹', '☕', '😇', '👍', '☀️', '🌙', '🍷', '🍕', '🥶', '🥵', '🤒', '🌈', '😏', '🪐', '🏹', '🐾', '🧸', '🤣', '🫣', '🌸', '⭐', '🎖️', '🛡️', '🚀', '🍿', '💊', '🤮', '🌌', '😉', '🍒', '🪖', '🎁', '👌', '✅', '❌', '👎', '🤝', '⏳', '🤞', '🙅', '🤪'];
 // stock — «в запас»: без дати; утром, коли листа на сьогодні нема, cron робить із найстарішого «На утро»
 const LETTER_KINDS = ['now', 'morning', 'env', 'date', 'stock'];
 // Ранок як у «На утро» на телефоні (js/write.js MORNING_HOUR); пояс — якщо отримувач ще не дав сповіщень
@@ -397,14 +397,16 @@ async function route(req, env, ctx, info = {}) {
       // Її фото для 🍓 — так само час останньої зміни
       her: (await getDoc(env.DB, 'her-photo'))?.at || null,
       his: (await getDoc(env.DB, 'his-photo'))?.at || null,
+      avin: (await getDoc(env.DB, 'avin-photo'))?.at || null,
+      avona: (await getDoc(env.DB, 'avona-photo'))?.at || null,
       memes,
     });
   }
 
   if (m === 'GET' && path === 'letter') {
-    const [letter, checkins, us, her, his] = await Promise.all([dayLetter(env.DB, side), checkinsOf(env.DB, side), getDoc(env.DB, 'us-photo'), getDoc(env.DB, 'her-photo'), getDoc(env.DB, 'his-photo')]);
+    const [letter, checkins, us, her, his, avin, avona] = await Promise.all([dayLetter(env.DB, side), checkinsOf(env.DB, side), getDoc(env.DB, 'us-photo'), getDoc(env.DB, 'her-photo'), getDoc(env.DB, 'his-photo'), getDoc(env.DB, 'avin-photo'), getDoc(env.DB, 'avona-photo')]);
     // us / her / his — час останньої зміни альбомів: телефон, що повернувся з фону, дотягне нове без повного boot
-    return json({ letter, checkins, us: us?.at || null, her: her?.at || null, his: his?.at || null });
+    return json({ letter, checkins, us: us?.at || null, her: her?.at || null, his: his?.at || null, avin: avin?.at || null, avona: avona?.at || null });
   }
   if (path === 'seal/todo' || path === 'seal' || path === 'seal-img') return sealRoute(req, env.DB, side, path);
   if (m === 'POST' && path === 'checkin') return checkin(req, env.DB, side, notify);
@@ -440,7 +442,7 @@ async function route(req, env, ctx, info = {}) {
   }
   if (m === 'POST' && path === 'files') return postFile(req, env, side, notify);
   if (path === 'us-photo') return usPhotoRoute(req, env, side, 'us', null);
-  const album = /^(us|her|his)-photos(?:\/(.*))?$/.exec(path);
+  const album = /^(us|her|his|avin|avona)-photos(?:\/(.*))?$/.exec(path);
   if (album) return usPhotoRoute(req, env, side, album[1], album[2] || '');
   if (path === 'duo' || path.startsWith('duo/')) return duoRoute(req, env.DB, side, path.slice(4), notify);
   if (path === 'memes' || path.startsWith('memes/')) return memesRoute(req, env.DB, side, path.slice(6), notify, env.FILES);
@@ -1048,7 +1050,8 @@ async function fileQuota(db, side, len, hard, voice = false) {
 const US_MAX = 600 * 1024;
 const US_LIMIT = 10;
 const US_ID = /^(0|[0-9a-f]{12})$/;
-const ALBUMS = { us: null, her: 'vin', his: 'vona' };
+// avin / avona — аватарки: свою веде кожен сам (бачать обоє)
+const ALBUMS = { us: null, her: 'vin', his: 'vona', avin: 'vin', avona: 'vona' };
 const usKey = (album, id) => (id === '0' ? `${album}-photo` : `${album}-photo-${id}`);
 async function usList(db, album) {
   const d = await getDoc(db, `${album}-photo`);

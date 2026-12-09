@@ -8,7 +8,7 @@ import { perfWatch, perfMark, perfPause, perfAt } from './perfmark.js';
 import { setFree } from './free.js';
 import { mascotImg, petName, petFor, petLine, loadPets, firstPose, letterPose } from './icons.js';
 import { openWrite, prewarmWrite } from './write.js';
-import { US, HER, HIS } from './usphoto.js';
+import { US, HER, HIS, AVIN, AVONA } from './usphoto.js';
 import { composeBar, composeReply, composeFocus, composeLeave, composeShare } from './compose.js';
 import { isMediaLink, cleanMediaLink, mediaBlock } from './medialink.js';
 import { rich, plain, scratchOf } from './rich.js';
@@ -32,7 +32,7 @@ import { openHot } from './hotfeed.js';
 import { openBerry } from './berryfeed.js';
 import { initBack, tabChanged, leave } from './back.js';
 import { initVoice } from './voice.js';
-import { deliver, startOutbox } from './outbox.js';
+import { startOutbox } from './outbox.js';
 import { applyTextSize, textSizePanel } from './textsize.js';
 import { applyTheme, themePanel } from './theme.js';
 import { checkinRow, checkIn, paint as paintCheckin } from './checkin.js';
@@ -116,11 +116,13 @@ function markLetter() {
 // Push ще нема: свіжий лист і мемчики дотягуємо при поверненні в застосунок
 async function refreshLetter() {
   try {
-    const { letter, checkins, us, her, his } = await get('letter');
+    const { letter, checkins, us, her, his, avin, avona } = await get('letter');
     // Альбоми фото змінили, поки застосунок був у фоні (старий воркер us/her не віддає — тоді не чіпаємо)
     if (us !== undefined && us !== (DATA.us || null)) US.sync(us);
     if (her !== undefined && her !== (DATA.her || null)) HER.sync(her);
     if (his !== undefined && his !== (DATA.his || null)) HIS.sync(his);
+    if (avin !== undefined && avin !== (DATA.avin || null)) AVIN.sync(avin);
+    if (avona !== undefined && avona !== (DATA.avona || null)) AVONA.sync(avona);
     if (checkins && JSON.stringify(checkins) !== JSON.stringify(DATA.checkins)) {
       DATA.checkins = checkins;
       paintCheckin();
@@ -611,7 +613,7 @@ function noteUpdated() {
 // Свої файли, які завантажила ця сторінка: скрипти, стилі, шрифти
 // LAZY — модулі, що вантажаться лише за потреби (import()): кладемо в оболонку завжди, щоб версії не розійшлись
 // (fxlive.js і ігри — 0.7.195: великі анімації та сама гра відділені від карток стрічки)
-const LAZY = ['./fxlive.js', './sky.js', './duel.js', './battle.js', './same.js', './hot.js', './berry.js', './photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './masks.js', './mask-art.js', './backdrop-art.js', './voicefx.js', './voicefx-worklet.js', './callfx.js', './fx-icons.js', './search.js', './tech.js', './cakewish.js', './circlerec.js', './devices.js', './gifshrink.js', '../vendor/gifenc/gifenc.esm.js',
+const LAZY = ['./fxlive.js', './sky.js', './duel.js', './battle.js', './same.js', './hot.js', './berry.js', './photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './masks.js', './mask-art.js', './backdrop-art.js', './voicefx.js', './voicefx-worklet.js', './callfx.js', './fx-icons.js', './search.js', './tech.js', './cakewish.js', './bdaycollage.js', './circlerec.js', './devices.js', './gifshrink.js', '../vendor/gifenc/gifenc.esm.js',
   // Шрифти підписів (кирилиця): підпис гифки малюється в браузері отримувача — шрифт має бути й без мережі
   ...['lobster', 'marck', 'bubbles', 'comfortaa', 'russo', 'playfair', 'press'].map((f) => `../fonts/${f}-cyrillic.woff2`)]
   .map((p) => new URL(p, import.meta.url).href);
@@ -975,8 +977,9 @@ function openAbout(showNews, warm) {
       aboutGroup('Наше',
         aboutRow('💞', cap(chipLabel()), 'Наша открытка и дата встречи', () => { close(); setTimeout(openTogether, 300); }),
         ...[['us', reactFace('🌌'), 'Наши фото', 'Для реакции «Вселенная нас любит»'], ['her', '🍓', 'Её фото', 'В сердечке, когда ставишь 🍓 на её письмо'],
-          ['his', reactFace('🛡️'), 'Его фото', 'В щите, когда ставишь «Щит» на его письмо']]
-          .filter(([a]) => a === 'us' || (a === 'her') === (DATA.side === 'vin'))
+          ['his', reactFace('🛡️'), 'Его фото', 'В щите, когда ставишь «Щит» на его письмо'],
+          [`a${DATA.side}`, '🙂', 'Моя аватарка', 'Твоё лицо в Радовалке — например, в шариках в день рождения']]
+          .filter(([a]) => a === 'us' || a === `a${DATA.side}` || (a === 'her') === (DATA.side === 'vin'))
           .map(([a, face, label, note]) => aboutRow(face, label, note, async () => {
             close();
             try { (await import('./usphoto-edit.js')).openAlbum(a); } catch { toast('Не открылось — обнови Радовалку'); }
@@ -1154,7 +1157,7 @@ async function start() {
   setPartnerInstrument(instr(DATA.partnerInstrument, DATA.side === 'vin' ? 'vona' : 'vin'));
   prewarmWrite();
   // Фото для 🌌, 🍓 і 🛡️ — заздалегідь у памʼять, коли телефон вільний: анімація не чекає мережі
-  (self.requestIdleCallback || ((fn) => setTimeout(fn, 800)))(() => { US.sync(DATA.us); HER.sync(DATA.her); HIS.sync(DATA.his); }, { timeout: 1500 });
+  (self.requestIdleCallback || ((fn) => setTimeout(fn, 800)))(() => { US.sync(DATA.us); HER.sync(DATA.her); HIS.sync(DATA.his); AVIN.sync(DATA.avin); AVONA.sync(DATA.avona); }, { timeout: 1500 });
   // Відверті вогняні пари — так само в кеш телефона наперед (раз на 12 годин звіряє список): стріла їх не чекає
   setTimeout(() => import('./fireshow.js').then((m) => m.syncFire18()).catch(() => {}), 6000);
   applySide();

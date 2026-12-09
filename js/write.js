@@ -62,7 +62,6 @@ export { dayWord };
 const MOVE = { opacity: 0, transform: 'translateY(28px) scale(.98)' };
 const STILL = { opacity: 1, transform: 'none' };
 
-const whenShort = (ms) => (new Date(ms).toDateString() === new Date().toDateString() ? hhmm(ms) : dayMonth(ms));
 
 // Прогрів. Перше відкриття вікна в кожному запуску було в рази повільнішим за наступні (замір 18.11, CPU ×6:
 // розкладка ~1–1,5 с проти ~50 мс): браузер уперше готує шрифти під кожен розмір і накреслення, шукає емодзі,

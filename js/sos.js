@@ -118,7 +118,6 @@ export async function openSos() {
       h('div', { class: 'sheet-actions sos-actions' }, stopBtn, okBtn, closeBtn)));
   document.body.append(backdrop, sheet);
 
-  let sent = false;
   let rec = null;
   let stream = null;
   let timer = null;
@@ -134,7 +133,6 @@ export async function openSos() {
       lineSignal.classList.add('is-bad');
       return false;
     }
-    sent = true;
     lineSignal.textContent = r.reaches
       ? `🚨 Сигнал ушёл ✓ ${cap(me.partner)} получит уведомление`
       : `🚨 Сигнал ушёл ✓ Но у ${me.partner === 'она' ? 'неё' : 'него'} выключены уведомления — увидит, когда откроет Радовалку. Позвони!`;

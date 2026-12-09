@@ -221,7 +221,6 @@ html.is-covered :is(.sgr-stars circle, .sgr-stars path) { animation-play-state: 
 .sgr-heart .sgr-lines line { stroke: #9C3D74; stroke-opacity: .3; }
 .sgr-heart .sgr-stars { fill: #C25A95; fill-opacity: .55; }
 
-
 .ds-mid { --k: 13px; opacity: .75; }
 .ds-mid .sky i { animation: none; opacity: calc((1 + var(--lo, .3)) / 2); }
 .ds-near { --k: 24px; }
@@ -609,7 +608,6 @@ img[data-pet][src=""] { visibility: hidden; }
   color: #fff;
 }
 
-
 .btn svg { width: 22px; height: 22px; }
 
 .reply-sent {
@@ -796,7 +794,6 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
 
 .env-signal { font-size: .75rem; color: var(--ink-soft); opacity: .85; }
 
-
 /* Вікно читання листа з конверта */
 .reader {
   position: fixed;
@@ -844,29 +841,7 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
   isolation: isolate;
 }
 
-
 .planet { position: absolute; display: block; }
-
-/* Краї вирізок розчиняються в небі, як на листівці */
-.planet-jupiter {
-  top: 0;
-  right: 0;
-  width: 46%;
-  -webkit-mask: linear-gradient(to right, transparent, #000 14%) , linear-gradient(to top, transparent, #000 14%);
-  -webkit-mask-composite: source-in;
-  mask: linear-gradient(to right, transparent, #000 14%), linear-gradient(to top, transparent, #000 14%);
-  mask-composite: intersect;
-}
-
-.planet-earth {
-  left: 0;
-  bottom: 0;
-  width: 42%;
-  -webkit-mask: linear-gradient(to left, transparent, #000 14%), linear-gradient(to bottom, transparent, #000 14%);
-  -webkit-mask-composite: source-in;
-  mask: linear-gradient(to left, transparent, #000 14%), linear-gradient(to bottom, transparent, #000 14%);
-  mask-composite: intersect;
-}
 
 .planet-tag {
   position: absolute;
@@ -1000,27 +975,6 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
   color: var(--ink);
 }
 
-.wish-box h3 {
-  margin: 0 0 10px;
-  font-family: var(--hand);
-  font-weight: 700;
-  font-size: 1.7rem;
-}
-
-.wish-add { display: flex; gap: 8px; margin-bottom: 12px; }
-
-.wish-add input {
-  flex: 1;
-  min-width: 0;
-  min-height: 46px;
-  padding: 0 14px;
-  border: 1.5px solid var(--chip);
-  border-radius: 999px;
-  background: var(--paper);
-  color: var(--plum);
-  font: inherit;
-}
-
 .wishes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 
 .wish {
@@ -1077,12 +1031,6 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
   min-width: 160px;
   justify-content: center;
 }
-
-.welcome-step { width: min(100%, 360px); text-align: center; }
-.welcome-step .mascot { width: 120px; height: 120px; margin: 0 auto 16px; display: block; }
-.welcome-step h2 { margin: 0 0 8px; font-family: var(--hand); font-size: 2.1rem; color: var(--star); }
-.welcome-step p { margin: 0 0 20px; line-height: 1.5; color: #cfe0e3; }
-.welcome-step .btn:not(.btn-star) { color: var(--cream); }
 
 .together-days b { margin-right: .15em; }
 
@@ -1440,15 +1388,10 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
   white-space: nowrap;
 }
 
-.meme-send { display: flex; gap: 10px; margin: 4px 0 18px; }
-.meme-send > .btn { flex: 1; justify-content: center; padding: 0 12px; }
-.meme-send label:focus-within { outline: 3px solid var(--powder); outline-offset: 3px; }
-
 /* Конструктор «Подобрать» */
 .sheet-maker { max-height: 92dvh; overflow-y: auto; padding-top: 8px; }
 .sheet-maker h2 { margin-right: 44px; }
 
-.mk-group { margin: 14px 0 0; }
 .mk-label { margin: 0 0 6px; font-size: .8125rem; color: var(--ink-soft); }
 
 .mk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1469,25 +1412,11 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
 
 .mk-chips + input { margin-top: 8px; }
 
-
-.mk-slider {
-  display: grid;
-  grid-template-columns: 4.6em 1fr 4.6em;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  font-size: .875rem;
-}
-
-.mk-slider span:last-child { text-align: right; }
-.mk-slider input { width: 100%; accent-color: var(--wax); }
-
 .mk-go { display: flex; justify-content: center; width: 100%; margin-top: 16px; }
 
 .mk-results { margin-top: 14px; }
 .mk-results textarea { margin-bottom: 4px; }
 .mk-wait { margin: 6px 0; color: var(--ink-soft); text-align: center; }
-
 
 .mk-gifs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
 
@@ -1527,8 +1456,6 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
 @media (prefers-reduced-motion: reduce) { .mk-gif.is-busy::after { animation-duration: 2.4s; } }
 .mk-giphy { margin: 10px 0 0; font-size: .75rem; color: var(--ink-soft); text-align: center; }
 
-.meme-feed { display: grid; gap: 16px; }
-
 .meme {
   overflow: hidden;
   border-radius: 18px;
@@ -1553,32 +1480,6 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
 .meme-img.is-broken::after { content: 'Картинка не загрузилась'; font-size: .875rem; color: var(--ink-soft); }
 
 .meme-cap { margin: 0; padding: 10px 14px 0; font: 1.45rem/1.25 var(--hand); }
-
-.meme-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 10px 10px 14px;
-  font-size: .8125rem;
-  color: var(--ink-soft);
-}
-
-.meme-actions { display: flex; align-items: center; gap: 6px; }
-
-.meme-react,
-.meme-del {
-  min-width: 44px;
-  min-height: 40px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(74, 37, 69, .07);
-  font-size: 1.2rem;
-}
-
-.meme-react[aria-pressed="true"] { background: var(--powder); transform: scale(1.06); }
-.meme-del { font-size: 1rem; opacity: .7; }
-.meme-their { font-size: .9375rem; }
 
 .sheet input[type="text"] {
   width: 100%;
@@ -1697,36 +1598,6 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
 
 .write-go { display: flex; justify-content: center; width: 100%; margin-top: 18px; }
 
-.write-sent h3 { margin: 26px 0 8px; font-family: var(--hand); font-size: 1.7rem; }
-.sent-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-
-.sent-item {
-  padding: 10px 12px;
-  border: 1.5px solid var(--lavender);
-  border-radius: 14px;
-  background: var(--field);
-}
-
-.sent-text {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  white-space: pre-line;
-  font: 1.35rem/1.25 var(--hand);
-}
-
-.sent-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 6px 0 0;
-  font-size: .8125rem;
-  color: var(--ink-soft);
-}
-
 .sent-take {
   min-height: 34px;
   padding: 0 12px;
@@ -1747,57 +1618,6 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
 
 .mk-reroll { display: flex; justify-content: center; width: 100%; margin-top: 4px; border-style: dashed; }
 .sheet-actions .mk-reroll { width: auto; margin: 0; }
-
-/* Повзунки: стрічка лаванда→пудра, бігунок — крапля сургучу */
-.mk-slider input[type="range"] {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 28px;
-  background: none;
-}
-
-.mk-slider input[type="range"]::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--lavender), var(--powder));
-}
-
-.mk-slider input[type="range"]::-moz-range-track {
-  height: 6px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--lavender), var(--powder));
-}
-
-.mk-slider input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 26px;
-  height: 26px;
-  margin-top: -10px;
-  border: 3px solid #fff;
-  border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
-  background: radial-gradient(circle at 35% 30%, #d77aac, var(--wax) 60%, #6a2149);
-  box-shadow: 0 2px 6px rgba(74, 37, 69, .35);
-}
-
-.mk-slider input[type="range"]::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #d77aac, var(--wax) 60%, #6a2149);
-  box-shadow: 0 2px 6px rgba(74, 37, 69, .35);
-}
-
-.mk-slider span { color: var(--ink-soft); }
-
-.sheet-maker .mk-group {
-  padding: 12px 12px 10px;
-  border-radius: 16px;
-  background: #F6EEFD;
-}
-
-.sheet-maker .mk-group .mk-chip { background: var(--field); }
-.sheet-maker .mk-group .mk-chip[aria-checked="true"] { background: var(--plum); }
 
 /* Поле листа — аркуш у лінійку, як сам лист */
 .sheet-write .write-text {
@@ -1826,7 +1646,6 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
 .help-tab { flex: 1; min-height: 36px; border: 0; border-radius: 999px; background: none; color: var(--ink-soft); font: inherit; font-size: .875rem; }
 .help-tab[aria-selected="true"] { background: var(--wax); color: var(--night, #fff); font-weight: 600; }
 .sheet-write.is-help-solo .help-panel { padding: 0; border: 0; background: none; }
-.help-panel .mk-group:first-child { margin-top: 0; }
 
 .help-words {
   width: 100%;
@@ -2094,46 +1913,7 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 }
 .want-remove { margin-right: auto; border-color: var(--lavender); color: var(--ink-soft); }
 
-
-/* «Все письма» під листом дня */
-.archive { margin-top: 28px; }
-.archive-title { margin: 0 0 10px; font: 700 1.75rem/1.1 var(--hand); }
-.archive-seg { margin-bottom: 12px; }
-.archive-list .mk-wait { margin: 8px 2px; }
-.inbox-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.inbox-item {
-  overflow: hidden;
-  border-radius: 16px;
-  background: var(--paper);
-  color: var(--plum);
-  box-shadow: 0 10px 22px -16px rgba(74, 37, 69, .5);
-}
-.inbox-item.is-new { box-shadow: inset 4px 0 0 var(--wax), 0 10px 22px -16px rgba(74, 37, 69, .5); }
-.inbox-body {
-  display: grid;
-  gap: 6px;
-  width: 100%;
-  padding: 12px 14px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-.inbox-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .8125rem; color: var(--ink-soft); }
 .inbox-new { padding: 0 8px; border-radius: 999px; background: var(--wax); color: #fff; font-weight: 600; }
-.inbox-text {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  font: 400 1.375rem/1.3 var(--hand);
-  white-space: pre-line;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-}
-.inbox-item.is-open .inbox-text { display: block; -webkit-line-clamp: unset; }
-.inbox-item .sent-reply { margin: 0; padding: 0 14px 12px; }
-.archive .sent-item { color: var(--plum); }
 
 /* Конструктор 0.1.27: режими з підказкою, свій підпис, живе прев'ю, пошук гифок */
 .mk-ai summary {
@@ -2146,7 +1926,7 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 }
 .mk-ai { margin-top: 14px; padding: 2px 12px 12px; border: 1.5px dashed var(--lavender); border-radius: 16px; }
 .mk-ai[open] summary { margin-bottom: 4px; }
-.mk-group > input[type="text"] { margin-top: 8px; }
+
 .mk-results .sheet-actions { margin-top: 12px; }
 .mk-results textarea {
   width: 100%;
@@ -2277,10 +2057,9 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 }
 .sheet-maker .mk-row::-webkit-scrollbar { display: none; }
 .sheet-maker .mk-row .mk-chip { flex: none; }
-.sheet-maker .mk-group { margin-top: 10px; padding: 10px 12px 8px; }
+
 .sheet-maker .mk-label { margin-bottom: 4px; }
-.sheet-maker .mk-slider { min-height: 34px; }
-.mk-results .mk-group { margin-top: 8px; }
+
 .mk-results textarea { font-size: 1.2rem; }
 
 /* Помічник підпису (фото й гифка): сітка настроїв 4×3 — тап одразу дає варіанти на її місці; «‹» — назад */
@@ -2348,7 +2127,6 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 }
 .sheet-maker .mk-ai:not([open]) { padding-bottom: 2px; }
 .sheet-maker .mk-ai:not([open]) summary { min-height: 36px; }
-
 
 /* Тост — по ширині тексту, а не пів екрана */
 .toast { width: max-content; text-align: center; }
@@ -2508,11 +2286,10 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 .rib-wrap:not(.is-more-end) .rib-next, .rib-wrap:not(.is-more-start) .rib-back { opacity: .25; pointer-events: none; }
 .rib-wrap:not(.is-more-end):not(.is-more-start) .rib-arrow { opacity: 0; }
 .mk-ribbon.is-dragging { cursor: grabbing; user-select: none; scroll-behavior: auto; scroll-snap-type: none; }
-.want-due-strip.is-end ~ .want-due-label .want-due-more, .want-due-label:has(+ .want-due-strip.is-end) .want-due-more { visibility: hidden; }
+.want-due-label:has(+ .want-due-strip.is-end) .want-due-more { visibility: hidden; }
 .due-name { font-size: .8125rem; font-weight: 500; white-space: nowrap; }
 .due-when { font-size: .6875rem; opacity: .7; white-space: nowrap; }
 .want-due-in { margin-top: 8px; }
-
 
 /* Хотелки: нахилене фото кур'єра не лягає кутом на «Её хотелки / Мои» */
 .want-courier { margin-bottom: 16px; }
@@ -2537,9 +2314,6 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 .sheet-full .sheet-inner > :last-child { margin-bottom: auto; }
 .sheet-full .space { width: min(100%, calc((100dvh - 19rem) * .75)); }
 
-/* Гифки: настрої плиткою 3×3 — один тап, і вже підбірка */
-.mk-moods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
-.mk-moods .mk-mood-tile { justify-content: center; min-height: 40px; padding: 4px 6px; font-size: .875rem; white-space: nowrap; }
 .mk-ai-go { flex: none; border-style: dashed; border-color: var(--wax); color: var(--wax); font-weight: 600; }
 .mk-gif-moods { margin-bottom: 8px; }
 .mk-gif-moods .cap-tile { min-height: 50px; }
@@ -2676,7 +2450,7 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 .feed-act.is-ico { min-width: 38px; }
 .sent-take.is-ico { width: 34px; color: inherit; }
 .is-ico svg { width: 19px; height: 19px; }
-.feed-hide { opacity: .7; }
+
 .feed-pic { width: 100%; min-height: 140px; padding: 0; border: 0; border-radius: 0; cursor: zoom-in; }
 .feed-pic :is(img, video) { width: 100%; max-height: 50vh; object-fit: contain; }
 .feed-row.is-meme .meme-over { font-size: clamp(.95rem, 4.4vw, 1.4rem); }
@@ -2750,9 +2524,6 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
   background: rgba(255, 255, 255, .16); color: #fff; font: 600 .9375rem/1 var(--ui); cursor: pointer;
 }
 .feed-full-save:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.write-meme { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 10px; color: var(--ink-soft); font-size: .875rem; }
-.write-meme label:focus-within { outline: 3px solid var(--powder); outline-offset: 2px; }
-.write-meme .mk-chip { display: inline-flex; align-items: center; gap: 4px; }
 
 /* Голосовий ввід: 🎤 у кутку поля; у полі місце під кнопку, щоб текст не заходив під неї */
 .voice-wrap { position: relative; display: block; flex: 1 1 auto; min-width: 0; }
@@ -2784,7 +2555,7 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 }
 @media (prefers-reduced-motion: reduce) { .voice-btn.is-listening { animation: none; } }
 /* Ті самі відступи для обгорнутих полів */
-.mk-chips + .voice-wrap, .mk-group > .voice-wrap { margin-top: 8px; }
+.mk-chips + .voice-wrap { margin-top: 8px; }
 
 /* Хотілки: змах своєї вліво — прибрати; на її місці рядок «Вернуть» */
 .want-swipe { position: relative; }
@@ -3800,7 +3571,6 @@ html.is-covered .confetti { animation-play-state: paused; }
   [data-side="vin"] .depth .sgr { left: calc(50% - 300px); width: 300px; }
 }
 
-
 /* Перемикач половин у меню Радовалки (лише де збережено обидва ключі): тап — інша половина */
 .side-seg { display: flex; gap: 2px; width: 100%; padding: 4px; border: 0; border-radius: 99px; background: #EFE6FB; color: inherit; font-family: inherit; font-size: .9375rem; font-weight: 500; cursor: pointer; }
 .side-seg span { flex: 1; padding: 8px 12px; border-radius: 99px; text-align: center; white-space: nowrap; }
@@ -3929,7 +3699,7 @@ html.is-covered .confetti { animation-play-state: paused; }
 [data-dark] .react-more { color: var(--star); }
 .react-pick.is-all { display: block; padding: 8px 6px; border-radius: 22px; animation: fade .15s; }
 .react-group + .react-group { margin-top: 8px; }
-.chat-title { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+
 .chat-menu {
   position: fixed; min-width: 220px; padding: 6px; border-radius: 18px; color: var(--ink);
   background: var(--paper); box-shadow: 0 10px 28px -8px rgba(42, 23, 48, .45); animation: fade .15s;
@@ -4426,7 +4196,6 @@ html.is-still .top-ok.is-asked::after { animation: none; }
 .postcard .meet-row input, .postcard .bday input { color-scheme: light; }
 .postcard .together-days { margin: 2px 0 0; color: #a9c3c9; }
 .postcard .together-days b { color: var(--star); }
-
 
 /* «Вместе» на компʼютері (широке низьке вікно): планети ліворуч на всю висоту, поля праворуч */
 @media (min-width: 720px) and (orientation: landscape) {
@@ -5147,7 +4916,7 @@ html.is-still .top-ok.is-asked::after { animation: none; }
 .bs-score { display: grid; gap: 6px; min-width: 0; padding: 10px 12px; border-radius: 16px; background: color-mix(in srgb, var(--powder) 30%, transparent); }
 [data-dark] .bs-score { background: rgba(255, 255, 255, .06); }
 .bs-score p { margin: 0; }
-.bs-score-title { font-size: .6875rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+
 .bs-score-row { display: grid; grid-template-columns: 2.4em auto 1fr; align-items: center; gap: 6px; font-size: .875rem; }
 .bs-score-row b { justify-self: end; font-size: .8125rem; color: var(--plum); white-space: nowrap; }
 [data-dark] .bs-score-row b { color: var(--star); }
@@ -5177,9 +4946,7 @@ html.is-still .top-ok.is-asked::after { animation: none; }
 .bs-found { display: grid; gap: 10px; }
 .bs-found:empty { display: none; }
 .bs-found-title { margin: 0; font-size: .8125rem; font-weight: 700; color: var(--ink-soft); }
-.bs-found-note { position: relative; margin: 0 4px; padding: 10px 14px 10px 42px; border-radius: 14px; background: #FFF8FB; color: #4A2545; box-shadow: 0 0 0 1.5px #FF9DC0, 0 8px 18px -12px rgba(74, 37, 69, .5); font: 1.35rem/1.2 var(--hand); overflow-wrap: anywhere; transform: rotate(var(--tilt, 0deg)); }
-.bs-found-note::before { content: '💌'; position: absolute; left: 12px; top: 11px; font: 1.1rem/1 system-ui, sans-serif; }
-.bs-found-note.is-vin { background: linear-gradient(160deg, #134A60, #0A2E40); color: #F4E6C4; box-shadow: 0 0 0 1.5px var(--star), 0 8px 18px -12px rgba(0, 0, 0, .7); }
+
 /* Фінал у стилі світу: плашка з короною чи якорем і частинки */
 .bs-final { position: absolute; left: 50%; top: 50%; z-index: 6; display: grid; justify-items: center; gap: 2px; width: min(78%, 250px); padding: 16px 18px 14px; translate: -50% -50%;
   border: 0; border-radius: 22px; background: rgba(255, 248, 251, .95); color: #4A2545; box-shadow: 0 0 0 2px #FF9DC0, 0 18px 40px -14px rgba(74, 37, 69, .6); font: inherit; text-align: center; }
@@ -5369,8 +5136,6 @@ html.is-still .bs-spark { animation: none; }
 /* Місяць прибрано — лишається сама доріжка; записки — компактно над полем */
 .bs-moon::before { display: none; }
 .bs-found { gap: 6px; }
-.bs-found-note { padding: 6px 12px 6px 38px; font-size: 1.1rem; }
-.bs-found-note::before { top: 7px; }
 
 /* 1 — чуже поле: мʼяке світіння без рамки (вище). 2 — своє поле: пробоїна на корпусі, клітинку не фарбуємо. 3 — потоплений: контур по всьому кораблю */
 .bs-board.is-mine .bs-cell.is-hit { background: none; box-shadow: none; }
@@ -5378,16 +5143,14 @@ html.is-still .bs-spark { animation: none; }
 .bs-board.is-mine .bs-cell.is-hit .bs-mark.is-fire { background: radial-gradient(50% 30% at 50% 84%, rgba(24, 10, 8, .8), rgba(24, 10, 8, .35) 60%, transparent 100%); }
 .bs-cell.is-sunk, .bs-cell.is-sunk.is-hit, .bs-cell.is-sunk.is-last-shot { box-shadow: none; }
 .bs-ship.is-sunk svg { filter: drop-shadow(0 0 1px #E8473C) drop-shadow(0 0 1.5px #E8473C); }
-.bs-notes-chip { justify-self: start; margin-top: 2px; padding: 4px 10px; border: 0; border-radius: 999px; background: #FFF8FB; color: #4A2545; font: 700 .8125rem/1.2 inherit; box-shadow: 0 0 0 1.5px #FF9DC0; cursor: pointer; }
-[data-dark] .bs-notes-chip { background: rgba(255, 255, 255, .08); color: var(--star); box-shadow: 0 0 0 1.5px var(--star); }
+
 /* Блоки в розстановці не злипаються (поля в block-контейнері — відступи схлопуються між сусідами) */
 .duel-body > .duel-block { margin-block: 12px; }
 /* Рахунок — лише значками; знайдені записки — у тій же плашці, дрібно */
 .bs-score-row { grid-template-columns: 2.4em auto; }
 .bs-score .bs-found { gap: 4px; margin-top: 4px; }
 .bs-score .bs-found-title { font-size: .75rem; }
-.bs-score .bs-found-note { margin: 0; padding: 4px 8px 4px 24px; border-radius: 10px; font-size: .95rem; line-height: 1.15; transform: none; }
-.bs-score .bs-found-note::before { left: 6px; top: 5px; font-size: .75rem; }
+
 /* Кубик у рядку записки — випадкова з обраної теми */
 .bs-note-row { grid-template-columns: 72px 1fr auto; }
 .bs-note-dice { width: 40px; height: 40px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--lavender) 35%, transparent); font-size: 1.25rem; cursor: pointer; }
@@ -5402,8 +5165,7 @@ html.is-still .bs-spark { animation: none; }
 .bs-pips i svg { display: block; width: 100%; height: 100%; }
 /* Записки в «Потоплено» — крупніше, читаються з першого погляду */
 .bs-score .bs-found-title { font-size: .8125rem; }
-.bs-score .bs-found-note { padding: 6px 10px 6px 30px; font-size: 1.2rem; line-height: 1.2; }
-.bs-score .bs-found-note::before { left: 8px; top: 8px; font-size: .9rem; }
+
 .bs-pips i, .bs-pips.is-vona i.is-on, .bs-pips.is-vin i.is-on { width: 36px; height: 18px; }
 .bs-pips i.is-l1, .bs-pips.is-vona i.is-l1.is-on, .bs-pips.is-vin i.is-l1.is-on { width: 18px; }
 .bs-pips i.is-l3, .bs-pips.is-vona i.is-l3.is-on, .bs-pips.is-vin i.is-l3.is-on { width: 54px; }
@@ -5433,7 +5195,6 @@ html.is-still .bs-spark { animation: none; }
 .bs-env-btn:active { transform: scale(.9); }
 .bs-env-btn.is-hidden { opacity: .35; filter: grayscale(1); box-shadow: none; cursor: default; }
 .bs-ship-note { pointer-events: auto; cursor: pointer; }
-.bs-found-list { display: grid; gap: 8px; width: 100%; margin-bottom: 8px; }
 
 /* ── Вкладення листа в конверт: рядок у «Написать», шторка «Музыка», запис голосу, програвач, у відкритому листі ── */
 /* Шторки, відкриті поверх «Написать» (фото, гифка, музика), — над нею разом зі своїм тлом */
@@ -5441,13 +5202,6 @@ html.is-still .bs-spark { animation: none; }
 .sheet-write ~ .sheet { z-index: 22; }
 .write-att { margin-bottom: 8px; }
 .write-att[hidden] { display: none; }
-.write-att-chip { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; border-radius: 14px;
-  background: color-mix(in srgb, var(--lavender) 30%, transparent); border: 1.5px dashed color-mix(in srgb, var(--plum) 35%, transparent); }
-.write-att-thumb { flex: none; width: 44px; height: 44px; border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--plum) 10%, transparent); }
-.write-att-thumb > :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; }
-.write-att-text { flex: 1; min-width: 0; font: 600 .95rem/1.3 var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.write-att-x { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 1.1rem; cursor: pointer; }
-.write-att-x:active { background: color-mix(in srgb, var(--plum) 12%, transparent); }
 
 .ea-body { display: grid; gap: 10px; padding-bottom: 4px; }
 .ea-choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; box-sizing: border-box;
@@ -5623,36 +5377,21 @@ input.is-picker::-webkit-calendar-picker-indicator { opacity: .55; cursor: point
 .env-reread-item:active { background: color-mix(in srgb, var(--lavender) 34%, var(--paper)); }
 .env-reread-text { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 [data-dark] .env-reread-item { background: color-mix(in srgb, var(--star) 10%, transparent); }
-/* «Уже в конверте» — його записки в її конверті: докласти фото, гифку, пісню до ще не відкритої */
-.write-tpl { justify-self: start; margin-top: 6px; padding: 8px 0; border: 0; background: none; color: var(--wax); font: 600 .875rem/1.3 var(--ui); text-align: left; cursor: pointer; }
-.write-tpl[hidden] { display: none; }
-[data-dark] .write-tpl { color: var(--star); }
+
 .tpl-sheet { display: flex; flex-direction: column; max-height: 88dvh; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
 .tpl-hint { margin: 0 0 10px; font-size: .8125rem; color: var(--ink-soft); }
 .tpl-list { display: grid; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.tpl-row { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--lavender) 20%, var(--paper)); }
-[data-dark] .tpl-row { background: color-mix(in srgb, var(--star) 10%, transparent); }
-.tpl-row.is-read { opacity: .55; }
+
 .tpl-row.is-busy :is(.tpl-tools, .tpl-status) :is(button, label) { pointer-events: none; opacity: .4; }
 .tpl-text { margin: 0; font-size: .9375rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-/* Ряд кнопок під листом: зліва «приложить» (📷 🎞 🎵), справа «поправить» і «убрать»; над ним — що вже прикладено */
-.tpl-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.tpl-group { display: flex; gap: 6px; }
-.tpl-fix { margin-left: auto; }
-.tpl-status { display: flex; align-items: center; gap: 8px; }
-.tpl-status[hidden] { display: none; }
-.tpl-state { flex: 1; font-size: .8125rem; color: var(--ink-soft); }
-.tpl-has { color: var(--wax); font-weight: 600; }
-[data-dark] .tpl-has { color: var(--star); }
-.tpl-add, .tpl-x { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; font-size: 1.15rem; line-height: 1; cursor: pointer; }
-.tpl-x { width: 36px; height: 36px; font-size: .9rem; }
+
 .tpl-field {
   width: 100%; min-height: 96px; max-height: 40dvh; padding: 10px 12px; resize: vertical; box-sizing: border-box;
   border: 1.5px solid color-mix(in srgb, var(--wax) 45%, transparent); border-radius: 10px;
   background: var(--paper); color: inherit; font: 400 .9375rem/1.4 var(--ui);
 }
 [data-dark] .tpl-field { border-color: color-mix(in srgb, var(--star) 45%, transparent); background: transparent; }
-.tpl-edit-btns { display: flex; justify-content: flex-end; gap: 8px; }
+
 .pl-sheet { display: flex; flex-direction: column; gap: 10px; max-height: 88dvh; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
 .pl-all { align-self: start; }
 .pl-all[hidden], .pl-shuffle[hidden] { display: none; }
@@ -5712,7 +5451,6 @@ input.is-picker::-webkit-calendar-picker-indicator { opacity: .55; cursor: point
 .letter-att:empty, .ea-below:empty { display: none; }
 .ea-below { margin-top: 12px; }
 .ph-pet-emoji { display: grid; place-items: center; width: 100%; height: 100%; font-size: 1.6rem; line-height: 1; }
-
 
 /* «＋»: не суцільний фон, а свій світ. У неї — рожево-лавандові хмарки й розсип сердечок; у нього — нічне небо:
    зорі, золоте сяйво в куті, тонкий місяць. Плитки — напівпрозоре скло поверх */
@@ -5912,22 +5650,18 @@ html.is-still :is(.wm-sakura, .wm-planet > g, .wm-planet .wm-star), html.is-cove
 .voice-card.is-gone { min-width: 0; }
 .vc-gone { color: var(--ink-soft); font-size: .875rem; font-style: italic; }
 @media (prefers-reduced-motion: reduce) { .vr-dot, .vr-lock i, .voice-card.is-loading .vc-play, .voice-card.is-saying .vc-say { animation: none; } }
-/* «🎲 Кубики»: три кубики в ряд (что · где · как), під кожним — що випало; купон — фразою під ними */
-.dice-block { gap: 12px; }
+
 .dice-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; align-items: start; }
 .dice-col { display: grid; justify-items: center; gap: 6px; text-align: center; }
 .dice-label { font-size: .75rem; font-weight: 600; color: var(--plum); opacity: .75; }
 .dice-die { display: grid; place-items: center; width: 64px; height: 64px; box-sizing: border-box; font-size: 34px; line-height: 1; border-radius: 14px; background: #fff; border: 2px solid #E0314F; box-shadow: 0 3px 0 color-mix(in srgb, #E0314F 35%, transparent); }
 .dice-word { min-height: 2.4em; font-size: .875rem; line-height: 1.2; font-weight: 600; }
 .dice-phrase { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--lavender) 35%, transparent); font-size: 1.05rem; line-height: 1.3; text-align: center; }
-.dice-block.is-rolling .dice-die { animation: dice-shake .18s linear infinite alternate; }
-.dice-block.is-rolling .dice-col:nth-child(2) .dice-die { animation-delay: -.06s; }
-.dice-block.is-rolling .dice-col:nth-child(3) .dice-die { animation-delay: -.12s; }
-.dice-block.is-rolling .dice-word, .dice-block.is-rolling .dice-phrase { visibility: hidden; }
+
 .dice-word.is-in { animation: dice-in .3s ease-out; }
 @keyframes dice-shake { from { transform: rotate(-14deg) translateY(-3px); } to { transform: rotate(12deg) translateY(2px); } }
 @keyframes dice-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-.dice-reroll { width: 100%; min-height: 48px; margin-top: 8px; }
+
 .dice-row-mini { display: inline-grid; grid-template-columns: repeat(3, 34px); gap: 8px; padding: 4px 0; }
 .dice-row-mini .dice-die { width: 34px; height: 34px; font-size: 19px; border-radius: 8px; border-width: 1.5px; box-shadow: none; }
 .dice-row-mini.is-rolling .dice-die { animation: dice-shake .18s linear infinite alternate; }
@@ -5940,7 +5674,7 @@ html.is-still :is(.wm-sakura, .wm-planet > g, .wm-planet .wm-star), html.is-cove
 [data-dark] .dice-label { color: var(--star); }
 [data-dark] .dice-die { background: #FFF6E0; border-color: var(--star); box-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
 [data-dark] .dice-phrase { background: rgba(255, 255, 255, .08); }
-@media (prefers-reduced-motion: reduce) { .dice-block.is-rolling .dice-die, .dice-row-mini.is-rolling .dice-die, .dice-word.is-in { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dice-row-mini.is-rolling .dice-die, .dice-word.is-in { animation: none; } }
 .gwish-card .dice-row-mini { align-self: center; justify-self: center; margin: 2px auto 0; }
 /* Меню 18+: плитки більші, опис — у кілька рядків, плашки значків — вишневі із золотом */
 .games-sheet .adult-door .game-icon, .adult-sheet .game-tile .game-icon { background: linear-gradient(145deg, #7E1C44, #45091F); box-shadow: inset 0 0 0 1.5px rgba(243, 205, 133, .6), 0 6px 14px -8px rgba(0, 0, 0, .6); --gi-ink: #FBE9D0; --gi-soft: #C77A98; --gi-gold: #F3CD85; --gi-paper: #FBE9D0; }
@@ -6189,7 +5923,7 @@ html.is-bday[data-side] .chat-head.is-me-free .chat-free-btn, html.is-bday[data-
 html.is-bday[data-side] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-bday[data-side] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-bday[data-side] .depth .sgr { left: 54%; top: 17%; width: min(35%, 165px); }
-html.is-bday[data-side] :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/bday-her.webp?v=2") center bottom / cover no-repeat; }
+html.is-bday[data-side] :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/bday-fest.webp?v=1") center bottom / cover no-repeat; }
 html.is-bday[data-side] .dv-front { opacity: 1; background: none; }
 html.is-bday[data-side] :is(.dv-moon, .ds-moon, .sky-link, .link-spark, .sky-b, .ds-chart) { display: none; }
 html.is-bday[data-side].is-hisday { --ih: max(100vh + 64px, 206.67vw + 132px); }
@@ -6208,7 +5942,7 @@ html.is-bday[data-side].is-hisday .chat-head.is-me-free .chat-free-btn, html.is-
 html.is-bday[data-side].is-hisday .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-bday[data-side].is-hisday :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-bday[data-side].is-hisday .depth .sgr { left: 54%; top: 17%; width: min(35%, 165px); }
-html.is-bday[data-side].is-hisday :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/bday-him.webp?v=2") center bottom / cover no-repeat; }
+html.is-bday[data-side].is-hisday :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/bday-fest.webp?v=1") center bottom / cover no-repeat; }
 html.is-bday[data-side].is-hisday .dv-front { opacity: 1; background: none; }
 html.is-bday[data-side].is-hisday :is(.dv-moon, .ds-moon, .sky-link, .link-spark, .sky-b, .ds-chart) { display: none; }
 html.is-bday[data-side] .bday-cake { position: absolute; display: block; right: 48px; bottom: calc(var(--ih) * .165); width: 150px; height: 110px; background: url("../art/season/cake-her.webp") center / contain no-repeat; }
@@ -6218,10 +5952,42 @@ html.is-bday[data-side] .depth .sgr { left: 57%; top: 12%; width: 130px; }
 .bday-cake.is-out .bday-flame { opacity: 0; }
 @keyframes bday-flame { 0% { transform: scale(1, .92) rotate(-4deg); } 45% { transform: scale(.9, 1.1) rotate(3deg); } 100% { transform: scale(1.04, .98) rotate(5deg); } }
 .ny-fly .bday-smoke { width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: radial-gradient(circle, rgba(230, 225, 240, .8), transparent 70%); }
+/* Фото над тортом у ритуалі: гірлянда, «Наше фото», під ним улюбленці; торт і підпис — нижче */
+.bc-photos { --bulb: #FF8FC0; --pin: #E04C8A; position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 58px); z-index: 1; height: min(50vh, 400px); pointer-events: none; animation: bc-in .7s ease-out both; }
+.cw-stage.is-his .bc-photos, html.is-hisday .bc-photos { --bulb: #FFD27A; --pin: #E0A030; }
+@keyframes bc-in { from { opacity: 0; transform: translateY(-14px); } }
+.bc-wire { position: absolute; left: 0; right: 0; top: 0; height: 40px; }
+.bc-wire::before { content: ""; position: absolute; left: -2%; right: -2%; top: -10px; height: 34px; border-bottom: 1.5px solid rgba(40, 20, 30, .7); border-radius: 0 0 50% 50%; }
+.bc-bulb { --c: var(--bulb); position: absolute; width: 10px; height: 14px; border-radius: 50% 50% 45% 45%; background: var(--c); box-shadow: 0 0 10px 3px color-mix(in srgb, var(--c) 65%, transparent), 0 0 28px 9px color-mix(in srgb, var(--c) 28%, transparent); animation: bc-blink 1.6s calc(var(--i) * .16s) ease-in-out infinite; }
+.bc-bulb:nth-child(3n + 2) { --c: #FFF3D6; }
+.bc-bulb:nth-child(3n) { --c: #9FD8FF; }
+.bc-bulb:nth-child(4n + 1) { animation-name: bc-blink, bc-twinkle; animation-duration: 1.6s, 3.1s; }
+@keyframes bc-blink { 0%, 100% { opacity: 1; transform: scale(1); } 45% { opacity: .2; transform: scale(.82); box-shadow: none; } }
+@keyframes bc-twinkle { 50% { filter: brightness(1.6); } }
+.bc-card { position: absolute; padding: 6px 6px 24px; border-radius: 3px; background: #FFFDF8; box-shadow: 0 14px 28px -10px rgba(0, 0, 0, .8); }
+.bc-card img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.bc-card b { position: absolute; left: 0; right: 0; bottom: 3px; font: 600 13px var(--hand); color: #5A2A4A; text-align: center; }
+.bc-pin { position: absolute; left: 50%; top: -7px; width: 13px; height: 13px; margin-left: -6px; border-radius: 50%; background: var(--pin); box-shadow: 0 2px 4px rgba(0, 0, 0, .5); }
+.bc-card.is-us { left: 50%; top: 34px; width: min(42vw, 24vh, 190px); aspect-ratio: 1 / 1.05; height: auto; transform: translateX(-50%) rotate(-3deg); }
+.bc-card.is-us img { height: auto; aspect-ratio: 1 / 1.05; }
+.bc-card.is-pet { width: min(23vw, 13vh, 100px); }
+.bc-card.is-pet img { height: auto; aspect-ratio: 1; }
+.bc-card.is-p0 { left: 2%; top: calc(34px + min(14vw, 8vh, 64px)); transform: rotate(-8deg); }
+.bc-card.is-p1 { right: 2%; top: 14px; transform: rotate(7deg); }
+.bc-card.is-p2 { right: 3%; top: calc(24px + min(32vw, 18vh, 140px)); transform: rotate(-5deg); }
+.cw-stage.has-photos { align-content: end; }
+.cw-stage.has-photos .cw-table { width: min(60vw, 30vh, 280px); margin: 6px 0 70px; }
+@media (prefers-reduced-motion: reduce) { .bc-bulb, .bc-photos { animation: none; } }
+.bday-wish { position: fixed; z-index: 30; top: calc(env(safe-area-inset-top) + 96px); left: 12px; right: 12px; max-width: 420px; margin: 0 auto; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; animation: bday-wish-in .35s cubic-bezier(.2, .9, .3, 1.2) both; transition: opacity .4s, transform .4s; }
+.bday-wish .mascot { width: 52px; height: 52px; }
+.bday-wish .bubble { margin: 0 0 6px; padding: 8px 12px; font-size: .9375rem; }
+.bday-wish.is-out { opacity: 0; transform: translateY(-8px); }
+@keyframes bday-wish-in { from { opacity: 0; transform: translateY(-10px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .bday-wish { animation: none; } }
 .bday-balloon { position: absolute; left: 0; top: 0; background: url("../art/season/balloons.webp") 0 0 / 300% 100% no-repeat; }
 @media (min-aspect-ratio: 1/1) {
-html.is-bday[data-side] :is(.dv-mid, .ds-pic) { background-image: url("../art/season/bday-her-wide.webp?v=2"); }
-html.is-bday[data-side].is-hisday :is(.dv-mid, .ds-pic) { background-image: url("../art/season/bday-him-wide.webp?v=2"); }
+html.is-bday[data-side] :is(.dv-mid, .ds-pic) { background-image: url("../art/season/bday-fest.webp?v=1"); }
+html.is-bday[data-side].is-hisday :is(.dv-mid, .ds-pic) { background-image: url("../art/season/bday-fest.webp?v=1"); }
 html.is-bday[data-side] .bday-cake { right: 72%; bottom: calc(var(--ih) * .13); width: 230px; height: 169px; }
 html.is-bday[data-side] .depth .sgr { left: 12%; top: 13%; width: 230px; }
 }
@@ -6700,7 +6466,7 @@ button.dice-die.is-big:active { transform: scale(.94); }
 /* «Наши планы»: купони з «Кубиков» — оксамитом із золотом, щоб видно одразу */
 .plan-coupons { margin: 0 0 14px; padding: 12px; border-radius: 20px; color: #FBE9D0; background: radial-gradient(120% 100% at 0% 0%, #6B1236 0%, #3A0A1F 60%, #22050F 100%); box-shadow: inset 0 0 0 1.5px rgba(232, 192, 106, .55), 0 12px 26px -16px rgba(34, 5, 15, .9); }
 .plan-coupons.is-folded { padding: 0; background: none; box-shadow: none; }
-.plan-coupons-show { padding: 6px 12px; border: 1px dashed rgba(160, 69, 126, .5); border-radius: 999px; background: none; color: var(--ink-soft); font-size: .85rem; cursor: pointer; }
+
 .plan-coupons-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; }
 .plan-coupons-head[aria-expanded="true"] { margin-bottom: 8px; }
 .plan-coupons-head b { font: 700 1.4rem/1.15 var(--hand); color: #F3CD85; }
@@ -6745,7 +6511,7 @@ button.plan-hit { cursor: pointer; }
 .write-envname { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .write-envname b { font: 400 1.5rem/1.05 var(--hand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .write-envname small { font-size: .8125rem; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.write-envmore { flex: none; font-size: .8125rem; color: var(--ink-soft); white-space: nowrap; }
+
 .write-envlook { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin: 2px 0 0; padding: 0 12px;
   border: 0; border-top: 1px dashed var(--env-shade); border-radius: 0 0 12px 12px; background: none; color: var(--ink-soft); font: 400 .8125rem/1.2 var(--ui); text-align: left; cursor: pointer; }
 [data-dark] .write-envlook { border-top-color: color-mix(in srgb, var(--star) 30%, transparent); }
@@ -7171,7 +6937,7 @@ html.is-covered .meme-wrap-cover::after { animation-play-state: paused; }
 [data-dark] .tk-mix-cell { border-color: color-mix(in srgb, var(--star) 35%, transparent); background: rgba(255, 255, 255, .06); }
 [data-dark] .tk-mix-cell.is-gift { border-color: var(--star); background: rgba(224, 169, 58, .22); }
 [data-dark] .tk-odds { color: var(--star); }
-.tk-stakes { display: grid; gap: 2px; font-size: .9375rem; }
+
 .tk-mini { display: flex; justify-content: center; gap: 4px; margin: 4px 0 2px; }
 .tk-mini-cell { display: grid; place-items: center; width: 26px; height: 24px; border-radius: 6px; background: color-mix(in srgb, var(--plum) 12%, transparent); font-size: .8125rem; opacity: .45; }
 .tk-mini-cell.is-open { box-shadow: inset 0 0 0 1.5px #E0A93A; background: color-mix(in srgb, #FFE9A8 55%, transparent); opacity: 1; }

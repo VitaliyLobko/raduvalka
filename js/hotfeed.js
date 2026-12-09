@@ -7,7 +7,6 @@ import { h } from './ui.js';
 import { HOT_LEVELS, MATCH } from './hotcard.js';
 export const openHot = async (...a) => (await import('./hot.js')).openHot(...a);
 
-const N = 10;
 export const POLL = 3000;
 export { HOT_LEVELS };
 export const gen = () => (who().partner === 'она' ? 'её' : 'его');

@@ -6,6 +6,7 @@ import { sfx, soundOn, SONG_MS, samplesReady, myInstrument } from './sound.js';
 import { WICKS, cakeOut } from './bday.js';
 import { rocket, rnd } from './nysky.js';
 import { festiveToday, openFromFeed } from './feed.js';
+import { bdayPhotos } from './bdaycollage.js';
 
 const html = document.documentElement;
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -93,6 +94,8 @@ export function cakeWish({ demo = false } = {}) {
     sky, shut, cap, h('div', { class: 'cw-table' }, letter, cake), hint, meter);
   document.body.append(el);
   cur = el;
+  // Над тортом висять «Наше фото» й улюбленці під гірляндою (альбом порожній — без них)
+  bdayPhotos().then((p) => { if (p && cur === el) { el.insertBefore(p, cap); el.classList.add('has-photos'); } }).catch(() => {});
 
   // start (чекаємо тап: без дотику браузер не дасть звуку) → song → wish → blow → done
   let phase = 'start';
