@@ -214,10 +214,18 @@ function perfLines() {
   const [r, ...old] = perfLast();
   const head = h('p', { class: 'about-sub' }, 'Запуск этого телефона');
   if (!r) return [head, h('p', { class: 'tech-hint' }, 'Замера ещё нет — закрой Радовалку и открой снова')];
-  const parts = [`экран ${sec(r.screen)}`, `ответ сервера ${sec(r.boot)}`];
+  const parts = [`экран ${sec(r.screen)}`];
   if (r.wait > 999) parts.push(`PIN не считается (${sec(r.wait)})`);
+  // Відповідь сервера по частинах (r.net — з 0.7.192; без timing-allow-origin — лише «код до запроса»)
+  const n = r.net;
+  const ms = (x) => `${num(x)} мс`;
+  const netParts = n ? [`код до запроса ${ms(n.sent)}`,
+    ...(n.wait != null ? [`соединение ${ms(n.conn)}`, ...(n.srv >= 0 ? [`сервер ${ms(n.srv)}`, `сеть ${ms(Math.max(0, n.wait - n.srv))}`] : [`ожидание ${ms(n.wait)}`]), `приём ${ms(n.down)}`]
+      : [`запрос и ответ ${ms(n.got - n.sent)}`])] : [];
   return [head,
     line('⏱', 'До чата', sec(r.chat), parts.join(', ')),
+    line('🔌', 'Ответ сервера', sec(n ? n.got : r.boot), netParts.join(', ') || 'Подробности будут со следующего запуска'),
+    n ? line('🖼', 'Отрисовка', ms(Math.max(0, r.screen - n.got)), 'От ответа сервера до готового экрана') : null,
     r.loaf ? line('🧩', 'Код', `${num(r.js)} мс`, 'Скрипты в долгих кадрах (дольше 50 мс), до чата и 3 с после') : null,
     r.loaf ? line('📐', 'Стили и раскладка', `${num(r.layout)} мс`, 'Перестройка страницы в тех же кадрах') : null,
     line('🐢', 'Подвисания', r.longN ? `${r.longN} шт, ${num(r.longMs)} мс` : 'нет', 'Задачи дольше 50 мс — экран в это время не отвечает'),

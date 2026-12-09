@@ -50,11 +50,24 @@ function save() {
     if (f.styleAndLayoutStart) layout += f.startTime + f.duration - f.styleAndLayoutStart;
   }
   const long = tasks.filter(inRange);
+  // Запит boot по частинах: коли пішов (до того — завантаження коду), зʼєднання, сервер (Server-Timing), мережа, прийом.
+  // Подробиці лише з timing-allow-origin від воркера; без нього requestStart = 0 — лишаються «пішов» і «прийшов»
+  const b = performance.getEntriesByType('resource').find((e) => e.name.includes('/api/boot'));
+  const net = b ? {
+    sent: Math.round(b.startTime),
+    got: Math.round(b.responseEnd),
+    ...(b.requestStart ? {
+      conn: Math.round(Math.max(0, (b.connectEnd || b.startTime) - b.startTime)),
+      wait: Math.round(b.responseStart - b.requestStart),
+      down: Math.round(b.responseEnd - b.responseStart),
+      srv: Math.round(b.serverTiming?.find((t) => t.name === 'w')?.duration ?? -1),
+    } : {}),
+  } : null;
   const row = {
     at: Date.now(), v: VERSION, kind: nav?.type || '', cores: navigator.hardwareConcurrency || 0, mem: navigator.deviceMemory || 0,
     dcl: Math.round(nav?.domContentLoadedEventEnd || 0), boot: Math.round(marks.boot || 0), screen: Math.round(marks.screen || 0),
     chat: Math.round(marks.chat), loaf: frames.length > 0, js: Math.round(js), layout: Math.round(layout),
-    longN: long.length, longMs: Math.round(long.reduce((s, t) => s + t.duration, 0)), wait: Math.round(paused),
+    longN: long.length, longMs: Math.round(long.reduce((s, t) => s + t.duration, 0)), wait: Math.round(paused), net,
   };
   try { localStorage.setItem(KEY, JSON.stringify([row, ...perfLast()].slice(0, KEEP))); } catch { /* приватне вікно */ }
 }

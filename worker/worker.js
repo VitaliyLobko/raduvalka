@@ -208,8 +208,12 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     try {
       const info = {};
+      const t0 = Date.now();
       const res = await route(req, env, ctx, info);
       for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+      // Скільки воркер готував відповідь (час у Workers іде лише на очікуванні бази й мережі — саме це й цікаво);
+      // телефон бачить це разом із timing-allow-origin — «⚙️ Техническое» → «Запуск этого телефона»
+      res.headers.set('server-timing', `w;dur=${Date.now() - t0}`);
       if (info.side && res.status < 400 && req.method !== 'GET' && !QUIET.test(info.path)) {
         ctx?.waitUntil?.(bumpPulse(env.DB, SIDES));
       }
@@ -620,6 +624,8 @@ function corsHeaders(req) {
     'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS',
     'access-control-allow-headers': 'authorization, content-type, x-no-push, x-file-meta',
     'access-control-max-age': '86400',
+    // Своїм сторінкам — подробиці часу запиту (зʼєднання, очікування, Server-Timing) для заміру запуску
+    'timing-allow-origin': origin,
     vary: 'Origin',
   };
 }
