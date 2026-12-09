@@ -100,6 +100,12 @@ function healthLines(s) {
     t.on ? `За месяц: ${relayCalls} из ${calls} разговоров, ${num(relayMin)} мин. Считает каждый телефон после звонка; списания смотри в Cloudflare → Billing`
       : 'Звонки идут только напрямую');
 
+  // Браузерний дзвінок (не Звонилка): давно не було в обох — його можна прибрати
+  const web = hl.web || {};
+  const webLast = Math.max(web.vin || 0, web.vona || 0);
+  add(false, '🌐', 'Звонок в браузере', webLast ? at(webLast) : 'ещё не было',
+    `Без «Звонилки». У тебя: ${web.vin ? at(web.vin) : 'не было'}, у неё: ${web.vona ? at(web.vona) : 'не было'}`);
+
   const ai = hl.ai;
   add(false, '🤖', 'ИИ сегодня', `${num((ai.wa || 0) + (ai.claude || 0))} запросов`,
     [`Cloudflare ${num(ai.wa)}`, ai.claudeKey ? `Claude ${num(ai.claude)}: ${num(ai.tin)} токенов на вход, ${num(ai.tout)} на выход` : null,

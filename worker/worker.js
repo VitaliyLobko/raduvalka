@@ -6018,6 +6018,8 @@ async function callRoute(req, env, side, path, notify) {
     const secs = num(b.secs, 6 * 3600);
     const rx = num(b.rx, 20 * 1024 ** 3);
     await bumpMonth(env.DB, `turn:${side}`, b.relay ? { calls: 1, secs, relayCalls: 1, relaySecs: secs, rx } : { calls: 1, secs });
+    // call/usage шле лише дзвінок у браузері (Звонилка — ні): коли він був востаннє — у «⚙️ Техническое»
+    await putDoc(env.DB, `call-web:${side}`, { at: Date.now(), secs });
     return json({ ok: true });
   }
   const sdp = (v) => (typeof v === 'string' && v.length <= CALL_SDP_MAX ? v : null);
@@ -6566,7 +6568,7 @@ async function noteError(env, where, e) {
   } catch { /* база недоступна — лишається console.error */ }
 }
 
-const HEALTH_DOCS = ['cron-at', 'errors', 'ai-day', 'turn:vin', 'turn:vona', 'push-last:vin', 'push-last:vona', 'gif-fail:g', 'gif-fail:k'];
+const HEALTH_DOCS = ['cron-at', 'errors', 'ai-day', 'turn:vin', 'turn:vona', 'push-last:vin', 'push-last:vona', 'gif-fail:g', 'gif-fail:k', 'call-web:vin', 'call-web:vona'];
 async function techHealth(env, now) {
   const db = env.DB;
   const hour = now - 3600e3;
@@ -6584,6 +6586,7 @@ async function techHealth(env, now) {
     errors: doc.errors?.list || [],
     ai: { ...cur(doc['ai-day'], dayKey(now)), claudeKey: !!env.ANTHROPIC_KEY },
     turn: { vin: cur(doc['turn:vin'], monthKey(now)), vona: cur(doc['turn:vona'], monthKey(now)), on: !!env.TURN_KEY_ID },
+    web: { vin: doc['call-web:vin']?.at || null, vona: doc['call-web:vona']?.at || null },
     push: Object.fromEntries(SIDES.map((s) => [s, { subs: subs.results.find((r) => r.side === s)?.n || 0, last: doc[`push-last:${s}`] || null }])),
     gif: { giphy: gif.g, klipy: gif.k, giphyCap: 100, giphyOn: !!env.GIPHY_KEY, klipyOn: !!env.KLIPY_KEY, fail: { giphy: doc['gif-fail:g'] || null, klipy: doc['gif-fail:k'] || null } },
   };
