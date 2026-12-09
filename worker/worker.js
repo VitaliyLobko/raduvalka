@@ -2858,7 +2858,8 @@ function draftOk(t, src) {
 async function gifSearch(url, env) {
   if (!env.GIPHY_KEY && !env.KLIPY_KEY) throw fail(503, 'nokey');
   const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
-  const offset = Math.max(0, Math.min(200, Number(url.searchParams.get('offset')) || 0));
+  // До 1000 по одному запиту (GIPHY пускає майже до 5000): далі сторінка повторювалась би
+  const offset = Math.max(0, Math.min(1000, Number(url.searchParams.get('offset')) || 0));
   const trending = url.searchParams.get('trending') === '1';
   // Суміш настрою просить по 4 з кількох пошуків; звичайна сторінка — 12
   const limit = Math.max(4, Math.min(12, Number(url.searchParams.get('limit')) || 12));

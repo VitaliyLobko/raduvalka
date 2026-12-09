@@ -196,9 +196,11 @@ const PER = 4; // з кожного пошуку суміші — по 4, раз
 const GIF_START = 'radovalka:gif-start';
 const starts = () => { try { return JSON.parse(localStorage.getItem(GIF_START)) || {}; } catch { return {}; } };
 const startOf = (key) => Number(starts()[key]) || 0;
-function seenTo(key, next) {
+// Глибше сервер не гортає (worker gifSearch): по одному запиту до 1000; суміш настрою — три запити, утричі більше
+const GIF_MAX = 1000;
+function seenTo(key, next, max = GIF_MAX) {
   const all = starts();
-  all[key] = next > 180 ? 0 : next;
+  all[key] = next + 12 > max ? 0 : next;
   const keys = Object.keys(all);
   if (keys.length > 60) delete all[keys[0]];
   try { localStorage.setItem(GIF_START, JSON.stringify(all)); } catch { /* приватний режим — щоразу з початку */ }
@@ -368,7 +370,10 @@ function gifPanel(done) {
     if (append) grid.append(...tiles);
     else grid.replaceChildren(...tiles);
     more.hidden = !full;
-    if (!source.favs && !source.recent) seenTo(keyOf(source), full ? offset + 12 : 0);
+    const max = source.mood || source.qs ? GIF_MAX * 3 : GIF_MAX;
+    // Далі за стелю — та сама сторінка; кнопки «Ещё» нема
+    if (full && offset + 24 > max) { full = false; more.hidden = true; }
+    if (!source.favs && !source.recent) seenTo(keyOf(source), full ? offset + 12 : 0, max);
     if (!list.length && !append) grid.replaceChildren(h('p', { class: 'mk-wait' }, 'Ничего не нашлось — попробуй другое слово.'));
   };
   more.addEventListener('click', () => { offset += 12; load(true); });
