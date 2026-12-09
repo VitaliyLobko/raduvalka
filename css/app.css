@@ -7740,6 +7740,16 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .tr-day-big .tr-card { width: 150px; }
 .tr-day-flip { cursor: pointer; border-radius: 12px; }
 .tr-day-flip:focus-visible { outline: 2px solid #F3CD85; outline-offset: 4px; }
+/* Відкрита карта — тап відкриває її крупно (zoomCard); вікно фото, але картинка всередині — карта, не фото */
+.tr-face.is-zoomable { cursor: zoom-in; }
+.tr-face.is-zoomable:active { scale: .97; }
+.tr-face.is-zoomable:focus-visible { outline: 2px solid #F3CD85; outline-offset: 3px; }
+.tr-zoom { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px;
+  padding: max(64px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
+.tr-zoom .tr-zoom-card { width: min(88vw, calc((100dvh - 220px) * .6), 420px); border-radius: 18px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .6), 0 0 0 1px rgba(232, 192, 106, .45), 0 0 34px rgba(243, 205, 133, .25); }
+.tr-zoom .tr-pic { max-width: none; max-height: none; border-radius: 0; background: none; object-fit: cover; }
+.tr-zoom-text { max-width: 30ch; margin: 0; text-align: center; color: #F6E7C8; font: 400 1.375rem/1.25 'Marck Script', cursive; }
 
 /* «🌸 Цикл»: п'ята вкладка (поки лише тестова пара), чип фази в шапці, календар зі смугами фаз */
 .has-cycle .tabs { grid-template-columns: repeat(5, 1fr); }

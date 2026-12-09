@@ -3,7 +3,7 @@
 import { who } from './data.js';
 import { h, toast } from './ui.js';
 import { send } from './api.js';
-import { faceEl, backEl, arcName } from './tarotart.js';
+import { faceEl, backEl, arcName, zoomable } from './tarotart.js';
 import { polinaSays, polinaLine } from './polina.js';
 
 // Репліка карти дня — стала на добу (за датою), щоб картка в чаті не міняла слова
@@ -29,7 +29,7 @@ export function tdayCard(n) {
     card.className = `duel-card tk-card tr-feed tr-day${shut ? ' is-turn' : ''}`;
     card.replaceChildren(...[
       h('div', { class: 'tk-card-top' }, h('span', { class: 'duel-card-head' }, head)),
-      h('div', { class: 'tr-minis' }, n.opened ? faceEl(n.arc, 'is-mini') : backEl('is-mini')),
+      h('div', { class: 'tr-minis' }, n.opened ? zoomable(faceEl(n.arc, 'is-mini'), n.arc, n.text) : backEl('is-mini')),
       n.opened ? opened(n) : polinaSays(h('p', { class: 'tk-status' }, n.mine ? polinaLine('day', daySeed(n.date)) : 'Карта лежит рубашкой вверх')),
       shut ? h('div', { class: 'tk-actions' }, h('button', { type: 'button', class: 'duel-card-go', onclick: open }, '☀️ Открыть')) : null,
     ].filter(Boolean));
@@ -52,11 +52,11 @@ export async function tdayPop(n) {
     try { await openDay(n); paint(); } catch { toast('Не открылось — нет связи'); } finally { busy = false; }
   }
   function paint() {
-    slot.replaceChildren(n.opened ? faceEl(n.arc) : h('div', {
+    slot.replaceChildren(n.opened ? zoomable(faceEl(n.arc), n.arc, n.text) : h('div', {
       class: 'tr-day-flip', role: 'button', tabindex: '0', 'aria-label': 'Перевернуть карту', onclick: flip,
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } },
     }, backEl('is-glow')));
-    if (n.opened) tip.replaceWith(opened(n));
+    if (n.opened) tip.replaceWith(opened(n), h('p', { class: 'tr-hint' }, 'Нажми на карту, чтобы рассмотреть'));
   }
   sh.body.append(polinaSays(h('p', { class: 'tr-sub' }, polinaLine('day', daySeed(n.date)))), slot, tip, done);
   paint();

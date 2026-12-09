@@ -57,6 +57,35 @@ export function faceEl(arc, cls = '', rev = false) {
   });
 }
 
+// Відкрита карта на весь екран: спершу та сама (вже завантажена) картинка, крупна art/tarot/big/<id>.webp
+// підміняє її, щойно докачається (тягнеться лише тут); під картою — назва й слова. Тап будь-де, ✕ чи Esc — закрити
+export function zoomCard(arc, text = '', rev = false) {
+  const face = faceEl(arc, 'tr-zoom-card', rev);
+  const pic = face.querySelector('.tr-pic');
+  const big = new Image();
+  big.onload = () => { pic.src = big.src; };
+  big.src = `art/tarot/big/${arc}.webp`;
+  const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const box = h('div', { class: 'photo-view tr-zoom', role: 'dialog', 'aria-modal': 'true', 'aria-label': arcName(arc), onclick: close },
+    face,
+    text ? h('p', { class: 'tr-zoom-text' }, text) : null,
+    h('button', { type: 'button', class: 'photo-view-close', 'aria-label': 'Закрыть' }, '✕'));
+  document.addEventListener('keydown', onKey);
+  document.body.append(box);
+  box.querySelector('button').focus();
+}
+// Відкриту карту — у кнопку «рассмотреть крупно»
+export function zoomable(el, arc, text = '', rev = false) {
+  el.setAttribute('role', 'button');
+  el.tabIndex = 0;
+  el.setAttribute('aria-label', `${el.getAttribute('aria-label') || arcName(arc)} — открыть крупно`);
+  el.classList.add('is-zoomable');
+  el.addEventListener('click', (e) => { e.stopPropagation(); zoomCard(arc, text, rev); });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zoomCard(arc, text, rev); } });
+  return el;
+}
+
 // Сорочка: вишневий оксамит, подвійна золота рамка, медальйон «сонце й місяць»
 const BACK = `<svg class="tr-ic" viewBox="-30 -50 60 100" aria-hidden="true"><circle r="15"/><circle r="19" stroke-dasharray="1 3.2"/>
   ${[...Array(12)].map((_, i) => `<path transform="rotate(${i * 30})" d="M0-22V-28"/>`).join('')}
