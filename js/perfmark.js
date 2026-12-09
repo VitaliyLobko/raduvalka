@@ -18,6 +18,10 @@ try { new PerformanceObserver((l) => tasks.push(...l.getEntries())).observe({ ty
 
 const paint = () => new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok, 0)); });
 export const perfMark = async (k) => { await paint(); marks[k] ??= performance.now() - paused; };
+// Мітка без очікування кадру: «код готовий» — app.js дійшов до запиту boot (усі статичні модулі вже виконані)
+// raw — справжній час (для порівняння з завантаженими файлами), без відрахування PIN, що буде вже після
+const raw = {};
+export const perfAt = (k) => { raw[k] ??= performance.now(); marks[k] ??= raw[k] - paused; };
 // Час, коли запуск чекав людину (замок PIN), — не рахуємо
 export const perfPause = (ms) => { paused += ms; };
 
@@ -36,6 +40,13 @@ export function perfWatch() {
     if (performance.now() < 120000) setTimeout(look, 50);
   };
   look();
+}
+
+// Скільки js-файлів і КБ телефон завантажив до готовності коду
+function codeAt() {
+  if (!marks.code) return {};
+  const js = performance.getEntriesByType('resource').filter((e) => /\/js\/[\w.-]+\.js/.test(e.name) && e.responseEnd <= raw.code);
+  return { code: Math.round(marks.code), files: js.length, kb: Math.round(js.reduce((s, e) => s + (e.decodedBodySize || 0), 0) / 1024) };
 }
 
 function save() {
@@ -67,6 +78,7 @@ function save() {
     at: Date.now(), v: VERSION, kind: nav?.type || '', cores: navigator.hardwareConcurrency || 0, mem: navigator.deviceMemory || 0,
     dcl: Math.round(nav?.domContentLoadedEventEnd || 0), boot: Math.round(marks.boot || 0), screen: Math.round(marks.screen || 0),
     chat: Math.round(marks.chat), loaf: frames.length > 0, js: Math.round(js), layout: Math.round(layout),
+    ...codeAt(),
     longN: long.length, longMs: Math.round(long.reduce((s, t) => s + t.duration, 0)), wait: Math.round(paused), net,
   };
   try { localStorage.setItem(KEY, JSON.stringify([row, ...perfLast()].slice(0, KEEP))); } catch { /* приватне вікно */ }

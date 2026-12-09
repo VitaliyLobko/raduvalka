@@ -1,11 +1,11 @@
 // «🎲 Игры»: вибір гри для двох (ставка — вже всередині гри); і спільна шторка для ігор
 import { h } from './ui.js';
-import { openDuel } from './duel.js';
+import { openDuel } from './duelfeed.js';
 import { get } from './api.js';
 import { DATA, who } from './data.js';
-import { openSame } from './same.js';
-import { openHot } from './hot.js';
-import { openBerry } from './berry.js';
+import { openSame } from './samefeed.js';
+import { openHot } from './hotfeed.js';
+import { openBerry } from './berryfeed.js';
 import { openDice } from './dice.js';
 import { GAME_ICONS } from './gameicons.js';
 

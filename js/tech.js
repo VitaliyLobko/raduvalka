@@ -219,19 +219,21 @@ function perfLines() {
   // Відповідь сервера по частинах (r.net — з 0.7.192; без timing-allow-origin — лише «код до запроса»)
   const n = r.net;
   const ms = (x) => `${num(x)} мс`;
-  const netParts = n ? [`код до запроса ${ms(n.sent)}`,
+  const netParts = n ? [`открытие страницы ${ms(n.sent)}`,
     ...(n.wait != null ? [`соединение ${ms(n.conn)}`, ...(n.srv >= 0 ? [`сервер ${ms(n.srv)}`, `сеть ${ms(Math.max(0, n.wait - n.srv))}`] : [`ожидание ${ms(n.wait)}`]), `приём ${ms(n.down)}`]
       : [`запрос и ответ ${ms(n.got - n.sent)}`])] : [];
   return [head,
     line('⏱', 'До чата', sec(r.chat), parts.join(', ')),
     line('🔌', 'Ответ сервера', sec(n ? n.got : r.boot), netParts.join(', ') || 'Подробности будут со следующего запуска'),
-    n ? line('🖼', 'Отрисовка', ms(Math.max(0, r.screen - n.got)), 'От ответа сервера до готового экрана') : null,
+    // «Код загружен» — з 0.7.195: коли app.js дійшов до запиту даних; раніше відлік відрисовки — від відповіді сервера
+    r.code ? line('📦', 'Код загружен', ms(r.code), `${num(r.files)} файлов, ${num(r.kb)} КБ — приложение готово взять данные`) : null,
+    n ? line('🖼', 'Отрисовка', ms(Math.max(0, r.screen - Math.max(n.got, r.code || 0))), r.code ? 'От готовых кода и данных до экрана' : 'От ответа сервера до готового экрана') : null,
     r.loaf ? line('🧩', 'Код', `${num(r.js)} мс`, 'Скрипты в долгих кадрах (дольше 50 мс), до чата и 3 с после') : null,
     r.loaf ? line('📐', 'Стили и раскладка', `${num(r.layout)} мс`, 'Перестройка страницы в тех же кадрах') : null,
     line('🐢', 'Подвисания', r.longN ? `${r.longN} шт, ${num(r.longMs)} мс` : 'нет', 'Задачи дольше 50 мс — экран в это время не отвечает'),
     r.loaf ? null : h('p', { class: 'tech-hint' }, 'Браузер не делит время на код и раскладку — обнови Chrome'),
     h('p', { class: 'tech-hint' }, `${at(r.at)}, версия ${r.v}${r.cores ? `, ${r.cores} ядер` : ''}${r.mem ? `, ${r.mem} ГБ памяти` : ''}`),
-    old.length ? h('p', { class: 'tech-hint' }, `Прошлые запуски до чата: ${old.map((x) => sec(x.chat)).join(', ')}`) : null].filter(Boolean);
+    old.length ? h('p', { class: 'tech-hint' }, `Прошлые запуски до чата: ${old.map((x) => (x.code ? `${sec(x.chat)} (код ${num(x.code)} мс)` : sec(x.chat))).join(', ')}`) : null].filter(Boolean);
 }
 
 export function openTech() {

@@ -10,7 +10,7 @@ import { previewShower, batsNow } from './depth.js';
 import { skyNow } from './skylife.js';
 import { bdayNow } from './bday.js';
 import { CATS } from './plans.js';
-import { SAME_TOPICS } from './same.js';
+import { SAME_TOPICS } from './samefeed.js';
 import { INSTRUMENTS, SOUND_NAMES, myInstrument, playAs, soundOn, soundParts } from './sound.js';
 
 // Одна шторка за раз; підшторка замість «Отладки», після ✕ чи Escape — назад до неї (back)

@@ -4,7 +4,7 @@ import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyF
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
-import { perfWatch, perfMark, perfPause } from './perfmark.js';
+import { perfWatch, perfMark, perfPause, perfAt } from './perfmark.js';
 import { setFree } from './free.js';
 import { mascotImg, petName, petFor, petLine, loadPets, firstPose, letterPose } from './icons.js';
 import { openWrite, prewarmWrite } from './write.js';
@@ -26,10 +26,10 @@ import { pushAsk, pushPanel, syncPush, watchPush, disablePush } from './push.js'
 import { startLive, check as checkLive } from './live.js';
 import { startBell } from './bell.js';
 import { sfx, RINGS, myRing, setMyRing, ringtone, soundOn, setSound, INSTRUMENTS, INSTRUMENT_FAMILIES, instrumentKey, DEFAULT_INSTRUMENT, myInstrument, setMyInstrument, partnerInstrument, setPartnerInstrument, preview } from './sound.js';
-import { openDuel } from './duel.js';
-import { openSame } from './same.js';
-import { openHot } from './hot.js';
-import { openBerry } from './berry.js';
+import { openDuel } from './duelfeed.js';
+import { openSame } from './samefeed.js';
+import { openHot } from './hotfeed.js';
+import { openBerry } from './berryfeed.js';
 import { initBack, tabChanged, leave } from './back.js';
 import { initVoice } from './voice.js';
 import { deliver, startOutbox } from './outbox.js';
@@ -41,7 +41,7 @@ import { placeBox, loadPlace } from './place.js';
 import { startDepth, isStill, setStill } from './depth.js';
 import { setSwap, swapRow } from './swap.js';
 import { maybeCookie } from './cookie.js';
-import { burst } from './fx.js';
+import { burst, loadFxLive } from './fx.js';
 import { markFestive, writeDecor, arrowArrived } from './depth.js';
 import { checkNewYear } from './newyear.js';
 import { ask } from './ask.js';
@@ -610,7 +610,8 @@ function noteUpdated() {
 
 // Свої файли, які завантажила ця сторінка: скрипти, стилі, шрифти
 // LAZY — модулі, що вантажаться лише за потреби (import()): кладемо в оболонку завжди, щоб версії не розійшлись
-const LAZY = ['./photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './masks.js', './mask-art.js', './backdrop-art.js', './voicefx.js', './voicefx-worklet.js', './callfx.js', './fx-icons.js', './search.js', './tech.js', './cakewish.js', './circlerec.js', './devices.js', './gifshrink.js', '../vendor/gifenc/gifenc.esm.js',
+// (fxlive.js і ігри — 0.7.195: великі анімації та сама гра відділені від карток стрічки)
+const LAZY = ['./fxlive.js', './sky.js', './duel.js', './battle.js', './same.js', './hot.js', './berry.js', './photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './masks.js', './mask-art.js', './backdrop-art.js', './voicefx.js', './voicefx-worklet.js', './callfx.js', './fx-icons.js', './search.js', './tech.js', './cakewish.js', './circlerec.js', './devices.js', './gifshrink.js', '../vendor/gifenc/gifenc.esm.js',
   // Шрифти підписів (кирилиця): підпис гифки малюється в браузері отримувача — шрифт має бути й без мережі
   ...['lobster', 'marck', 'bubbles', 'comfortaa', 'russo', 'playfair', 'press'].map((f) => `../fonts/${f}-cyrillic.woff2`)]
   .map((p) => new URL(p, import.meta.url).href);
@@ -1113,6 +1114,7 @@ async function start() {
   }
   let restPets = null;
   perfWatch();
+  perfAt('code');
   try {
     Object.assign(DATA, await get('boot'));
     perfMark('boot');
@@ -1169,6 +1171,9 @@ async function start() {
   setupCycle();
   render();
   perfMark('screen');
+  // Великі анімації реакцій — заздалегідь, щоб перша реакція не чекала завантаження: через 5 с, коли чат уже
+  // намальовано (і замір запуску, чат + 3 с, закінчився), і коли телефон вільний. Реакція раніше — завантажить сама
+  setTimeout(() => whenIdle(() => loadFxLive().catch(() => {})), 5000);
   tarotToday();
   // Посилання з ?firstday — перший день наново на цьому пристрої (репетиція в обох): ключ і секрет уже збережені, тож
   // забуваємо слід першого дня й відкриваємось без параметра й без ключа в адресі
