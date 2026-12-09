@@ -34,7 +34,7 @@ import { initBack, tabChanged, leave } from './back.js';
 import { initVoice } from './voice.js';
 import { startOutbox } from './outbox.js';
 import { applyTextSize, textSizePanel } from './textsize.js';
-import { applyTheme, themePanel } from './theme.js';
+import { applyTheme, themePanel, bdayToday } from './theme.js';
 import { checkinRow, checkIn, paint as paintCheckin } from './checkin.js';
 import { sosBox, loadSos, sosCheck, sosSlider } from './sos.js';
 import { placeBox, loadPlace } from './place.js';
@@ -755,8 +755,10 @@ function tarotToday() {
     if (!r?.tday) return;
     try { localStorage.setItem(k, r.tday.date); } catch { /* приватне вікно */ }
     document.dispatchEvent(new CustomEvent('radovalka:marked'));
-    // Перший за день захід — Поліна виносить карту на весь екран; зайнято іншим вікном — лишається в чаті
-    if (!r.tday.opened) {
+    // Перший за день захід — Поліна виносить карту на весь екран; зайнято іншим вікном — лишається в чаті.
+    // У свій день народження — теж лише в чаті: першим сам з'являється торт (bday.js, wishToday)
+    const myBday = bdayToday() === (DATA.side === 'vin' ? 'hisday' : 'herday');
+    if (!r.tday.opened && !myBday) {
       setTimeout(() => {
         if (document.querySelector('.sheet, .ask, .welcome, .tour')) return;
         import('./tarotday.js').then((m) => m.tdayPop(r.tday)).catch(() => {});

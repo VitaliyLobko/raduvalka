@@ -910,8 +910,12 @@ export function startDepth() {
   document.addEventListener('click', (e) => {
     // Лише по фону: не по кнопках, полях, шторках і не по повідомленнях чи картках (у них свої дії)
     // Шлях події, а не e.target.closest: кнопка могла замінити свій значок (＋ → ✕), і ціль уже відірвана від кнопки
-    const SKIP = 'button, a, input, textarea, select, label, summary, [role="dialog"], .sheet, .plan-wheel, .feed-row, .feed-news, .want, .env-card, .plan-card, .letter, .bubble, .courier';
-    if (!e.target.isConnected || e.composedPath().some((n) => n instanceof Element && n.matches(SKIP))) return;
+    const HARD = 'button, a, input, textarea, select, label, summary, [role="dialog"], .sheet, .plan-wheel, .feed-news, .want, .env-card, .plan-card, .letter, .bubble, .courier';
+    if (!e.target.isConnected) return;
+    const over = (sel) => e.composedPath().some((n) => n instanceof Element && n.matches(sel));
+    // Шарик і торт у день народження — і крізь порожнє місце рядка переписки: рядок на всю ширину, а бульбашка в ньому — кнопка
+    if (!over(HARD) && tapBday(e.clientX, e.clientY)) return;
+    if (over(`${HARD}, .feed-row`)) return;
     // Луна — з запасом 12 px навколо: вона маленька
     const mb = moonBox();
     const mr = mb?.getBoundingClientRect();
@@ -922,7 +926,7 @@ export function startDepth() {
     // Новий рік: сани на снігу кличуть упряжку, тап по фону — залп салюту
     const sl = isNewYear() && document.querySelector('.ny-sleigh').getBoundingClientRect();
     if (sl && e.clientX >= sl.left && e.clientX <= sl.right && e.clientY >= sl.top && e.clientY <= sl.bottom) { santaFly(); return; }
-    if (tapJack(e.clientX, e.clientY) || tapBday(e.clientX, e.clientY) || tapHare(e.clientX, e.clientY)) return;
+    if (tapJack(e.clientX, e.clientY) || tapHare(e.clientX, e.clientY)) return;
     const el = document.querySelector('[data-side="vona"] .depth-vona .sgr, [data-side="vin"] .depth-vin .sgr');
     const r = el?.getBoundingClientRect();
     if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) shootConstellation();

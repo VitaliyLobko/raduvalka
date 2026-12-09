@@ -152,7 +152,8 @@ export function bdayNow() {
   setTimeout(() => blowCandles(true), 2500);
 }
 // У сам день у того, хто народився, ритуал почнеться сам — раз на день, коли екран вільний (без шторок і перших вікон).
-// Кличуть на старті, коли приїхали дати з «Вместе» (markFestive) і коли застосунок знову на екрані
+// Кличуть на старті, коли приїхали дати з «Вместе» (markFestive) і коли застосунок знову на екрані.
+// Чекає, скільки треба: першою вранці вискакує «Карта дня», знайомство на новому телефоні — довше
 const WISHED = 'radovalka:cake-wished';
 let waiting = false;
 export function wishToday() {
@@ -161,12 +162,12 @@ export function wishToday() {
   const day = new Date().toDateString();
   try { if (localStorage.getItem(WISHED) === day) return; } catch { return; }
   waiting = true;
-  let tries = 0;
   const go = () => {
-    if (new Date().toDateString() !== day) { waiting = false; return; }
-    const busy = document.hidden || html.classList.contains('is-covered') || html.classList.contains('is-fx') || document.body.classList.contains('is-calling')
+    // Згорнули застосунок — чекання до повернення (visibilitychange нижче кличе знову)
+    if (new Date().toDateString() !== day || document.hidden) { waiting = false; return; }
+    const busy = html.classList.contains('is-covered') || html.classList.contains('is-fx') || document.body.classList.contains('is-calling')
       || document.querySelector('.fire-show, .cookie-layer, .react-layer, .fx-hold, .cw-stage, [role="dialog"]');
-    if (busy) { if ((tries += 1) < 60) setTimeout(go, 2000); else waiting = false; return; }
+    if (busy) { setTimeout(go, 2000); return; }
     waiting = false;
     try { localStorage.setItem(WISHED, day); } catch { /* приватне вікно */ }
     blowCandles();
