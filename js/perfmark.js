@@ -79,6 +79,8 @@ function save() {
     dcl: Math.round(nav?.domContentLoadedEventEnd || 0), boot: Math.round(marks.boot || 0), screen: Math.round(marks.screen || 0),
     chat: Math.round(marks.chat), loaf: frames.length > 0, js: Math.round(js), layout: Math.round(layout),
     ...codeAt(),
+    // Розклад «Отрисовки» (0.7.196): дані прийшли → улюбленці готові → почали малювати → екран
+    data: Math.round(marks.data || 0), pets: Math.round(marks.pets || 0), draw: Math.round(marks.draw || 0),
     longN: long.length, longMs: Math.round(long.reduce((s, t) => s + t.duration, 0)), wait: Math.round(paused), net,
   };
   try { localStorage.setItem(KEY, JSON.stringify([row, ...perfLast()].slice(0, KEEP))); } catch { /* приватне вікно */ }

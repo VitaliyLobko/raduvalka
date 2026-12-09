@@ -1117,9 +1117,11 @@ async function start() {
   perfAt('code');
   try {
     Object.assign(DATA, await get('boot'));
+    perfAt('data');
     perfMark('boot');
     setFree(DATA.free);
     restPets = await loadPets();
+    perfAt('pets');
   } catch (e) {
     // Крок 4: ключем — лише привязка, а записатись не вийшло (request уже пробував). Чекає смайлів — вікно вже на
     // екрані; браузер не вміє — сказати; решта (нема звʼязку) — замок із «Повторить». Нова версія — тягнемо одразу
@@ -1169,6 +1171,7 @@ async function start() {
   markLetter();
   markEnvelopes();
   setupCycle();
+  perfAt('draw');
   render();
   perfMark('screen');
   // Великі анімації реакцій — заздалегідь, щоб перша реакція не чекала завантаження: через 5 с, коли чат уже
