@@ -2865,8 +2865,8 @@ async function gifSearch(url, env) {
   const limit = Math.max(4, Math.min(12, Number(url.searchParams.get('limit')) || 12));
   if (!q && !trending) return json([]);
   const ask = { q, trending };
-  const G = (a) => cachedPage(env, 'g', giphyPage, a);
-  const K = (a) => cachedPage(env, 'k', klipyPage, a);
+  const G = (a) => chunked(env, 'g', giphyPage, a);
+  const K = (a) => chunked(env, 'k', klipyPage, a);
   if (!env.GIPHY_KEY || !env.KLIPY_KEY) return json(await (env.GIPHY_KEY ? G : K)({ ...ask, limit, offset }));
   const half = Math.ceil(limit / 2);
   const part = { ...ask, offset: Math.floor(offset / 2) };
@@ -2950,6 +2950,21 @@ async function gifFavs(req, db, side) {
   }, ...rest].slice(0, FAVS_MAX) : rest;
   await putDoc(db, k, next);
   return json(next);
+}
+// Пачками по 48: ліміт обох сервісів рахує запити, а не гифки (бета-ключ GIPHY і тестовий KLIPY — по 100 на годину),
+// тож один запит пачки — це вісім натискань «Ещё». Пачка лежить у кеші, телефону — шматок, як і раніше.
+// GIPHY бере до 50 за раз, KLIPY — від 8 до 50
+const GIF_CHUNK = 48;
+async function chunked(env, tag, fn, a) {
+  const from = Math.floor(a.offset / GIF_CHUNK) * GIF_CHUNK;
+  const get = (o) => cachedPage(env, tag, fn, { q: a.q, trending: a.trending, offset: o, limit: GIF_CHUNK });
+  const skip = a.offset - from;
+  const list = (await get(from)).slice(skip, skip + a.limit);
+  // Сторінка на межі пачки або сервіс відсіяв частину (реклама KLIPY) — добираємо з наступної; повтори прибирає телефон
+  if (list.length >= a.limit) return list;
+  const next = await get(from + GIF_CHUNK).catch(() => []);
+  const have = new Set(list.map((g) => g.id));
+  return list.concat(next.filter((g) => !have.has(g.id))).slice(0, a.limit);
 }
 // Кеш відповідей GIPHY / KLIPY на 12 год: плитки настроїв — ті самі запити, тож повторний тап (у будь-кого з двох) не
 // витрачає ліміт GIPHY (бета-ключ — 100 запитів на годину). Caches API на workers.dev не працює — тому D1.

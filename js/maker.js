@@ -358,6 +358,8 @@ function gifPanel(done) {
     // Почали з місця, де минулого разу зупинились, а там уже порожньо — з початку
     if (!append && !list.length && offset > 0 && !source.favs && !source.recent) { offset = 0; seenTo(keyOf(source), 0); load(false); return; }
     if (!source.favs && !source.recent) list = shuffle([...list]);
+    // Сервер добирає сторінку з наступної пачки — та сама гифка могла вже бути вище
+    if (append) { const have = new Set([...grid.querySelectorAll('.mk-gif-star')].map((s) => s.gif?.url)); list = list.filter((g) => !have.has(g.url)); }
     // Гифка й зірочка — сусіди в комірці: кнопка в кнопці не можна
     const tiles = list.map((g) => {
       const star = h('button', { type: 'button', class: 'mk-gif-star', onclick: () => toggleFav(g, star) });
