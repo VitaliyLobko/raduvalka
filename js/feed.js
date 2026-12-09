@@ -48,6 +48,13 @@ function foldForBday() {
   bdayFold = true;
   limit = BDAY_SHOW;
 }
+// Після торта — теж до останнього: є де лускати шарики (bday.js, balloonsGo)
+export function foldForBalloons() {
+  if (!document.documentElement.classList.contains('is-bday') || bdayFold) return;
+  bdayFold = true;
+  limit = BDAY_SHOW;
+  draw(true);
+}
 // Листи з сервера; мемчики — у DATA.memes. stale — перечитати при наступному показі.
 // page — найстаріша підвантажена сторінка feed: more — на сервері є старіше за horizon
 let cache = null;

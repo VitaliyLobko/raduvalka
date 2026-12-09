@@ -51,7 +51,7 @@ function balloons() {
   const T = 36000;
   if (!isBday() || calm() || !take('balloons', T)) return;
   const { box, at } = stage(T);
-  const n = innerWidth > innerHeight ? 12 : 7;
+  const n = innerWidth > innerHeight ? 16 : 10;
   for (let i = 0; i < n; i += 1) {
     const near = (i * 0.618) % 1;
     const w = 44 + near * 30;
@@ -62,7 +62,7 @@ function balloons() {
     b.animate(Array.from({ length: 11 }, (_, k) => {
       const t = k / 10;
       return { transform: move(at(x + Math.sin(t * 6 + ph) * sway, innerHeight + 20 - t * (innerHeight + w * 1.6 + 60)), `rotate(${(Math.cos(t * 6 + ph) * 6).toFixed(1)}deg)`) };
-    }), { duration: 24000 - near * 8000, delay: i * 1300, fill: 'both', easing: 'linear' });
+    }), { duration: 24000 - near * 8000, delay: i * 1000, fill: 'both', easing: 'linear' });
     box.append(b);
   }
 }
@@ -85,6 +85,11 @@ const WISH_FOR = [
   'Обними {w} покрепче: сегодня можно дважды',
   'Шарик за {w} мечты — пусть сбываются ✨',
   'Сегодня {w} день. Торт делим честно: мне кусочек 🎂',
+  'Этот шарик — за то, чтобы {w} год был лёгким 🎈',
+  'Самое время написать что-нибудь тёплое, я подожду 🐾',
+  'Шарик лопнул, а праздник только начинается!',
+  'Сегодня всем можно чуть больше торта — так и передай 🎂',
+  'Лопай дальше: каждый шарик — подарок к {w} празднику 🎁',
 ];
 // Його побажання їй у її день (чернетка — він править): з його аватаркою, через раз із улюбленцями
 const WISH_HIM = [
@@ -100,6 +105,13 @@ const WISH_HIM = [
 let wishBox = null;
 let wishOff = 0;
 const any = (list) => list[Math.floor(Math.random() * list.length)];
+// Колода: кожне побажання — раз, поки не скінчаться всі, потім заново й у новому порядку
+const decks = new Map();
+function draw(list) {
+  let d = decks.get(list);
+  if (!d?.length) { d = [...list].sort(() => Math.random() - 0.5); decks.set(list, d); }
+  return d.pop();
+}
 const anyPet = () => { const pets = Object.keys(DATA.mascots || {}); return pets.length ? any(pets) : null; };
 // Хмаринка зверху: обличчя (улюбленець, його аватарка, а без улюбленців — шарик) і рядок
 function say(face, who, line, ms = 4200) {
@@ -116,9 +128,11 @@ function petWish() {
   const pet = anyPet();
   const mine = (html.dataset.side === 'vin') === html.classList.contains('is-hisday');
   // У її день на її телефоні — через раз він сам, якщо поставив аватарку
-  const him = mine && html.dataset.side === 'vona' && avatarOf('vin');
-  if (him && Math.random() < 0.5) { say(h('span', { class: 'mascot', 'aria-hidden': 'true' }, h('img', { src: him, alt: '' })), 'Он', any(WISH_HIM)); return; }
-  const text = any(mine ? WISH_MINE : WISH_FOR).replaceAll('{w}', html.classList.contains('is-hisday') ? 'его' : 'её');
+  // Проба її дня з «Отладки» на його телефоні — його побажання теж, як побачить вона
+  const herPhone = html.dataset.side === 'vona' || (herPreview && !html.classList.contains('is-hisday'));
+  const him = (mine || herPreview) && herPhone && avatarOf('vin');
+  if (him && Math.random() < 0.5) { say(h('span', { class: 'mascot', 'aria-hidden': 'true' }, h('img', { src: him, alt: '' })), 'Он', draw(WISH_HIM)); return; }
+  const text = draw(mine ? WISH_MINE : WISH_FOR).replaceAll('{w}', html.classList.contains('is-hisday') ? 'его' : 'её');
   say(petFace(pet), pet ? petName(pet) : '', pet ? petLine(pet, mine ? 'bdaywish' : 'bdaywish-for', text) : text);
 }
 // Шарики летять після торта: у того, хто народився, — коли закрив ритуал; у другого й після ритуалу сьогодні — одразу.
@@ -127,6 +141,8 @@ let freed = false;
 let hinted = false;
 export function balloonsGo() {
   freed = true;
+  // Чат — до останнього повідомлення: рядки на всю ширину не заважають тапати
+  import('./feed.js').then((m) => m.foldForBalloons()).catch(() => {});
   // Поки відкритий торт чи шторка — чекати: підказка під ними пропала б
   const go = () => {
     if (html.classList.contains('is-covered') || document.querySelector('.cw-stage')) { setTimeout(go, 1500); return; }
@@ -135,6 +151,8 @@ export function balloonsGo() {
     hinted = true;
     const pet = anyPet();
     setTimeout(() => say(petFace(pet), pet ? petName(pet) : '', 'Лопай шарики — в каждом пожелание 🎈', 6000), 1800);
+    // Святкова печенька — після торта й перших шариків (cookie.js)
+    setTimeout(() => import('./cookie.js').then((m) => m.maybeCookie({ bday: true })).catch(() => {}), 20000);
   };
   setTimeout(go, 700);
 }
@@ -164,7 +182,10 @@ export function tapBday(x, y) {
 
 const salute = () => { if (isBday()) fireworks(); };
 // Проба з «Отладки»: шари, салют і ритуал торта, як у сам день у того, хто народився
+let herPreview = false;
 export function bdayNow() {
+  herPreview = !html.classList.contains('is-hisday');
+  setTimeout(() => { herPreview = false; }, 180000);
   setTimeout(() => blowCandles(true), 600);
 }
 // У сам день у того, хто народився, ритуал почнеться сам — раз на день, коли екран вільний (без шторок і перших вікон).

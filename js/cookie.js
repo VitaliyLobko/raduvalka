@@ -7,6 +7,7 @@ import { h, toast, reduceMotion } from './ui.js';
 import { petFor } from './icons.js';
 import { burst } from './fx.js';
 import { sfx } from './sound.js';
+import { bdayToday } from './theme.js';
 
 // Класика печеньок — короткі добрі передбачення (свої тексти, у стилі справжніх)
 const FORTUNES = [
@@ -95,6 +96,27 @@ const GOLDEN = [
   'Эта печенька — напоминание: вас любят. Очень.',
 ];
 
+// День народження: тому, хто народився, — на рік уперед; другому — про свято ({w} — його/її)
+const BDAY_MINE = [
+  'Этот год принесёт больше поводов улыбаться, чем свечей на торте.',
+  'Загаданное сегодня сбудется раньше следующего торта.',
+  'Впереди год, в котором найдётся время на всё любимое.',
+  'В этом году исполнится желание, о котором давно молчишь.',
+  'Новый год жизни начнётся с хорошей встречи.',
+  'Этот год будет щедрым на объятия и тёплые вечера.',
+  'Самый лучший подарок этого года ещё в пути.',
+  'Каждый месяц нового года принесёт свою маленькую радость.',
+  'Сегодня можно всё: торт на завтрак и желания без очереди.',
+];
+const BDAY_FOR = [
+  'Сегодня {w} день. Лучшее предсказание — крепкие объятия.',
+  'Твоё поздравление сегодня запомнится на весь год.',
+  'Загаданное сегодня сбудется у вас обоих.',
+  'Лишний кусок торта сегодня не считается.',
+  'Сегодня слова о любви звучат вдвое громче.',
+  'Сегодня {w} праздник, а значит, немножко и твой.',
+];
+
 // Новорічна — лише 1 січня: побажання на рік, трохи чарівне
 const NEW_YEAR = [
   'Пусть этот год соберёт вас вместе — и больше не разлучит.',
@@ -138,7 +160,14 @@ export function isCookieDay(day) {
 }
 export const isGolden = (day) => hash(`gold:${day}`) % 12 === 0;
 const listOf = (gold) => (gold === 'ny' ? NEW_YEAR : gold ? GOLDEN : FORTUNES);
-const fortuneFor = (day, side, gold) => { const list = listOf(gold); return list[hash(`${day}:${side}`) % list.length]; };
+const fortuneFor = (day, side, gold) => {
+  if (gold === 'bday') {
+    const his = bdayToday() === 'hisday';
+    const list = (side === 'vin') === his ? BDAY_MINE : BDAY_FOR;
+    return list[hash(`${day}:${side}`) % list.length].replaceAll('{w}', his ? 'его' : 'её');
+  }
+  const list = listOf(gold); return list[hash(`${day}:${side}`) % list.length];
+};
 const isNewYearDay = (day) => day.slice(5) === '01-01';
 
 const seenKey = () => `radovalka:cookie:${DATA.side}`;
@@ -150,18 +179,20 @@ const cookieHtml = () => '<span class="ck-half ck-l">🥠</span><span class="ck-
 
 // day — для перевірки вручну (?cookie у dev); force — показати навіть не в печенькин день
 // now — не чекати, поки закриють шторку: новорічна опівночі має бути одразу, поверх усього
-export function maybeCookie({ force = false, gold: forceGold = null, now = false } = {}) {
+// bday — клич із bday.js: у день народження печенька є завжди, святкова, але лише після торта й перших шариків
+export function maybeCookie({ force = false, gold: forceGold = null, now = false, bday = false } = {}) {
   if (!DATA.side || document.querySelector('.cookie-layer')) return;
   const day = kyivDay();
   // 1 січня печенька є завжди — новорічна
   const ny = isNewYearDay(day);
-  if (!force && ((!ny && !isCookieDay(day)) || seenToday(day))) return;
+  const bd = !ny && bdayToday();
+  if (bd && !force) { if (!bday || seenToday(day)) return; } else if (!force && ((!ny && !isCookieDay(day)) || seenToday(day))) return;
   // Не поверх знайомства, привітання, відкритої шторки чи салюту — спробуємо трохи пізніше
-  if (!now && document.querySelector('.tour, .welcome, .sheet, .reader, .ny-salute')) { setTimeout(() => maybeCookie({ force, gold: forceGold }), 4000); return; }
+  if (!now && document.querySelector('.tour, .welcome, .sheet, .reader, .ny-salute, .cw-stage')) { setTimeout(() => maybeCookie({ force, gold: forceGold, bday }), 4000); return; }
   markSeen(day);
   // Новорічна: якщо другий написав своє побажання — воно замість фрази зі списку (чекаємо мережу не довше 4 с)
   if (ny && forceGold === null) return nyWish().then((w) => show(day, 'ny', w, false, w ? fromPartner() : null));
-  show(day, forceGold ?? (ny ? 'ny' : isGolden(day)));
+  show(day, forceGold ?? (ny ? 'ny' : bd ? 'bday' : isGolden(day)));
 }
 const fromPartner = () => (who().partner === 'он' ? 'от него' : 'от неё');
 async function nyWish() {
@@ -260,7 +291,7 @@ function show(day, gold, preset = null, preview = false, from = null) {
     onclick: async () => {
       shareBtn.disabled = true;
       try {
-        const lead = from ? 'Открыла твоё новогоднее пожелание' : ny ? 'Мне выпала новогодняя печенька' : gold ? 'Мне выпала золотая печенька' : 'Мне выпало';
+        const lead = from ? 'Открыла твоё новогоднее пожелание' : gold === 'bday' ? 'Мне выпала праздничная печенька' : ny ? 'Мне выпала новогодняя печенька' : gold ? 'Мне выпала золотая печенька' : 'Мне выпало';
         await send('letters', 'POST', { kind: 'now', text: `🥠 ${from && me.partner !== 'он' ? 'Открыл твоё новогоднее пожелание' : lead}: «${text}»${from ? ' ❤️' : ''}`, mascot: petFor('push') });
         document.dispatchEvent(new CustomEvent('radovalka:sent'));
         toast(`Отправлено ${me.partner === 'она' ? 'ей' : 'ему'} 🥠`);
@@ -275,11 +306,11 @@ function show(day, gold, preset = null, preview = false, from = null) {
   const cookie = h('button', { type: 'button', class: 'ck-cookie', 'aria-label': 'Разломить печеньку', html: cookieHtml() });
   const closeBtn = h('button', { type: 'button', class: 'btn', onclick: close }, 'Закрыть');
   const acts = h('div', { class: 'actions ck-acts' }, closeBtn, shareBtn);
-  const title = h('p', { class: 'ck-title' }, ny ? 'Новогодняя печенька 🎄' : gold ? 'Золотая печенька ✨' : 'Тебе печенька 🥠');
+  const title = h('p', { class: 'ck-title' }, ny ? 'Новогодняя печенька 🎄' : gold === 'bday' ? 'Праздничная печенька 🎂' : gold ? 'Золотая печенька ✨' : 'Тебе печенька 🥠');
   const hint = h('p', { class: 'ck-hint' }, preview ? 'Пробная — коснись, чтобы разломить' : 'Коснись, чтобы разломить');
   const layer = h('div', {
     class: `cookie-layer${gold ? ' is-gold' : ''}${ny ? ' is-ny' : ''}`, role: 'dialog', 'aria-modal': 'true',
-    'aria-label': ny ? 'Новогодняя печенька' : gold ? 'Золотая печенька' : 'Печенька с предсказанием',
+    'aria-label': ny ? 'Новогодняя печенька' : gold === 'bday' ? 'Праздничная печенька' : gold ? 'Золотая печенька' : 'Печенька с предсказанием',
     onclick: (e) => { if (e.target === layer && layer.classList.contains('is-open')) close(); },
   }, h('div', { class: 'ck-box' }, title, gold ? h('div', { class: 'ck-stage' }, ...goldIdle(), cookie) : cookie, paper, hint, acts));
   cookie.addEventListener('click', () => {
