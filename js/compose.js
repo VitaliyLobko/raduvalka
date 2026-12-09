@@ -7,7 +7,7 @@ import { sfx } from './sound.js';
 import { DATA } from './data.js';
 import { sexSvg } from './circle.js';
 import { deliver } from './outbox.js';
-import { petName, petSrc, petFor } from './icons.js';
+import { petName, petFor, petFace } from './icons.js';
 import { h, toast, hideToast, ARROW, hhmm, dayWord as dayName } from './ui.js';
 import { send, placeOn } from './api.js';
 import { PIN, openPlace } from './place.js';
@@ -156,7 +156,7 @@ function build() {
   const petRow = h('div', { class: 'cbar-pets', role: 'radiogroup', 'aria-label': 'Кто понесёт', hidden: true },
     ...pets.map((k) => h('button', {
       type: 'button', role: 'radio', class: 'cbar-pet-pick', 'data-v': k, title: petName(k), ...keep,
-      html: `<img src="${petSrc(k)}" alt="${petName(k)}" width="40" height="40">`,
+      html: petFace(k, 40, petName(k)),
       onclick: () => { pet = k; petPicked = true; picking = false; paint(); },
     })));
   // «Aa» — ряд оформлення: Ж, З, 🪙 (js/rich.js показує). Виділили текст пальцем — ряд відкривається сам
@@ -371,7 +371,7 @@ function paint() {
   // Чернетка є і в листа, і у відповіді (replyDraft)
   ui.note.hidden = typing || !text || !!plus || !!emo;
   petBtn.setAttribute('aria-expanded', String(picking));
-  setHtml(petBtn, `<img src="${petSrc(pet)}" alt="" width="28" height="28"><span>${petName(pet)}</span>${CARET}`);
+  setHtml(petBtn, `${petFace(pet, 28)}<span>${petName(pet)}</span>${CARET}`);
   petBtn.setAttribute('aria-label', `Несёт ${petName(pet)} — сменить`);
   petRow.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === pet)));
   // Свій час, що вже минув (рядок довго лежав), — назад на «сейчас»

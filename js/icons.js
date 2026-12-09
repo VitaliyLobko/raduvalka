@@ -69,6 +69,17 @@ export function petSrc(key, pose = 'main') {
   return m ? PETS[fileOf(m, pose)] || '' : '';
 }
 
+// Маленька мордочка (вибір «Кто понесёт»): з data-pet — фото, що готується після екрана, встане само
+export function petFace(key, size, alt = '') {
+  const m = DATA.mascots[key];
+  const file = m ? fileOf(m, 'main') : '';
+  return `<img src="${PETS[file] || ''}" data-pet="${file}" alt="${alt}" width="${size}" height="${size}">`;
+}
+
+// Перший екран не чекає улюбленців: тут — коли вже готові ті, що є в телефоні, і головні пози (тур чекає своєї)
+let petsLoaded = Promise.resolve();
+export const petsReady = () => petsLoaded;
+
 // blob-URL фото за імʼям файлу пози (наклейки в редакторі фото); ще не докачане — порожньо
 export const petFileSrc = (file) => PETS[file] || '';
 
@@ -107,8 +118,14 @@ async function loadOne(f) {
 }
 
 // Перший екран: усе, що вже є в кеші телефона (мить, без мережі), і головні пози з мережі — та поза туру, де вона є
-// (тур — перше, що бачать); решту докачує rest() у фоні після показу
-export async function loadPets() {
+// (тур — перше, що бачать); решту докачує rest() у фоні після показу. Екран цього не чекає (0.7.197) — petsReady()
+export function loadPets() {
+  const first = loadFirst();
+  petsLoaded = first.then(() => {}, () => {});
+  return first;
+}
+
+async function loadFirst() {
   await Promise.all(allFiles().map(async (f) => {
     if (PETS[f]) return;
     PETS[f] = await cachedImageUrl(f, DATA.imgs?.[f]) || '';

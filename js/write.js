@@ -3,7 +3,7 @@
 import { sfx } from './sound.js';
 import { DATA, who } from './data.js';
 import { deliver } from './outbox.js';
-import { petName, petSrc, petFor } from './icons.js';
+import { petName, petFor, petFace } from './icons.js';
 import { h, toast, cap, ARROW, reduceMotion, ribbon, hhmm, dayMonth, dayWord } from './ui.js';
 import { mountHelper } from './helper.js';
 import { composeMeme, composeGif } from './memes.js';
@@ -288,7 +288,7 @@ export function openWrite(preset = {}) {
   const pets = Object.keys(DATA.mascots);
   // Хто понесе — лише мордочки; ім'я — у підказці й для читалки екрана
   const petRow = chips(pets.map((k) => ({
-    v: k, html: `<img src="${petSrc(k)}" alt="${petName(k)}" width="40" height="40">`,
+    v: k, html: petFace(k, 40, petName(k)),
   })), pet, (v) => { pet = v; });
   petRow.classList.add('write-pets');
   petRow.setAttribute('aria-label', 'Кто понесёт');

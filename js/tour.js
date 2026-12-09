@@ -2,7 +2,7 @@
 // Далі щодня один «секретик» (раз на добу за Києвом, не в день туру): улюбленець вибовкує фішку й підсвічує, де вона.
 // Розказані збираються в меню «Секретики питомцев». Ролі: push — собака-листоноша, memes — кіт, aside — лінива кішка.
 // Тексти без роду читача; рід другого — з who(). Про сюрпризи лише натякаємо; сезони, свята, Луну й «Её фото» не чіпаємо
-import { mascotImg, petName, petFor, petSrc, firstPose } from './icons.js';
+import { mascotImg, petName, petFor, petSrc, firstPose, petsReady } from './icons.js';
 import { h, reduceMotion, toast } from './ui.js';
 import { DATA, who } from './data.js';
 import { turnOn, pushState, testPush, disablePush } from './push.js';
@@ -302,6 +302,9 @@ function overlay(steps, { secret = false, more = null, onFinish = () => {} } = {
     const want = [...(!secret && (last || i === 0) ? ['tour', 'festive'] : []), ...(s.pose || [])];
     const pose = key && want.length ? firstPose(key, ...want) : 'main';
     petEl.innerHTML = key ? mascotImg(key, petSrc(key, pose) ? pose : 'main') : '';
+    // Поза ще не готова (екран не чекає улюбленців) — головна, а щойно готові — та, що треба, якщо крок той самий
+    const shown = petEl.firstElementChild;
+    if (key && !petSrc(key, pose)) petsReady().then(() => { if (shown?.isConnected && petSrc(key, pose)) petEl.innerHTML = mascotImg(key, pose); });
     petEl.hidden = !key;
     const text = typeof s.text === 'function' ? s.text() : s.text;
     say.replaceChildren(...String(text).split('\n\n').map((para, k) => h('p', {}, ...[k === 0 && name ? h('b', {}, `${name}: `) : null, para].filter(Boolean))));
