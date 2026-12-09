@@ -48,11 +48,12 @@ function foldForBday() {
   bdayFold = true;
   limit = BDAY_SHOW;
 }
-// Після торта — теж до останнього: є де лускати шарики (bday.js, balloonsGo)
+// Після торта — згорнути: є де лускати шарики (bday.js, balloonsGo)
+// Нуль рядків, лише «🎂 Показать переписку»: остання картка (Карта дня, фото) теж закривала б шарики
 export function foldForBalloons() {
-  if (!document.documentElement.classList.contains('is-bday') || bdayFold) return;
+  if (!document.documentElement.classList.contains('is-bday')) return;
   bdayFold = true;
-  limit = BDAY_SHOW;
+  limit = 0;
   draw(true);
 }
 // Листи з сервера; мемчики — у DATA.memes. stale — перечитати при наступному показі.
@@ -350,6 +351,8 @@ function keepPlace(more) {
 function draw(force = false, older = false) {
   if (!box || (!force && !box.isConnected)) return;
   const wasStuck = box.isConnected ? gap(box) < 40 : stuck;
+  // Після торта: сховати й записки улюбленців та «Сообщать…» над чатом — лише шарики й кнопка «🎂 Показать переписку»
+  document.documentElement.classList.toggle('is-bday-fold', bdayFold && limit === 0);
   const restore = keepPlace(older);
   // «Очистить чат» ховає все, написане до мітки, лише в мене — і нерозкриті конверти, і «Ещё в пути»
   const all = items();
