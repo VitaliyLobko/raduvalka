@@ -1,17 +1,12 @@
 // Звʼязок із сервером: ключ приходить у посиланні після # і зберігається лише на цьому телефоні
 import { toast } from './ui.js';
 import { openDeep, sealBody, setSecret, openBlob } from './seal.js';
+// Адреса сервера, місце ключа й токена — у early.js (він же робить ранні запити); тестова пара (ключ test-) — свій сервер
+import { STORE, isTestKey, apiFor, tokenSlot } from './early.js';
 
-const STORE = 'radovalka:key';
+export { isTestKey };
 // Половина цього телефону — щоб index.html увімкнув тему ще до першого кадру
 const SIDE = 'radovalka:side';
-const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
-
-// Тестова пара: ключі з префіксом test- — свій сервер з окремою базою, справжню пару не чіпає
-export const isTestKey = (k) => String(k || '').startsWith('test-');
-const apiFor = (k) => (LOCAL
-  ? (isTestKey(k) ? 'http://127.0.0.1:8788' : 'http://127.0.0.1:8787')
-  : (isTestKey(k) ? 'https://raduvalka-test.vitaliy-lobko.workers.dev' : 'https://raduvalka.vitaliy-lobko.workers.dev'));
 
 // Ключ із посилання «…/#ключ.секрет», «…/#ключ» (чи старого «…#k=ключ») або просто ключ
 export function parseKey(text) {
@@ -157,7 +152,6 @@ export function takeKeyFromUrl() {
 
 // Токен привязаного пристрою (js/devices.js, крок 3 e2e-keys-plan): ним телефон ходить замість ключа з посилання.
 // Ключ лишається «хто я» (половина, кеш, тестова пара); у запит іде токен, якщо він є для цього ключа
-const tokenSlot = (key) => `radovalka:dtoken:${String(key || '').slice(0, 10)}`;
 export const tokenFor = (key = getKey()) => { try { return localStorage.getItem(tokenSlot(key)) || ''; } catch { return ''; } };
 export const setToken = (t, key = getKey()) => { try { if (t) localStorage.setItem(tokenSlot(key), t); else localStorage.removeItem(tokenSlot(key)); } catch { /* приватне вікно */ } };
 export const bearer = (key = getKey()) => tokenFor(key) || key;
@@ -198,9 +192,18 @@ export async function authFetch(url, init = {}) {
 }
 
 // key — інший ключ лише для цього запиту (налагодження «Играть за двоих»); збережений не чіпаємо
+// Відповідь, яку early.js запитав ще до решти коду: лише той самий GET тим самим ключем і токеном, раз і не старша 5 с
+function takeEarly(path, init, key, tok) {
+  const e = self.radovalkaEarly;
+  if (!e?.res[path] || Object.keys(init).length || e.key !== key || e.tok !== tok) return null;
+  const res = e.res[path];
+  delete e.res[path];
+  return Date.now() - e.at <= 5000 ? res : null;
+}
+
 async function request(path, init = {}, key = getKey(), enrolled = false) {
   const tok = tokenFor(key);
-  const res = await fetch(`${apiFor(key)}/api/${path}`, {
+  const res = await takeEarly(path, init, key, tok) || await fetch(`${apiFor(key)}/api/${path}`, {
     ...init,
     headers: { authorization: `Bearer ${tok || key}`, ...(init.headers || {}) },
   });
