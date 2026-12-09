@@ -1,8 +1,8 @@
 // Звʼязок із сервером: ключ приходить у посиланні після # і зберігається лише на цьому телефоні
 import { toast } from './ui.js';
 import { openDeep, sealBody, setSecret, openBlob } from './seal.js';
-// Адреса сервера, місце ключа й токена — у early.js (він же робить ранні запити); тестова пара (ключ test-) — свій сервер
-import { STORE, isTestKey, apiFor, tokenSlot } from './early.js';
+// Адреса сервера, місце ключа й токена — у apibase.js; ранні запити — у шапці index.html; тестова пара (ключ test-) — свій сервер
+import { STORE, isTestKey, apiFor, tokenSlot } from './apibase.js';
 
 export { isTestKey };
 // Половина цього телефону — щоб index.html увімкнув тему ще до першого кадру
@@ -192,10 +192,11 @@ export async function authFetch(url, init = {}) {
 }
 
 // key — інший ключ лише для цього запиту (налагодження «Играть за двоих»); збережений не чіпаємо
-// Відповідь, яку early.js запитав ще до решти коду: лише той самий GET тим самим ключем і токеном, раз і не старша 5 с
+// Відповідь, яку шапка index.html запитала ще до решти коду: лише той самий GET тим самим ключем, токеном
+// і на ту саму адресу (розійдуться адреси в шапці й apibase.js — просто питаємо наново), раз і не старша 5 с
 function takeEarly(path, init, key, tok) {
   const e = self.radovalkaEarly;
-  if (!e?.res[path] || Object.keys(init).length || e.key !== key || e.tok !== tok) return null;
+  if (!e?.res[path] || Object.keys(init).length || e.key !== key || e.tok !== tok || e.base !== apiFor(key)) return null;
   const res = e.res[path];
   delete e.res[path];
   return Date.now() - e.at <= 5000 ? res : null;

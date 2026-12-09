@@ -8,6 +8,23 @@
   <title>Радовалка</title>
   <link rel="manifest" href="manifest.webmanifest">
   <script>
+    // Перші запити запуску (boot і стрічка чату) — одразу, поки вантажиться код; js/api.js забирає готові відповіді
+    // (той самий ключ і токен, ≤ 5 с). Адреси — як у js/apibase.js. Посилання з ключем (#…) — без них
+    try {
+      (function () {
+        var key = localStorage.getItem('radovalka:key') || '';
+        if (!key || location.hash.length >= 2) return;
+        var tok = localStorage.getItem('radovalka:dtoken:' + key.slice(0, 10)) || '';
+        var test = key.indexOf('test-') === 0, local = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+        var base = local ? (test ? 'http://127.0.0.1:8788' : 'http://127.0.0.1:8787')
+          : (test ? 'https://raduvalka-test.vitaliy-lobko.workers.dev' : 'https://raduvalka.vitaliy-lobko.workers.dev');
+        var init = { headers: { authorization: 'Bearer ' + (tok || key) } }, res = {};
+        ['boot', 'feed?berry=1&call=1&ticket=1&safe=1&tarot=4'].forEach(function (p) {
+          res[p] = fetch(base + '/api/' + p, init).catch(function () { return null; });
+        });
+        self.radovalkaEarly = { key: key, tok: tok, base: base, at: Date.now(), res: res };
+      })();
+    } catch (e) { /* без сховища — запити зробить застосунок */ }
     // Його половина — космос одразу, ще до першого кадру (інакше на мить видно її лаванду)
     try {
       if (localStorage.getItem('radovalka:key') && localStorage.getItem('radovalka:side') === 'vin') {
@@ -79,7 +96,6 @@
       }, 12000);
     });
   </script>
-  <script type="module" async src="js/early.js"></script>
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="fonts/fonts.css">
