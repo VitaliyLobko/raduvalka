@@ -228,8 +228,9 @@ function perfLines() {
     // «Код загружен» — з 0.7.195: коли app.js дійшов до запиту даних; раніше відлік відрисовки — від відповіді сервера
     r.code ? line('📦', 'Код загружен', ms(r.code), `${num(r.files)} файлов, ${num(r.kb)} КБ — приложение готово взять данные`) : null,
     // З 0.7.196 — по частинах: картинки улюбленців (застосунок чекає їх до екрана), підготовка, сам екран з лентою
-    n ? line('🖼', 'Отрисовка', ms(Math.max(0, r.screen - Math.max(n.got, r.code || 0))), r.pets
-      ? `улюбленцы ${ms(Math.max(0, r.pets - r.data))}, подготовка ${ms(Math.max(0, r.draw - r.pets))}, экран с лентой ${ms(Math.max(0, r.screen - r.draw))}`
+    // З 0.7.197 екран не чекає улюбленців: їхні фото готуються фоном (r.pets > r.draw) — тоді «фоном»
+    n ? line('🖼', 'Отрисовка', ms(Math.max(0, r.screen - Math.max(n.got, r.code || 0))), r.draw
+      ? `улюбленцы ${r.pets && r.pets <= r.draw ? ms(r.pets - r.data) : `фоном${r.pets ? ` ${ms(r.pets - r.data)}` : ''}`}, подготовка ${ms(Math.max(0, r.draw - (r.pets && r.pets <= r.draw ? r.pets : r.data)))}, экран с лентой ${ms(Math.max(0, r.screen - r.draw))}`
       : r.code ? 'От готовых кода и данных до экрана' : 'От ответа сервера до готового экрана') : null,
     r.loaf ? line('🧩', 'Код', `${num(r.js)} мс`, 'Скрипты в долгих кадрах (дольше 50 мс), до чата и 3 с после') : null,
     r.loaf ? line('📐', 'Стили и раскладка', `${num(r.layout)} мс`, 'Перестройка страницы в тех же кадрах') : null,

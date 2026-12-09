@@ -504,6 +504,9 @@ main h2.title::before { content: ""; position: absolute; inset: -10px -26px -8px
   .stage .courier-all .mascot, .stage .courier-all .mascot img, .envelope.is-festive .env-front::after { animation: none; }
 }
 
+/* Фото улюбленця ще не готове (екран не чекає його) — не показувати замість нього підпис, місце тримає розмір */
+img[data-pet][src=""] { visibility: hidden; }
+
 /* Мордочка-наліпка: біла рамка, легкий нахил */
 .mascot img {
   display: block;

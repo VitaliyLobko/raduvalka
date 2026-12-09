@@ -1112,7 +1112,7 @@ async function start() {
     showLock(null, start);
     return;
   }
-  let restPets = null;
+  let petsReady = null;
   perfWatch();
   perfAt('code');
   try {
@@ -1120,8 +1120,9 @@ async function start() {
     perfAt('data');
     perfMark('boot');
     setFree(DATA.free);
-    restPets = await loadPets();
-    perfAt('pets');
+    // Фото улюбленців — не чекаємо (0.7.197; на телефоні це було ~0,2 с до екрана): екран малюється одразу,
+    // фото встають у свої картки (img[data-pet]), щойно готові; поки нема — картка тримає місце
+    petsReady = loadPets().then((rest) => { perfAt('pets'); return rest; }, () => null);
   } catch (e) {
     // Крок 4: ключем — лише привязка, а записатись не вийшло (request уже пробував). Чекає смайлів — вікно вже на
     // екрані; браузер не вміє — сказати; решта (нема звʼязку) — замок із «Повторить». Нова версія — тягнемо одразу
@@ -1240,7 +1241,7 @@ async function start() {
   // У «печенькин день» — печенька з передбаченням, трохи згодом після входу
   setTimeout(maybeCookie, 1500);
   // Інші пози улюбленців і оболонка в кеш — коли перший екран уже показано і його запити пішли
-  setTimeout(restPets, 1500);
+  setTimeout(() => petsReady.then((rest) => rest?.()).catch(() => {}), 1500);
   setTimeout(primeShell, 3000);
   setTimeout(warmAbout, 4000);
 }

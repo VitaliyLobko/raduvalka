@@ -94,19 +94,26 @@ export function petFileImg(file) {
 
 const allFiles = () => [...new Set(Object.values(DATA.mascots).flatMap((m) => Object.values(m.poses)))];
 
+// Фото готове — у вже намальовані картки (екран малюється, не чекаючи улюбленців)
+const fill = (f) => document.querySelectorAll(`img[data-pet="${CSS.escape(f)}"]`).forEach((img) => { img.src = PETS[f]; });
+
 async function loadOne(f) {
   if (PETS[f]) return;
   try {
     // Версія фото (час заливки) з boot: та сама версія — береться з телефона, без мережі
     PETS[f] = await imageUrl(f, DATA.imgs?.[f]);
-    document.querySelectorAll(`img[data-pet="${CSS.escape(f)}"]`).forEach((img) => { img.src = PETS[f]; });
+    fill(f);
   } catch { /* без фото лишиться рамка — не причина не відкрити застосунок */ }
 }
 
 // Перший екран: усе, що вже є в кеші телефона (мить, без мережі), і головні пози з мережі — та поза туру, де вона є
 // (тур — перше, що бачать); решту докачує rest() у фоні після показу
 export async function loadPets() {
-  await Promise.all(allFiles().map(async (f) => { PETS[f] ||= await cachedImageUrl(f, DATA.imgs?.[f]) || ''; }));
+  await Promise.all(allFiles().map(async (f) => {
+    if (PETS[f]) return;
+    PETS[f] = await cachedImageUrl(f, DATA.imgs?.[f]) || '';
+    if (PETS[f]) fill(f);
+  }));
   const main = [...new Set(Object.values(DATA.mascots).flatMap((m) => [fileOf(m, 'main'), m.poses.tour].filter(Boolean)))];
   await Promise.all(main.map(loadOne));
   return async () => {
