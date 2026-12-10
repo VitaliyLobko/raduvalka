@@ -40,6 +40,7 @@ let limit = PAGE;
 // День народження: уперше за день у чаті лише останнє повідомлення — видно святковий фон із тортом
 const BDAY_SHOW = 1;
 const BDAY_FOLD = 'radovalka:bday-fold';
+const BALLOON_FOLD = 'radovalka:bday-fold-balloons';
 let bdayFold = false;
 function foldForBday() {
   if (!document.documentElement.classList.contains('is-bday') || !bdayToday()) return;
@@ -52,6 +53,9 @@ function foldForBday() {
 // Нуль рядків, лише «🎂 Показать переписку»: остання картка (Карта дня, фото) теж закривала б шарики
 export function foldForBalloons() {
   if (!document.documentElement.classList.contains('is-bday')) return;
+  // Лише вперше за день: закрили й знову відкрили Радовалку — переписка лишається, як є
+  const day = new Date().toDateString();
+  try { if (localStorage.getItem(BALLOON_FOLD) === day) return; localStorage.setItem(BALLOON_FOLD, day); } catch { return; }
   bdayFold = true;
   limit = 0;
   draw(true);

@@ -69,7 +69,7 @@ export async function check() {
   last = Date.now();
   try {
     // Мітку питаємо й тоді, коли оновлення чекає, — інакше «Нужна помощь» не дійшла б, поки відкрито лист
-    const { v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place } = await get('pulse');
+    const { v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop } = await get('pulse');
     if (partnerPush !== DATA.partnerPush) {
       DATA.partnerPush = partnerPush;
       document.dispatchEvent(new CustomEvent('radovalka:partner-push'));
@@ -84,6 +84,8 @@ export async function check() {
     if (bellAns) bellAnswered(bellAns);
     // Стріла Стрільця від другого — одразу
     if (arrow) arrowArrived(arrow);
+    // Шарики, які другий лопнув у мій день народження
+    if (pop?.at) import('./bday.js').then((m) => m.popArrived(pop)).catch(() => {});
     // «📹 Видеозвонок» від другого — одразу екран «Ответить / Отклонить»
     if (call) import('./call.js').then((m) => m.incoming(call)).catch(() => {});
     // «Могу говорить» — одразу (у мене й у другого); старий сервер поля не має

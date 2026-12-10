@@ -1,6 +1,7 @@
 // День народження (is-bday, в обох): тап по торту — ритуал (cakewish.js): пісенька, «Загадай желание», задути свічки,
 // салют; шари-серця підіймаються, тап — лускають. Рідко й коротко, лише transform/opacity; після — усе прибирається
 import { h } from './ui.js';
+import { send } from './api.js';
 import { sfx } from './sound.js';
 import { calm, rnd, px, fireworks } from './nysky.js';
 import { take, stage, above, move, loop } from './skylife.js';
@@ -166,9 +167,84 @@ function pop(b) {
   b.remove();
   sfx('pop');
   petWish();
+  popSend();
   if (calm()) return;
   const { box, at } = above(1500);
   sparks(box, at(r.left + r.width / 2, r.top + r.width / 2), 18, r.width * 1.1, ['#FFE0A0', '#FF8FB4', '#FF5A6E']);
+}
+
+// Лопаю шарики в день народження (свій чи другого) — другому летить: пачкою раз на кілька секунд, щоб не слати на кожен тап
+let popN = 0;
+let popT = 0;
+function popSend() {
+  if (!bdayToday()) return;
+  popN += 1;
+  clearTimeout(popT);
+  popT = setTimeout(() => { const n = popN; popN = 0; send('bday-pop', 'POST', { n }).catch(() => { popN += n; }); }, 2500);
+}
+// А в мене, коли другий лопає шарики: хмаринка (у мій день — побажання мені, у його — що він святкує) і сердечка. Скільки вже показали — пам'ятаємо, щоб не повторювати
+const POP_SEEN = 'radovalka:pop-seen';
+const POP_LINES = [
+  'Каждый шарик это пожелание тебе ✨',
+  'Это всё тебе: счастья, тепла и вкусного торта 🎂',
+  'Загадала, чтобы у тебя всё получилось',
+  'И ещё один за твою улыбку 💕',
+  'Лопает и думает о тебе',
+  'Пусть сбудется всё, что задумал ✨',
+  'Шарик за шариком, и целый год радости',
+  'Это обнимашка, только в виде шарика 🤗',
+];
+const POP_LINES_HER = [
+  'Каждый шарик это пожелание тебе ✨',
+  'Это всё тебе: счастья, тепла и вкусного торта 🎂',
+  'Загадал, чтобы у тебя всё получилось',
+  'И ещё один за твою улыбку 💕',
+  'Лопает и думает о тебе',
+  'Пусть сбудется всё, что задумала ✨',
+  'Шарик за шариком, и целый год радости',
+  'Это обнимашка, только в виде шарика 🤗',
+];
+// Другий лопає шарики на своєму святі ({to} — йому / їй)
+const POP_OWN = [
+  'Загадывает желания ✨',
+  'Празднует! Присоединяйся 🎉',
+  'Самое время написать {to} что-нибудь тёплое',
+  'Шариков всё меньше, желаний всё больше',
+  'Улыбается, это точно 💕',
+];
+let popWait = null;
+export function popArrived(pop) {
+  if (!bdayToday()) return;
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem(POP_SEEN) || '{}'); } catch { /* */ }
+  if (pop.at <= (seen.at || 0)) return;
+  const fresh = pop.n - (seen.day === pop.day ? seen.n || 0 : 0);
+  if (fresh <= 0) return;
+  popWait = { pop, fresh };
+  showPops();
+}
+function showPops() {
+  if (!popWait) return;
+  if (document.hidden || html.classList.contains('is-covered') || document.querySelector('.cw-stage, .cookie-layer, [role="dialog"]')) { setTimeout(showPops, 2000); return; }
+  const { pop, fresh } = popWait;
+  popWait = null;
+  try { localStorage.setItem(POP_SEEN, JSON.stringify(pop)); } catch { /* */ }
+  const she = DATA.side === 'vin';
+  const who = she ? 'Она' : 'Он';
+  const m10 = fresh % 10; const m100 = fresh % 100;
+  const word = m10 === 1 && m100 !== 11 ? 'шарик' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'шарика' : 'шариков';
+  const mine = bdayToday() === (she ? 'hisday' : 'herday');
+  const did = `${she ? 'лопнула' : 'лопнул'} ${fresh > 1 ? `${fresh} ` : ''}${word} ${mine ? 'за тебя' : 'на своём празднике'} 🎈`;
+  const line = mine ? draw(she ? POP_LINES : POP_LINES_HER) : draw(POP_OWN).replace('{to}', she ? 'ей' : 'ему');
+  const face = avatarOf(she ? 'vona' : 'vin');
+  say(face ? h('span', { class: 'mascot', 'aria-hidden': 'true' }, h('img', { src: face, alt: '' })) : h('span', { class: 'mascot bday-wish-ball', 'aria-hidden': 'true' }, '🎈'),
+    who, `${did} ${line}`, 6000);
+  sfx('pop');
+  if (calm()) return;
+  const { box, at } = above(2200);
+  for (let i = 0; i < Math.min(fresh, 5); i += 1) {
+    setTimeout(() => sparks(box, at(innerWidth * rnd(0.2, 0.8), innerHeight * rnd(0.25, 0.55)), 22, 90, ['#FFE0A0', '#FF8FB4', '#FF5A6E']), i * 280);
+  }
 }
 
 // Тап по торту чи шару: true — влучили

@@ -298,7 +298,7 @@ async function route(req, env, ctx, info = {}) {
   if (!dev && env.LINK_ONLY === '1' && !linkOnlyOk(m, path)) return json({ error: 'link-only', side }, 403);
 
   if (m === 'GET' && path === 'pulse') {
-    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place] = await Promise.all([
+    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop] = await Promise.all([
       getDoc(env.DB, `pulse:${side}`),
       hasPush(env.DB, other(side)),
       // «Нужна помощь» — окрема мітка: телефон малює її одразу, навіть коли решта оновлення чекає
@@ -315,9 +315,11 @@ async function route(req, env, ctx, info = {}) {
       getDoc(env.DB, 'duo'),
       // «Где я» — мітка змін роздачі місця будь-кого з двох (старт, точка, стоп)
       env.DB.prepare("SELECT MAX(updated) u FROM docs WHERE k IN ('place:vona', 'place:vin')").first('u'),
+      // Шарики, які другий лопнув у мій день народження: { at, n, day }
+      getDoc(env.DB, `pop:${side}`),
     ]);
     return json({ v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0,
-      call: ringingFor(call, side), free, duo: duoBrief(duo), place: place || 0 });
+      call: ringingFor(call, side), free, duo: duoBrief(duo), place: place || 0, pop: pop || null });
   }
 
   if (path === 'push-key' || path === 'push' || path === 'push-test' || path === 'push-got' || path === 'push-seen') return pushRoute(req, env, side, path);
@@ -412,6 +414,7 @@ async function route(req, env, ctx, info = {}) {
   if (m === 'POST' && path === 'checkin') return checkin(req, env.DB, side, notify);
   if (m === 'POST' && path === 'swap') return swapThemes(req, env.DB, side);
   if (m === 'POST' && path === 'arrow') return sendArrow(env.DB, side);
+  if (m === 'POST' && path === 'bday-pop') return sendPop(env.DB, side, (await readJson(req)).n);
   if (m === 'GET' && (path === 'fire18' || path.startsWith('fire18/'))) return fire18Route(env, path.slice(7));
   if (path === 'call' || path.startsWith('call/')) return callRoute(req, env, side, path, notify);
   if (m === 'POST' && path === 'checkin/seen') return checkinSeen(req, env.DB, side);
@@ -5935,6 +5938,18 @@ async function sendArrow(db, side) {
   if (prev?.at && now - prev.at < ARROW_GAP) return json({ ok: true, at: prev.at, skipped: true });
   await putDoc(db, k, { at: now });
   return json({ ok: true, at: now });
+}
+
+// «🎈 Шарики»: у день народження другого лопаю шарики — йому лічильник за день (без push); його телефон покаже, щойно побачить.
+// Телефон шле пачкою (кілька шариків за раз), n — скільки в пачці; день — за Києвом, назавтра лічба з нуля
+async function sendPop(db, side, n) {
+  const k = `pop:${other(side)}`;
+  const add = Math.max(1, Math.min(50, Math.floor(Number(n) || 1)));
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date());
+  const prev = await getDoc(db, k);
+  const doc = { at: Date.now(), n: (prev?.day === day ? prev.n || 0 : 0) + add, day };
+  await putDoc(db, k, doc);
+  return json({ ok: true, ...doc });
 }
 
 // ── «📹 Видеозвонок»: відео йде між телефонами напряму (WebRTC), сервер лише зводить їх. doc call — один дзвінок на двох:
