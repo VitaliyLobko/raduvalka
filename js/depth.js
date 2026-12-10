@@ -914,7 +914,7 @@ export function startDepth() {
     if (!e.target.isConnected) return;
     const over = (sel) => e.composedPath().some((n) => n instanceof Element && n.matches(sel));
     // Шарик і торт у день народження — і крізь порожнє місце рядка переписки: рядок на всю ширину, а бульбашка в ньому — кнопка
-    if (!over(HARD) && tapBday(e.clientX, e.clientY)) return;
+    if (!over(HARD) && tapBday(e.clientX, e.clientY, over('.feed-row'))) return;
     if (over(`${HARD}, .feed-row`)) return;
     // Луна — з запасом 12 px навколо: вона маленька
     const mb = moonBox();

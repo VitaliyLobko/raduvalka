@@ -172,13 +172,14 @@ function pop(b) {
 }
 
 // Тап по торту чи шару: true — влучили
-export function tapBday(x, y) {
+// inRow — тап припав на рядок переписки: шарик лопається й крізь нього, а торт — ні (гортала довге повідомлення над тортом — пісня не вмикається)
+export function tapBday(x, y, inRow = false) {
   if (!isBday()) return false;
   const hit = (el, m = 0) => { const r = el.getBoundingClientRect(); return r.width && x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m; };
   const b = [...document.querySelectorAll('.bday-balloon')].reverse().find((el) => hit(el, 6));
   if (b) { pop(b); return true; }
   const c = myCake();
-  if (!c || !hit(c, 14)) return false;
+  if (inRow || !c || !hit(c, 14)) return false;
   blowCandles();
   return true;
 }
