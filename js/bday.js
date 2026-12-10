@@ -6,7 +6,7 @@ import { calm, rnd, px, fireworks } from './nysky.js';
 import { take, stage, above, move, loop } from './skylife.js';
 import { bdayToday } from './theme.js';
 import { DATA } from './data.js';
-import { petLine, petName, mascotImg } from './icons.js';
+import { petName, mascotImg } from './icons.js';
 import { avatarOf } from './usphoto.js';
 
 const html = document.documentElement;
@@ -132,8 +132,11 @@ function petWish() {
   const herPhone = html.dataset.side === 'vona' || (herPreview && !html.classList.contains('is-hisday'));
   const him = (mine || herPreview) && herPhone && avatarOf('vin');
   if (him && Math.random() < 0.5) { say(h('span', { class: 'mascot', 'aria-hidden': 'true' }, h('img', { src: him, alt: '' })), 'Он', draw(WISH_HIM)); return; }
-  const text = draw(mine ? WISH_MINE : WISH_FOR).replaceAll('{w}', html.classList.contains('is-hisday') ? 'его' : 'её');
-  say(petFace(pet), pet ? petName(pet) : '', pet ? petLine(pet, mine ? 'bdaywish' : 'bdaywish-for', text) : text);
+  // Свої побажання улюбленця (з бази: lines.bdaywish / lines['bdaywish-for'], масив чи { vona, vin }) — теж колодою; нема — спільні
+  let own = pet ? DATA.mascots[pet]?.lines?.[mine ? 'bdaywish' : 'bdaywish-for'] : null;
+  if (own && !Array.isArray(own)) own = own[DATA.side];
+  const text = draw(own?.length ? own : mine ? WISH_MINE : WISH_FOR).replaceAll('{w}', html.classList.contains('is-hisday') ? 'его' : 'её');
+  say(petFace(pet), pet ? petName(pet) : '', text);
 }
 // Шарики летять після торта: у того, хто народився, — коли закрив ритуал; у другого й після ритуалу сьогодні — одразу.
 // Перша хвиля — з підказкою, що їх треба лускати
