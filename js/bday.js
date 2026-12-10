@@ -104,15 +104,15 @@ const WISH_HIM = [
 ];
 let wishBox = null;
 let wishOff = 0;
-const any = (list) => list[Math.floor(Math.random() * list.length)];
-// Колода: кожне побажання — раз, поки не скінчаться всі, потім заново й у новому порядку
+// Колода: кожне побажання (і кожен улюбленець) — раз, поки не скінчаться всі, потім заново й у новому порядку
 const decks = new Map();
 function draw(list) {
-  let d = decks.get(list);
-  if (!d?.length) { d = [...list].sort(() => Math.random() - 0.5); decks.set(list, d); }
+  const key = list.join('\n');
+  let d = decks.get(key);
+  if (!d?.length) { d = [...list].sort(() => Math.random() - 0.5); decks.set(key, d); }
   return d.pop();
 }
-const anyPet = () => { const pets = Object.keys(DATA.mascots || {}); return pets.length ? any(pets) : null; };
+const anyPet = () => { const pets = Object.keys(DATA.mascots || {}); return pets.length ? draw(pets) : null; };
 // Хмаринка зверху: обличчя (улюбленець, його аватарка, а без улюбленців — шарик) і рядок
 function say(face, who, line, ms = 4200) {
   if (document.hidden) return;

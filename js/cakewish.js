@@ -13,7 +13,6 @@ const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const hisDay = () => html.classList.contains('is-hisday');
 // Чий день: у нього — is-hisday; «мій» — коли народився той, у кого телефон
 const mineDay = () => (html.dataset.side === 'vin') === hisDay();
-const SONG_DAY = 'radovalka:cake-song';
 // Задуваємо спереду назад (WICKS — задні першими)
 const ORDER = [4, 2, 3, 0, 1];
 // Подув: гучніше за тишу кімнати в 2,5 раза (і не тихіше MIN_RMS), шум, а не голос (FLAT), довше HOLD мс.
@@ -231,13 +230,14 @@ export function cakeWish({ demo = false } = {}) {
     let asked = false;
     try { asked = (await navigator.permissions?.query({ name: 'microphone' }))?.state === 'prompt'; } catch { /* Safari без microphone */ }
     if (!alive()) return;
-    say('Подуй на свечи', asked ? 'Разреши микрофон: он только слышит, как ты дуешь' : 'или тапни по торту');
+    // Не здогадаються самі, що дмухати треба в телефон: мікрофон унизу, біля місця, куди говориш
+    say('Подуй на свечи 🎤', asked ? 'Разреши микрофон и дуй прямо в него — внизу телефона' : 'Дуй в микрофон — внизу телефона. Или тапни по торту');
     const stop = await openMic(onLevel);
     if (!alive()) { stop?.(); return; }
     if (!stop) { hint.textContent = 'Тапни по торту — и свечи погаснут'; return; }
     stopMic = stop;
     t0 = performance.now();
-    if (asked) hint.textContent = 'или тапни по торту';
+    hint.textContent = '🎤 Дуй в низ телефона — там микрофон · или тапни по торту';
     // Довго не дмухали — мікрофон закриваємо, лишається тап
     setTimeout(() => {
       if (stopMic !== stop || !alive()) return;
@@ -251,10 +251,8 @@ export function cakeWish({ demo = false } = {}) {
     phase = 'song';
     say(mine ? 'С днём рождения!' : `Сегодня ${hisDay() ? 'его' : 'её'} день 🎂`);
     let ms = 2600;
-    const day = new Date().toDateString();
-    let first = demo;
-    try { first = first || localStorage.getItem(SONG_DAY) !== day; localStorage.setItem(SONG_DAY, day); } catch { /* приватне вікно */ }
-    if (first && soundOn()) {
+    // Пісенька — щоразу, коли відкрили торт (і тапом по торту в куті)
+    if (soundOn()) {
       sfx('bday');
       // Записи інструмента ще в дорозі — пісня почнеться трохи пізніше
       ms = SONG_MS + (samplesReady(myInstrument()) ? 0 : 3000);

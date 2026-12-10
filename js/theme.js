@@ -46,16 +46,22 @@ function bySeason(side) {
   if ((m === 12 && d >= 25) || (m === 1 && d <= 14)) return 'newyear';
   return winter ? 'winter' : m === 6 ? 'lavender' : [7, 8].includes(m) ? 'summer' : [9, 10, 11].includes(m) ? 'autumn' : 'spring';
 }
-const pattern = (side) => { const s = readPattern(side); return s === 'auto' ? bySeason(side) : s; };
+// Свята сильніші за вибраний руками узор: день народження, 14 лютого, Новий рік, Хелловін (осінь 31.10) — у свій день
+// вмикаються завжди, а назавтра повертається вибране
+const isHalloween = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date()).slice(5) === '10-31';
+const feast = (side) => { const p = bySeason(side); return ['love', 'hisday', 'herday', 'newyear'].includes(p) || (p === 'autumn' && isHalloween()) ? p : null; };
+const pattern = (side) => { const s = readPattern(side); return s === 'auto' ? bySeason(side) : feast(side) || s; };
 // Сьогодні справді чийсь день народження (не проба з «Отладки»): 'hisday' | 'herday' | null
 export const bdayToday = () => { const p = bySeason(document.documentElement.dataset.side); return p === 'hisday' || p === 'herday' ? p : null; };
 // Колір смужки браузера — під тло: його ніч, її слива чи лаванда, біля моря — індиго чи блакить, лаванда — бузок, восени — каштан чи персик
 const BAR = { summer: ['#14163A', '#CDEDF6'], lavender: ['#1C1546', '#D8DBF8'], autumn: ['#331D14', '#FFF6E8'], love: ['#120818', '#120818'], hisday: ['#070B1C', '#070B1C'], herday: ['#170A22', '#170A22'] };
 const color = (side, dark, p) => (BAR[p] ? BAR[p][dark ? 0 : 1] : side === 'vin' ? '#0B384B' : dark ? '#2A1730' : '#EADFFB');
 
+let shown = null;
 export function applyTheme(side = document.documentElement.dataset.side) {
   const m = read();
   const p = pattern(side);
+  shown = p;
   // Святкові картини нічні в обох — і зі світлою темою
   const dark = side === 'vin' || ['love', 'hisday', 'herday'].includes(p) || m === 'dark' || (m === 'auto' && mq.matches) || (m === 'time' && nightNow());
   const root = document.documentElement;
@@ -67,7 +73,7 @@ export function applyTheme(side = document.documentElement.dataset.side) {
   root.classList.toggle('is-lavender', p === 'lavender');
   root.classList.toggle('is-spring', p === 'spring' || p === 'lavender');
   // 31 жовтня — Хелловін: гарбузик у купці листя стає Джеком-ліхтарем
-  root.classList.toggle('is-halloween', p === 'autumn' && new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date()).slice(5) === '10-31');
+  root.classList.toggle('is-halloween', p === 'autumn' && isHalloween());
   root.classList.toggle('is-aurora', p === 'aurora');
   root.classList.toggle('is-milky', p === 'milky');
   root.classList.toggle('is-love', p === 'love');
@@ -76,8 +82,9 @@ export function applyTheme(side = document.documentElement.dataset.side) {
   document.querySelector('meta[name="theme-color"]').content = color(side, dark, p);
 }
 mq.addEventListener?.('change', () => applyTheme());
-// «По времени»: раз на хвилину звіряємось із сонцем (і щойно застосунок знову на екрані) — тема міняється сама
-const byTime = () => { if (read() === 'time' && !document.hidden) applyTheme(); };
+// «По времени»: раз на хвилину звіряємось із сонцем (і щойно застосунок знову на екрані) — тема міняється сама.
+// Так само опівночі: настав день народження чи інше свято, а застосунок відкритий з вечора — тло міняється без перезапуску
+const byTime = () => { if (!document.hidden && (read() === 'time' || pattern(document.documentElement.dataset.side) !== shown)) applyTheme(); };
 setInterval(byTime, 60000);
 document.addEventListener('visibilitychange', byTime);
 
@@ -108,7 +115,10 @@ export function themePanel(side) {
   };
   paintTime();
   const paint = () => {
-    note.textContent = readPattern(side) === 'auto' ? `Сейчас — ${P.names[bySeason(side)]}. ${P.about}` : 'Узор выбран вручную — «По сезону» вернёт смену по календарю';
+    const f = readPattern(side) !== 'auto' && feast(side);
+    note.textContent = readPattern(side) === 'auto' ? `Сейчас — ${P.names[bySeason(side)]}. ${P.about}`
+      : f ? `Сегодня праздник — ${f === 'autumn' ? 'Хэллоуин' : P.names[f]}. Потом вернётся выбранный узор`
+        : 'Узор выбран вручную — «По сезону» вернёт смену по календарю';
   };
   paint();
   return h('div', { class: 'theme-panel' },
