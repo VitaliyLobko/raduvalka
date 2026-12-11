@@ -527,7 +527,12 @@ export function writeDecor() {
 // Луна за справжньою фазою: 0 — молодик, 0,5 — повня. Відлік від молодика 6.01.2000 18:14 UTC, синодичний місяць 29,53 доби
 const SYNODIC = 29.530588853;
 const isFull = (p) => Math.abs(p - 0.5) < 1 / SYNODIC;
+// Проба з «Отладки»: фаза на 3 хвилини (повня) і «вечір» для кнопки під Луною
+let phaseTry = null;
+let eveningTry = 0;
+const moonPaints = new Set();
 function moonPhase() {
+  if (phaseTry != null) return phaseTry;
   try {
     const t = parseFloat(localStorage.getItem('radovalka:moon-test'));
     if (t >= 0 && t < 1) return t;
@@ -568,6 +573,7 @@ function moon(id) {
     halo.style.opacity = String(0.15 + 0.85 * (1 - Math.cos(2 * Math.PI * p)) / 2);
   };
   paint();
+  moonPaints.add(paint);
   setInterval(paint, 30 * 60e3);
   return el;
 }
@@ -623,7 +629,23 @@ function moonLine(key) {
 }
 const night = () => { const hh = new Date().getHours(); return hh >= 23 || hh < 7; };
 // «Спокойной ночи» через Луну — з 20:00 до ранку
-const evening = () => { const hh = new Date().getHours(); return hh >= 20 || hh < 7; };
+// Проба з «Отладки» (3 хвилини): full — повня (другий тап — Джастіс), night — як світиться Луна в того, кому побажали,
+// і кнопка під Луною працює вдень (шле справжній привіт)
+export function previewMoon(kind) {
+  const until = 180e3;
+  if (kind === 'full') {
+    phaseTry = 0.5;
+    moonPaints.forEach((p) => p());
+    toast('Полнолуние на 3 минуты 🌕 Тапни по луне дважды');
+    setTimeout(() => { phaseTry = null; moonPaints.forEach((p) => p()); }, until);
+    return;
+  }
+  eveningTry = Date.now() + until;
+  if (!moonBox()) { toast('Луна видна на ночном небе — у неё в тёмной теме'); return; }
+  showMoonHello('🌙 Так светится луна, когда тебе желают спокойной ночи');
+  setTimeout(() => toast('Теперь тапни по луне: под ней появится кнопка. Она отправит настоящий привет'), 6500);
+}
+const evening = () => { const hh = new Date().getHours(); return hh >= 20 || hh < 7 || Date.now() < eveningTry; };
 const partnerHer = () => DATA.side === 'vin';
 // Під Луною — кнопка «Пожелать спокойной ночи»; сама по собі Луна нічого не шле (випадковий тап — лише личко)
 let nightPill = null;
@@ -655,14 +677,13 @@ export function moonArrived(at) {
   moonIn = at;
   showMoonHello();
 }
-function showMoonHello() {
-  if (!moonIn) return;
+function showMoonHello(demo = '') {
+  if (!moonIn && !demo) return;
   const root = document.documentElement;
   if (document.hidden || document.body.classList.contains('is-booting') || root.classList.contains('is-covered')
-    || document.querySelector('.welcome, .tour, .pin-keys, .cw-stage')) { setTimeout(showMoonHello, 1500); return; }
-  lsSet(MOON_SEEN, moonIn);
-  moonIn = 0;
-  const text = `🌙 ${partnerHer() ? 'Она' : 'Он'} желает спокойной ночи`;
+    || document.querySelector('.welcome, .tour, .pin-keys, .cw-stage')) { setTimeout(() => showMoonHello(demo), 1500); return; }
+  if (!demo) { lsSet(MOON_SEEN, moonIn); moonIn = 0; }
+  const text = demo || `🌙 ${partnerHer() ? 'Она' : 'Он'} желает спокойной ночи`;
   const box = moonBox();
   if (!box) { toast(text); return; }
   box.classList.add('is-hello');

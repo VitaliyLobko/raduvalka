@@ -3301,6 +3301,7 @@ body.is-emoji .tabs { display: none; }
 body.is-emoji .screen.is-chat { padding-bottom: calc(var(--plus-h, 0px) + 8px); }
 /* Панель смайлів забирає місце клавіатури — на 360×640 переписці лишається трохи менше, ніж її звичайний мінімум */
 body.is-emoji .screen.is-chat .feed-box { min-height: 140px; }
+body.is-emoji .screen.is-chat > :is(.checkin-row, .push-ask-slot, .env-hint-slot) { display: none; }
 .emo-grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 2px; }
 .emo-sec-title { margin: 8px 6px 2px; font-size: .75rem; color: var(--ink-soft); }
 .emo-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); }
@@ -3310,7 +3311,9 @@ body.is-emoji .screen.is-chat .feed-box { min-height: 140px; }
 }
 .emo-cell:active { background: color-mix(in srgb, var(--lavender) 40%, transparent); }
 .emo-bar { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 0 6px; border-top: 1px solid color-mix(in srgb, var(--lavender) 50%, transparent); }
-.emo-tabs { flex: 1; min-width: 0; display: flex; justify-content: space-between; }
+.emo-tabs { flex: 1; min-width: 0; display: flex; justify-content: space-between; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.emo-tabs::-webkit-scrollbar { display: none; }
+.emo-tab { flex: none; }
 .emo-tab {
   width: 34px; height: 34px; padding: 0; border: 0; border-radius: 10px; background: none; font-size: 1.2rem; line-height: 1;
   opacity: .5; filter: grayscale(.7); cursor: pointer; -webkit-tap-highlight-color: transparent;
@@ -3720,7 +3723,7 @@ html.is-covered .confetti { animation-play-state: paused; }
 .react-group + .react-group { margin-top: 8px; }
 
 .chat-menu {
-  position: fixed; min-width: 220px; padding: 6px; border-radius: 18px; color: var(--ink);
+  position: fixed; min-width: 220px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 6px; border-radius: 18px; color: var(--ink);
   background: var(--paper); box-shadow: 0 10px 28px -8px rgba(42, 23, 48, .45); animation: fade .15s;
 }
 [data-dark] .chat-menu { background: var(--dk-raise, #1d5469); }

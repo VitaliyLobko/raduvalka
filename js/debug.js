@@ -6,7 +6,7 @@ import { ask } from './ask.js';
 import { h, toast, aboutGroup, aboutRow } from './ui.js';
 import { previewCookie, allFortunes } from './cookie.js';
 import { previewNewYear } from './newyear.js';
-import { previewShower, batsNow } from './depth.js';
+import { previewShower, batsNow, previewMoon } from './depth.js';
 import { skyNow } from './skylife.js';
 import { bdayNow } from './bday.js';
 import { CATS } from './plans.js';
@@ -216,6 +216,9 @@ export function openDebug() {
     aboutGroup('Звездопад',
       aboutRow('🌠', 'Показать звездопад', 'Как в ночь Геминид, 13–14 декабря, — 30 секунд в твоём небе', () => { close(); setTimeout(() => previewShower(false), 300); }),
       aboutRow('💗', 'Звездопад у неё', 'Её ночное небо с розовыми звёздами — 30 секунд', () => { close(); setTimeout(() => previewShower(true), 300); })),
+    aboutGroup('Луна',
+      aboutRow('🌙', 'Попробовать «Спокойной ночи»', 'Как светится луна у того, кому пожелали, и кнопка под луной днём — 3 минуты', () => { close(); setTimeout(() => previewMoon('night'), 300); }),
+      aboutRow('🌕', 'Показать полнолуние', 'Луна крупнее и ярче, на второй тап воет Джастис — 3 минуты', () => { close(); setTimeout(() => previewMoon('full'), 300); })),
     aboutGroup('Планы', aboutRow('💡', 'Все идеи', 'Запас для «Подкинуть идеи»', sub(openPool))),
     aboutGroup('Игры', aboutRow('💞', 'Вопросы «Совпадёт?»', `${count} штук по темам`, sub(openSameQs)), bothRow()),
     aboutGroup('Звуки', aboutRow('🎻', 'Все звуки', 'Любой инструмент, любое событие', sub(openSounds))));
