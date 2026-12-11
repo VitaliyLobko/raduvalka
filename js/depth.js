@@ -977,6 +977,8 @@ export function startDepth() {
     h('i', { class: 'ds-pic' }, h('span', { class: 'sky-b' }), h('span', { class: 'link-spark' }), h('span', { class: 'love-heart' }), cake()),
     h('i', { class: 'ds-moon' }, moon('ds-moon')),
     h('i', { class: 'ds-mid' }, constellation(false)),
+    // Новий рік у нього — та сама гірлянда, що в неї (CSS: is-nyseason)
+    h('i', { class: 'dv-garland' }, ...garland(14)),
     near);
   // Обидві половини в одній обгортці; показується — своя (CSS). Зсув — не змінною на обгортці
   // (її успадковують сотні вузлів, і кожен кадр перераховував би їм стилі), а transform самих шарів

@@ -43,7 +43,7 @@ import { setSwap, swapRow } from './swap.js';
 import { maybeCookie } from './cookie.js';
 import { burst, loadFxLive } from './fx.js';
 import { markFestive, writeDecor, arrowArrived, moonArrived } from './depth.js';
-import { checkNewYear } from './newyear.js';
+import { checkNewYear, nyWishMonth, openNyWish } from './newyear.js';
 import { ask } from './ask.js';
 
 // Небо його половини — під усім, фіксоване; на її половині сховане стилем
@@ -988,7 +988,9 @@ function openAbout(showNews, warm) {
         aboutRow('🎵', 'Плейлист', 'Песни из писем', async () => {
           close();
           try { (await import('./playlist.js')).openPlaylist(); } catch { toast('Не открылось — обнови Радовалку'); }
-        })),
+        }),
+        // У грудні — побажання другому на Новий рік (відкриється в його новорічній печеньці опівночі)
+        nyWishMonth() ? aboutRow('🎄', `Моё пожелание ${DATA.side === 'vin' ? 'ей' : 'ему'} на Новый год`, `${DATA.side === 'vin' ? 'Она прочтёт' : 'Он прочтёт'} его в новогодней печеньке ровно в полночь`, () => { close(); setTimeout(openNyWish, 300); }) : null),
       // Далі налаштування; довідкове — нижче, вихід — дрібно в самому низу
       aboutGroup('Оформление', themePanel(DATA.side), stillSwitch(), swapRow(), h('div', {}, h('p', { class: 'about-sub' }, 'Размер букв'), textSizePanel()))));
   // Решта груп — нижче першого екрана: дописуємо по одній у наступних кадрах. Перше відкриття розкладає весь текст

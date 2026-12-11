@@ -1,6 +1,6 @@
 // «🛠 Отладка» — лише на його половині: печеньки, запас ідей, питання «Совпадёт?». Нічого звідси не йде до неї
 import { DATA } from './data.js';
-import { get, send, swapKeys } from './api.js';
+import { get, swapKeys } from './api.js';
 import { forgetFirstDay } from './tour.js';
 import { ask } from './ask.js';
 import { h, toast, aboutGroup, aboutRow } from './ui.js';
@@ -77,30 +77,6 @@ function previewBday(mine) {
   bdayNow();
   toast('День рождения — на 3 минуты 🎂 Задуй свечи, потом лопай шарики');
   setTimeout(() => { root.className = was; }, 180000);
-}
-
-// Його новорічне побажання їй: до 200 знаків, зашифроване; вона отримає його в новорічній печеньці 1 січня
-async function openWish() {
-  let mine = '';
-  try { mine = (await get('ny-wish'))?.mine || ''; } catch { toast('Не загрузилось — нет связи'); return; }
-  const field = h('textarea', { class: 'tpl-field ny-wish-field', rows: 4, maxlength: 200, placeholder: 'Например: «Пусть этот год соберёт нас за одним столом…»', 'aria-label': 'Пожелание ей на Новый год' });
-  field.value = mine;
-  const save = async (text) => {
-    try {
-      await send('ny-wish', 'PUT', { text });
-      toast(text ? 'Сохранено — откроется у неё 1 января 🎄' : 'Убрано — будет фраза из списка');
-      close();
-      openDebug();
-    } catch { toast('Не сохранилось — нет связи'); }
-  };
-  const close = sheet('Пожелание на Новый год', 'debug-sub', openDebug,
-    h('h2', { class: 'title' }, 'Пожелание ей'),
-    h('p', { class: 'hint' }, 'В 00:00 1 января её новогодняя печенька покажет эти слова с подписью «от него» вместо фразы из списка. До этого она их не увидит'),
-    field,
-    h('div', { class: 'actions' },
-      mine ? h('button', { type: 'button', class: 'btn', onclick: () => save('') }, 'Убрать') : null,
-      h('button', { type: 'button', class: 'btn btn-primary', onclick: () => save(field.value.trim()) }, 'Сохранить')));
-  field.focus();
 }
 
 // Запас ідей «Планов» — із сервера (їй сервер його не віддає)
@@ -204,7 +180,6 @@ export function openDebug() {
       aboutRow('🎄', 'Показать новогоднюю', 'Та, что выпадет 1 января', cookie('ny')),
       aboutRow('📜', 'Все предсказания', null, sub(openFortunes))),
     aboutGroup('Новый год',
-      aboutRow('✍️', 'Моё пожелание ей', 'Откроется в её новогодней печеньке 1 января в 00:00', sub(openWish)),
       // Пробний Новий рік — у тій темі, що зараз на екрані (обмін темами чи її половина — так само)
       aboutRow('🎆', 'Показать Новый год', 'Отсчёт, печенька и салют — в текущей теме', ny(document.documentElement.dataset.side === 'vin' ? null : document.documentElement.hasAttribute('data-dark') ? 'dark' : 'light'))),
     aboutGroup('Первый день', aboutRow('🎬', 'Репетиция первого дня у неё', 'Открытка, тур с разрешениями, весна днём — как в первый раз. Письма и ключи остаются', () => { close(); rehearse(); })),

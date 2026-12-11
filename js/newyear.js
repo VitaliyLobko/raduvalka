@@ -1,10 +1,45 @@
 // Новий рік в обох: 31.12 у шапці відлік до півночі за Києвом, опівночі — новорічна печенька, а коли її закрили, —
 // салют на весь екран і «С Новым годом!». Відкрили застосунок 1.01 до третьої ночі й салюту ще не бачили — так само раз. Лише transform/opacity (WAAPI)
-import { h, reduceMotion } from './ui.js';
+import { h, reduceMotion, toast } from './ui.js';
 import { sfx } from './sound.js';
 import { maybeCookie, previewCookie } from './cookie.js';
+import { DATA } from './data.js';
+import { get, send } from './api.js';
 
 const SEEN = 'radovalka:ny-salute';
+
+// «Моё пожелание … на Новый год» (у «Наше», у грудні): до 200 знаків, зашифроване; другий прочитає його в новорічній
+// печеньці опівночі 1 січня — з підписом «от него» / «от неё» замість фрази зі списку
+export const nyWishMonth = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', month: 'numeric' }).format(new Date())) === 12;
+export async function openNyWish() {
+  const her = DATA.side === 'vin';
+  let mine = '';
+  try { mine = (await get('ny-wish'))?.mine || ''; } catch { toast('Не загрузилось — нет связи'); return; }
+  const field = h('textarea', { class: 'tpl-field ny-wish-field', rows: 4, maxlength: 200, placeholder: 'Например: «Пусть этот год соберёт нас за одним столом…»', 'aria-label': `Пожелание ${her ? 'ей' : 'ему'} на Новый год` });
+  field.value = mine;
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const close = () => { document.removeEventListener('keydown', onKey); box.remove(); backdrop.remove(); };
+  const save = async (text) => {
+    try {
+      await send('ny-wish', 'PUT', { text });
+      toast(text ? `Сохранено — откроется у ${her ? 'неё' : 'него'} 1 января 🎄` : 'Убрано — будет фраза из списка');
+      close();
+    } catch { toast('Не сохранилось — нет связи'); }
+  };
+  const backdrop = h('div', { class: 'backdrop', onclick: close });
+  const box = h('div', { class: 'sheet sheet-together sheet-about', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Пожелание на Новый год' },
+    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
+    h('div', { class: 'sheet-inner' },
+      h('h2', { class: 'title' }, `Пожелание ${her ? 'ей' : 'ему'}`),
+      h('p', { class: 'hint' }, `В 00:00 1 января ${her ? 'её' : 'его'} новогодняя печенька покажет эти слова с подписью «${her ? 'от него' : 'от неё'}» вместо фразы из списка. До этого ${her ? 'она' : 'он'} их не увидит`),
+      field,
+      h('div', { class: 'actions' },
+        mine ? h('button', { type: 'button', class: 'btn', onclick: () => save('') }, 'Убрать') : null,
+        h('button', { type: 'button', class: 'btn btn-primary', onclick: () => save(field.value.trim()) }, 'Сохранить'))));
+  document.body.append(backdrop, box);
+  document.addEventListener('keydown', onKey);
+  field.focus();
+}
 const COLORS = ['#FFD24A', '#FF5C7A', '#5CD6A0', '#6FA8FF', '#C98BFF', '#FFFFFF', '#FF9A3C'];
 // Дата й час за Києвом: [місяць, день, секунд від півночі, рік]
 function kyiv() {

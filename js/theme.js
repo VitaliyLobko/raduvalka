@@ -34,6 +34,12 @@ const PATTERNS = {
 const sideOf = (side) => (side === 'vin' ? 'vin' : 'vona');
 const readPattern = (side) => { try { return localStorage.getItem(PATTERNS[sideOf(side)].key) || 'auto'; } catch { return 'auto'; } };
 const readBdays = () => { try { return (localStorage.getItem(BDAYS) || '').split(','); } catch { return []; } };
+// Дні Нового року за Києвом — 25 грудня … 14 січня
+export function nySeason() {
+  const [m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv', month: 'numeric', day: 'numeric' }).formatToParts(new Date())
+    .filter((p) => p.type !== 'literal').map((p) => Number(p.value));
+  return (m === 12 && d >= 25) || (m === 1 && d <= 14);
+}
 // Що дає «По сезону» сьогодні (за Києвом)
 function bySeason(side) {
   const [m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv', month: 'numeric', day: 'numeric' }).formatToParts(new Date())
@@ -68,6 +74,7 @@ export function applyTheme(side = document.documentElement.dataset.side) {
   root.toggleAttribute('data-dark', dark);
   root.classList.toggle('is-winter', p === 'winter' || p === 'newyear');
   root.classList.toggle('is-newyear', p === 'newyear');
+  root.classList.toggle('is-nyseason', nySeason());
   root.classList.toggle('is-summer', p === 'summer');
   root.classList.toggle('is-autumn', p === 'autumn');
   root.classList.toggle('is-lavender', p === 'lavender');

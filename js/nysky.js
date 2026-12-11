@@ -1,4 +1,4 @@
-// Новорічне небо в неї (is-newyear): упряжка з оленями, салют над лісом уночі, блискітки вдень.
+// Новорічне небо (is-newyear у неї, is-nyseason у нього): упряжка з оленями, салют уночі, блискітки вдень.
 // Рідко й коротко, лише transform/opacity (WAAPI); після — усе прибирається
 import { h, reduceMotion } from './ui.js';
 
@@ -7,7 +7,8 @@ const COLORS = ['#FFD24A', '#FF6E8C', '#6FE0B0', '#7FB2FF', '#D59BFF', '#FFF3D0'
 export const calm = () => reduceMotion || document.hidden || ['is-still', 'is-covered', 'is-fx'].some((c) => html.classList.contains(c));
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const px = (v) => `${v.toFixed(0)}px`;
-export const isNewYear = () => html.dataset.side === 'vona' && html.classList.contains('is-newyear');
+// У неї — узор «Новый год»; у нього — дні Нового року поверх його неба (сяйво, Земля)
+export const isNewYear = () => (html.dataset.side === 'vona' ? html.classList.contains('is-newyear') : html.classList.contains('is-nyseason'));
 
 // Упряжка летить дугою через небо, олені погойдуються в скоці, за санями — іскри
 let flying = false;

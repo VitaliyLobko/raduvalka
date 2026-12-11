@@ -6185,6 +6185,7 @@ html:is(.is-still, .is-covered) :is(.wm-sun, .wm-lav) { animation-play-state: pa
 .depth > .dv-garland { display: none; inset: 32px 32px auto; height: 26px; --k: 8px;
   background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20300%2024%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0%203Q50%2035%20100%203Q150%2035%20200%203Q250%2035%20300%203%27%20fill%3D%27none%27%20stroke%3D%27%235B4A6E%27%20stroke-width%3D%271.4%27%20vector-effect%3D%27non-scaling-stroke%27%2F%3E%3C%2Fsvg%3E") 0 0 / 100% 24px no-repeat; }
 html.is-newyear[data-side="vona"] .depth > .dv-garland { display: block; }
+html.is-nyseason[data-side="vin"] .depth-vin > .dv-garland { display: block; }
 .bulb-ph { position: absolute; inset: 0; animation: bulb 1.8s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -.6s); }
 .bulb { position: absolute; width: 7px; height: 10px; margin-left: -3.5px; border-radius: 50% 50% 46% 46% / 42% 42% 58% 58%;
   background: radial-gradient(circle at 40% 32%, #FFFFFF 0 14%, var(--c) 50%); box-shadow: 0 0 6px 1px var(--c); }
