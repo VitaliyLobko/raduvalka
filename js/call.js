@@ -4,11 +4,10 @@
 // поки телефон збере свої адреси (кілька секунд), і відсилаємо все разом. Зв'язок обірвався (інша мережа) — той, хто
 // дзвонив, збирає адреси наново й обмінюється ще раз; розмова триває
 import { DATA, who } from './data.js';
-import { get, send, getKey, dialerOn, dialerTokExtra, markDialerTried } from './api.js';
+import { get, send, getKey, dialerOn, dialerTokExtra, markDialerTried, DIALER_APK } from './api.js';
 import { getSecret } from './seal.js';
 import { h, toast, cap, reduceMotion, VIDEO_ICON, PHONE_ICON } from './ui.js';
 import { ringtone, ringback } from './sound.js';
-import { fxIconUrl } from './fx-icons.js';
 import { loudBoost } from './loudboost.js';
 
 // Стільки дзвонить, потім «не отвечает» (сервер тримає той самий строк)
@@ -61,15 +60,23 @@ const ICONS = {
   cam: svg(CAM),
   camOff: svg(CAM + SLASH),
   flip: svg('<path d="M20 11.5A8 8 0 0 0 6.3 6.3L4 8.6M4 4v4.6h4.6M4 12.5a8 8 0 0 0 13.7 5.2L20 15.4M20 20v-4.6h-4.6"/>'),
-  mask: svg('<path d="M10 3.5 11.6 8.4 16.5 10 11.6 11.6 10 16.5 8.4 11.6 3.5 10 8.4 8.4z"/><path d="M18 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8zM18 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4L16 5.5l1.4-.6z"/>'),
-  blur: svg('<circle cx="12" cy="12" r="8.5" stroke-dasharray="2 2.6"/><circle cx="12" cy="12" r="4.5"/>'),
-  photo: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 17"/>'),
-  noMask: svg('<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>'),
   loud: svg('<path d="M4 9.5v5h3.5l4.5 4V5.5l-4.5 4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.4a8 8 0 0 1 0 11.2"/>'),
   phone: PHONE_ICON,
 };
 
 let cur = null;
+// Дзвінок у самому браузері людям вимкнено (дзвонять «Звонилкою»): лишився для перевірок — локально й у тесті
+// Звонилки (hobby-planner android-call/test/e2e.mjs: емулятор дзвонить у Радовалку на своєму сервері)
+// Локально «як у людей» — прапорець radovalka:no-web-call=1 (rad-no-web-call.mjs)
+const webCall = () => {
+  if (location.hostname === 'vitaliylobko.github.io') return false;
+  try { return localStorage.getItem('radovalka:no-web-call') !== '1'; } catch { return true; }
+};
+const isAndroid = () => /Android/.test(navigator.userAgent);
+function noDialer() {
+  if (isAndroid()) toast('Звони через «Звонилку»', { label: 'Скачать', run: () => { location.href = DIALER_APK; } }, 10000);
+  else toast('Звонки — в «Звонилке», на телефоне с Android');
+}
 
 const gum = (c) => navigator.mediaDevices.getUserMedia(c);
 const seenId = () => { try { return Number(localStorage.getItem(SEEN)) || 0; } catch { return 0; } };
@@ -92,10 +99,6 @@ function screen(c) {
   const cam = btn('call-cam', ICONS.cam, 'Камера', () => toggleCam(c));
   // «Повернуть» — кружечок у куті свого віконця (ходить разом із ним), у ряду місце для «Громко»
   const flip = h('button', { type: 'button', class: 'call-flip', 'aria-label': 'Повернуть камеру', html: ICONS.flip, onclick: () => flipCamera(c) });
-  const mask = btn('call-mask', ICONS.mask, 'Эффекты', () => toggleMasks(c));
-  mask.setAttribute('aria-expanded', 'false');
-  const masks = h('div', { class: 'call-masks', role: 'group', 'aria-label': 'Эффекты', hidden: true });
-  const maskNote = h('p', { class: 'call-mask-note', 'aria-live': 'polite' });
   const hang = btn('call-end', ICONS.phone, 'Завершить', () => end(c, c.answered ? 'hangup' : (c.role === 'callee' ? 'decline' : 'cancel'), 'Звонок завершён'));
   const yes = btn('call-accept', ICONS.phone, 'Ответить', () => accept(c));
   const loud = btn('call-loud', ICONS.loud, 'Громко', async () => {
@@ -109,19 +112,17 @@ function screen(c) {
   const ringIc = h('span', { class: 'call-ring-ic', 'aria-hidden': 'true', html: c.voice ? PHONE_ICON : VIDEO_ICON });
   const ringText = h('p', { class: 'call-ring-text' }, c.voice ? 'Звонок голосом' : 'Видеозвонок');
   const ring = h('div', { class: 'call-ring' }, ringIc, h('p', { class: 'call-ring-who' }, partner), ringText);
-  const talk = h('div', { class: 'call-acts is-talk' }, mic, loud, cam, mask, hang);
+  const talk = h('div', { class: 'call-acts is-talk' }, mic, loud, cam, hang);
   const el = h('div', { class: 'call', role: 'dialog', 'aria-label': kindWord(c) },
     // «Назад» на телефоні дзвінок не кладе — лише кнопка «Завершить»
     h('button', { type: 'button', class: 'sheet-close visually-hidden', tabindex: '-1', 'aria-hidden': 'true', onclick: () => {} }),
     remote, self, flip,
-    h('div', { class: 'call-top' }, h('p', { class: 'call-who' }, partner), status, maskNote),
-    ring, masks, talk,
+    h('div', { class: 'call-top' }, h('p', { class: 'call-who' }, partner), status),
+    ring, talk,
     h('div', { class: 'call-acts is-incoming' }, no, yes));
-  // Тап по екрану — сховані кнопки повертаються (або ховаються одразу); натиснули кнопку — відлік наново.
-  // Чекаємо мить: якщо це подвійний тап (сердечка), кнопки не блимають
+  // Тап по екрану — сховані кнопки повертаються (або ховаються одразу); натиснули кнопку — відлік наново
   el.addEventListener('click', (e) => {
     if (e.target.closest('button') || el.dataset.mode !== 'live') return;
-    if (c.skipTap) { c.skipTap = false; return; }
     clearTimeout(c.tapTimer);
     c.tapTimer = setTimeout(() => {
       if (c.ended || el.dataset.mode !== 'live') return;
@@ -130,20 +131,6 @@ function screen(c) {
     }, DOUBLE_TAP_MS);
   });
   talk.addEventListener('pointerdown', () => settle(c));
-  // Подвійний тап по відео — сердечка злітають у обох (у мене — з місця тапу)
-  el.addEventListener('pointerup', (e) => {
-    if (el.dataset.mode !== 'live' || e.target.closest('button, .call-self, .call-masks')) return;
-    const t = { x: e.clientX, y: e.clientY, at: Date.now() };
-    const was = c.lastTap;
-    c.lastTap = t;
-    if (was && t.at - was.at < DOUBLE_TAP_MS && Math.hypot(t.x - was.x, t.y - was.y) < 50) {
-      c.lastTap = null;
-      clearTimeout(c.tapTimer);
-      c.skipTap = true;
-      sendSound(c, 'hearts', { x: t.x, y: t.y });
-    }
-  });
-  masks.addEventListener('pointerdown', () => settle(c));
   // Своє віконце в розмові: тап — велике / маленьке, тягнути — у будь-який кут (прилипає до найближчого)
   self.addEventListener('click', (e) => { if (el.dataset.mode === 'live') e.stopPropagation(); });
   dragSelf(c, self, el);
@@ -152,7 +139,7 @@ function screen(c) {
   document.body.append(el);
   // Під екраном дзвінка застосунок не малюємо: сезонний фон і анімації даремно їли б батарею
   document.body.classList.add('is-calling');
-  return { el, remote, self, status, mic, cam, flip, mask, masks, maskNote, ringIc, ringText, loud };
+  return { el, remote, self, status, mic, cam, flip, ringIc, ringText, loud };
 }
 
 // ── Своє віконце: кут, у якому воно стоїть, памʼятаємо між дзвінками ('rt' — праворуч угорі, 'lb' — ліворуч унизу…)
@@ -238,7 +225,7 @@ function every(c, fn, ms) { const t = setInterval(fn, ms); c.timers.push(t); ret
 function clearAll(c) { c.timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); c.timers = []; }
 
 // Кнопки ховаються лише в розмові з відео другого і коли зв'язок у порядку
-const canCalm = (c) => c.liveAt && !c.downAt && !c.ended && c.ui.el.dataset.novideo !== '1' && !c.ui.el.classList.contains('is-masking');
+const canCalm = (c) => c.liveAt && !c.downAt && !c.ended && c.ui.el.dataset.novideo !== '1';
 function settle(c) {
   clearTimeout(c.calmTimer);
   c.ui.el.classList.remove('is-calm');
@@ -273,9 +260,6 @@ function keepAwake(c) {
 }
 document.addEventListener('visibilitychange', () => {
   if (cur && !cur.ended && document.visibilityState === 'visible' && (!cur.voice || cur.stream?.getVideoTracks().length)) keepAwake(cur);
-  if (cur && !cur.ended && cur.masker) syncVideo(cur);
-  // Повернулись у застосунок — рушій звуку будимо; поки спить, другому йде мікрофон як є
-  if (cur && !cur.ended && cur.voicer) { syncAudio(cur); cur.voicer.resume().then(() => syncAudio(cur)); }
   if (cur && !cur.ended && cur.boost) cur.boost.resume().then(() => syncLoud(cur));
 });
 
@@ -306,311 +290,23 @@ function showSelf(c) {
   followFlip(c);
   c.ui.cam.setAttribute('aria-pressed', String(!on));
   c.ui.cam.querySelector('.call-btn-ic').innerHTML = on ? ICONS.cam : ICONS.camOff;
-  c.ui.mask.disabled = !fxTabs(c).length;
-  if (c.ui.mask.disabled) closeMasks(c);
-  else if (c.fxMod && !c.ui.masks.hidden) drawFx(c);
   syncVideo(c);
 }
 
-// Єдине місце, що вирішує, яка картинка йде другому і що в моєму віконці: з маскою чи фоном — полотно, інакше камера
-// як є. Камера вимкнена — теж камера як є. Застосунок згорнуто — лишаємо полотно: воно застигає на останньому кадрі
-// з ефектом, і другий не бачить справжньої кімнати
+// Єдине місце, що вирішує, яка картинка йде другому і що в моєму віконці: камера як є
 function syncVideo(c) {
   const v = c.stream?.getVideoTracks()[0];
   if (!v) return;
-  const masked = !!(c.masker?.on() && v.enabled && v.readyState === 'live');
-  const out = masked ? c.masker.track : v;
   const sender = videoTransceiver(c)?.sender;
-  if (sender && sender.track !== out) sender.replaceTrack(out).catch(() => {});
-  const view = masked ? c.masker.view : c.stream;
-  if (c.ui.self.srcObject !== view) { c.ui.self.srcObject = view; c.ui.self.play?.().catch(() => {}); }
+  if (sender && sender.track !== v) sender.replaceTrack(v).catch(() => {});
+  if (c.ui.self.srcObject !== c.stream) { c.ui.self.srcObject = c.stream; c.ui.self.play?.().catch(() => {}); }
 }
-
-// ── Ефекти: «Эффекты» відкриває панель вибору (маски й фони); модуль і рушій вантажаться лише тепер
-function closeMasks(c) {
-  c.ui.el.classList.remove('is-masking');
-  c.ui.masks.hidden = true;
-  c.ui.mask.setAttribute('aria-expanded', 'false');
-}
-
-async function toggleMasks(c) {
-  const { el, masks, mask } = c.ui;
-  if (el.classList.contains('is-masking')) { closeMasks(c); settle(c); return; }
-  el.classList.add('is-masking');
-  masks.hidden = false;
-  mask.setAttribute('aria-expanded', 'true');
-  settle(c);
-  if (c.fxMod) { drawFx(c); return; }
-  let mods;
-  try { mods = await Promise.all([import('./masks.js'), import('./voicefx.js'), import('./callfx.js')]); } catch { closeMasks(c); toast('Эффекты не открылись — проверь связь'); return; }
-  if (c.ended || c.fxMod) return;
-  [c.fxMod, c.voiceMod, c.sfxMod] = mods;
-  drawFx(c);
-}
-
-const hasCam = (c) => !!c.stream?.getVideoTracks()[0]?.enabled;
-// Які вкладки є зараз: маски й фони — лише з увімкненою камерою (у голосовому дзвінку — лише звук)
-const fxTabs = (c) => [...(hasCam(c) ? ['masks', 'bg'] : []), 'voice', 'sfx'];
-const TAB_NAMES = { masks: 'Маски', bg: 'Фоны', voice: 'Голос', sfx: 'Звуки' };
-
-const fxChip = (data, label, icon, onclick) => h('button', { type: 'button', class: 'call-mask-chip', ...data, 'aria-label': label, 'aria-pressed': 'false', onclick }, icon);
-const fxImg = (src, cls = '') => h('img', { src, alt: '', draggable: 'false', class: cls });
-const fxIcon = (html) => h('span', { class: 'call-mask-none', 'aria-hidden': 'true', html });
-const fxEmoji = (e) => h('span', { class: 'call-fx-emoji', 'aria-hidden': 'true' }, e);
-// Свій значок, якщо намальований; інакше — емодзі
-const fxPic = (k, e) => (fxIconUrl(k) ? fxImg(fxIconUrl(k)) : fxEmoji(e));
-
-function drawFx(c) {
-  const mod = c.fxMod;
-  const { masks } = c.ui;
-  masks.replaceChildren();
-  const tabs = fxTabs(c);
-  if (!tabs.includes(c.fxTab)) [c.fxTab] = tabs;
-  const tab = (k) => h('button', { type: 'button', class: 'call-fx-tab', role: 'tab', 'aria-selected': String(c.fxTab === k), onclick: () => { c.fxTab = k; drawFx(c); } }, TAB_NAMES[k]);
-  if (tabs.length > 1) masks.append(h('div', { class: 'call-fx-tabs', role: 'tablist', style: `--n: ${tabs.length}` }, ...tabs.map(tab)));
-  const grid = h('div', { class: 'call-fx-grid' });
-  const strip = (small) => {
-    grid.classList.add('is-strip');
-    grid.classList.toggle('is-small', !!small);
-    grid.querySelectorAll('.call-mask-chip').forEach((b) => b.append(h('span', { class: 'call-fx-name', 'aria-hidden': 'true' }, b.getAttribute('aria-label'))));
-  };
-  if (c.fxTab === 'voice') {
-    grid.append(
-      fxChip({ 'data-vfx': '' }, 'Свой голос', fxIcon(ICONS.noMask), () => pickVoice(c, '')),
-      ...c.voiceMod.VOICES.map((v) => fxChip({ 'data-vfx': v.k }, v.name, fxPic(v.k, v.icon), () => pickVoice(c, v.k))));
-    strip(true);
-  } else if (c.fxTab === 'sfx') {
-    c.sfxMod.preloadSounds();
-    grid.append(...c.sfxMod.SOUNDS.map((x) => {
-      const b = fxChip({ 'data-sfx': x.k }, x.name, fxPic(x.k, x.icon), () => sendSound(c, x.k));
-      b.removeAttribute('aria-pressed');
-      return b;
-    }));
-    strip(true);
-  } else if (c.fxTab === 'masks') {
-    grid.append(
-      fxChip({ 'data-mask': '' }, 'Без маски', fxIcon(ICONS.noMask), () => pickMask(c, mod, '')),
-      ...mod.MASKS.filter((m) => m.side === DATA.side).map((m) => fxChip({ 'data-mask': m.k }, m.name, fxImg(mod.artUrl(m.icon)), () => pickMask(c, mod, m.k))));
-  } else {
-    const photo = savedPhoto() || photoCv?.toDataURL('image/jpeg', 0.6);
-    grid.append(
-      fxChip({ 'data-bg': '' }, 'Без фона', fxIcon(ICONS.noMask), () => pickBg(c, mod, '')),
-      fxChip({ 'data-bg': 'blur' }, 'Размытие', fxIcon(ICONS.blur), () => pickBg(c, mod, 'blur')),
-      ...mod.BACKDROPS.map((b) => fxChip({ 'data-bg': b.k }, b.name, fxImg(mod.backdropUrl(b.k), 'is-bg'), () => pickBg(c, mod, b.k))),
-      ...(photo ? [fxChip({ 'data-bg': 'photo' }, 'Своё фото', fxImg(photo, 'is-bg'), () => pickBg(c, mod, 'photo'))] : []),
-      fxChip({ 'data-bg': 'pick' }, photo ? 'Другое фото' : 'Своё фото', fxIcon(ICONS.photo), () => choosePhoto(c, mod)));
-    // Фони — стрічкою, що гортається пальцем: картка з назвою під нею
-    strip(false);
-  }
-  masks.append(grid);
-  // Колір волосся — окремим рядом під масками: поєднується з будь-якою маскою й фоном
-  if (c.fxTab === 'masks' && mod.HAIRS) {
-    const swatch = (k, name, color, onclick) => h('button', { type: 'button', class: 'call-hair-chip', 'data-hair': k, 'aria-label': name, 'aria-pressed': 'false', style: `--c: ${color}`, onclick });
-    masks.append(h('div', { class: 'call-hair-row', role: 'group', 'aria-label': 'Цвет волос' },
-      h('span', { class: 'call-hair-label', 'aria-hidden': 'true' }, 'Волосы'),
-      swatch('', 'Свои волосы', 'transparent', () => pickHair(c, mod, '')),
-      ...mod.HAIRS.map((x) => swatch(x.k, x.name, x.c, () => pickHair(c, mod, x.k)))));
-  }
-  if (c.fxTab === 'bg' && mod.CREDITS) masks.append(h('p', { class: 'call-fx-credit' }, mod.CREDITS));
-  markMasks(c);
-  // Обраний фон — посередині стрічки, щоб його було видно одразу
-  const on = grid.classList.contains('is-strip') && grid.querySelector('[aria-pressed="true"]');
-  if (on) grid.scrollLeft = on.offsetLeft - (grid.clientWidth - on.offsetWidth) / 2;
-}
-
-function markMasks(c) {
-  c.ui.masks.querySelectorAll('[data-mask]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mask || null) === (c.maskKey || null))));
-  c.ui.masks.querySelectorAll('[data-bg]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.bg || null) === (c.bgKey || null))));
-  c.ui.masks.querySelectorAll('[data-hair]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.hair || null) === (c.hairKey || null))));
-  c.ui.masks.querySelectorAll('[data-vfx]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.vfx || null) === (c.voiceKey || null))));
-  c.ui.mask.classList.toggle('is-on', !!(c.maskKey || c.bgKey || c.hairKey || c.voiceKey));
-}
-
-const setMaskNote = (c, text) => { if (c.ui.maskNote.textContent !== text) c.ui.maskNote.textContent = text; };
-
-// Полотно ефектів — одне на дзвінок; ні маски, ні фону — зупиняємо, другому знову йде камера як є
-function ensureMasker(c, mod, v) {
-  if (!c.masker) {
-    c.masker = mod.masker(v, c.ui.el);
-    c.masker.onFace = (seen) => {
-      const now = Date.now();
-      if (seen) c.faceAt = now;
-      setMaskNote(c, now - Math.max(c.faceAt || 0, c.maskAt || 0) > 2000 ? 'Лицо не видно — посмотри в камеру' : '');
-    };
-  }
-  return c.masker;
-}
-function dropMasker(c) {
-  if (c.masker && !c.masker.on()) { c.masker.stop(); c.masker = null; }
-}
-
-// Спільне для маски й фону: поки вантажиться — обрана кнопка крутиться, вгорі відсотки першого завантаження
-async function loadFx(c, mod, chipSel, word, run) {
-  const first = !mod.loaded?.();
-  setMaskNote(c, first ? `Загружаем ${word} — один раз…` : '');
-  const chip = c.ui.masks.querySelector(chipSel);
-  chip?.classList.add('is-loading');
-  try {
-    await run((p) => setMaskNote(c, `Загружаем ${word} — один раз… ${Math.round(p * 100)}%`));
-    return true;
-  } catch {
-    toast(`${word[0].toUpperCase()}${word.slice(1)} не загрузились — проверь связь`);
-    return false;
-  } finally {
-    chip?.classList.remove('is-loading');
-    setMaskNote(c, '');
-  }
-}
-
-async function pickMask(c, mod, key) {
-  const v = c.stream?.getVideoTracks()[0];
-  if (!v || c.ended) return;
-  c.maskKey = key || null;
-  markMasks(c);
-  if (!key) {
-    c.masker?.set(null);
-    dropMasker(c);
-    setMaskNote(c, '');
-    syncVideo(c);
-    return;
-  }
-  const mk = ensureMasker(c, mod, v);
-  c.maskAt = Date.now();
-  const ok = await loadFx(c, mod, `[data-mask="${key}"]`, 'маски', (onP) => mk.set(key, onP));
-  if (c.masker !== mk || c.ended) return;
-  if (!ok) {
-    if (c.maskKey === key) { c.maskKey = null; mk.set(null); dropMasker(c); markMasks(c); }
-  } else if (c.maskKey === key) c.maskAt = Date.now();
-  syncVideo(c);
-}
-
-async function pickBg(c, mod, key) {
-  const v = c.stream?.getVideoTracks()[0];
-  if (!v || c.ended) return;
-  c.bgKey = key || null;
-  markMasks(c);
-  if (!key) {
-    c.masker?.setBg(null);
-    dropMasker(c);
-    syncVideo(c);
-    return;
-  }
-  const mk = ensureMasker(c, mod, v);
-  const ok = await loadFx(c, mod, `[data-bg="${key}"]`, 'фоны', async (onP) => mk.setBg(key, key === 'photo' ? await photoCanvas() : null, onP));
-  if (c.masker !== mk || c.ended) return;
-  if (!ok && c.bgKey === key) { c.bgKey = null; mk.setBg(null); dropMasker(c); markMasks(c); }
-  syncVideo(c);
-}
-
-async function pickHair(c, mod, key) {
-  const v = c.stream?.getVideoTracks()[0];
-  if (!v || c.ended) return;
-  c.hairKey = key || null;
-  markMasks(c);
-  if (!key) {
-    c.masker?.setHair(null);
-    dropMasker(c);
-    syncVideo(c);
-    return;
-  }
-  const mk = ensureMasker(c, mod, v);
-  const ok = await loadFx(c, mod, `[data-hair="${key}"]`, 'краски', (onP) => mk.setHair(key, onP));
-  if (c.masker !== mk || c.ended) return;
-  if (!ok && c.hairKey === key) { c.hairKey = null; mk.setHair(null); dropMasker(c); markMasks(c); }
-  syncVideo(c);
-}
-
-// ── Голос: обробка мікрофона на телефоні; другому йде вже оброблена доріжка
-async function pickVoice(c, key) {
-  const mic = c.stream?.getAudioTracks()[0];
-  if (!mic || c.ended) return;
-  c.voiceKey = key || null;
-  markMasks(c);
-  if (!key) {
-    c.voicer?.stop();
-    c.voicer = null;
-    syncAudio(c);
-    return;
-  }
-  if (!c.voicer) {
-    c.voicer = c.voiceMod.voicer(mic);
-    c.voicer.onstate = () => syncAudio(c);
-  }
-  const vc = c.voicer;
-  try {
-    await vc.set(key);
-  } catch {
-    if (c.voicer === vc) { vc.stop(); c.voicer = null; }
-    if (c.voiceKey === key) { c.voiceKey = null; markMasks(c); }
-    toast('Этот голос на телефоне не включился');
-  }
-  syncAudio(c);
-}
-
-// Єдине місце, що вирішує, який звук іде другому: з голосом — оброблений, але лише поки рушій звуку справді
-// працює (телефон міг його приспати — тоді мікрофон як є, щоб дзвінок не замовк)
+// Звук другому — мікрофон, що зараз у потоці (після перемикання динаміка він новий)
 function syncAudio(c) {
   const mic = c.stream?.getAudioTracks()[0];
   if (!mic || !c.pc) return;
-  const out = c.voicer?.live() ? c.voicer.track : mic;
   const sender = c.pc.getTransceivers().find((t) => t.receiver.track?.kind === 'audio' && !t.stopped)?.sender;
-  if (sender && sender.track !== out) sender.replaceTrack(out).catch(() => {});
-}
-
-// ── Кнопки-звуки: у мене — одразу, другому — назва каналом дзвінка; часто тиснути не дає
-function sendSound(c, k, at = null) {
-  const now = Date.now();
-  if (now - (c.sfxAt || 0) < 450 || c.ended) return;
-  c.sfxAt = now;
-  showSound(c, k, at);
-  tell(c, { sfx: k });
-}
-async function showSound(c, k, at = null) {
-  if (!c.sfxMod) c.sfxMod = await import('./callfx.js').catch(() => null);
-  if (!c.sfxMod || c.ended) return;
-  c.sfxMod.playSound(k);
-  c.sfxMod.flyOver(c.ui.el, k, at);
-}
-
-// Своє фото на фон: лишається лише в цьому телефоні (зменшене до кадру), на сервер не йде
-const PHOTO = 'radovalka:call-bg-photo';
-const savedPhoto = () => { try { return localStorage.getItem(PHOTO); } catch { return null; } };
-let photoCv = null;
-async function photoCanvas() {
-  if (photoCv) return photoCv;
-  const src = savedPhoto();
-  if (!src) throw new Error('photo');
-  const img = new Image();
-  img.src = src;
-  await img.decode();
-  photoCv = coverCanvas(img, img.naturalWidth, img.naturalHeight);
-  return photoCv;
-}
-function coverCanvas(img, iw, ih) {
-  const cv = document.createElement('canvas');
-  cv.width = 640;
-  cv.height = 480;
-  const k = Math.max(640 / iw, 480 / ih);
-  cv.getContext('2d').drawImage(img, (640 - iw * k) / 2, (480 - ih * k) / 2, iw * k, ih * k);
-  return cv;
-}
-function choosePhoto(c, mod) {
-  const input = h('input', { type: 'file', accept: 'image/*', hidden: true });
-  input.addEventListener('change', async () => {
-    const file = input.files?.[0];
-    input.remove();
-    if (!file || c.ended) return;
-    try {
-      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-      photoCv = coverCanvas(bmp, bmp.width, bmp.height);
-      bmp.close?.();
-    } catch { toast('Это фото не открылось — попробуй другое'); return; }
-    try { localStorage.setItem(PHOTO, photoCv.toDataURL('image/jpeg', 0.82)); } catch { /* не влізло — фото лише на цей дзвінок */ }
-    if (c.fxMod && c.fxTab === 'bg') drawFx(c);
-    pickBg(c, mod, 'photo');
-  }, { once: true });
-  c.ui.el.append(input);
-  input.click();
+  if (sender && sender.track !== mic) sender.replaceTrack(mic).catch(() => {});
 }
 
 async function iceServers() {
@@ -682,11 +378,6 @@ function wire(c, dc) {
     try { m = JSON.parse(e.data); } catch { return; }
     if (m.bye) end(c, null, 'Звонок завершён', { quiet: true });
     if ('cam' in m) { c.remoteKnown = true; remoteCam(c, m); }
-    // Кнопка-звук від другого (старий застосунок цього ключа просто не знає); надто часто — пропускаємо
-    if (typeof m.sfx === 'string' && /^[a-z]{2,12}$/.test(m.sfx) && Date.now() - (c.sfxIn || 0) > 300) {
-      c.sfxIn = Date.now();
-      showSound(c, m.sfx);
-    }
   };
   // Щойно канал відкрився — сказати другому, чи є в мене відео (нема — в нього замість чорного екрана коло з іменем)
   const hello = () => tell(c, camState(c));
@@ -827,6 +518,8 @@ export function openDialer(call, id) {
 }
 
 export async function resumeCall(call) {
+  // «Звонилки» нема — app.js уже запропонував її скачати; дзвінка в браузері людям нема
+  if (!webCall()) return;
   // Сторінка завантажилась наново — PIN-замок може питати
   for (let i = 0; i < 80 && !ready(); i++) await new Promise((r) => { setTimeout(r, 500); });
   if (call === 'voice' || call === 'video') startCall({ voice: call === 'voice' });
@@ -839,6 +532,7 @@ export async function startCall({ voice = false } = {}) {
   if (cur) return;
   if (!ready()) return;
   if (dialerOn()) { openDialer(voice ? 'voice' : 'video'); return; }
+  if (!webCall()) { noDialer(); return; }
   if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) { toast('Этот браузер не умеет звонить'); return; }
   const c = make('caller', 0, voice);
   mode(c, 'call');
@@ -895,6 +589,8 @@ async function gotAnswer(c, answer) {
 export function incoming(ring) {
   if (!ring?.id || cur || !ready()) return;
   if (ring.id <= seenId()) return;
+  // Без «Звонилки» тут не відповісти: лише сказати, хто дзвонить (з нею — екран дзвінка, «Ответить» відкриває її)
+  if (!webCall() && !dialerOn()) { markSeen(ring.id); toast(`${cap(who().partner)} звонит — ответить можно в «Звонилке»`); return; }
   if (!window.RTCPeerConnection) return;
   const c = make('callee', ring.id, !!ring.audio);
   markSeen(ring.id);
@@ -993,13 +689,11 @@ async function toggleLoud(c) {
   syncLoud(c);
 }
 // Мікрофон наново — з тим динаміком, що треба. Старий гасимо спершу: поки він живий, Chrome не перемикає звук.
-// Голос-ефект — наново на новому. Не вийшло — мікрофон як був, щоб розмова не замовкла
+// Не вийшло — мікрофон як був, щоб розмова не замовкла
 async function swapMic(c) {
   const old = c.stream?.getAudioTracks()[0];
   if (!old || c.ended) return false;
   const enabled = old.enabled;
-  c.voicer?.stop();
-  c.voicer = null;
   old.stop();
   let t;
   let ok = true;
@@ -1015,7 +709,6 @@ async function swapMic(c) {
   if (c.ended) { t.stop(); return false; }
   t.enabled = enabled;
   c.stream.addTrack(t);
-  if (c.voiceKey) await pickVoice(c, c.voiceKey);
   syncAudio(c);
   return ok;
 }
@@ -1065,12 +758,10 @@ async function flipCamera(c) {
   const swap = async (mode2) => {
     const [track] = (await gum({ video: VIDEO(mode2) })).getVideoTracks();
     track.enabled = enabled;
-    // З маскою чи фоном нова камера йде в полотно, другому — далі полотно
-    c.masker?.source(track);
-    if (!c.masker?.on()) await sender?.replaceTrack(track);
+    await sender?.replaceTrack(track);
     c.stream.removeTrack(old);
     c.stream.addTrack(track);
-    if (!c.masker?.on()) c.ui.self.srcObject = c.stream;
+    c.ui.self.srcObject = c.stream;
     c.ui.self.classList.toggle('is-front', mode2 === 'user');
     c.facing = mode2;
     syncVideo(c);
@@ -1112,8 +803,6 @@ function end(c, reason, text, { quiet = false, keepalive = false } = {}) {
   if (reason && c.id) send('call/end', 'POST', { id: c.id, reason, dur }, { keepalive }).then(marked, () => {});
   else setTimeout(marked, 1500);
   if (c.id) markSeen(c.id);
-  c.masker?.stop();
-  c.voicer?.stop();
   c.boost?.stop();
   c.boost = null;
   c.stream?.getTracks().forEach((t) => t.stop());

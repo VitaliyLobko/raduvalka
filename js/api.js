@@ -20,6 +20,8 @@ export function parseKey(text) {
 
 // На Android дзвонить «Звонилка» (окремий застосунок). Виявилось, що її нема, — 10 хвилин дзвонимо тут, потім пробуємо знову
 let noDialer = 0;
+// Звонилка (Android): APK у релізі hobby-planner, оновлюється сама
+export const DIALER_APK = 'https://github.com/VitaliyLobko/hobby-planner/releases/download/zvonilka/zvonilka.apk';
 export const dialerOn = () => /Android/.test(navigator.userAgent) && Date.now() > noDialer;
 export const skipDialer = () => { noDialer = Date.now() + 600e3; };
 // Звонилка на цьому телефоні вже слала місце («Место» → точка by:'dialer'): вона нова й дозвіл на місце має.

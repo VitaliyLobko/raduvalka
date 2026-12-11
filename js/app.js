@@ -1,6 +1,6 @@
 // Старт: ключ → дані з сервера → екрани; без ключа — замок
 import { DATA, SIDES, who } from './data.js';
-import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer, dialerGone, dialerOn, devicesOn, cycleOn } from './api.js';
+import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyFromUrl, rememberSide, forgetSaved, parseKey, mixedLink, refusedLink, isTestKey, skipDialer, dialerGone, dialerOn, devicesOn, cycleOn, DIALER_APK } from './api.js';
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
@@ -613,7 +613,7 @@ function noteUpdated() {
 // Свої файли, які завантажила ця сторінка: скрипти, стилі, шрифти
 // LAZY — модулі, що вантажаться лише за потреби (import()): кладемо в оболонку завжди, щоб версії не розійшлись
 // (fxlive.js і ігри — 0.7.195: великі анімації та сама гра відділені від карток стрічки)
-const LAZY = ['./fxlive.js', './sky.js', './duel.js', './battle.js', './same.js', './hot.js', './berry.js', './photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './masks.js', './mask-art.js', './backdrop-art.js', './voicefx.js', './voicefx-worklet.js', './callfx.js', './fx-icons.js', './search.js', './tech.js', './cakewish.js', './bdaycollage.js', './circlerec.js', './devices.js', './gifshrink.js', '../vendor/gifenc/gifenc.esm.js',
+const LAZY = ['./fxlive.js', './sky.js', './duel.js', './battle.js', './same.js', './hot.js', './berry.js', './photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './search.js', './tech.js', './cakewish.js', './bdaycollage.js', './circlerec.js', './devices.js', './gifshrink.js', '../vendor/gifenc/gifenc.esm.js',
   // Шрифти підписів (кирилиця): підпис гифки малюється в браузері отримувача — шрифт має бути й без мережі
   ...['lobster', 'marck', 'bubbles', 'comfortaa', 'russo', 'playfair', 'press'].map((f) => `../fonts/${f}-cyrillic.woff2`)]
   .map((p) => new URL(p, import.meta.url).href);
@@ -934,7 +934,6 @@ function stillSwitch() {
 }
 
 // «Звонилка» — окремий Android-застосунок (hobby-planner/android-call): 📞 в чаті й «Ответить» відкривають її
-const DIALER_APK = 'https://github.com/VitaliyLobko/hobby-planner/releases/download/zvonilka/zvonilka.apk';
 const getDialer = () => { location.href = DIALER_APK; };
 const dialerRow = () => (/Android/.test(navigator.userAgent)
   ? aboutRow('📲', 'Скачать «Звонилку»', 'Для звонков и уведомлений. Обновляется сама', getDialer) : null);
@@ -1211,7 +1210,7 @@ async function start() {
     history.replaceState(null, '', location.pathname);
     checkIn();
   }
-  // «Звонилки» на телефоні не виявилось (js/call.js, openDialer) — далі дзвінки в Радовалці
+  // «Звонилки» на телефоні не виявилось (js/call.js, openDialer) — запропонувати скачати (дзвінок у браузері — лише в перевірках)
   if (act === 'nodialer') {
     const call = new URLSearchParams(location.search).get('call');
     history.replaceState(null, '', location.pathname);
