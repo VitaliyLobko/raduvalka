@@ -756,9 +756,8 @@ function tarotToday() {
     try { localStorage.setItem(k, r.tday.date); } catch { /* приватне вікно */ }
     document.dispatchEvent(new CustomEvent('radovalka:marked'));
     // Перший за день захід — Поліна виносить карту на весь екран; зайнято іншим вікном — лишається в чаті.
-    // У свій день народження — теж лише в чаті: першим сам з'являється торт (bday.js, wishToday)
-    const myBday = bdayToday() === (DATA.side === 'vin' ? 'hisday' : 'herday');
-    if (!r.tday.opened && !myBday) {
+    // У день народження будь-кого з двох — теж лише в чаті: в іменинника першим сам з'являється торт, у другого — шарики
+    if (!r.tday.opened && !bdayToday()) {
       setTimeout(() => {
         if (document.querySelector('.sheet, .ask, .welcome, .tour')) return;
         import('./tarotday.js').then((m) => m.tdayPop(r.tday)).catch(() => {});
