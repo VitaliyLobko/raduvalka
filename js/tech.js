@@ -91,21 +91,6 @@ function healthLines(s) {
       g.fail.giphy ? `GIPHY отказал ${at(g.fail.giphy.at)}: ${g.fail.giphy.msg}` : null,
       g.fail.klipy ? `KLIPY отказал ${at(g.fail.klipy.at)}: ${g.fail.klipy.msg}` : null].filter(Boolean).join('. '));
 
-  const t = hl.turn;
-  const rx = (t.vin.rx || 0) + (t.vona.rx || 0);
-  const calls = (t.vin.calls || 0) + (t.vona.calls || 0);
-  const relayCalls = (t.vin.relayCalls || 0) + (t.vona.relayCalls || 0);
-  const relayMin = Math.round(((t.vin.relaySecs || 0) + (t.vona.relaySecs || 0)) / 60);
-  add(rx > 5 * GB, '📡', 'Ретранслятор звонков', t.on ? size(rx) : 'выключен',
-    t.on ? `За месяц: ${relayCalls} из ${calls} разговоров, ${num(relayMin)} мин. Считает каждый телефон после звонка; списания смотри в Cloudflare → Billing`
-      : 'Звонки идут только напрямую');
-
-  // Браузерний дзвінок (не Звонилка): давно не було в обох — його можна прибрати
-  const web = hl.web || {};
-  const webLast = Math.max(web.vin || 0, web.vona || 0);
-  add(false, '🌐', 'Звонок в браузере', webLast ? at(webLast) : 'ещё не было',
-    `Без «Звонилки». У тебя: ${web.vin ? at(web.vin) : 'не было'}, у неё: ${web.vona ? at(web.vona) : 'не было'}`);
-
   const ai = hl.ai;
   add(false, '🤖', 'ИИ сегодня', `${num((ai.wa || 0) + (ai.claude || 0))} запросов`,
     [`Cloudflare ${num(ai.wa)}`, ai.claudeKey ? `Claude ${num(ai.claude)}: ${num(ai.tin)} токенов на вход, ${num(ai.tout)} на выход` : null,
