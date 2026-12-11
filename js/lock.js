@@ -4,7 +4,8 @@ import { parseKey, parseSecret, setKey, getKey, isTestKey } from './api.js';
 import { setSecret } from './seal.js';
 import { spaceCard, flyHeart } from './space.js';
 
-// reason: null — ключа ще нема, 'bad' — сервер його не прийняв, 'offline' — немає звʼязку
+// reason: null — ключа ще нема, 'bad' — сервер його не прийняв, 'offline' — немає звʼязку,
+// 'refused' — сервер відповів, але не пустив (забагато спроб, відмова): звʼязок є, допоможе спроба трохи згодом
 export function showLock(reason, retry) {
   document.querySelector('.welcome')?.remove();
 
@@ -39,14 +40,14 @@ export function showLock(reason, retry) {
     retry();
   };
 
-  const offline = reason === 'offline';
+  const offline = reason === 'offline' || reason === 'refused';
   const { card, heart } = spaceCard({ label: 'Радовалка' });
   const root = h('div', { class: 'welcome lock', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Радовалка' },
     h('div', { class: 'welcome-card' }, card),
     h('div', { class: 'welcome-foot' },
       h('p', { class: 'welcome-hello' }, 'Радовалка'),
       offline
-        ? h('p', { class: 'welcome-from' }, 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.')
+        ? h('p', { class: 'welcome-from' }, reason === 'refused' ? 'Сервер не пустил это устройство. Связь есть: подожди минуту и попробуй ещё раз.' : 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.')
         : h('p', { class: 'welcome-from' }, 'Радовалка открывается по личной ссылке. Нажми на ту, что тебе прислали, или вставь её сюда.'),
       offline
         ? h('button', { type: 'button', class: 'btn btn-star', onclick: () => { root.remove(); retry(); } }, 'Ещё раз')

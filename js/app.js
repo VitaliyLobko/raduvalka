@@ -1136,7 +1136,9 @@ async function start() {
       if (e.enrol === 'wait') return;
       if (e.enrol === 'nocrypto') { import('./devices.js').then((d) => d.enrolFailed()).catch(() => {}); return; }
     }
-    showLock(e.status === 401 ? 'bad' : 'offline', start);
+    // Сервер відповів, але не пустив (забагато спроб, відмова) — не «нема звʼязку»: звʼязок є
+    const refused = e.code === 'link-only' ? e.enrol === 'refused' : e.status >= 400;
+    showLock(e.status === 401 ? 'bad' : refused ? 'refused' : 'offline', start);
     return;
   }
   // Замок (PIN / відбиток) — до будь-якого екрана з листами; на ньому — «Нужна помощь»

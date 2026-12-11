@@ -139,7 +139,7 @@ export function devicesBoot() {
   return booting;
 }
 // Чим скінчилось: ok — є токен; wait — чекаємо підтвердження (вікно зі смайлами); none — пара без шифру й без
-// привязаних (нема в кого просити); nocrypto — браузер не вміє; off — пристрої вимкнені; error — нема звʼязку тощо
+// привязаних (нема в кого просити); nocrypto — браузер не вміє; off — пристрої вимкнені; refused — сервер відповів, але не пустив (429, 403…); error — нема звʼязку тощо
 async function bootOnce() {
   if (!devicesOn()) return 'off';
   if (!window.indexedDB || !crypto.subtle) return 'nocrypto';
@@ -170,8 +170,8 @@ async function bootOnce() {
     const mine = id ? await send(`devices/${id}`, 'GET').catch(() => null) : null;
     showWaiting(mine?.state === 'wait' && mine.pub === pub ? id : await register(false), !hasOk);
     return 'wait';
-  } catch {
-    return 'error';
+  } catch (e) {
+    return e?.status ? 'refused' : 'error';
   }
 }
 

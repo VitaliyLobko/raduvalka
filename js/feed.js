@@ -83,7 +83,6 @@ let stuck = true;
 let newest = null;
 // Ключі вже показаних рядків — щоб «прийшло» звучало на будь-який новий рядок від другого, а не лише коли він став найновішим
 const heard = new Set();
-let jump = null;
 // Кругла «↓» справа внизу: прокрутили вгору далі за пів екрана — до найновішого одним тапом
 let down = null;
 let reactJump = null;
@@ -227,17 +226,15 @@ export function letterFeed(o) {
   list = h('ol', { class: 'feed-list' });
   foot = h('div', { class: 'feed-foot' });
   box = h('div', { class: 'feed-box' }, head, list, foot);
-  jump = h('button', { type: 'button', class: 'feed-jump', hidden: true, onclick: toEnd }, '↓ Новое');
   down = h('button', { type: 'button', class: 'feed-down', hidden: true, 'aria-label': 'К последнему сообщению', onclick: toEnd }, '↓');
   reactJump = h('button', { type: 'button', class: 'feed-jump feed-react-jump', hidden: true, onclick: toReaction });
-  // Гортання рукою: дійшла донизу — знову прилипли і «Новое» вже не треба
+  // Гортання рукою: дійшла донизу — знову прилипли
   box.addEventListener('scroll', () => {
     stuck = gap(box) < 40;
-    if (stuck) jump.hidden = true;
     paintDown();
     if (reactWait.size) paintReactJump();
   }, { passive: true });
-  const section = h('section', { class: 'feed', 'aria-label': 'Переписка' }, box, jump, down, reactJump);
+  const section = h('section', { class: 'feed', 'aria-label': 'Переписка' }, box, down, reactJump);
   // Секцію ще не вставлено в сторінку — малюємо в неї примусово
   if (cache) draw(true);
   else foot.append(h('p', { class: 'mk-wait' }, 'Загружаю…'));
@@ -263,11 +260,11 @@ const memeOn = (m) => (isSticker(m) ? 'sticker' : m.url ? 'gif' : isCircle(m) ? 
 const fileIcon = (t = '') => (/^image\//.test(t) ? '🖼' : /^video\//.test(t) ? '🎬' : /^audio\//.test(t) ? '🎤'
   : /pdf$/.test(t) ? '📕' : /zip|rar|7z|tar|gzip/.test(t) ? '🗜' : /sheet|excel|csv/.test(t) ? '📊' : /word|document|text/.test(t) ? '📄' : '📎');
 
-// «↓» — коли до низу далі за пів екрана і не висить «↓ Новое» (воно й так веде донизу)
+// «↓» — коли до низу далі за пів екрана
 function paintDown() {
   if (!down) return;
   if (going && gap(box) < 40) going = false;
-  down.hidden = going || !box || gap(box) < box.clientHeight / 2 || !jump.hidden;
+  down.hidden = going || !box || gap(box) < box.clientHeight / 2;
 }
 // Їдемо донизу після тапу — «↓» по дорозі не блимає
 let going = false;
@@ -275,7 +272,6 @@ let going = false;
 // До найновішого — плавно (без анімацій — одразу)
 function toEnd() {
   stuck = true;
-  jump.hidden = true;
   down.hidden = true;
   going = true;
   setTimeout(() => { going = false; }, 2000);
