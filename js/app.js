@@ -42,7 +42,7 @@ import { startDepth, isStill, setStill } from './depth.js';
 import { setSwap, swapRow } from './swap.js';
 import { maybeCookie } from './cookie.js';
 import { burst, loadFxLive } from './fx.js';
-import { markFestive, writeDecor, arrowArrived } from './depth.js';
+import { markFestive, writeDecor, arrowArrived, moonArrived } from './depth.js';
 import { checkNewYear } from './newyear.js';
 import { ask } from './ask.js';
 
@@ -1166,6 +1166,7 @@ async function start() {
   setSwap(DATA.swap);
   // Стріла Стрільця, що прилетіла, поки Радовалка була закрита
   arrowArrived(DATA.arrow);
+  moonArrived(DATA.moon);
   // Дзвонять саме зараз (відкрили Радовалку, поки дзвонить)
   if (DATA.call) import('./call.js').then((m) => m.incoming(DATA.call)).catch(() => {});
   // Кличуть до пазла вдвох (відкрили зі сповіщення)

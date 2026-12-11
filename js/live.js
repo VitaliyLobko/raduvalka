@@ -7,7 +7,7 @@ import { loadSos } from './sos.js';
 import { loadPlace } from './place.js';
 import { bellArrived, bellAnswered } from './bell.js';
 import { setSwap } from './swap.js';
-import { arrowArrived } from './depth.js';
+import { arrowArrived, moonArrived } from './depth.js';
 import { setFree } from './free.js';
 import { duoArrived } from './duo.js';
 
@@ -69,7 +69,7 @@ export async function check() {
   last = Date.now();
   try {
     // Мітку питаємо й тоді, коли оновлення чекає, — інакше «Нужна помощь» не дійшла б, поки відкрито лист
-    const { v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop } = await get('pulse');
+    const { v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon } = await get('pulse');
     if (partnerPush !== DATA.partnerPush) {
       DATA.partnerPush = partnerPush;
       document.dispatchEvent(new CustomEvent('radovalka:partner-push'));
@@ -84,6 +84,7 @@ export async function check() {
     if (bellAns) bellAnswered(bellAns);
     // Стріла Стрільця від другого — одразу
     if (arrow) arrowArrived(arrow);
+    if (moon) moonArrived(moon);
     // Шарики, які другий лопнув у мій день народження
     if (pop?.at) import('./bday.js').then((m) => m.popArrived(pop)).catch(() => {});
     // «📹 Видеозвонок» від другого — одразу екран «Ответить / Отклонить»

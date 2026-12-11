@@ -298,7 +298,7 @@ async function route(req, env, ctx, info = {}) {
   if (!dev && env.LINK_ONLY === '1' && !linkOnlyOk(m, path)) return json({ error: 'link-only', side }, 403);
 
   if (m === 'GET' && path === 'pulse') {
-    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop] = await Promise.all([
+    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon] = await Promise.all([
       getDoc(env.DB, `pulse:${side}`),
       hasPush(env.DB, other(side)),
       // «Нужна помощь» — окрема мітка: телефон малює її одразу, навіть коли решта оновлення чекає
@@ -317,9 +317,11 @@ async function route(req, env, ctx, info = {}) {
       env.DB.prepare("SELECT MAX(updated) u FROM docs WHERE k IN ('place:vona', 'place:vin')").first('u'),
       // Шарики, які другий лопнув у мій день народження: { at, n, day }
       getDoc(env.DB, `pop:${side}`),
+      // «Спокойной ночи» через Луну від другого: мітка часу
+      getDoc(env.DB, `moon:${side}`),
     ]);
     return json({ v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0,
-      call: ringingFor(call, side), free, duo: duoBrief(duo), place: place || 0, pop: pop || null });
+      call: ringingFor(call, side), free, duo: duoBrief(duo), place: place || 0, pop: pop || null, moon: moon?.at || 0 });
   }
 
   if (path === 'push-key' || path === 'push' || path === 'push-test' || path === 'push-got' || path === 'push-seen') return pushRoute(req, env, side, path);
@@ -361,6 +363,8 @@ async function route(req, env, ctx, info = {}) {
       free: await freeOf(env.DB, side),
       // Стріла Стрільця від другого (мітка часу) — телефон зіграє її, якщо ще не бачив
       arrow: (await getDoc(env.DB, `arrow:${side}`))?.at || 0,
+      // «Спокойной ночи» через Луну від другого — телефон покаже, якщо ще не бачив
+      moon: (await getDoc(env.DB, `moon:${side}`))?.at || 0,
       // Видеозвонок, що дзвонить саме зараз (відкрили зі сповіщення) — { id, at } або null
       call: ringingFor(await liveCall(env, notify), side),
       // Спільний пазл, куди кличуть (чи куди я вже кликала): { id, by, inv } або null
@@ -414,6 +418,7 @@ async function route(req, env, ctx, info = {}) {
   if (m === 'POST' && path === 'checkin') return checkin(req, env.DB, side, notify);
   if (m === 'POST' && path === 'swap') return swapThemes(req, env.DB, side);
   if (m === 'POST' && path === 'arrow') return sendArrow(env.DB, side);
+  if (m === 'POST' && path === 'moon') return sendMoon(env.DB, side);
   if (m === 'POST' && path === 'bday-pop') return sendPop(env.DB, side, (await readJson(req)).n);
   if (m === 'GET' && (path === 'fire18' || path.startsWith('fire18/'))) return fire18Route(env, path.slice(7));
   if (path === 'call' || path.startsWith('call/')) return callRoute(req, env, side, path, notify);
@@ -5940,6 +5945,17 @@ async function sendArrow(db, side) {
   const prev = await getDoc(db, k);
   const now = Date.now();
   if (prev?.at && now - prev.at < ARROW_GAP) return json({ ok: true, at: prev.at, skipped: true });
+  await putDoc(db, k, { at: now });
+  return json({ ok: true, at: now });
+}
+
+// «🌙 Спокойной ночи» через Луну: мітка часу другому (без push), його Луна засвітиться, щойно телефон побачить.
+// Скільки завгодно, але не частіше раз на 3 с — подвійний тап не шле двічі
+async function sendMoon(db, side) {
+  const k = `moon:${other(side)}`;
+  const prev = await getDoc(db, k);
+  const now = Date.now();
+  if (prev?.at && now - prev.at < 3000) return json({ ok: true, at: prev.at, skipped: true });
   await putDoc(db, k, { at: now });
   return json({ ok: true, at: now });
 }

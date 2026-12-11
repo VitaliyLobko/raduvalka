@@ -3,7 +3,7 @@
 // чи «уменьшить движение». Шари — у CSS (.depth > i, --k — наскільки далеко зсувається шар)
 import { h, reduceMotion, sky, toast } from './ui.js';
 import { DATA } from './data.js';
-import { mascotImg, firstPose, petSrc } from './icons.js';
+import { mascotImg, firstPose, petSrc, petName } from './icons.js';
 import { sfx } from './sound.js';
 import { skyLink } from './skylink.js';
 import { isNewYear, santaFly, fireworks, nyLoop } from './nysky.js';
@@ -526,6 +526,7 @@ export function writeDecor() {
 
 // Луна за справжньою фазою: 0 — молодик, 0,5 — повня. Відлік від молодика 6.01.2000 18:14 UTC, синодичний місяць 29,53 доби
 const SYNODIC = 29.530588853;
+const isFull = (p) => Math.abs(p - 0.5) < 1 / SYNODIC;
 function moonPhase() {
   try {
     const t = parseFloat(localStorage.getItem('radovalka:moon-test'));
@@ -561,6 +562,8 @@ function moon(id) {
     shown = p;
     disc.innerHTML = moonSvg(p, id);
     el.dataset.phase = p.toFixed(3);
+    // Повня (±доба): Луна більша й яскравіша, на другий тап з-за неї виє Джастіс
+    el.classList.toggle('is-full', isFull(p));
     // Ореол — за освітленою часткою: у повню сяє, у молодик майже зникає
     halo.style.opacity = String(0.15 + 0.85 * (1 - Math.cos(2 * Math.PI * p)) / 2);
   };
@@ -619,6 +622,60 @@ function moonLine(key) {
   return { pose: petSrc(key, want) ? want : 'main', t: list[Math.floor(Math.random() * list.length)] };
 }
 const night = () => { const hh = new Date().getHours(); return hh >= 23 || hh < 7; };
+// «Спокойной ночи» через Луну — з 20:00 до ранку
+const evening = () => { const hh = new Date().getHours(); return hh >= 20 || hh < 7; };
+const partnerHer = () => DATA.side === 'vin';
+// Під Луною — кнопка «Пожелать спокойной ночи»; сама по собі Луна нічого не шле (випадковий тап — лише личко)
+let nightPill = null;
+function offerNight(box) {
+  nightPill?.remove();
+  const r = box.getBoundingClientRect();
+  const pill = h('button', { type: 'button', class: 'moon-night' }, '🌙 Пожелать ', partnerHer() ? 'ей' : 'ему', ' ', h('b', {}, 'спокойной ночи'));
+  nightPill = pill;
+  pill.addEventListener('click', () => {
+    pill.disabled = true;
+    import('./api.js').then(({ send }) => send('moon', 'POST', {})).then(() => {
+      pill.replaceChildren('🌙 Луна передаст');
+      pill.classList.add('is-sent');
+    }, () => { pill.replaceChildren('Нет связи — не ушло'); });
+    setTimeout(() => { if (nightPill === pill) { pill.remove(); nightPill = null; } }, 1800);
+  });
+  document.body.append(pill);
+  const w = pill.getBoundingClientRect().width;
+  pill.style.left = `${Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w + 30))}px`;
+  pill.style.top = `${r.bottom + 10}px`;
+  setTimeout(() => { if (nightPill === pill && !pill.disabled) { pill.classList.add('is-out'); setTimeout(() => pill.remove(), 300); nightPill = null; } }, 6000);
+}
+// Привіт від другого: Луна світиться, на ній сонне личко, під нею — від кого. Луни не видно — рядком згори
+const MOON_SEEN = 'radovalka:moon-seen';
+let moonIn = 0;
+export function moonArrived(at) {
+  if (!at || at <= lsNum(MOON_SEEN) || at === moonIn) return;
+  if (Date.now() - at > 864e5) { lsSet(MOON_SEEN, at); return; }
+  moonIn = at;
+  showMoonHello();
+}
+function showMoonHello() {
+  if (!moonIn) return;
+  const root = document.documentElement;
+  if (document.hidden || document.body.classList.contains('is-booting') || root.classList.contains('is-covered')
+    || document.querySelector('.welcome, .tour, .pin-keys, .cw-stage')) { setTimeout(showMoonHello, 1500); return; }
+  lsSet(MOON_SEEN, moonIn);
+  moonIn = 0;
+  const text = `🌙 ${partnerHer() ? 'Она' : 'Он'} желает спокойной ночи`;
+  const box = moonBox();
+  if (!box) { toast(text); return; }
+  box.classList.add('is-hello');
+  setTimeout(() => box.classList.remove('is-hello'), 6500);
+  if (!moonBusy && !reduceMotion) { moonBusy = true; moonFace(box, true); }
+  const r = box.getBoundingClientRect();
+  const pill = h('div', { class: 'moon-night is-hello', role: 'status' }, text);
+  document.body.append(pill);
+  const w = pill.getBoundingClientRect().width;
+  pill.style.left = `${Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w + 30))}px`;
+  pill.style.top = `${r.bottom + 14}px`;
+  setTimeout(() => { pill.classList.add('is-out'); setTimeout(() => pill.remove(), 300); }, 6000);
+}
 let moonBusy = false;
 let moonTaps = 0;
 let moonLast = 0;
@@ -631,11 +688,11 @@ export function tapMoon(box = moonBox()) {
   const again = moonTaps % 2 === 1 && Date.now() - moonLast < 6000;
   moonTaps = again ? 0 : moonTaps + 1;
   moonLast = Date.now();
-  if (again) peekPet(box);
-  else moonFace(box);
+  // Кнопка «Пожелать…» — лише на перший тап: на другий з-за Луни визирає улюбленець, і його репліка стоїть на тому ж місці
+  if (again) { nightPill?.remove(); nightPill = null; peekPet(box); } else { moonFace(box); if (evening()) offerNight(box); }
 }
-function moonFace(box) {
-  const sleepy = night();
+function moonFace(box, sleepyAnyway = false) {
+  const sleepy = sleepyAnyway || night();
   const face = h('span', { class: 'moon-face', html: sleepy ? SLEEPY : FACE });
   box.append(face);
   const LONG = 2600;
@@ -667,17 +724,22 @@ function moonFace(box) {
 function peekPet(box) {
   const keys = Object.keys(DATA.mascots || {});
   if (!keys.length) { moonFace(box); return; }
-  const key = keys[Math.floor(Math.random() * keys.length)];
-  const { pose, t } = moonLine(key);
+  // Повня — виглядає Джастіс і виє на Луну
+  const dog = box.classList.contains('is-full') && keys.find((k) => petName(k) === 'Джастис');
+  const key = dog || keys[Math.floor(Math.random() * keys.length)];
+  const line = moonLine(key);
+  const { pose } = line;
+  const t = dog ? 'Аууууу! Полнолуние же 🌕' : line.t;
   moonSaid = t;
   const r = box.getBoundingClientRect();
-  const pet = h('span', { class: 'moon-peek-pet', html: mascotImg(key, pose) });
+  const pet = h('span', { class: `moon-peek-pet${dog ? ' is-big' : ''}`, html: mascotImg(key, pose) });
   const say = h('span', { class: 'moon-peek-say' }, t);
   const layer = h('div', { class: 'moon-peek', 'aria-hidden': 'true' }, pet, say);
   document.body.append(layer);
-  // Улюбленець — з-за лівого нижнього краю Луни; репліка — під ним, не за край екрана
-  const S = 62;
-  const px = r.left - S * 0.55;
+  // Улюбленець — з-за лівого нижнього краю Луни; репліка — під ним, не за край екрана.
+  // У повню Джастіс більший і стоїть поруч, не на яскравій Луні (вона й сама більша — scale 1.22)
+  const S = dog ? 88 : 62;
+  const px = dog ? r.left - S - r.width * 0.14 : r.left - S * 0.55;
   const py = r.top + r.height * 0.35;
   const cx = r.left + r.width / 2 - S / 2;
   const cy = r.top + r.height / 2 - S / 2;
