@@ -5492,6 +5492,37 @@ input.is-picker::-webkit-calendar-picker-indicator { opacity: .55; cursor: point
 }
 [data-dark] .cbar-tile.is-special { background: rgba(var(--star-rgb), .12); box-shadow: inset 0 0 0 1px rgba(var(--star-rgb), .4), 0 6px 14px -10px rgba(0, 0, 0, .7); }
 @media (prefers-reduced-transparency: reduce) { .cbar-tile { -webkit-backdrop-filter: none; backdrop-filter: none; } }
+/* «＋» (0.7.214): два ряди над рядком «Написать…», як вкладки в Арсеналі — лінійні значки над підписом на спільній
+   плашці; підсвічене — що натискали останнім. Над рядами — затемнення до рядка (висоту ставить compose.js) */
+.cbar-plus.cbar-rows {
+  top: 0; bottom: auto; left: 0; right: 0; max-width: none; padding: 0; overflow: visible; isolation: auto;
+  border-radius: 0; background: none; box-shadow: none; animation: none; color: var(--plum);
+}
+.cbar-plus.cbar-rows::before { content: none; }
+.cbar-dim { position: absolute; inset: 0; background: rgba(42, 23, 48, .38); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); animation: fade .15s ease-out; }
+[data-dark] .cbar-dim { background: rgba(4, 10, 24, .62); }
+.cbar-rows-box {
+  position: absolute; left: 0; right: 0; bottom: 8px; max-width: 480px; margin: 0 auto; padding: 0 12px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 6px; animation: rise .18s ease-out;
+}
+.cbar-rows .cbar-plus-label { margin: 6px 0 0 8px; font: 700 .8125rem/1.2 var(--ui); color: #FFF4FA; text-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+.cbar-rows .cbar-plus-label + .cbar-tiles + .cbar-plus-label { margin-top: 6px; }
+.cbar-rows .cbar-tiles {
+  gap: 4px; padding: 5px; border-radius: 20px; background: var(--paper);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lavender) 70%, transparent), 0 10px 24px -12px rgba(0, 0, 0, .5);
+}
+.cbar-plus.cbar-rows .cbar-tile {
+  gap: 3px; min-height: 58px; padding: 6px 0; border-radius: 15px; background: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  color: color-mix(in srgb, var(--plum) 66%, transparent); font: 600 .75rem/1.1 var(--ui); white-space: nowrap;
+}
+.cbar-rows .cbar-tile .cbar-svg { display: grid; place-items: center; height: 24px; }
+.cbar-rows .cbar-tile .cbar-svg svg { width: 22px; height: 22px; }
+.cbar-plus.cbar-rows .cbar-tile.is-last { background: var(--plum); color: var(--paper); font-weight: 700; }
+[data-dark] .cbar-rows .cbar-tiles { background: #13283B; box-shadow: inset 0 0 0 1px rgba(var(--star-rgb), .25), 0 10px 24px -12px rgba(0, 0, 0, .7); }
+[data-dark] .cbar-plus.cbar-rows .cbar-tile { color: rgba(255, 244, 224, .66); }
+[data-dark] .cbar-plus.cbar-rows .cbar-tile.is-last { background: #F2C14E; color: #2A1A05; }
+@media (prefers-reduced-motion: reduce) { .cbar-dim, .cbar-rows-box { animation: none; } }
 /* Наклейки-улюбленці поверх гифки: круглі фото в білій рамці, як на фото; у редакторі — тягнуться пальцем */
 .gif-sticks { position: absolute; inset: 0; pointer-events: none; }
 .gif-sticks img { position: absolute; aspect-ratio: 1; height: auto; border-radius: 50%; border: max(2px, .5cqw) solid #fff; object-fit: cover; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); box-sizing: border-box; }

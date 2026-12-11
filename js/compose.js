@@ -5,12 +5,11 @@
 // вкладка перемальовується, а набране, цитата й фокус лишаються
 import { sfx } from './sound.js';
 import { DATA } from './data.js';
-import { sexSvg } from './circle.js';
 import { deliver } from './outbox.js';
 import { petName, petFor, petFace } from './icons.js';
 import { h, toast, hideToast, ARROW, hhmm, dayWord as dayName } from './ui.js';
 import { send, placeOn } from './api.js';
-import { PIN, openPlace } from './place.js';
+import { openPlace } from './place.js';
 import { composeMeme, composeGif, sendSticker, sendPhotos } from './memes.js';
 import { openGifs } from './maker.js';
 import { openGames } from './games.js';
@@ -26,6 +25,24 @@ const CARET = '<svg class="cbar-caret" viewBox="0 0 24 24" aria-hidden="true" fi
 const SMILE = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"/></svg>';
 const KEYS = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8" stroke-width="2.2"/></svg>';
 const MAX_H = 132;
+// Значки «＋»: лінійні, одного кольору з підписом (як вкладки в Арсеналі)
+const line = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const PLUS_IC = {
+  gallery: line('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.6"/><path d="m4 18 5-5 3.5 3 3-2.5L20 17"/>'),
+  camera: line('<path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/>'),
+  circle: line('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/>'),
+  gif: line('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10.2a2 2 0 1 0 0 3.6h.6v-1.6M13.2 10v4M16 14v-4h2.4M16 12h1.8"/>'),
+  file: line('<path d="m20 11.5-7.8 7.8a5 5 0 0 1-7-7L13 4.5a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.7a1.7 1.7 0 0 1-2.3-2.3l7.1-7.1"/>'),
+  later: line('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 1.6M9.5 2.5h5M12 2.5V5"/>'),
+  envelope: line('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/>'),
+  festive: line('<path d="m4 20 3.5-11 7.5 7.5z"/><path d="M12 6c.6-1.7 2-2.5 3.6-2M16 10.5c1.5-.7 3-.5 4.5.5M14 8l3-3M18 3v1.5M21 7h-1.5"/>'),
+  place: line('<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
+  games: line('<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/>'),
+};
+// Що натискали останнім у «＋» — ця клітинка підсвічена: звичне — одразу під пальцем
+const PLUS_LAST = 'radovalka:plus-last';
+const plusLast = () => { try { return localStorage.getItem(PLUS_LAST) || 'gallery'; } catch { return 'gallery'; } };
+const markPlus = (k) => { try { localStorage.setItem(PLUS_LAST, k); } catch { /* приватне вікно */ } };
 const FILE_ACCEPT = 'application/*,text/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.rtf,.txt,.csv,.zip,.rar,.7z';
 
 let ui = null;
@@ -41,7 +58,7 @@ addEventListener('resize', () => {
   else if (shrunk && innerHeight > tallest * 0.9) { shrunk = false; ui?.area?.blur(); }
 });
 // 'now' | 'morning' (о 8:00) | 'time' (свій час — atTime); «на утро» і свій час ідуть на сервер одним видом: kind 'morning' з at.
-// Святковий лист — лише з плитки «🎉 Праздничное» у ＋, у великому вікні
+// Святковий лист — лише з плитки «Праздник» у ＋, у великому вікні
 let when = 'now';
 let atTime = 0;
 let pet = null;
@@ -390,7 +407,7 @@ function paint() {
   ui.emoBtn.setAttribute('aria-label', emo ? 'Клавиатура' : 'Смайлы');
   ui.emoBtn.setAttribute('aria-expanded', String(!!emo));
   setHtml(plusBtn, plus ? CROSS : PLUS);
-  plusBtn.setAttribute('aria-label', plus ? 'Закрыть' : 'Ещё: галерея, камера, файл, гифка, игры, письмо ко времени');
+  plusBtn.setAttribute('aria-label', plus ? 'Закрыть' : 'Ещё: галерея, камера, гифка, файл, письмо позже, игры');
   plusBtn.setAttribute('aria-expanded', String(!!plus));
   // Порожньо — 🎤 (де браузер уміє голос); є текст або йде запис — ➤ чи та сама 🎤, поки слухає
   const listening = act.classList.contains('is-listening');
@@ -572,38 +589,40 @@ function openPlus() {
   const camera = input({ accept: 'image/*', capture: 'environment' }, (file) => composeMeme(file, sent, re));
   // Без картинок і відео в accept Android одразу відкриває файли, а не «Камера / Видеокамера»
   const filePicker = input({ accept: FILE_ACCEPT }, asFile);
-  const fileTile = (el, icon, label) => h('label', { class: 'cbar-tile' }, el, h('span', { 'aria-hidden': 'true' }, icon), label);
-  const tile = (icon, label, onclick, cls = '') => h('button', { type: 'button', class: `cbar-tile${cls}`, onclick },
-    // Значок — емодзі або готовий SVG (рядок із «<»)
-    icon.startsWith('<') ? h('span', { 'aria-hidden': 'true', class: 'cbar-svg', html: icon }) : h('span', { 'aria-hidden': 'true' }, icon), label);
-  // Шість плиток у ряд — підписи дрібніші, щоб «Галерея» не вилазила за плитку
-  const row = (list) => { const tiles = list.filter(Boolean); return h('div', { class: `cbar-tiles${tiles.length > 5 ? ' is-6' : ''}` }, ...tiles); };
+  // Два ряди одразу над «＋» (до будь-чого — один тап): знизу, ближче до пальця, — прикріпити; вище — особливе.
+  // Над рядами — затемнення до рядка «Написать…»: тап по ньому закриває, сам рядок і «✕» лишаються видимими
+  const last = plusLast();
+  const cell = (key, body) => { body.classList.add('cbar-tile'); if (key === last) body.classList.add('is-last'); body.dataset.k = key; return body; };
+  const fileTile = (key, el, label) => cell(key, h('label', { onclick: () => markPlus(key) }, el, h('span', { class: 'cbar-svg', html: PLUS_IC[key] }), label));
+  const tile = (key, label, onclick) => cell(key, h('button', { type: 'button', onclick: () => { markPlus(key); onclick(); } }, h('span', { class: 'cbar-svg', html: PLUS_IC[key] }), label));
+  const row = (caption, list) => { const tiles = list.filter(Boolean); return tiles.length ? [h('p', { class: 'cbar-plus-label' }, caption), h('div', { class: 'cbar-tiles', role: 'group', 'aria-label': caption }, ...tiles)] : []; };
   const envs = DATA.partnerEnvelopes || [];
-  const panel = h('div', { class: 'cbar-plus', role: 'dialog', 'aria-label': 'Ещё' },
+  const top = ui.row.getBoundingClientRect().top;
+  const panel = h('div', { class: 'cbar-plus cbar-rows', role: 'dialog', 'aria-label': 'Ещё' },
     h('button', { type: 'button', class: 'sheet-close visually-hidden', 'aria-label': 'Закрыть', onclick: () => closePlus() }),
-    h('p', { class: 'cbar-plus-label' }, 'Прикрепить'),
-    row([
-      fileTile(gallery, '🖼️', 'Галерея'),
-      fileTile(camera, '📷', 'Камера'),
-      DATA.files && canRecord ? tile(sexSvg(DATA.side), 'Кружок', async () => { closePlus(); (await import('./circlerec.js')).recordCircle({ re, sent }); }) : null,
-      DATA.files ? fileTile(filePicker, '📎', 'Файл') : null,
-      tile('🎞', 'Гифка', () => { closePlus(); openGifs((gif) => composeGif(gif, sent, re), { onImage: (file) => composeMeme(file, sent, re) }); }),
-      reply ? null : tile('🎲', 'Игры', () => { closePlus(); openGames(); }),
-    ]),
-    h('p', { class: 'cbar-plus-label' }, 'Особое письмо'),
-    h('div', { class: 'cbar-tiles' }, ...[
-      tile('🕐', 'Ко времени', () => pickTime(), ' is-special'),
-      envs.length ? tile('✉️', 'В конверт', () => big({ where: 'env' }), ' is-special') : null,
-      reply ? null : tile('🎉', 'Праздничное', () => big({ festive: true }), ' is-special'),
-    ].filter(Boolean)),
-    // «Где я» — поки лише тестова пара (dev/docs/place-share-plan.md)
-    ...(placeOn() && !reply ? [h('p', { class: 'cbar-plus-label' }, 'Поделиться'),
-      h('div', { class: 'cbar-tiles' }, tile(PIN, 'Место', () => { closePlus(); openPlace(); }, ' is-special'))] : []));
+    h('div', { class: 'cbar-dim', onclick: () => closePlus() }),
+    h('div', { class: 'cbar-rows-box' },
+      ...row('Особое', [
+        tile('later', 'Позже', () => pickTime()),
+        envs.length ? tile('envelope', 'В конверт', () => big({ where: 'env' })) : null,
+        reply ? null : tile('festive', 'Праздник', () => big({ festive: true })),
+        // «Место» — поки лише тестова пара (dev/docs/place-share-plan.md)
+        placeOn() && !reply ? tile('place', 'Место', () => { closePlus(); openPlace(); }) : null,
+        reply ? null : tile('games', 'Игры', () => { closePlus(); openGames(); }),
+      ]),
+      ...row('Прикрепить', [
+        fileTile('gallery', gallery, 'Галерея'),
+        fileTile('camera', camera, 'Камера'),
+        DATA.files && canRecord ? tile('circle', 'Кружок', async () => { closePlus(); (await import('./circlerec.js')).recordCircle({ re, sent }); }) : null,
+        tile('gif', 'Гифка', () => { closePlus(); openGifs((gif) => composeGif(gif, sent, re), { onImage: (file) => composeMeme(file, sent, re) }); }),
+        DATA.files ? fileTile('file', filePicker, 'Файл') : null,
+      ])));
+  // Висота — до верху рядка «Написать…»: рядок над затемненням, чат під ним не стискається
+  panel.style.height = `${Math.max(0, Math.round(top) - 4)}px`;
   plus = panel;
   document.body.append(panel);
   document.body.classList.add('is-plus');
-  // Рядок стоїть над шторкою: екран чату стискається на її висоту
-  document.documentElement.style.setProperty('--plus-h', `${panel.offsetHeight}px`);
+  document.documentElement.style.setProperty('--plus-h', '0px');
   document.addEventListener('keydown', onEsc);
   paint();
 }
