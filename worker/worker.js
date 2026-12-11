@@ -5749,6 +5749,8 @@ const TAROT_DAY = [
   "Перемена положения, обновление, итог",
   "Верный успех, награда, путешествие, дорога"
 ];
+// День народження когось із двох (дата з «Вместе»): карта дня в обох — лише світла: Сонце, Зірка, Світ, Колесо, Сила, Закохані
+const TAROT_BDAY = [19, 17, 21, 10, 8, 6];
 // Рядок marks kind tday, id tday-<сторона>-<київська дата>: що випало — видно, лише коли власник відкрив
 function tdayView(m, owner, side, id) {
   return { id, mine: owner === side, date: m.date, opened: m.opened || null, ...(m.opened ? { arc: TAROT_ARC[m.arc], text: TAROT_DAY[m.arc] } : {}) };
@@ -5825,7 +5827,9 @@ async function tarotRoute(req, env, side, rest, notify) {
     const day = kyivDay();
     const id = `tday-${side}-${day}`;
     if (rest === '/today') {
-      const ok = TAROT_DAY.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
+      const T = (await getDoc(db, 'together')) || {};
+      const bday = [T.bdayVin, T.bdayVona].some((d) => typeof d === 'string' && d.slice(5) === day.slice(5));
+      const ok = bday ? TAROT_BDAY : TAROT_DAY.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
       const arc = ok[crypto.getRandomValues(new Uint32Array(1))[0] % ok.length];
       await db.prepare('INSERT OR IGNORE INTO marks (id, side, kind, mood, at) VALUES (?, ?, ?, ?, ?)')
         .bind(id, side, 'tday', JSON.stringify({ date: day, arc, opened: null }), Date.now()).run();
