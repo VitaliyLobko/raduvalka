@@ -138,7 +138,7 @@ export function storm(on) {
   html.classList.add('is-storm');
   if (sky) return;
   sky = h('div', { class: 'storm-sky', 'aria-hidden': 'true' },
-    h('i', { class: 'st-dark' }), h('i', { class: 'st-flash' }), h('i', { class: 'st-clouds' }), h('i', { class: 'st-glow' }),
+    h('i', { class: 'st-dark' }), h('i', { class: 'st-flash' }), h('i', { class: 'st-clouds' }), h('i', { class: 'st-clouds2' }), h('i', { class: 'st-glow' }),
     h('i', { class: 'st-bolt' }), ...drops(), h('i', { class: 'st-mist' }));
   (document.querySelector('.depth-root') || document.body).append(sky);
   loop(true);

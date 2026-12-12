@@ -424,6 +424,7 @@ async function route(req, env, ctx, info = {}) {
   if (path === 'call' || path.startsWith('call/')) return callRoute(req, env, side, path, notify);
   if (m === 'POST' && path === 'checkin/seen') return checkinSeen(req, env.DB, side);
   if (m === 'POST' && path === 'checkin/ask') return checkinAsk(req, env.DB, side, notify);
+  if (m === 'POST' && path === 'checkin/umbrella') return holdUmbrella(env.DB, side);
   if (path === 'sos' || path.startsWith('sos/')) return sosRoute(req, env.DB, side, path, notify);
   if (path === 'place') return placeRoute(req, env.DB, side, notify);
   if (path === 'cycle') return cycleRoute(req, env.DB, side, notify);
@@ -2335,6 +2336,8 @@ async function feedPage(db, side, url) {
   if (url.searchParams.get('ticket') !== '1') marks.results = marks.results.filter((r) => r.kind !== 'ticket');
   // «🔐 Сейф» — лише новій Радовалці
   if (url.searchParams.get('safe') !== '1') marks.results = marks.results.filter((r) => r.kind !== 'safe');
+  // «☂️ Зонтик» — лише новій Радовалці
+  if (url.searchParams.get('umb') !== '1') marks.results = marks.results.filter((r) => r.kind !== 'umbrella');
   // «🔮 Таро» — лише новій Радовалці
   const tarotV = Number(url.searchParams.get('tarot')) || 0;
   {
@@ -4055,9 +4058,9 @@ const ASK_GAP = 10 * 60 * 1000;
 
 // mineSeen — другий побачив мою останню відмітку; asked — другий спитав «как ты?» після моєї останньої відмітки
 async function checkinsOf(db, side) {
-  const [mine, theirs, ask, mineStorm, theirsStorm, bow] = await Promise.all([
+  const [mine, theirs, ask, myStorm, theirStorm, bow] = await Promise.all([
     getDoc(db, `checkin:${side}`), getDoc(db, `checkin:${other(side)}`), getDoc(db, `checkin-ask:${other(side)}`),
-    stormOf(db, side), stormOf(db, other(side)), getDoc(db, 'rainbow')]);
+    getDoc(db, `storm:${side}`), getDoc(db, `storm:${other(side)}`), getDoc(db, 'rainbow')]);
   const asked = ask?.at && ask.at > (mine?.at || 0) && Date.now() - ask.at < CHECKIN_MAX_AGE ? ask.at : null;
   return {
     mine: mine?.at || null,
@@ -4067,8 +4070,11 @@ async function checkinsOf(db, side) {
     theirsMood: theirs?.mood || null,
     asked,
     // Гроза — з якого часу (null — нема)
-    mineStorm,
-    theirsStorm,
+    mineStorm: myStorm?.since || null,
+    theirsStorm: theirStorm?.since || null,
+    // «☂️ Зонтик»: з якого часу другий тримає його наді мною / я — над другим
+    mineUmbrella: myStorm?.umbrella || null,
+    theirsUmbrella: theirStorm?.umbrella || null,
     // Гроза минула сьогодні (за Києвом) — до опівночі в обох веселка: коли минула й чия була
     rainbow: bow?.day === kyivDay() ? { at: bow.at, by: bow.by } : null,
   };
@@ -4094,7 +4100,7 @@ async function saveCheckin(db, side, at, mood, notify) {
   if (mood === STORM && !storm) await putDoc(db, `storm:${side}`, { since: at });
   await putDoc(db, `checkin:${side}`, { at, mood, pushed: push ? now : prev?.pushed || null });
   await addMark(db, side, 'ok', at, mood);
-  const held = storm && mood !== STORM ? await stormEnd(db, side, storm) : 0;
+  const held = storm && mood !== STORM ? await stormEnd(db, side, storm, at) : 0;
   // Другий бачить грозу (і її кінець) одразу, навіть без push
   if ((mood === STORM) !== !!storm) await bumpPulse(db, [other(side)]).catch(() => {});
   if (push) notify.send(other(side), checkinNote(side, at, now, mood, !!storm && mood !== STORM));
@@ -4102,7 +4108,10 @@ async function saveCheckin(db, side, at, mood, notify) {
 }
 
 // Гроза минула: листи, що чекали, — на свій справжній час; скільки всього прийшло (листи й мемчики)
-async function stormEnd(db, side, since) {
+// Тримали зонтик — у чаті рядок «☂️ … держал зонтик» одразу після відмітки, що зняла грозу
+async function stormEnd(db, side, since, at) {
+  const doc = await getDoc(db, `storm:${side}`);
+  if (doc?.umbrella) await addMark(db, other(side), 'umbrella', at + 1);
   const [letters, memes] = await Promise.all([
     db.prepare("UPDATE letters SET at = created WHERE dst = ? AND kind = 'now' AND at = ?").bind(side, HELD_AT).run(),
     db.prepare('SELECT COUNT(*) AS n FROM memes WHERE dst = ? AND created >= ?').bind(side, since).first('n'),
@@ -4110,6 +4119,17 @@ async function stormEnd(db, side, since) {
   await db.prepare('DELETE FROM docs WHERE k = ?').bind(`storm:${side}`).run();
   await putDoc(db, 'rainbow', { at: Date.now(), by: side, day: kyivDay() });
   return (letters.meta?.changes || 0) + (memes || 0);
+}
+
+// «☂️ Зонтик»: у другого гроза — тримаю над ним зонтик. Без push і звуку, раз за грозу; лише поки гроза є
+// (умовний UPDATE не воскресить документ грози, якщо її саме зняли)
+async function holdUmbrella(db, side) {
+  const now = Date.now();
+  const r = await db.prepare("UPDATE docs SET v = json_set(v, '$.umbrella', ?), updated = ? WHERE k = ? AND json_extract(v, '$.umbrella') IS NULL")
+    .bind(now, now, `storm:${other(side)}`).run();
+  const doc = await getDoc(db, `storm:${other(side)}`);
+  if (!doc) return json({ storm: false });
+  return json({ at: doc.umbrella, again: !r.meta?.changes });
 }
 
 // Другий побачив мою відмітку на екрані — у мене поруч зʼявиться «увидела ✓»

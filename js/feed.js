@@ -181,7 +181,7 @@ function merge(p, older = false) {
 
 function load() {
   if (!loading) {
-    loading = get('feed?berry=1&call=1&ticket=1&safe=1&tarot=4')
+    loading = get('feed?berry=1&call=1&ticket=1&safe=1&tarot=4&umb=1')
       .then((p) => {
         merge(p);
         stale = false;
@@ -198,7 +198,7 @@ async function showMore(btn, have) {
     btn.disabled = true;
     btn.textContent = 'Загружаю…';
     try {
-      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=4`), true);
+      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=4&umb=1`), true);
     } catch {
       btn.disabled = false;
       btn.textContent = 'Показать раньше';
@@ -608,7 +608,7 @@ const spinSeen = (at) => { try { return localStorage.getItem(`radovalka:wheel-se
 // Новина: другий додав хотілку чи план — тихий рядок посередині, тап веде у вкладку
 function newsRow(n) {
   const she = who().partner === 'она';
-  if (n.kind === 'ok' || n.kind === 'ask' || n.kind === 'heart' || n.kind === 'captain' || n.kind === 'bell') return markRow(n, she);
+  if (n.kind === 'ok' || n.kind === 'ask' || n.kind === 'heart' || n.kind === 'captain' || n.kind === 'bell' || n.kind === 'umbrella') return markRow(n, she);
   if (n.kind === 'call') return callRow(n);
   // «✊ Спор»: картка — тема, рахунок, чий хід чи підсумок; тап — сам спор
   if (n.kind === 'duel') return gameRow(n, n.duel, duelCard(n.duel, () => openDuel({ game: duelKind(n.duel) })), 'duel/cancel');
@@ -673,6 +673,12 @@ function markRow(n, she) {
     const times = n.count > 1 ? ` ×${n.count}` : '';
     const text = n.mine ? `🔔 Позвал${DATA.side === 'vona' ? 'а' : ''}${times}` : `🔔 ${cap(who().partner)} ${she ? 'звала' : 'звал'} тебя${times}`;
     return h('li', { class: `feed-mark is-bell${n.mine ? ' is-mine' : ''}` }, h('span', {}, text), h('span', { class: 'feed-mark-time' }, hhmm(n.at)));
+  }
+  // Тримав(ла) зонтик над тим, у кого була гроза
+  if (n.kind === 'umbrella') {
+    const text = n.mine ? `☂️ Я ${DATA.side === 'vona' ? 'держала' : 'держал'} зонтик, пока шла гроза`
+      : `☂️ ${cap(who().partner)} ${she ? 'держала' : 'держал'} зонтик, пока шла гроза`;
+    return h('li', { class: `feed-mark is-umbrella${n.mine ? ' is-mine' : ''}` }, h('span', {}, text), h('span', { class: 'feed-mark-time' }, hhmm(n.at)));
   }
   const text = n.kind === 'ask'
     ? (n.mine ? `💬 Спросил${DATA.side === 'vona' ? 'а' : ''}, как ${she ? 'она' : 'он'}` : `💬 ${cap(who().partner)} спрашивает, как ты`)
@@ -929,7 +935,7 @@ async function toQuoted(q, at) {
   // Не підвантажене — гортаємо історію з сервера, поки не знайдеться (не більше кількох сторінок)
   for (let i = 0; !found && page.more && i < 6; i += 1) {
     try {
-      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=4`), true);
+      merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=4&umb=1`), true);
     } catch {
       toast('Не загрузилось — нет связи');
       return;
@@ -1005,7 +1011,7 @@ export const feedHasMore = () => !!page?.more;
 // Наступна (старіша) сторінка з сервера — пошук іде по всій історії
 export async function loadOlderLetters() {
   if (!page?.more) return;
-  merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=4`), true);
+  merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=4&umb=1`), true);
 }
 export function jumpToLetter(key) {
   const found = items().find((it) => it.key === key);

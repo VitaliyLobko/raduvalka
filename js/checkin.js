@@ -251,6 +251,8 @@ export async function checkIn(mood = null) {
   // Нова відмітка: «увидела ✓» ще нема, «как ты?» уже відповіли; гроза — з першої «⛈️», інша відмітка її знімає
   DATA.checkins = {
     ...DATA.checkins, mine: at, mineMood: mood, mineSeen: false, asked: null, mineStorm: storm ? was || at : null,
+    // Гроза минула — зонтик складено
+    ...(storm ? {} : { mineUmbrella: null }),
     // Зняв грозу — веселка одразу, не чекаючи сервера
     ...(was && !storm ? { rainbow: { at, by: DATA.side } } : {}),
   };
@@ -337,18 +339,61 @@ export function stormNote() {
   if (c.theirsStorm) {
     box.append(h('p', {},
       `⛈️ ${she ? 'Она злится' : 'Он злится'} · с ${since(c.theirsStorm)}`,
-      h('small', {}, 'Позвонить нельзя. Письмо можно написать — придёт, когда гроза пройдёт')));
+      h('small', {}, 'Позвонить нельзя. Письмо можно написать — придёт, когда гроза пройдёт'),
+      c.theirsUmbrella
+        ? h('small', { class: 'storm-umb-on' }, `☂️ Ты держишь над ${she ? 'ней' : 'ним'} зонтик · с ${since(c.theirsUmbrella)}`)
+        : umbrellaBtn(she)));
+    if (c.theirsUmbrella) umbrellaOn(box.lastChild, c.theirsUmbrella);
   }
   if (c.mineStorm) {
     box.append(h('p', {},
       `⛈️ Ты злишься · с ${since(c.mineStorm)}`,
-      h('small', {}, `${she ? 'Она не может' : 'Он не может'} позвонить, ${she ? 'её' : 'его'} письма придут, когда гроза пройдёт. Снять — тап по ⛈️`)));
+      h('small', {}, `${she ? 'Она не может' : 'Он не может'} позвонить, ${she ? 'её' : 'его'} письма придут, когда гроза пройдёт. Снять — тап по ⛈️`),
+      c.mineUmbrella ? h('small', { class: 'storm-umb-on' }, `☂️ ${she ? 'Она держит' : 'Он держит'} над тобой зонтик · с ${since(c.mineUmbrella)}`) : ''));
+    if (c.mineUmbrella) umbrellaOn(box.lastChild, c.mineUmbrella);
   }
   box.hidden = !box.childElementCount;
   return box;
 }
 
 // Гроза в когось із двох: фон (окремий модуль — вантажиться лише в грозу), сірі кнопки дзвінка, плашка, «Написать…»
+// Зонтик над плашкою: рожево-лавандовий купол, ручка-гачок
+const UMB = '<svg viewBox="0 0 100 92" aria-hidden="true">'
+  + '<defs><linearGradient id="umb-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7B8D2"/><stop offset="1" stop-color="#C9B6F2"/></linearGradient></defs>'
+  + '<g class="umb-top"><path d="M50 3V9" stroke="#F1E6D6" stroke-width="2.6" stroke-linecap="round"/>'
+  + '<path d="M5 46C9 22 28 8 50 8S91 22 95 46Q84 38 72.5 46Q61 38 50 46Q39 38 27.5 46Q16 38 5 46Z" fill="url(#umb-g)"/>'
+  + '<path d="M50 9Q38 24 27.5 46M50 9V46M50 9Q62 24 72.5 46" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="1.3"/></g>'
+  + '<path d="M50 46V80Q50 88 42.5 88Q36 88 35.5 81.5" fill="none" stroke="#F1E6D6" stroke-width="3.4" stroke-linecap="round"/></svg>';
+let umbSeen = 0;
+function umbrellaOn(p, at) {
+  p.classList.add('has-umb');
+  const el = h('i', { class: `storm-note-umb${at !== umbSeen ? ' is-opening' : ''}`, html: UMB });
+  umbSeen = at;
+  p.append(el);
+}
+
+// «☂️ Подержать зонтик»: другому без push і звуку — над ним у грозі тихо зʼявиться зонтик. Раз за грозу
+function umbrellaBtn(she) {
+  const btn = h('button', {
+    type: 'button', class: 'storm-umb',
+    onclick: async () => {
+      btn.disabled = true;
+      try {
+        const r = await send('checkin/umbrella', 'POST', {});
+        if (r.storm === false) { toast(`Гроза уже прошла — ${she ? 'можно ей' : 'можно ему'} звонить и писать`); return; }
+        DATA.checkins = { ...DATA.checkins, theirsUmbrella: r.at };
+        stormSync();
+        if (!r.again) toast(`☂️ Держишь зонтик. ${she ? 'Она увидит' : 'Он увидит'} его над собой, когда откроет Радовалку`);
+      } catch {
+        toast('Не получилось — нет связи');
+      } finally {
+        btn.disabled = false;
+      }
+    },
+  }, '☂️ Подержать зонтик');
+  return btn;
+}
+
 // Після грози — веселка до кінця дня: гроза сьогодні минула, а нової нема
 let stormKey = '';
 let bowTimer = 0;
