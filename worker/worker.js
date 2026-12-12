@@ -6771,7 +6771,7 @@ function checkinNote(from, at, now, mood, calm = false) {
   if (mood === STORM) {
     return {
       title: `⛈️ ${sender(from, 'Он злится', 'Она злится')}`,
-      body: `Просит не беспокоить: звонки не пройдут, письма ${sender(from, 'он получит', 'она получит')}, когда гроза пройдёт`,
+      body: `Пока идёт гроза, звонки не пройдут, письма ${sender(from, 'он получит', 'она получит')} после грозы`,
       tag: 'checkin',
       go: 'letter',
     };

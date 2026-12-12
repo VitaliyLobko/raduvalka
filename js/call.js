@@ -529,7 +529,7 @@ export async function resumeCall(call) {
 
 // ── Дзвоню я: voice — голосом, без камери (її можна ввімкнути вже в розмові)
 // «⛈️ Злюсь» у другого: дзвінок не піде (сервер теж не пустить)
-const stormSays = () => `⛈️ ${cap(who().partner)} ${who().partner === 'она' ? 'просила' : 'просил'} не беспокоить`;
+const stormSays = () => '⛈️ Идёт гроза';
 
 export async function startCall({ voice = false } = {}) {
   if (cur) return;

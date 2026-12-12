@@ -1,9 +1,11 @@
 // «⛈️ Злюсь»: поки в когось із двох гроза — на фоні в обох темне небо з хмарами, дощ двома шарами під одним кутом
 // (далекий — тонкий і короткий, ближчий — довший і яскравіший), туман знизу. Блискавка раз на 10–25 с у випадковому
 // місці: світлішає все небо, найяскравіше — хмари над місцем удару, і мерехтить 2–4 спалахами щоразу по-своєму;
-// здебільшого видно й сам розряд — щоразу нової форми, з відгалуженнями. Без звуку (грім прибрано: вона боїться).
+// здебільшого видно й сам розряд — щоразу нової форми, з відгалуженнями. Грому нема (вона боїться) — лише тихий дощ
+// (sound.js rainSound): зі звуками Радовалки й поки застосунок на екрані.
 // Менше руху чи «спокійний фон» — дощ стоїть, спалах мʼякий, без розряду. Під шторкою чи в фоні — без спалахів
 import { h, reduceMotion } from './ui.js';
+import { rainSound } from './sound.js';
 
 const SOFT = [{ opacity: 0 }, { opacity: 0.35, offset: 0.2 }, { opacity: 0 }];
 
@@ -14,6 +16,10 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 
 let sky = null;
 let timer = 0;
+let rainTimer = 0;
+// Дощ слухає, чи є гроза; перевірка раз на 2 с ловить перший дотик (до нього браузер звуку не дає) і вимикач звуків
+const rainSync = () => rainSound(!!sky);
+document.addEventListener('visibilitychange', rainSync);
 
 // Краплі: однакові на кожному відкритті (свій генератор), лише transform — їх веде відеокарта
 function drops() {
@@ -119,6 +125,8 @@ export const stormStrike = () => strike();
 export function storm(on) {
   if (!on) {
     clearTimeout(timer);
+    clearInterval(rainTimer);
+    rainSound(false);
     sky?.remove();
     sky = null;
     html.classList.remove('is-storm');
@@ -131,4 +139,6 @@ export function storm(on) {
     h('i', { class: 'st-bolt' }), ...drops(), h('i', { class: 'st-mist' }));
   (document.querySelector('.depth-root') || document.body).append(sky);
   loop(true);
+  rainSync();
+  rainTimer = setInterval(rainSync, 2000);
 }

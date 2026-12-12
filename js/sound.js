@@ -525,6 +525,65 @@ export function sosAlarm() {
   if (document.visibilityState !== 'visible') return;
   try { if (audio()) SOUNDS.sos(ctx.currentTime + 0.02); } catch { /* без звуку — лишається вібрація */ }
 }
+// Дощ у грозі «⛈️ Злюсь»: тихе рівне шурхотіння без раскатів — високий шерех крапель і глухий низ, гучність ходить
+// повільними поривами. Наростає й стихає м'яко. Лише зі звуками й на відкритому екрані: rainSound(true) повторюють
+// (storm.js), коли щось змінилось, — сам вирішує, грати чи замовкнути. Свій шум на 4 с: секундний повторювався б на слух
+let rain = null;
+let rainBuf = null;
+export function rainSound(want) {
+  if (!want || !soundOn() || document.visibilityState !== 'visible') { rainStop(); return; }
+  if (rain) return;
+  try {
+    if (!audio()) return;
+    if (!rainBuf) {
+      rainBuf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+      const d = rainBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
+    }
+    const t = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, t);
+    master.gain.exponentialRampToValueAtTime(1, t + 2.5);
+    master.connect(dry);
+    const layer = (type, f, q, v, offset) => {
+      const s = ctx.createBufferSource();
+      s.buffer = rainBuf;
+      s.loop = true;
+      const fl = ctx.createBiquadFilter();
+      fl.type = type;
+      fl.frequency.value = f;
+      fl.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.value = v;
+      s.connect(fl).connect(g).connect(master);
+      s.start(t, offset);
+      return [s, g];
+    };
+    const [hiss, hg] = layer('bandpass', 3200, 0.5, 0.06, 0);
+    const [body] = layer('lowpass', 520, 0.6, 0.05, 2);
+    // Пориви: шерех то густішає, то рідшає (раз на ~12 с)
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.08;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.02;
+    lfo.connect(depth).connect(hg.gain);
+    lfo.start(t);
+    rain = { master, nodes: [hiss, body, lfo] };
+  } catch { rain = null; }
+}
+// Для тестів: чи шумить зараз дощ
+export const rainOn = () => !!rain;
+function rainStop() {
+  if (!rain || !ctx) return;
+  const { master, nodes } = rain;
+  rain = null;
+  const t = ctx.currentTime;
+  master.gain.cancelScheduledValues(t);
+  master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), t);
+  master.gain.exponentialRampToValueAtTime(0.0001, t + 1);
+  nodes.forEach((n) => n.stop(t + 1.05));
+}
+
 // Послухати інструмент: лише «лист» (три ноти) — так другий чує мої листи; без стуків і шурхотів
 export function preview(instrument) {
   play('letter', 0, instrument);
