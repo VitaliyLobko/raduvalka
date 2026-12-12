@@ -6100,7 +6100,8 @@ async function iceServers(env) {
 async function callRoute(req, env, side, path, notify) {
   const m = req.method;
   if (m === 'GET' && path === 'call/ice') return json({ iceServers: await iceServers(env) });
-  if (m === 'GET' && path === 'call') return json({ call: callView(await liveCall(env, notify), side) });
+  // storm — у другого гроза «⛈️ Злюсь»: Звонилка показує її на головному й сірить кнопки
+  if (m === 'GET' && path === 'call') return json({ call: callView(await liveCall(env, notify), side), storm: await stormOf(env.DB, other(side)) });
   const b = m === 'POST' ? await readJson(req) : {};
   // Після розмови телефон каже, скільки прийшло через ретранслятор (TURN): для «⚙️ Техническое».
   // Свій документ на кожну половину — два телефони не затирають один одного
