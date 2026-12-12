@@ -40,6 +40,56 @@ function drops() {
   return out;
 }
 
+// Тучі як у прогнозі погоди: гладкі купола (кола над пласкою заокругленою основою), кожна хмара — одним градієнтом
+// (світлий верх, темний низ), три глибини. Смуга шириною T повторена тричі (-T, 0, T) — шар пливе ліворуч (за вітром,
+// як косить дощ) на одну смугу й непомітно починається знову
+const T = 1400;
+const CLOUDS = [
+  // клас, насіння, висота смуги, хмар, рівень основи, радіуси, кольори верх/низ
+  ['st-cl-far', 3, 520, 6, 300, [70, 115], '#43486A', '#2A2E47', true],
+  ['st-cl-mid', 11, 500, 5, 380, [70, 115], '#5A6087', '#323654', false],
+  ['st-cl-near', 29, 540, 4, 460, [80, 130], '#7C82AA', '#363A5E', false],
+];
+function cloudSvg([cls, seed, hgt, n, base, [r0, r1], top, low, ceil]) {
+  let s = seed;
+  const r = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+  const shapes = [];
+  const grads = [];
+  for (let i = 0; i < n; i += 1) {
+    const cw = (T / n) * (1.25 + r() * 0.4);
+    const cx = (i + 0.5 + (r() - 0.5) * 0.4) * (T / n);
+    const by = base + (r() - 0.5) * 50;
+    const k = 5 + Math.floor(r() * 3);
+    const big = r0 + (r1 - r0) * r();
+    // Макушка — де хмара найвища: щоразу в іншому місці
+    const peak = 0.25 + r() * 0.5;
+    let parts = '';
+    for (let j = 0; j < k; j += 1) {
+      const t = j / (k - 1);
+      const rad = big * Math.min(1, (0.42 + 0.58 * Math.exp(-(((t - peak) / 0.34) ** 2))) * (0.85 + r() * 0.3));
+      const x = cx - cw / 2 + rad * 0.6 + t * (cw - rad * 1.2);
+      parts += `<circle cx="${x.toFixed(0)}" cy="${(by - rad * 0.55).toFixed(0)}" r="${rad.toFixed(0)}"/>`;
+    }
+    // Другий ярус над макушкою — хмара висока, купчаста
+    for (let j = 0, m = 2 + Math.floor(r() * 2); j < m; j += 1) {
+      const x = cx - cw / 2 + cw * (peak + (r() - 0.5) * 0.35);
+      const rad = big * (0.5 + r() * 0.25);
+      parts += `<circle cx="${x.toFixed(0)}" cy="${(by - big * (0.95 + r() * 0.25)).toFixed(0)}" r="${rad.toFixed(0)}"/>`;
+    }
+    const bh = big * 0.5;
+    parts += `<rect x="${(cx - cw / 2).toFixed(0)}" y="${(by - bh).toFixed(0)}" width="${cw.toFixed(0)}" height="${bh.toFixed(0)}" rx="${(bh / 2).toFixed(0)}"/>`;
+    const id = `${cls}-g${i}`;
+    grads.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${(by - big * 1.8).toFixed(0)}" x2="0" y2="${by.toFixed(0)}">`
+      + `<stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${low}"/></linearGradient>`);
+    shapes.push(`<g fill="url(#${id})">${parts}</g>`);
+  }
+  // Дальній шар — ще й суцільна стеля вгорі
+  const roof = ceil ? `<linearGradient id="${cls}-roof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E2134"/><stop offset="1" stop-color="${low}"/></linearGradient>` : '';
+  const band = `<g id="${cls}-band">${ceil ? `<rect x="-10" y="0" width="${T + 20}" height="${base - 70}" fill="url(#${cls}-roof)"/>` : ''}${shapes.join('')}</g>`;
+  return `<svg class="st-cl ${cls}" viewBox="0 0 ${T * 2} ${hgt}" aria-hidden="true"><defs>${grads.join('')}${roof}</defs>`
+    + `${band}<use href="#${cls}-band" x="${T}"/><use href="#${cls}-band" x="${-T}"/><use href="#${cls}-band" x="${T * 2}"/></svg>`;
+}
+
 // Мерехтіння: перший спалах найяскравіший, далі 1–3 слабші з провалами між ними, потім згасає післясвітінням
 function flicker() {
   const n = 2 + Math.floor(Math.random() * 3);
@@ -138,7 +188,7 @@ export function storm(on) {
   html.classList.add('is-storm');
   if (sky) return;
   sky = h('div', { class: 'storm-sky', 'aria-hidden': 'true' },
-    h('i', { class: 'st-dark' }), h('i', { class: 'st-flash' }), h('i', { class: 'st-clouds' }), h('i', { class: 'st-clouds2' }), h('i', { class: 'st-glow' }),
+    h('i', { class: 'st-dark' }), h('i', { class: 'st-flash' }), h('i', { class: 'st-clouds', html: CLOUDS.map(cloudSvg).join('') }), h('i', { class: 'st-glow' }),
     h('i', { class: 'st-bolt' }), ...drops(), h('i', { class: 'st-mist' }));
   (document.querySelector('.depth-root') || document.body).append(sky);
   loop(true);

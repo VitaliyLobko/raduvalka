@@ -7774,18 +7774,21 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 /* «⛈️ Злюсь» (js/storm.js): гроза на фоні — поверх своєї половини фону, під усім іншим */
 .storm-sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .storm-sky > i { position: absolute; display: block; }
-.st-dark { inset: 0; background: linear-gradient(180deg, rgba(14, 16, 30, .78) 0%, rgba(20, 24, 40, .55) 45%, rgba(24, 28, 44, .45) 100%); }
-/* Тучі — дві картинки з фрактального шуму (dev/tests/storm-clouds.mjs): дальня темна стеля з рваним низом і ближчі
-   клуби зі світлими від місяця верхівками; обидві поволі пливуть назустріч (лише transform) */
-.st-clouds { left: -20%; right: -20%; top: -30px; height: 50%; background: url(../art/storm/clouds-back.webp?v=1) center top / 100% 100% no-repeat; }
-.st-clouds2 { left: -20%; right: -20%; top: 15%; height: 34%; background: url(../art/storm/clouds-front.webp?v=1) center / 100% 100% no-repeat; }
-.st-clouds, .st-clouds2 { will-change: transform; }
+.st-dark { inset: 0; background: linear-gradient(180deg, rgba(14, 16, 30, .9) 0%, rgba(18, 21, 36, .82) 38%, rgba(20, 24, 40, .6) 55%, rgba(24, 28, 44, .45) 100%); }
+/* Тучі (js/storm.js cloudSvg) — три шари гладких хмар, як у прогнозі погоди; кожен шар удвічі ширший за смугу хмар
+   і пливе ліворуч на половину себе (за вітром, як косить дощ), ближчий — швидше; лише transform */
+.st-clouds { inset: 0; }
+.st-cl { position: absolute; left: 0; width: 280%; height: auto; will-change: transform; }
+.st-cl-far { top: -6%; opacity: .92; filter: blur(2px); }
+.st-cl-mid { top: 1%; opacity: .96; filter: blur(.8px); }
+.st-cl-near { top: 7%; filter: drop-shadow(0 8px 16px rgba(8, 10, 22, .4)); }
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.is-still) .st-clouds { animation: st-drift 80s ease-in-out infinite alternate; }
-  html:not(.is-still) .st-clouds2 { animation: st-drift 55s ease-in-out infinite alternate-reverse; }
+  html:not(.is-still) .st-cl-far { animation: st-drift 320s linear infinite; }
+  html:not(.is-still) .st-cl-mid { animation: st-drift 210s linear infinite; }
+  html:not(.is-still) .st-cl-near { animation: st-drift 140s linear infinite; }
 }
-@keyframes st-drift { from { transform: translateX(-5%); } to { transform: translateX(5%); } }
-html.is-covered :is(.st-clouds, .st-clouds2) { animation-play-state: paused; }
+@keyframes st-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+html.is-covered .st-cl { animation-play-state: paused; }
 /* Спалах: світлішає все небо (під хмарами), а над місцем удару хмари світяться зсередини (над хмарами) */
 .st-flash { inset: 0; opacity: 0;
   background: linear-gradient(180deg, rgba(205, 218, 255, .75) 0%, rgba(195, 210, 255, .35) 55%, rgba(190, 205, 255, .15) 100%); }
