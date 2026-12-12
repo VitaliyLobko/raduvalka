@@ -298,7 +298,7 @@ async function route(req, env, ctx, info = {}) {
   if (!dev && env.LINK_ONLY === '1' && !linkOnlyOk(m, path)) return json({ error: 'link-only', side }, 403);
 
   if (m === 'GET' && path === 'pulse') {
-    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon] = await Promise.all([
+    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon, seenAt] = await Promise.all([
       getDoc(env.DB, `pulse:${side}`),
       hasPush(env.DB, other(side)),
       // «Нужна помощь» — окрема мітка: телефон малює її одразу, навіть коли решта оновлення чекає
@@ -319,8 +319,9 @@ async function route(req, env, ctx, info = {}) {
       getDoc(env.DB, `pop:${side}`),
       // «Спокойной ночи» через Луну від другого: мітка часу
       getDoc(env.DB, `moon:${side}`),
+      env.DB.prepare('SELECT updated FROM docs WHERE k = ?').bind(`seen:${side}`).first('updated'),
     ]);
-    return json({ v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0,
+    return json({ seenAt: seenAt || 0, v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0,
       call: ringingFor(call, side), free, duo: duoBrief(duo), place: place || 0, pop: pop || null, moon: moon?.at || 0 });
   }
 
@@ -406,7 +407,25 @@ async function route(req, env, ctx, info = {}) {
       avin: (await getDoc(env.DB, 'avin-photo'))?.at || null,
       avona: (await getDoc(env.DB, 'avona-photo'))?.at || null,
       memes,
+      // «Уже видел» з інших пристроїв цієї половини (див. path === 'seen')
+      seenmap: (await getDoc(env.DB, `seen:${side}`)) || {},
     });
+  }
+
+  // «Уже видел» спільне для всіх пристроїв половини: телефон і комп не показують двічі ті самі смайли, дзвоночок, стрілу…
+  // Значення — рядки з localStorage; злиття: списки — обʼєднання, числа — більше
+  if (path === 'seen') {
+    const k = `seen:${side}`;
+    const cur = (await getDoc(env.DB, k)) || {};
+    if (m === 'GET') return json(cur);
+    if (m === 'PUT') {
+      const next = { ...cur };
+      for (const [key, v] of Object.entries((await readJson(req)) || {})) {
+        if (/^radovalka:[\w:-]{1,60}$/.test(key) && typeof v === 'string' && v.length <= 20000) next[key] = key in cur ? mergeSeen(v, cur[key]) : v;
+      }
+      await putDoc(env.DB, k, next);
+      return json(next);
+    }
   }
 
   if (m === 'GET' && path === 'letter') {
@@ -714,10 +733,21 @@ async function imgVersions(db, mascots) {
 // Мітка змін для живого оновлення: відкрита Радовалка раз на 15 с питає її й дотягує свіже, коли змінилась.
 // Ставиться після кожного запису й перед кожним push (так і cron). Підписка на push, ШІ-підказки й розбір
 // посилань нічого спільного не міняють — інакше два відкриті телефони будили б один одного без кінця
-const QUIET = /^(seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/restart|call\/reanswer|call\/usage|duo(\/(move|pick|leave))?)$/;
+const QUIET = /^(seen|seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/restart|call\/reanswer|call\/usage|duo(\/(move|pick|leave))?)$/;
 async function bumpPulse(db, sides) {
   const now = Date.now();
   await Promise.all(sides.map((s) => putDoc(db, `pulse:${s}`, now)));
+}
+
+// Той самий алгоритм — js/seensync.js
+export function mergeSeen(a, b) {
+  if (/^\d+$/.test(a) && /^\d+$/.test(b)) return String(Math.max(+a, +b));
+  try {
+    const x = JSON.parse(a);
+    const y = JSON.parse(b);
+    if (Array.isArray(x) && Array.isArray(y)) return JSON.stringify([...x, ...y.filter((i) => !x.includes(i))].slice(0, 500));
+  } catch { /* не список */ }
+  return a;
 }
 
 async function getDoc(db, k) {
@@ -3739,7 +3769,8 @@ async function pushOne(env, sub, note) {
       'content-encoding': 'aes128gcm',
       'content-type': 'application/octet-stream',
       // Дзвінок застаріває за хвилину — не будити телефон, що ввімкнувся через годину
-      ttl: String(note.ttl || 86400),
+      // Комп (не телефон і не «Звонилка») — 15 хв: увімкнули через день — не сиплеться все, що вже бачили на телефоні
+      ttl: String(isApp(sub) || phoneOf(sub) ? note.ttl || 86400 : Math.min(note.ttl || 86400, 900)),
       urgency: note.urgent || HIGH_TAGS.test(note.tag || '') ? 'high' : 'normal',
     },
     body,

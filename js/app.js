@@ -4,6 +4,7 @@ import { get, send, getBlob, save, getKey, setKey, getAltKey, swapKeys, takeKeyF
 import { lock, watchResume, pinPanel, clearPin } from './pin.js';
 import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
+import { takeSeen } from './seensync.js';
 import { perfWatch, perfMark, perfPause, perfAt } from './perfmark.js';
 import { setFree } from './free.js';
 import { mascotImg, petName, petFor, petLine, loadPets, firstPose, letterPose } from './icons.js';
@@ -1122,6 +1123,7 @@ async function start() {
   perfAt('code');
   try {
     Object.assign(DATA, await get('boot'));
+    takeSeen(DATA.seenmap);
     perfAt('data');
     perfMark('boot');
     setFree(DATA.free);

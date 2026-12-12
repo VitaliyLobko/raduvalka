@@ -10,6 +10,7 @@ import { setSwap } from './swap.js';
 import { arrowArrived, moonArrived } from './depth.js';
 import { setFree } from './free.js';
 import { duoArrived } from './duo.js';
+import { pullSeen, pushSeen } from './seensync.js';
 
 const EVERY = 15000;
 // На вкладці «Письма» — частіше: реакція чи «Да, капитан!» від другого зʼявляються за кілька секунд
@@ -69,7 +70,10 @@ export async function check() {
   last = Date.now();
   try {
     // Мітку питаємо й тоді, коли оновлення чекає, — інакше «Нужна помощь» не дійшла б, поки відкрито лист
-    const { v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon } = await get('pulse');
+    const { v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon, seenAt } = await get('pulse');
+    // Інший мій пристрій щось уже бачив — врахувати до показу нового; своє бачене — на сервер
+    await pullSeen(seenAt);
+    pushSeen();
     if (partnerPush !== DATA.partnerPush) {
       DATA.partnerPush = partnerPush;
       document.dispatchEvent(new CustomEvent('radovalka:partner-push'));
