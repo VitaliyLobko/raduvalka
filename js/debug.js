@@ -56,6 +56,22 @@ function previewHalloween() {
   setTimeout(() => { root.dataset.side = was.side; root.toggleAttribute('data-dark', was.dark); root.className = was.cls; }, 20000);
 }
 
+// Проба грози (небо, дощ, перша блискавка за 1,5 с) чи веселки — на хвилину; потім усе як насправді (stormRestore)
+async function previewStorm(kind) {
+  const [m, c] = await Promise.all([import('./storm.js'), import('./checkin.js')]);
+  if (kind === 'storm') {
+    m.rainbow(false);
+    m.storm(true);
+    setTimeout(m.stormStrike, 1500);
+    toast('⛈️ Гроза — на минуту, только у тебя');
+  } else {
+    m.storm(false);
+    m.rainbow(true);
+    toast('🌈 Радуга — на минуту');
+  }
+  setTimeout(c.stormRestore, 60000);
+}
+
 // Проба 14 лютого: картина в обох однакова, тож на хвилину — просто на його половині
 function previewLove() {
   const root = document.documentElement;
@@ -194,6 +210,9 @@ export function openDebug() {
     aboutGroup('Луна',
       aboutRow('🌙', 'Попробовать «Спокойной ночи»', 'Как светится луна у того, кому пожелали, и кнопка под луной днём — 3 минуты', () => { close(); setTimeout(() => previewMoon('night'), 300); }),
       aboutRow('🌕', 'Показать полнолуние', 'Луна крупнее и ярче, на второй тап воет Джастис — 3 минуты', () => { close(); setTimeout(() => previewMoon('full'), 300); })),
+    aboutGroup('Гроза',
+      aboutRow('⛈️', 'Посмотреть грозу', 'Небо, дождь и молнии — только у тебя, на минуту; настроение не меняется', () => { close(); setTimeout(() => previewStorm('storm'), 300); }),
+      aboutRow('🌈', 'Показать радугу', 'Как будет у обоих до конца дня после грозы — на минуту', () => { close(); setTimeout(() => previewStorm('bow'), 300); })),
     aboutGroup('Планы', aboutRow('💡', 'Все идеи', 'Запас для «Подкинуть идеи»', sub(openPool))),
     aboutGroup('Игры', aboutRow('💞', 'Вопросы «Совпадёт?»', `${count} штук по темам`, sub(openSameQs)), bothRow()),
     aboutGroup('Звуки', aboutRow('🎻', 'Все звуки', 'Любой инструмент, любое событие', sub(openSounds))));

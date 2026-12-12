@@ -127,9 +127,12 @@ export function storm(on) {
     clearTimeout(timer);
     clearInterval(rainTimer);
     rainSound(false);
-    sky?.remove();
+    // Тучі розходяться: небо гасне за 2,5 с (без руху — одразу)
+    const old = sky;
     sky = null;
     html.classList.remove('is-storm');
+    if (old && !reduceMotion) old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 2500, easing: 'ease-in', fill: 'forwards' }).onfinish = () => old.remove();
+    else old?.remove();
     return;
   }
   html.classList.add('is-storm');
@@ -141,4 +144,20 @@ export function storm(on) {
   loop(true);
   rainSync();
   rainTimer = setInterval(rainSync, 2000);
+}
+
+// Веселка після грози — до кінця дня в обох: сім дуг угорі неба, низ розчиняється; зʼявляється поволі, поки розходяться тучі
+const BOW = ['#FF5E5E', '#FF9F43', '#FFD84D', '#6BD66B', '#4DB7FF', '#5A6CFF', '#A66BFF'];
+let bow = null;
+export function rainbow(on) {
+  if (!on) { bow?.remove(); bow = null; return; }
+  if (bow) return;
+  const arcs = BOW.map((c, i) => {
+    const r = 48 - i * 1.7;
+    return `<path d="M${(50 - r).toFixed(1)} 64A${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${(50 + r).toFixed(1)} 64" stroke="${c}"/>`;
+  }).join('');
+  bow = h('div', { class: 'rainbow-sky', 'aria-hidden': 'true',
+    html: `<svg viewBox="0 0 100 64" preserveAspectRatio="xMidYMax meet" fill="none" stroke-width="1.8">${arcs}</svg>` });
+  (document.querySelector('.depth-root') || document.body).append(bow);
+  if (!reduceMotion) bow.firstChild.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 4000, delay: 800, easing: 'ease-out', fill: 'backwards' });
 }

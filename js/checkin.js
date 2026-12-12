@@ -249,7 +249,11 @@ export async function checkIn(mood = null) {
   const was = DATA.checkins?.mineStorm || null;
   const storm = mood === STORM;
   // Нова відмітка: «увидела ✓» ще нема, «как ты?» уже відповіли; гроза — з першої «⛈️», інша відмітка її знімає
-  DATA.checkins = { ...DATA.checkins, mine: at, mineMood: mood, mineSeen: false, asked: null, mineStorm: storm ? was || at : null };
+  DATA.checkins = {
+    ...DATA.checkins, mine: at, mineMood: mood, mineSeen: false, asked: null, mineStorm: storm ? was || at : null,
+    // Зняв грозу — веселка одразу, не чекаючи сервера
+    ...(was && !storm ? { rainbow: { at, by: DATA.side } } : {}),
+  };
   stormSync();
   const tip = mood ? '' : moodTip();
   try {
@@ -345,20 +349,40 @@ export function stormNote() {
 }
 
 // Гроза в когось із двох: фон (окремий модуль — вантажиться лише в грозу), сірі кнопки дзвінка, плашка, «Написать…»
+// Після грози — веселка до кінця дня: гроза сьогодні минула, а нової нема
 let stormKey = '';
+let bowTimer = 0;
+const bowOn = (c) => !c.mineStorm && !c.theirsStorm && !!c.rainbow && isToday(c.rainbow.at);
 function stormSync() {
   const c = DATA.checkins || {};
   const html = document.documentElement;
   html.classList.toggle('is-storm-them', !!c.theirsStorm);
   html.classList.toggle('is-storm-me', !!c.mineStorm);
-  const key = `${c.mineStorm || ''}|${c.theirsStorm || ''}`;
+  const bow = bowOn(c);
+  const sky = `${c.mineStorm || ''}|${c.theirsStorm || ''}`;
+  const key = `${sky}|${bow ? 1 : ''}`;
   document.querySelector('.storm-note')?.replaceWith(stormNote());
   if (key === stormKey) return;
   const on = !!(c.mineStorm || c.theirsStorm);
-  const was = stormKey.replace('|', '') !== '';
+  const was = /[^|]/.test(stormKey);
+  const changed = !stormKey.startsWith(`${sky}|`);
   stormKey = key;
-  if (on || was) import('./storm.js').then((m) => m.storm(on)).catch(() => {});
-  document.dispatchEvent(new CustomEvent('radovalka:storm'));
+  if (on || bow || was) import('./storm.js').then((m) => { m.storm(on); m.rainbow(bow); }).catch(() => {});
+  // Опівночі веселка йде сама, навіть якщо застосунок увесь час відкритий
+  clearTimeout(bowTimer);
+  if (bow) {
+    const midnight = new Date();
+    midnight.setHours(24, 0, 1, 0);
+    bowTimer = setTimeout(stormSync, midnight.getTime() - Date.now());
+  }
+  if (changed) document.dispatchEvent(new CustomEvent('radovalka:storm'));
+}
+// Після проби в «Отладке» — знову як насправді
+export function stormRestore() {
+  const c = DATA.checkins || {};
+  import('./storm.js').then((m) => { m.storm(!!(c.mineStorm || c.theirsStorm)); m.rainbow(bowOn(c)); }).catch(() => {});
+  stormKey = '';
+  stormSync();
 }
 
 export function checkinRow() {

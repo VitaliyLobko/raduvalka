@@ -4055,9 +4055,9 @@ const ASK_GAP = 10 * 60 * 1000;
 
 // mineSeen — другий побачив мою останню відмітку; asked — другий спитав «как ты?» після моєї останньої відмітки
 async function checkinsOf(db, side) {
-  const [mine, theirs, ask, mineStorm, theirsStorm] = await Promise.all([
+  const [mine, theirs, ask, mineStorm, theirsStorm, bow] = await Promise.all([
     getDoc(db, `checkin:${side}`), getDoc(db, `checkin:${other(side)}`), getDoc(db, `checkin-ask:${other(side)}`),
-    stormOf(db, side), stormOf(db, other(side))]);
+    stormOf(db, side), stormOf(db, other(side)), getDoc(db, 'rainbow')]);
   const asked = ask?.at && ask.at > (mine?.at || 0) && Date.now() - ask.at < CHECKIN_MAX_AGE ? ask.at : null;
   return {
     mine: mine?.at || null,
@@ -4069,6 +4069,8 @@ async function checkinsOf(db, side) {
     // Гроза — з якого часу (null — нема)
     mineStorm,
     theirsStorm,
+    // Гроза минула сьогодні (за Києвом) — до опівночі в обох веселка: коли минула й чия була
+    rainbow: bow?.day === kyivDay() ? { at: bow.at, by: bow.by } : null,
   };
 }
 
@@ -4106,6 +4108,7 @@ async function stormEnd(db, side, since) {
     db.prepare('SELECT COUNT(*) AS n FROM memes WHERE dst = ? AND created >= ?').bind(side, since).first('n'),
   ]);
   await db.prepare('DELETE FROM docs WHERE k = ?').bind(`storm:${side}`).run();
+  await putDoc(db, 'rainbow', { at: Date.now(), by: side, day: kyivDay() });
   return (letters.meta?.changes || 0) + (memes || 0);
 }
 
