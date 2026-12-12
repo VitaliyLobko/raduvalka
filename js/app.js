@@ -35,7 +35,7 @@ import { initVoice } from './voice.js';
 import { startOutbox } from './outbox.js';
 import { applyTextSize, textSizePanel } from './textsize.js';
 import { applyTheme, themePanel, bdayToday } from './theme.js';
-import { checkinRow, checkIn, paint as paintCheckin } from './checkin.js';
+import { checkinRow, checkIn, paint as paintCheckin, stormNote } from './checkin.js';
 import { sosBox, loadSos, sosCheck, sosSlider } from './sos.js';
 import { placeBox, loadPlace } from './place.js';
 import { startDepth, isStill, setStill } from './depth.js';
@@ -188,7 +188,7 @@ const FEED_OPS = {
 };
 
 function renderLetter() {
-  const parts = [chatTitle(), pushAsk(), envHint(() => selectTab('envelopes')), letterFeed(FEED_OPS)].filter(Boolean);
+  const parts = [chatTitle(), stormNote(), pushAsk(), envHint(() => selectTab('envelopes')), letterFeed(FEED_OPS)].filter(Boolean);
   // Рядок «Написать…» — той самий вузол: перемальовуємо все навколо, а його не виймаємо з екрана,
   // інакше поле втратить фокус і клавіатура сховається посеред набору
   const bar = composeBar();
@@ -613,7 +613,7 @@ function noteUpdated() {
 // Свої файли, які завантажила ця сторінка: скрипти, стилі, шрифти
 // LAZY — модулі, що вантажаться лише за потреби (import()): кладемо в оболонку завжди, щоб версії не розійшлись
 // (fxlive.js і ігри — 0.7.195: великі анімації та сама гра відділені від карток стрічки)
-const LAZY = ['./fxlive.js', './sky.js', './duel.js', './battle.js', './same.js', './hot.js', './berry.js', './photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './search.js', './tech.js', './cakewish.js', './bdaycollage.js', './circlerec.js', './devices.js', './gifshrink.js', '../vendor/gifenc/gifenc.esm.js',
+const LAZY = ['./fxlive.js', './sky.js', './duel.js', './battle.js', './same.js', './hot.js', './berry.js', './photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './search.js', './tech.js', './cakewish.js', './bdaycollage.js', './circlerec.js', './devices.js', './gifshrink.js', './storm.js', '../vendor/gifenc/gifenc.esm.js',
   // Шрифти підписів (кирилиця): підпис гифки малюється в браузері отримувача — шрифт має бути й без мережі
   ...['lobster', 'marck', 'bubbles', 'comfortaa', 'russo', 'playfair', 'press'].map((f) => `../fonts/${f}-cyrillic.woff2`)]
   .map((p) => new URL(p, import.meta.url).href);

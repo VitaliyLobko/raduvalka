@@ -2049,11 +2049,14 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
     const soon = kind === 'date' && at <= now + 60000;
     const later = (kind === 'morning' || (kind === 'date' && !soon)) && notify.on;
     const quote = quoteOf(b);
+    // У другого гроза — «Сейчас» чекає її кінця, без push
+    const held = kind === 'now' && !!await stormOf(db, other(side));
+    if (held) at = HELD_AT;
     await db.prepare(
       'INSERT INTO letters (id, src, dst, kind, env, mascot, text, quote, at, created, pushed, stocked, media, quiet) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).bind(id, side, other(side), kind, envId, mascot, text, quote, at, now, later ? null : 0, stocked, media ? JSON.stringify(media) : null, b.quiet ? 1 : null).run();
     // «🤫 Тихо» — без push зовсім: побачить у стрічці, коли сама відкриє
-    if (!b.quiet) {
+    if (!b.quiet && !held) {
       if (kind === 'now' && quote) notify.send(other(side), replyNote(side, quoteOn(b)));
       else if (kind === 'now' || soon) notify.send(other(side), letterNote(kind, mascots[mascot]));
     }
@@ -2250,10 +2253,13 @@ async function attachLetter(req, db, side, files, hard, notify) {
   return json({ id, kind, env: envId, text, quote: null, at, created: now, opened: false, liked: false, reply: null, media }, 201);
 }
 
+// Мемчики другого, що прийшли під час моєї грози, не видно до її кінця: межа — початок грози
+const stormCut = async (db, side) => (await stormOf(db, side)) || Number.MAX_SAFE_INTEGER;
+
 async function listMemes(db, side, limit = 300) {
   const { results } = await db.prepare(
-    'SELECT * FROM memes WHERE src = ? OR dst = ? ORDER BY created DESC LIMIT ?',
-  ).bind(side, side, limit).all();
+    'SELECT * FROM memes WHERE src = ? OR (dst = ? AND created < ?) ORDER BY created DESC LIMIT ?',
+  ).bind(side, side, await stormCut(db, side), limit).all();
   return results.map((r) => view(r, side));
 }
 
@@ -2300,14 +2306,15 @@ async function feedPage(db, side, url) {
   const n = Math.min(100, Math.max(10, Number(url.searchParams.get('limit')) || FEED_PAGE));
   const take = n + 1;
   const sentAt = "CASE WHEN kind = 'env' THEN created ELSE at END";
+  const cut = await stormCut(db, side);
   const [inbox, sent, memes, news, marks, gifted, aiIdeas] = await Promise.all([
     db.prepare('SELECT id, kind, text, quote, at, mascot, opened, liked, reply, reaction, scratched, edited, media, quiet, at AS t FROM letters '
       + "WHERE dst = ? AND at <= ? AND at < ? AND kind IN ('now', 'morning', 'date') "
       + 'ORDER BY at DESC LIMIT ?').bind(side, Date.now(), before, take).all(),
     db.prepare(`SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, reaction, stocked, scratched, edited, media, ${sentAt} AS t `
       + `FROM letters WHERE src = ? AND kind NOT IN ('stock', 'tpl') AND ${sentAt} < ? ORDER BY t DESC LIMIT ?`).bind(side, before, take).all(),
-    db.prepare('SELECT *, created AS t FROM memes WHERE (src = ? OR dst = ?) AND created < ? ORDER BY created DESC LIMIT ?')
-      .bind(side, side, before, take).all(),
+    db.prepare('SELECT *, created AS t FROM memes WHERE (src = ? OR (dst = ? AND created < ?)) AND created < ? ORDER BY created DESC LIMIT ?')
+      .bind(side, side, cut, before, take).all(),
     // Новини в чаті: другий додав хотілку чи план (ідеї від ШІ — не новина)
     db.prepare("SELECT 'wish' AS kind, id, title, NULL AS cat, created AS t FROM wishes WHERE owner = ? AND created < ? "
       + "UNION ALL SELECT 'plan' AS kind, id, title, cat, created AS t FROM ideas WHERE author = ? AND ai = 0 AND created < ? "
@@ -3758,9 +3765,12 @@ const CALL_WAIT = 7_000;
 
 const ringOf = async (db, side) => (await getDoc(db, `mine:${side}`))?.ring || RING_KEYS[0];
 
+// У того, кому push, гроза: мовчимо, крім «Нужна помощь» (застосунок усе одно оновиться — pulse)
+const stormMutes = async (db, side, note) => note.tag !== 'sos' && !!await stormOf(db, side);
+
 async function pushSide(env, side, note) {
   await bumpPulse(env.DB, [side]).catch(() => {});
-  if (!env.VAPID_PRIVATE) return [];
+  if (!env.VAPID_PRIVATE || await stormMutes(env.DB, side, note)) return [];
   // Дзвінок — мелодією, яку вибрав той, кому дзвонять
   if (note.go === 'call') note = { ...note, ring: await ringOf(env.DB, side) };
   const { results } = await env.DB.prepare('SELECT * FROM push WHERE side = ?').bind(side).all();
@@ -3824,8 +3834,9 @@ function pusher(req, env, ctx) {
     send(side, note) {
       if (!on) return;
       // Локальна перевірка уведомлень (dev/local-api.mjs): записати, що пішло б, замість справжнього push
-      if (env.PUSH_SPY) { env.PUSH_SPY(side, note); return; }
-      const job = pushSide(env, side, note);
+      const job = env.PUSH_SPY
+        ? (async () => { if (!await stormMutes(env.DB, side, note)) env.PUSH_SPY(side, note); })()
+        : pushSide(env, side, note);
       if (ctx?.waitUntil) ctx.waitUntil(job);
     },
   };
@@ -4032,14 +4043,21 @@ async function sealRoute(req, db, side, path) {
 
 // «Я в порядке»: час — коли натиснули (з черги без зв'язку відмітка може дійти пізніше), не коли дійшла
 // Настрій до відмітки (довге натискання на ❤) — лише з цього списку
-const MOODS = ['😊', '😴', '🤒', '😔', '🥰', '🤯', '🤗', '😤', '🥶', '🥵', '🙃', '🍓', '🥱'];
+const MOODS = ['😊', '😴', '🤒', '😔', '🥰', '🤯', '🤗', '😤', '🥶', '🥵', '🙃', '🍓', '🥱', '⛈️'];
+// «⛈️ Злюсь» — не турбувати, поки сам(а) не зніме іншою відміткою: дзвінки не проходять, push — лише «Нужна помощь»,
+// листи й мемчики від другого чекають кінця грози. Лист чекає з at = HELD_AT (далі за будь-який справжній час,
+// але менше за MAX_SAFE_INTEGER — межу сторінки feed), гроза минула — at знову = created
+const STORM = '⛈️';
+const HELD_AT = 8e15;
+const stormOf = async (db, side) => (await getDoc(db, `storm:${side}`))?.since || null;
 // «Как ты?» не частіше, ніж раз на 10 хвилин: щоб не засипати push
 const ASK_GAP = 10 * 60 * 1000;
 
 // mineSeen — другий побачив мою останню відмітку; asked — другий спитав «как ты?» після моєї останньої відмітки
 async function checkinsOf(db, side) {
-  const [mine, theirs, ask] = await Promise.all([
-    getDoc(db, `checkin:${side}`), getDoc(db, `checkin:${other(side)}`), getDoc(db, `checkin-ask:${other(side)}`)]);
+  const [mine, theirs, ask, mineStorm, theirsStorm] = await Promise.all([
+    getDoc(db, `checkin:${side}`), getDoc(db, `checkin:${other(side)}`), getDoc(db, `checkin-ask:${other(side)}`),
+    stormOf(db, side), stormOf(db, other(side))]);
   const asked = ask?.at && ask.at > (mine?.at || 0) && Date.now() - ask.at < CHECKIN_MAX_AGE ? ask.at : null;
   return {
     mine: mine?.at || null,
@@ -4048,6 +4066,9 @@ async function checkinsOf(db, side) {
     theirs: theirs?.at || null,
     theirsMood: theirs?.mood || null,
     asked,
+    // Гроза — з якого часу (null — нема)
+    mineStorm,
+    theirsStorm,
   };
 }
 
@@ -4066,10 +4087,26 @@ async function saveCheckin(db, side, at, mood, notify) {
   // Старіша за вже записану (повтор із черги) — нічого не міняє
   if (prev?.at >= at) return json({ at: prev.at, reaches, sent: false });
   const push = reaches && now - at < CHECKIN_PUSH_AGE;
+  const storm = await stormOf(db, side);
+  // Повторна «⛈️» грозу не продовжує з нового часу: те, що прийшло від початку, так і чекає
+  if (mood === STORM && !storm) await putDoc(db, `storm:${side}`, { since: at });
   await putDoc(db, `checkin:${side}`, { at, mood, pushed: push ? now : prev?.pushed || null });
   await addMark(db, side, 'ok', at, mood);
-  if (push) notify.send(other(side), checkinNote(side, at, now, mood));
-  return json({ at, reaches, sent: push });
+  const held = storm && mood !== STORM ? await stormEnd(db, side, storm) : 0;
+  // Другий бачить грозу (і її кінець) одразу, навіть без push
+  if ((mood === STORM) !== !!storm) await bumpPulse(db, [other(side)]).catch(() => {});
+  if (push) notify.send(other(side), checkinNote(side, at, now, mood, !!storm && mood !== STORM));
+  return json({ at, reaches, sent: push, held });
+}
+
+// Гроза минула: листи, що чекали, — на свій справжній час; скільки всього прийшло (листи й мемчики)
+async function stormEnd(db, side, since) {
+  const [letters, memes] = await Promise.all([
+    db.prepare("UPDATE letters SET at = created WHERE dst = ? AND kind = 'now' AND at = ?").bind(side, HELD_AT).run(),
+    db.prepare('SELECT COUNT(*) AS n FROM memes WHERE dst = ? AND created >= ?').bind(side, since).first('n'),
+  ]);
+  await db.prepare('DELETE FROM docs WHERE k = ?').bind(`storm:${side}`).run();
+  return (letters.meta?.changes || 0) + (memes || 0);
 }
 
 // Другий побачив мою відмітку на екрані — у мене поруч зʼявиться «увидела ✓»
@@ -6077,6 +6114,9 @@ async function callRoute(req, env, side, path, notify) {
   if (m === 'POST' && path === 'call') {
     const offer = sdp(b.offer);
     if (!offer) return json({ error: 'offer' }, 400);
+    // У другого гроза — не дзвонимо (без call стара Звонилка скаже «Сейчас не получается»)
+    const storm = await stormOf(env.DB, other(side));
+    if (storm) return json({ storm });
     const cur = await liveCall(env, notify);
     // Подзвонили одночасно — беремо дзвінок другого: цей телефон відповідає, а не дзвонить
     if (cur?.state === 'ring' && cur.by === other(side)) return json({ incoming: callView(cur, side) });
@@ -6725,9 +6765,25 @@ function sosOkNote(from) {
 }
 
 // Час відмітки — у тексті, якщо вона дійшла із запізненням: давню «всё хорошо» не видаємо за свіжу
-function checkinNote(from, at, now, mood) {
+function checkinNote(from, at, now, mood, calm = false) {
   const late = now - at > 15 * 60 * 1000;
   const time = new Intl.DateTimeFormat('ru', { timeZone: STOCK_TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(at));
+  if (mood === STORM) {
+    return {
+      title: `⛈️ ${sender(from, 'Он злится', 'Она злится')}`,
+      body: `Просит не беспокоить: звонки не пройдут, письма ${sender(from, 'он получит', 'она получит')}, когда гроза пройдёт`,
+      tag: 'checkin',
+      go: 'letter',
+    };
+  }
+  if (calm) {
+    return {
+      title: '🌤 Гроза прошла',
+      body: `${sender(from, 'Он отметился', 'Она отметилась')} 👌${mood ? ` ${mood}` : ''} — можно звонить и писать`,
+      tag: 'checkin',
+      go: 'letter',
+    };
+  }
   return {
     title: `${sender(from, 'Он отметился', 'Она отметилась')} 👌`,
     body: (late ? `В ${time}: всё хорошо` : 'Всё хорошо') + (mood ? ` ${mood}` : ''),

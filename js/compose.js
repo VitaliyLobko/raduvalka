@@ -374,7 +374,9 @@ function paint() {
   if (editing || reply) setText(quote.querySelector('.cbar-quote-text'), editing ? editing.was : reply.quote);
   paintLink();
   area.setAttribute('aria-label', editing ? 'Исправленный текст' : reply ? 'Текст ответа' : 'Текст письма');
-  area.placeholder = editing ? 'Исправленный текст…' : reply ? 'Пару слов в ответ…' : 'Написать…';
+  // У другого гроза — лист піде, але дійде, коли вона мине
+  area.placeholder = editing ? 'Исправленный текст…' : DATA.checkins?.theirsStorm ? '⛈️ Придёт после грозы…'
+    : reply ? 'Пару слов в ответ…' : 'Написать…';
   // Правиться лише текст: кур'єр і час — ті, з якими лист пішов
   petBtn.hidden = !!editing;
   whenBtn.hidden = !!editing;
@@ -487,7 +489,9 @@ async function sendText(quiet = false) {
     if (r.queued) { toast(QUEUED); return; }
     document.dispatchEvent(new CustomEvent('radovalka:sent'));
     sfx('sent');
-    if (!quiet) toast(sentToast(p));
+    // Сервер притримав лист до кінця грози в другого
+    if (r.at > Date.now() + 1000 * 86400e3) toast('⛈️ Письмо ушло — придёт, когда гроза пройдёт');
+    else if (!quiet) toast(sentToast(p));
   } catch {
     toast('Не отправилось. Текст сохранён — попробуй ещё раз.');
   } finally {
@@ -811,3 +815,6 @@ export function composeFocus() {
   closePlus();
   ui.area.focus();
 }
+
+// Гроза в другого почалась чи минула — підказка в полі інша
+document.addEventListener('radovalka:storm', () => paint());

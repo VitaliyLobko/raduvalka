@@ -676,7 +676,9 @@ function markRow(n, she) {
   }
   const text = n.kind === 'ask'
     ? (n.mine ? `💬 Спросил${DATA.side === 'vona' ? 'а' : ''}, как ${she ? 'она' : 'он'}` : `💬 ${cap(who().partner)} спрашивает, как ты`)
-    : `👌 ${n.mine ? 'Я' : cap(who().partner)} в порядке${mood}`;
+    // Гроза — не «в порядке»: своїм рядком
+    : n.mood === '⛈️' ? `⛈️ ${n.mine ? 'Я злюсь' : `${cap(who().partner)} злится`} — не беспокоить`
+      : `👌 ${n.mine ? 'Я' : cap(who().partner)} в порядке${mood}`;
   return h('li', { class: `feed-mark${n.mine ? ' is-mine' : ''}` }, h('span', {}, text), h('span', { class: 'feed-mark-time' }, hhmm(n.at)));
 }
 
@@ -1245,6 +1247,8 @@ function outBubble(l, later) {
   // «На утро» — о 8:00; «Ко времени» — той самий вид листа, але свій час
   if (l.kind === 'morning' && later) state = `${new Date(l.at).getHours() === 8 && !new Date(l.at).getMinutes() ? 'ждёт утра' : 'ждёт'} · ${dayWord(l.at)} в ${hhmm(l.at)}`;
   else if (l.kind === 'date' && later) state = `🎂 ждёт · ${dayMonth(l.at)} в ${hhmm(l.at)}`;
+  // «Сейчас», а в другого гроза — сервер тримає лист, поки вона не мине
+  else if (l.kind === 'now' && later) state = '⛈️ придёт, когда гроза пройдёт';
   else if (l.opened) state = `${me.partnerOpened} ✓${l.liked ? ' · ❤️' : ''}`;
   else state = l.kind === 'env' ? 'лежит в конверте' : `ещё не ${me.partnerOpened}`;
   // Стирашку в тексті стерли — коли

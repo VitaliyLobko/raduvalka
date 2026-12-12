@@ -528,8 +528,12 @@ export async function resumeCall(call) {
 }
 
 // ── Дзвоню я: voice — голосом, без камери (її можна ввімкнути вже в розмові)
+// «⛈️ Злюсь» у другого: дзвінок не піде (сервер теж не пустить)
+const stormSays = () => `⛈️ ${cap(who().partner)} ${who().partner === 'она' ? 'просила' : 'просил'} не беспокоить`;
+
 export async function startCall({ voice = false } = {}) {
   if (cur) return;
+  if (DATA.checkins?.theirsStorm) { toast(stormSays()); return; }
   if (!ready()) return;
   if (dialerOn()) { openDialer(voice ? 'voice' : 'video'); return; }
   if (!webCall()) { noDialer(); return; }
@@ -561,6 +565,7 @@ export async function startCall({ voice = false } = {}) {
     accept(c);
     return;
   }
+  if (r.storm) { end(c, null, stormSays()); return; }
   if (r.busy || !r.call) { end(c, null, 'Сейчас не получается — попробуй ещё раз'); return; }
   c.id = r.call.id;
   if (c.ended) { send('call/end', 'POST', { id: c.id, reason: 'cancel' }).catch(() => {}); return; }

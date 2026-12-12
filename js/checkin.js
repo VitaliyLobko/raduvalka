@@ -40,12 +40,22 @@ const MOODS = {
   '🥶': ['замёрз', 'замёрзла'], '🥵': ['жарко', 'жарко'], '🙃': ['ну такое', 'ну такое'], '🍓': ['игривый', 'игривая'],
   // Уже не пропонується (злили з 😴), але давні відмітки з ним показуємо як було
   '🥱': ['устал', 'устала'],
+  // «Не беспокоить»: гроза, поки не зніме іншою відміткою
+  '⛈️': ['злится', 'злится'],
 };
 // Що пропонувати; не влазять в рядок — у відповіді гортаються стрічкою, у виборі настрою — вбік
 // Слово настрою для чату: female — про неї
 export const moodWord = (emoji, female) => MOODS[emoji]?.[female ? 1 : 0] || '';
 const PICK = ['😊', '😴', '🤒', '😔', '🥰', '🍓', '🤯', '🤗', '😤', '🥶', '🥵', '🙃'];
+const STORM = '⛈️';
+// Гроза — лише в довгому натисканні на 👌, першою; у відповіді на «как ты?» її нема
+const MOOD_PICK = [STORM, ...PICK];
 const iAmHe = () => DATA.side === 'vin';
+const lettersWord = (n) => {
+  const d = n % 10;
+  const t = n % 100;
+  return d === 1 && t !== 11 ? 'письмо' : d >= 2 && d <= 4 && (t < 12 || t > 14) ? 'письма' : 'писем';
+};
 
 // Відмітку другого побачили на екрані — сказати серверу один раз, у нього зʼявиться «увидела ✓»
 const SEEN = 'radovalka:checkin-seen';
@@ -168,8 +178,9 @@ function openMoods(btn) {
   const opened = Date.now();
   const fresh = () => Date.now() - opened < 500;
   const pick = h('div', { class: 'react-pick mood-pick', role: 'menu', 'aria-label': 'Как ты?' },
-    ...PICK.map((e) => h('button', {
-      type: 'button', role: 'menuitem', class: 'react-opt', 'aria-label': e,
+    ...MOOD_PICK.map((e) => h('button', {
+      type: 'button', role: 'menuitem', class: `react-opt${e === STORM ? ' is-storm' : ''}`,
+      'aria-label': e === STORM ? '⛈️ Злюсь: не беспокоить, пока не снимешь' : e,
       onclick: (ev) => { ev.stopPropagation(); if (fresh()) return; burst(ev.currentTarget, e, 8); close(); btn.disabled = true; btn.classList.add('is-beat'); checkIn(e); },
     }, e)));
   const layer = h('div', { class: 'react-layer', onclick: () => { if (!fresh()) close(); } }, pick);
@@ -185,10 +196,13 @@ const OK_LABEL = () => `Я в порядке: один тап, и ${who().partne
 
 // 👌 «Я в порядке»: та сама кнопка в блоці й у шапці
 function okBtn(cls) {
+  // У грозі на кнопці — ⛈️: тап знімає грозу звичайною відміткою
+  const storm = !!DATA.checkins?.mineStorm;
   const btn = h('button', {
-    type: 'button', class: `ok-btn ${cls}`, 'aria-label': OK_LABEL(),
+    type: 'button', class: `ok-btn ${cls}${storm ? ' is-storm' : ''}`,
+    'aria-label': storm ? `Ты злишься ⛈️ Тап — снять грозу и отметить «Я в порядке»` : OK_LABEL(),
     onclick: () => { btn.disabled = true; btn.classList.add('is-beat'); checkIn(); },
-  }, h('span', { class: 'ok-face', 'aria-hidden': 'true' }, '👌'));
+  }, h('span', { class: 'ok-face', 'aria-hidden': 'true' }, storm ? STORM : '👌'));
   return holdForMood(btn);
 }
 
@@ -231,15 +245,21 @@ function moodTip() {
 // Кнопка на «Письмах» і ярлик з іконки (?do=checkin) — одне й те саме
 export async function checkIn(mood = null) {
   const at = Date.now();
-  // Нова відмітка: «увидела ✓» ще нема, «как ты?» уже відповіли
-  DATA.checkins = { ...DATA.checkins, mine: at, mineMood: mood, mineSeen: false, asked: null };
+  const partner = who().partner;
+  const was = DATA.checkins?.mineStorm || null;
+  const storm = mood === STORM;
+  // Нова відмітка: «увидела ✓» ще нема, «как ты?» уже відповіли; гроза — з першої «⛈️», інша відмітка її знімає
+  DATA.checkins = { ...DATA.checkins, mine: at, mineMood: mood, mineSeen: false, asked: null, mineStorm: storm ? was || at : null };
+  stormSync();
   const tip = mood ? '' : moodTip();
   try {
     const r = await deliver('checkin', 'checkin', mood ? { at, mood } : { at });
     // Рядок «Я в порядке» у чаті — одразу, не чекаючи живого оновлення
     if (!r.queued) document.dispatchEvent(new CustomEvent('radovalka:marked'));
     if (r.queued) toast(`Нет связи. Отметка уйдёт сама, когда будет интернет, — с временем ${hhmm(at)}`);
-    else if (r.sent) toast(`${cap(who().partner)} узнает 👌${tip}`);
+    else if (storm && !was) toast(`⛈️ Гроза. ${cap(partner)} не сможет позвонить, а ${iAmHe() ? 'её' : 'его'} письма подождут. Снять — тап по ⛈️`);
+    else if (was && !storm) toast(`🌤 Гроза прошла${r.held ? `. Пока она шла, пришло ${r.held} ${lettersWord(r.held)}` : ''}`);
+    else if (r.sent) toast(`${cap(partner)} узнает 👌${tip}`);
     else if (!r.reaches) toast(`Отмечено. ${cap(who().partner)} увидит, когда откроет Радовалку`);
     else toast(`Отмечено 👌${tip}`);
   } catch {
@@ -304,7 +324,45 @@ function paintTop(row = theRow()) {
     h('button', { type: 'button', class: 'top-fold', html: CHEVRON, 'aria-expanded': 'false', 'aria-label': UNFOLD, onclick: () => setFold(false) }));
 }
 
+// «⛈️ Злюсь» — плашка під шапкою чату: у того, хто злиться, — що він увімкнув; у другого — що не можна і що буде з листом
+const since = (ms) => (isToday(ms) ? hhmm(ms) : `${dayMonth(ms)}, ${hhmm(ms)}`);
+export function stormNote() {
+  const c = DATA.checkins || {};
+  const she = who().partner === 'она';
+  const box = h('div', { class: 'storm-note', role: 'status' });
+  if (c.theirsStorm) {
+    box.append(h('p', {},
+      `⛈️ ${she ? 'Она злится и просит' : 'Он злится и просит'} не беспокоить · с ${since(c.theirsStorm)}`,
+      h('small', {}, 'Позвонить нельзя. Письмо можно написать — придёт, когда гроза пройдёт')));
+  }
+  if (c.mineStorm) {
+    box.append(h('p', {},
+      `⛈️ Ты злишься · с ${since(c.mineStorm)}`,
+      h('small', {}, `${she ? 'Она не может' : 'Он не может'} позвонить, ${she ? 'её' : 'его'} письма придут, когда гроза пройдёт. Снять — тап по ⛈️`)));
+  }
+  box.hidden = !box.childElementCount;
+  return box;
+}
+
+// Гроза в когось із двох: фон (окремий модуль — вантажиться лише в грозу), сірі кнопки дзвінка, плашка, «Написать…»
+let stormKey = '';
+function stormSync() {
+  const c = DATA.checkins || {};
+  const html = document.documentElement;
+  html.classList.toggle('is-storm-them', !!c.theirsStorm);
+  html.classList.toggle('is-storm-me', !!c.mineStorm);
+  const key = `${c.mineStorm || ''}|${c.theirsStorm || ''}`;
+  document.querySelector('.storm-note')?.replaceWith(stormNote());
+  if (key === stormKey) return;
+  const on = !!(c.mineStorm || c.theirsStorm);
+  const was = stormKey.replace('|', '') !== '';
+  stormKey = key;
+  if (on || was) import('./storm.js').then((m) => m.storm(on)).catch(() => {});
+  document.dispatchEvent(new CustomEvent('radovalka:storm'));
+}
+
 export function checkinRow() {
+  stormSync();
   const row = h('div', { class: 'checkin-row' });
   const fold = h('button', { type: 'button', class: 'checkin-fold', html: CHEVRON, onclick: () => setFold(true) });
   // «Как ты?» — у ряду кнопок, між «Я в порядке» і повзунком SOS
@@ -317,6 +375,7 @@ document.addEventListener('radovalka:sos', () => { if (!sosOn()) sosOpened = fal
 
 // Перемалювати стан і кнопку; повзунок не чіпаємо — його можуть саме тягнути
 export function paint() {
+  stormSync();
   const row = theRow();
   if (!row) return;
   row.querySelector('.checkin-status').replaceWith(statusLine());
