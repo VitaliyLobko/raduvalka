@@ -559,13 +559,14 @@ export function rainSound(want) {
       s.start(t, offset);
       return [s, g];
     };
-    const [hiss, hg] = layer('bandpass', 3200, 0.5, 0.06, 0);
-    const [body] = layer('lowpass', 520, 0.6, 0.05, 2);
+    // Тихіше вдвічі з гаком (12.12: «дождь потише, а то шумно»)
+    const [hiss, hg] = layer('bandpass', 3200, 0.5, 0.024, 0);
+    const [body] = layer('lowpass', 520, 0.6, 0.02, 2);
     // Пориви: шерех то густішає, то рідшає (раз на ~12 с)
     const lfo = ctx.createOscillator();
     lfo.frequency.value = 0.08;
     const depth = ctx.createGain();
-    depth.gain.value = 0.02;
+    depth.gain.value = 0.008;
     lfo.connect(depth).connect(hg.gain);
     lfo.start(t);
     rain = { master, nodes: [hiss, body, lfo] };
