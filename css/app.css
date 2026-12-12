@@ -7809,3 +7809,7 @@ html.is-storm-them .chat-call { filter: grayscale(1) brightness(.75); opacity: .
 /* Гроза у виборі настрою — першою, на темному кружку */
 .mood-pick .react-opt.is-storm { background: rgba(28, 30, 54, .85); box-shadow: 0 0 0 1px rgba(160, 175, 255, .45); }
 .ok-btn.is-storm .ok-face { filter: drop-shadow(0 0 4px rgba(170, 190, 255, .8)); }
+/* Світла тема в грозі: шапка лежить на темному небі — назва й рядок відміток світлі (у розгорнутому блоці на картці — як були) */
+html.is-storm:not([data-dark]) .top .wordmark { color: #F1EEFF; text-shadow: 0 1px 8px rgba(10, 12, 30, .55); }
+html.is-storm:not([data-dark]) .top-status :is(.checkin-theirs b, .checkin-when, .checkin-theirs > span, .checkin-mine, .checkin-nopush, .checkin-wait, .checkin-asked) { color: #EEF0FF; }
+html.is-storm:not([data-dark]) .top-status .checkin-theirs { background: rgba(28, 30, 54, .55); border-color: rgba(160, 175, 255, .4); }
