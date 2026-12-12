@@ -525,40 +525,6 @@ export function sosAlarm() {
   if (document.visibilityState !== 'visible') return;
   try { if (audio()) SOUNDS.sos(ctx.currentTime + 0.02); } catch { /* без звуку — лишається вібрація */ }
 }
-// Грім до блискавки «⛈️ Злюсь»: шум крізь низький фільтр, що сповзає вниз, гучність хвилями (перекати) 2–4 с.
-// near (0–1) — ближча гроза: голосніша, вища й із тріском на початку. Лише зі звуками й на відкритому екрані
-export function thunder(near = 0.5) {
-  run((t) => {
-    const len = 2 + Math.random() * 2;
-    const s = ctx.createBufferSource();
-    s.buffer = noiseBuf;
-    s.loop = true;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.Q.value = 0.8;
-    lp.frequency.setValueAtTime(420 + near * 700, t);
-    lp.frequency.exponentialRampToValueAtTime(110, t + len);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    let v = 0.55 + near * 0.6;
-    let at = t + 0.06 + (1 - near) * 0.3;
-    g.gain.exponentialRampToValueAtTime(v, at);
-    for (let i = 0; i < 3; i += 1) {
-      // Частки довжини: разом зі вступом (≤ 0,36 с із ≥ 2 с) — не більше 0,9 від неї, щоб останнє згасання було останнім
-      at += len * (0.08 + Math.random() * 0.06);
-      g.gain.exponentialRampToValueAtTime(v * (0.3 + Math.random() * 0.2), at);
-      v *= 0.55 + Math.random() * 0.25;
-      at += len * (0.05 + Math.random() * 0.05);
-      g.gain.exponentialRampToValueAtTime(v, at);
-    }
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    s.connect(lp).connect(g).connect(dry);
-    s.start(t, Math.random() * 0.5);
-    s.stop(t + len + 0.05);
-    if (near > 0.6) noise(t, 0.3, 2600, 260, { v: 0.1 * near, q: 0.7, attack: 0.003, dest: dry });
-  }, 0);
-}
-
 // Послухати інструмент: лише «лист» (три ноти) — так другий чує мої листи; без стуків і шурхотів
 export function preview(instrument) {
   play('letter', 0, instrument);

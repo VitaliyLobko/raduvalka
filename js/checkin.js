@@ -48,8 +48,8 @@ const MOODS = {
 export const moodWord = (emoji, female) => MOODS[emoji]?.[female ? 1 : 0] || '';
 const PICK = ['😊', '😴', '🤒', '😔', '🥰', '🍓', '🤯', '🤗', '😤', '🥶', '🥵', '🙃'];
 const STORM = '⛈️';
-// Гроза — лише в довгому натисканні на 👌, першою; у відповіді на «как ты?» її нема
-const MOOD_PICK = [STORM, ...PICK];
+// Гроза — лише в довгому натисканні на 👌, останньою; у відповіді на «как ты?» її нема
+const MOOD_PICK = [...PICK, STORM];
 const iAmHe = () => DATA.side === 'vin';
 const lettersWord = (n) => {
   const d = n % 10;

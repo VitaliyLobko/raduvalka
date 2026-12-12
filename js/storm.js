@@ -1,20 +1,16 @@
 // «⛈️ Злюсь»: поки в когось із двох гроза — на фоні в обох темне небо з хмарами, дощ двома шарами під одним кутом
 // (далекий — тонкий і короткий, ближчий — довший і яскравіший), туман знизу. Блискавка раз на 10–25 с у випадковому
-// місці: спалах мерехтить (спалах — майже темно — спалах — згасає), інколи видно тонкий розряд; грім — за 1–3 с після
-// спалаху (ближче — голосніше). Менше руху чи «спокійний фон» — дощ стоїть, спалах мʼякий, без розряду.
-// Під шторкою чи в фоні — без спалахів: їх не видно, а грім із нізвідки лякав би
+// місці: світлішає все небо, найяскравіше — хмари над місцем удару, і мерехтить 2–4 спалахами щоразу по-своєму;
+// здебільшого видно й сам розряд — щоразу нової форми, з відгалуженнями. Без звуку (грім прибрано: вона боїться).
+// Менше руху чи «спокійний фон» — дощ стоїть, спалах мʼякий, без розряду. Під шторкою чи в фоні — без спалахів
 import { h, reduceMotion } from './ui.js';
-import { thunder } from './sound.js';
 
-const BOLT = '<svg viewBox="0 0 90 330" aria-hidden="true"><path d="M52 0 L40 70 L50 72 L30 150 L42 152 L22 230 L30 232 L14 330" fill="none" stroke="#F2F6FF" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M40 70 L24 112 M30 150 L54 196 M22 230 L6 266" fill="none" stroke="#DDE6FF" stroke-width="1.2" stroke-linecap="round" opacity=".8"/></svg>';
-// Мерехтіння справжньої блискавки: різкий спалах, провал, другий, слабший третій, згасання
-const FLICKER = [{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 0.15, offset: 0.14 }, { opacity: 0.9, offset: 0.22 },
-  { opacity: 0.1, offset: 0.4 }, { opacity: 0.5, offset: 0.48 }, { opacity: 0 }];
 const SOFT = [{ opacity: 0 }, { opacity: 0.35, offset: 0.2 }, { opacity: 0 }];
 
 const html = document.documentElement;
 const calm = () => reduceMotion || html.classList.contains('is-still');
 const idle = () => document.hidden || html.classList.contains('is-covered');
+const rnd = (a, b) => a + Math.random() * (b - a);
 
 let sky = null;
 let timer = 0;
@@ -38,28 +34,86 @@ function drops() {
   return out;
 }
 
+// Мерехтіння: перший спалах найяскравіший, далі 1–3 слабші з провалами між ними, потім згасає післясвітінням
+function flicker() {
+  const n = 2 + Math.floor(Math.random() * 3);
+  const f = [{ opacity: 0, offset: 0 }];
+  let t = 0.04;
+  for (let i = 0; i < n; i += 1) {
+    f.push({ opacity: i ? rnd(0.45, 0.95) : 1, offset: t });
+    t += rnd(0.06, 0.12);
+    if (i < n - 1) {
+      f.push({ opacity: rnd(0.05, 0.2), offset: t });
+      t += rnd(0.05, 0.12);
+    }
+  }
+  f.push({ opacity: 0, offset: Math.min(0.98, t + 0.25) }, { opacity: 0, offset: 1 });
+  return f;
+}
+const scaled = (f, k) => f.map((x) => ({ ...x, opacity: x.opacity * k }));
+
+// Розряд: ламана згори донизу з дрібними зламами й 1–3 відгалуженнями; ширина 100, висота — h
+function boltSvg(hgt) {
+  const main = [[50, 0]];
+  let x = 50;
+  let y = 0;
+  while (y < hgt) {
+    y = Math.min(hgt, y + rnd(12, 26));
+    x = Math.max(8, Math.min(92, x + rnd(-13, 13)));
+    main.push([x, y]);
+  }
+  const line = (pts) => pts.map(([a, b], i) => `${i ? 'L' : 'M'}${a.toFixed(1)} ${b.toFixed(1)}`).join(' ');
+  const branches = [];
+  const k = 1 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < k; i += 1) {
+    const from = main[2 + Math.floor(Math.random() * Math.max(1, main.length - 5))];
+    if (!from) continue;
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    const pts = [from];
+    let [bx, by] = from;
+    for (let j = 0, n = 3 + Math.floor(Math.random() * 4); j < n; j += 1) {
+      by += rnd(8, 18);
+      bx = Math.max(2, Math.min(98, bx + dir * rnd(3, 11)));
+      pts.push([bx, by]);
+    }
+    branches.push(line(pts));
+  }
+  const m = line(main);
+  return `<svg viewBox="0 0 100 ${hgt.toFixed(0)}" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">`
+    + `<path d="${m}" stroke="rgba(170,190,255,.45)" stroke-width="7"/>`
+    + branches.map((d) => `<path d="${d}" stroke="#DDE6FF" stroke-width="1.2" opacity=".75"/>`).join('')
+    + `<path d="${m}" stroke="#F6F8FF" stroke-width="2.2"/></svg>`;
+}
+
 function strike() {
   if (!sky || idle()) return;
-  const fx = 15 + Math.random() * 70;
-  const flash = sky.querySelector('.st-flash');
-  flash.style.setProperty('--fx', `${fx.toFixed(0)}%`);
-  if (calm()) { flash.animate(SOFT, { duration: 1400, easing: 'ease-out' }); return; }
-  flash.animate(FLICKER, { duration: 900, easing: 'linear' });
-  if (Math.random() < 0.45) {
+  const fx = rnd(15, 85);
+  const wash = sky.querySelector('.st-flash');
+  const glow = sky.querySelector('.st-glow');
+  sky.style.setProperty('--fx', `${fx.toFixed(0)}%`);
+  if (calm()) { wash.animate(SOFT, { duration: 1400, easing: 'ease-out' }); return; }
+  const f = flicker();
+  const dur = rnd(750, 1100);
+  wash.animate(scaled(f, 0.6), { duration: dur });
+  glow.animate(f, { duration: dur });
+  // Розряд — у двох випадках із трьох (решта — блискавка за хмарами: світлішає лише небо)
+  if (Math.random() < 0.67) {
     const bolt = sky.querySelector('.st-bolt');
-    bolt.style.left = `calc(${fx.toFixed(0)}% - 45px)`;
-    bolt.style.transform = Math.random() < 0.5 ? 'scaleX(-1)' : 'none';
-    bolt.animate([{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 0.2, offset: 0.14 }, { opacity: 1, offset: 0.22 }, { opacity: 0, offset: 0.45 }, { opacity: 0 }], { duration: 900 });
+    const hgt = innerHeight * rnd(0.38, 0.62);
+    bolt.innerHTML = boltSvg(hgt);
+    bolt.style.height = `${hgt.toFixed(0)}px`;
+    bolt.style.left = `calc(${fx.toFixed(0)}% - 50px)`;
+    bolt.animate(f, { duration: dur });
   }
-  // Грім: що пізніше, то далі й тихіше
-  const late = 1000 + Math.random() * 2000;
-  setTimeout(() => { if (sky && !idle()) thunder(1 - (late - 1000) / 2000); }, late);
 }
 
 function loop(first = false) {
   clearTimeout(timer);
   timer = setTimeout(() => { strike(); loop(); }, first ? 2500 : 10000 + Math.random() * 15000);
 }
+
+// Для «Отладки» й тестів: блискавка зараз
+export const stormStrike = () => strike();
 
 // Увімкнути чи прибрати грозу на фоні
 export function storm(on) {
@@ -73,8 +127,8 @@ export function storm(on) {
   html.classList.add('is-storm');
   if (sky) return;
   sky = h('div', { class: 'storm-sky', 'aria-hidden': 'true' },
-    h('i', { class: 'st-dark' }), h('i', { class: 'st-flash' }), h('i', { class: 'st-clouds' }),
-    h('i', { class: 'st-bolt', html: BOLT }), ...drops(), h('i', { class: 'st-mist' }));
+    h('i', { class: 'st-dark' }), h('i', { class: 'st-flash' }), h('i', { class: 'st-clouds' }), h('i', { class: 'st-glow' }),
+    h('i', { class: 'st-bolt' }), ...drops(), h('i', { class: 'st-mist' }));
   (document.querySelector('.depth-root') || document.body).append(sky);
   loop(true);
 }
