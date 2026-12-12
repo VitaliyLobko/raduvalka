@@ -40,7 +40,7 @@ const MOODS = {
   '🥶': ['замёрз', 'замёрзла'], '🥵': ['жарко', 'жарко'], '🙃': ['ну такое', 'ну такое'], '🍓': ['игривый', 'игривая'],
   // Уже не пропонується (злили з 😴), але давні відмітки з ним показуємо як було
   '🥱': ['устал', 'устала'],
-  // «Не беспокоить»: гроза, поки не зніме іншою відміткою
+  // «Злюсь»: гроза, поки не зніме іншою відміткою
   '⛈️': ['злится', 'злится'],
 };
 // Що пропонувати; не влазять в рядок — у відповіді гортаються стрічкою, у виборі настрою — вбік
@@ -180,7 +180,7 @@ function openMoods(btn) {
   const pick = h('div', { class: 'react-pick mood-pick', role: 'menu', 'aria-label': 'Как ты?' },
     ...MOOD_PICK.map((e) => h('button', {
       type: 'button', role: 'menuitem', class: `react-opt${e === STORM ? ' is-storm' : ''}`,
-      'aria-label': e === STORM ? '⛈️ Злюсь: не беспокоить, пока не снимешь' : e,
+      'aria-label': e === STORM ? '⛈️ Злюсь — гроза, пока не снимешь' : e,
       onclick: (ev) => { ev.stopPropagation(); if (fresh()) return; burst(ev.currentTarget, e, 8); close(); btn.disabled = true; btn.classList.add('is-beat'); checkIn(e); },
     }, e)));
   const layer = h('div', { class: 'react-layer', onclick: () => { if (!fresh()) close(); } }, pick);
@@ -336,7 +336,7 @@ export function stormNote() {
   const box = h('div', { class: 'storm-note', role: 'status' });
   if (c.theirsStorm) {
     box.append(h('p', {},
-      `⛈️ ${she ? 'Она злится и просит' : 'Он злится и просит'} не беспокоить · с ${since(c.theirsStorm)}`,
+      `⛈️ ${she ? 'Она злится' : 'Он злится'} · с ${since(c.theirsStorm)}`,
       h('small', {}, 'Позвонить нельзя. Письмо можно написать — придёт, когда гроза пройдёт')));
   }
   if (c.mineStorm) {
