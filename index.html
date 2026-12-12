@@ -19,7 +19,7 @@
         var base = local ? (test ? 'http://127.0.0.1:8788' : 'http://127.0.0.1:8787')
           : (test ? 'https://raduvalka-test.vitaliy-lobko.workers.dev' : 'https://raduvalka.vitaliy-lobko.workers.dev');
         var init = { headers: { authorization: 'Bearer ' + (tok || key) } }, res = {};
-        ['boot', 'feed?berry=1&call=1&ticket=1&safe=1&tarot=4'].forEach(function (p) {
+        ['boot', 'feed?berry=1&call=1&ticket=1&safe=1&tarot=4&umb=1'].forEach(function (p) {
           res[p] = fetch(base + '/api/' + p, init).catch(function () { return null; });
         });
         self.radovalkaEarly = { key: key, tok: tok, base: base, at: Date.now(), res: res };
