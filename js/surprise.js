@@ -67,8 +67,9 @@ function burst(x, y, n = 28, colors = ['#FFD86B', '#FF8FB4', '#B9A4FF', '#7FE0C0
 
 // Пазл: шматочки перемішано; тягнеш на місце іншого — міняються місцями; той, що став на своє, світиться й тримається.
 // id — дошка вдвох (`wrap:<фото>`, `photo:<фото>`, `art:<картина>`); board — дошка з сервера (зайшли до спільної);
-// invite — можна покликати другого; big — дошка вдвох (size шматочків, без нього — запамʼятований вибір); call — покликати, щойно відкрилось
-function puzzle(img, onSolved, { id = null, board = null, invite = false, big = false, call = false, size = 0 } = {}) {
+// invite — можна покликати другого; big — дошка вдвох (size шматочків, без нього — запамʼятований вибір); call — покликати, щойно відкрилось;
+// fresh — обрали інший розмір, ніж у недозібраної дошки: сервер замінить її новою
+function puzzle(img, onSolved, { id = null, board = null, invite = false, big = false, call = false, size = 0, fresh = false } = {}) {
   const ratio = img.naturalWidth / img.naturalHeight;
   const grid = big ? jigGrid(JIG_SIZES.includes(size) ? size : jigSize(), ratio) : null;
   const cols = board?.cols || (grid ? grid[0] : ratio > 1.15 ? 4 : 3);
@@ -165,6 +166,13 @@ function puzzle(img, onSolved, { id = null, board = null, invite = false, big = 
   // Чужий хід: міняємо лише місця, що змінились; шматочок під моїм пальцем чи вибраний — відпускаємо
   const applyBoard = (b, force = false) => {
     if (!room || done || !b?.at || (!force && b.n <= room.n)) return;
+    // Дошку замінили іншим розміром (другий почав заново) — ця вже не та, закриваємо
+    if (b.cols && (b.cols !== cols || b.rows !== rows)) {
+      stopRoom();
+      toast('Пазл начали заново с другим числом кусочков');
+      ui.close();
+      return;
+    }
     room.n = Math.max(room.n, b.n);
     const moved = [];
     b.at.forEach((p, slot) => { if (at[slot] !== p) moved.push(slot); });
@@ -244,7 +252,7 @@ function puzzle(img, onSolved, { id = null, board = null, invite = false, big = 
       if (done || chip.disabled) return;
       chipTo('wait');
       try {
-        const r = await send('duo', 'POST', { id, at, cols, rows, s: ui.secs() });
+        const r = await send('duo', 'POST', { id, at, cols, rows, s: ui.secs(), ...(fresh ? { fresh: 1 } : {}) });
         if (!r.duo) { room = room || { n: 0, busy: 0, timer: 0 }; take(r); return; }
         if (room) applyBoard(r.duo, true); else startRoom(r.duo);
         seeThem(r.them);
@@ -442,8 +450,17 @@ export async function togetherPuzzle(kind, ref, src = null, size = 0) {
   const id = `${kind}:${ref}`;
   let img; let r;
   try { [img, r] = await Promise.all([src ? loadImg(src) : picFor(kind, ref), liveBoard(id)]); } catch { toast('Не загрузилось — нет связи'); return; }
-  const board = r?.duo?.at ? r.duo : null;
-  puzzle(img, () => { if (kind === 'art') markArt(ref); }, { id, board, invite: true, big: true, call: !board, size });
+  let board = r?.duo?.at ? r.duo : null;
+  // Почали раніше з іншим числом кусочків: другого на дошці нема — нова дошка з обраним, є — продовжуємо стару
+  let fresh = false;
+  if (board && JIG_SIZES.includes(size)) {
+    const [c, rw] = jigGrid(size, img.naturalWidth / img.naturalHeight);
+    if (board.cols !== c || board.rows !== rw) {
+      if (r.them?.here) toast(`Этот пазл уже собирают вдвоём — продолжаем, ${board.cols * board.rows} кусочков`);
+      else { board = null; fresh = true; }
+    }
+  }
+  puzzle(img, () => { if (kind === 'art') markArt(ref); }, { id, board, invite: true, big: true, call: !board, size, fresh });
 }
 
 // «Игры → Пазл вместе»: вибір картини (картина дня першою) чи свого фото з галереї — воно йде в чат звичайним фото

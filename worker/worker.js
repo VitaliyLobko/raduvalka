@@ -990,13 +990,15 @@ async function duoRoute(req, db, side, act, notify) {
       && [...at].sort((x, y) => x - y).every((v, i) => v === i);
     if (!ok) throw fail(400, 'board');
     const now = Date.now();
+    // Обрали інший розмір (fresh), а другого на старій дошці зараз нема — нова дошка замість недозібраної
+    const old = live && b.fresh && (live.cols !== cols || live.rows !== rows) && !(await duoThem(db, side, id)).here ? null : live;
     // Кличе вдруге (та сама дошка) — дошку лишаємо, нагадування не частіше хвилини
-    const next = live
-      ? { ...live, inv: now - live.inv > 60e3 ? now : live.inv, by: side }
+    const next = old
+      ? { ...old, inv: now - old.inv > 60e3 ? now : old.inv, by: side }
       : { id, kind, ref, at, cols, rows, n: 1, t0: now - Math.min(86400, Math.max(0, Number(b.s) || 0)) * 1000, inv: now, by: side };
     await putDoc(db, 'duo', next);
     await duoSeen(db, side, id, -1, true);
-    if (!live || next.inv !== live.inv) notify.send(other(side), duoNote(side, kind));
+    if (!old || next.inv !== old.inv) notify.send(other(side), duoNote(side, kind));
     return json({ duo: duoBoard(next), them: await duoThem(db, side, id) });
   }
 
