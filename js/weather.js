@@ -8,7 +8,7 @@
 // «🥰 Скучаю» — квіти падають і лягають купою, пливуть сердечка, час від часу конфеті; до кінця дня.
 // Менше руху чи «спокійний фон» — усе стоїть, без поривів
 import { h, reduceMotion } from './ui.js';
-import { windSound } from './sound.js';
+import { windSound, rustle, rustleStop } from './sound.js';
 
 const html = document.documentElement;
 const calm = () => reduceMotion || html.classList.contains('is-still');
@@ -423,6 +423,22 @@ function emojiImg(e) {
   lv.sprites.set(e, c);
   return c;
 }
+// Тінь під квіткою, що котиться: мʼяка пляма-еліпс; 4 картинки з різною густотою — щоб не міняти globalAlpha щокадру
+function shadowImg() {
+  return [0.5, 0.36, 0.22, 0.1].map((a) => {
+    const c = document.createElement('canvas');
+    c.width = 48;
+    c.height = 16;
+    const x = c.getContext('2d');
+    x.scale(1, 16 / 48);
+    const g = x.createRadialGradient(24, 24, 0, 24, 24, 24);
+    g.addColorStop(0, `rgba(90, 20, 60, ${a})`);
+    g.addColorStop(1, 'rgba(90, 20, 60, 0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 48, 48);
+    return c;
+  });
+}
 // Емодзі розміру size з центром у (0, 0) поточного перетворення
 function stamp(g, e, size) {
   const d = size * 1.35;
@@ -504,6 +520,7 @@ function loveSize() {
   pileMask('');
   lv.sprites = new Map();
   for (const e of [...FLOWERS, ...HEARTS, ...SPARKS]) emojiImg(e);
+  lv.shadow = shadowImg();
   heap(savedFill());
   if (level() >= 0.95) loveFull();
 }
@@ -513,7 +530,7 @@ function loveBuild() {
   const pile = h('canvas', { class: 'wx-pile' });
   lv = { canvas, ctx: canvas.getContext('2d'), pile, pctx: pile.getContext('2d'), W: 0, H: 0, dpr: 1, rise: 1, heights: new Float32Array(BUCKETS),
     laid: [], sprites: new Map(), flowers: [], hearts: [], bits: [], fly: [], clock: 0, last: 0, raf: 0, next: 3500, save: 5000,
-    full: false, armed: false, hint: null, gamma: 0, raw: 0, auto: 0, pour: null, rolls: [], knocks: [], tick: 0, rnd: seeded(5) };
+    full: false, armed: false, hint: null, gamma: 0, raw: 0, auto: 0, k: 1, rawK: 1, pour: null, rolls: [], knocks: [], tick: 0, slab: 0, finger: null, shadow: null, rnd: seeded(5) };
   return [pile, canvas];
 }
 
@@ -524,6 +541,9 @@ function loveStart() {
   lv.hearts = Array.from({ length: 14 }, () => newHeart(r, true));
   loveDraw();
   addEventListener('deviceorientation', onTilt, { passive: true });
+  addEventListener('pointerdown', onPileDown, { passive: true, capture: true });
+  addEventListener('pointermove', onPileMove, { passive: true, capture: true });
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, onPileUp, { passive: true, capture: true });
 }
 
 // Засипало до верху: просимо нахилити. Нахил — deviceorientation (gamma, вліво-вправо; на Android без дозволу);
@@ -546,9 +566,43 @@ function hintOff() {
   if (lv) lv.hint = null;
 }
 // Лише книжкова орієнтація: у альбомній gamma означає інше
+// beta — нахил уперед-назад: що рівніше стоїть телефон, то сильніше тяжіння вздовж екрана (k = sin beta; лежить — квіти ледь падають)
 function onTilt(e) {
   if (!lv || e.gamma == null) return;
-  lv.raw = screen.orientation?.angle ? 0 : Math.max(-60, Math.min(60, e.gamma));
+  const land = !!screen.orientation?.angle;
+  lv.raw = land ? 0 : Math.max(-60, Math.min(60, e.gamma));
+  lv.rawK = land || e.beta == null ? 1 : Math.max(0.2, Math.min(1.4, Math.sin(e.beta * Math.PI / 180) / Math.sin(40 * Math.PI / 180)));
+}
+// Палець по купі: тап — квіти підскакують, провела — розгрібає. Не по кнопках, полях і тексту; лише над самою купою
+const BUSY = 'button, a, input, textarea, select, label, [role="button"], [contenteditable], [role="dialog"]';
+function inPile(x, y) {
+  return y >= lv.H * GROUND - surface(x) - 14 && y <= lv.H * GROUND + 30;
+}
+function onPileDown(e) {
+  if (!lv || !lv.raf || lv.pour || idle()) return;
+  const t = e.target;
+  if (t?.closest?.(BUSY) || [...(t?.childNodes || [])].some((n) => n.nodeType === 3 && n.textContent.trim())) return;
+  lv.finger = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
+  if (!inPile(e.clientX, e.clientY)) return;
+  const boxes = [];
+  const b = bucket(e.clientX);
+  for (const k of [b, b - 1, b + 1, b]) liftOff(k, (Math.random() - 0.5) * 0.2 + (k - b) * 0.06, -(0.2 + Math.random() * 0.12), 0, boxes);
+  if (boxes.length) { pileErase(boxes); navigator.vibrate?.(8); }
+}
+function onPileMove(e) {
+  const f = lv?.finger;
+  if (!f || f.id !== e.pointerId || lv.pour) return;
+  const now = performance.now();
+  const dx = e.clientX - f.x;
+  if (Math.abs(dx) + Math.abs(e.clientY - f.y) < 10 || now - f.t < 50) return;
+  lv.finger = { id: e.pointerId, x: e.clientX, y: e.clientY, t: now };
+  if (!inPile(e.clientX, e.clientY)) return;
+  const boxes = [];
+  liftOff(bucket(e.clientX), Math.max(-0.28, Math.min(0.28, dx / (now - f.t) * 0.5)), -0.1 - Math.random() * 0.06, 0, boxes);
+  if (boxes.length) pileErase(boxes);
+}
+function onPileUp(e) {
+  if (lv?.finger?.id === e.pointerId) lv.finger = null;
 }
 function loveTap() {
   if (!lv) return;
@@ -662,6 +716,10 @@ const MU_K = 0.12;
 const BOUNCE = 0.3;
 const lift = (f) => f.size * lv.rise;
 const rad = (f) => f.size * 0.4;
+// Вага: за розміром, букет важчий. Важкі котяться далі й легше збивають сусідів, дрібні застрягають раніше
+const mass = (f) => (f.size / 26) ** 2 * (f.e === '💐' ? 1.6 : 1);
+const grip = (f) => Math.max(0.6, Math.min(1.6, 1 / Math.sqrt(f.m || 1)));
+const BODIES = 60;
 // Чи зірветься верхня квітка стовпчика b у бік d (стіна, «до верху» чи пологий схил — ні)
 function canRoll(b, d, dh) {
   const g = lv.gamma;
@@ -671,6 +729,12 @@ function canRoll(b, d, dh) {
   return lv.heights[b] + dh - lv.heights[k] > thr && lv.heights[k] + dh <= cap();
 }
 // Висота купи в точці x — лінійно між серединами стовпчиків (без сходинок)
+// Чи скотиться квітка, що впала в точці x: схил разом із нахилом телефона крутіший за тертя спокою
+function steep(x, f) {
+  const bw = lv.W / BUCKETS;
+  const th = Math.atan((surface(x - bw / 2) - surface(x + bw / 2)) / bw) + lv.gamma * Math.PI / 180;
+  return Math.abs(Math.tan(th)) > MU_S * grip({ m: mass(f) });
+}
 function surface(x) {
   const t = Math.max(0, Math.min(BUCKETS - 1, x / lv.W * BUCKETS - 0.5));
   const i = Math.min(BUCKETS - 2, Math.floor(t));
@@ -679,7 +743,7 @@ function surface(x) {
 }
 // Зняти верхню квітку стовпчика b з нерухомого шару й зробити тілом
 function liftOff(b, vx, vy, wait, boxes) {
-  if (b < 0 || b >= BUCKETS) return;
+  if (b < 0 || b >= BUCKETS || lv.rolls.length >= BODIES) return;
   let top = -1;
   for (let i = 0; i < lv.laid.length; i++) if (bucket(lv.laid[i].x) === b && (top < 0 || lv.laid[i].y < lv.laid[top].y)) top = i;
   if (top < 0) return;
@@ -688,7 +752,7 @@ function liftOff(b, vx, vy, wait, boxes) {
     const k = b + i;
     if (k >= 0 && k < BUCKETS) lv.heights[k] = Math.max(0, lv.heights[k] - lift(f) * (i ? 0.5 : 1));
   }
-  lv.rolls.push({ ...f, vx, vy, w: 0, wait, still: 0, life: 0, done: false });
+  lv.rolls.push({ ...f, vx, vy, w: 0, m: mass(f), wait, still: 0, life: 0, done: false });
   boxes.push(f);
 }
 // Одне тіло за кадр: політ або контакт із купою (відскок, тертя, перекидання)
@@ -718,6 +782,8 @@ function bodyStep(f, dt, gx, gy, bw) {
   const hit = f.y >= sy;
   if (hit) f.y = sy;
   f.hit = hit;
+  // «На купі» з допуском: біля підніжжя кручі тіло то торкається, то на піксель вище — інакше не вляжеться ніколи
+  f.near = sy - f.y < 3;
   // Швидкість — за справжнім зсувом після стінки й купи: уперлась — стоїть (а не накопичує швидкість)
   f.vx = (f.x - px) / dt;
   f.vy = (f.y - py) / dt;
@@ -737,10 +803,11 @@ function bodyStep(f, dt, gx, gy, bw) {
     const press = -(gx * nx + gy * ny);
     const pull = gx * tx + gy * ty;
     const out = vin < -0.08 ? -vin * BOUNCE : 0;
-    if (vin < -0.1 && lv.knocks.length < 4) lv.knocks.push({ x: f.x + Math.sign(vt || pull) * bw, vt });
-    // Стоїть і схил тримає — стоїть; ковзає — гальмує тертям
-    if (Math.abs(vt) < 0.01 && Math.abs(pull) <= MU_S * press) vt = 0;
-    else vt -= Math.sign(vt) * Math.min(Math.abs(vt), MU_K * BODY_G * Math.max(0, press) * dt);
+    if (vin < -0.1 / Math.min(2, f.m) && lv.knocks.length < 4) lv.knocks.push({ x: f.x + Math.sign(vt || pull) * bw, vt });
+    // Стоїть і схил тримає — стоїть; ковзає — гальмує тертям (дрібні тримаються міцніше)
+    const mu = grip(f);
+    if (Math.abs(vt) < 0.01 && Math.abs(pull) <= MU_S * mu * press) vt = 0;
+    else vt -= Math.sign(vt) * Math.min(Math.abs(vt), MU_K * mu * BODY_G * Math.max(0, press) * dt);
     f.vx = vt * tx + out * nx;
     f.vy = vt * ty + out * ny;
     f.w += (vt / (f.size * 0.45) - f.w) * Math.min(1, dt / 160);
@@ -765,16 +832,18 @@ function bodiesHit(list) {
       const ny = dy / d;
       const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
       if (rv < 0) {
-        const k = -(1 + BOUNCE) * rv / 2;
-        a.vx -= k * nx; a.vy -= k * ny;
-        b.vx += k * nx; b.vy += k * ny;
+        const k = -(1 + BOUNCE) * rv / (1 / a.m + 1 / b.m);
+        a.vx -= k / a.m * nx; a.vy -= k / a.m * ny;
+        b.vx += k / b.m * nx; b.vy += k / b.m * ny;
       }
     }
   }
 }
 function slideStep(dt) {
   if (lv.pour) return;
-  const [gx, gy] = tiltG();
+  const [ux, uy] = tiltG();
+  const gx = ux * lv.k;
+  const gy = uy * lv.k;
   const bw = lv.W / BUCKETS;
   const live = [];
   for (const f of lv.rolls) {
@@ -784,13 +853,13 @@ function slideStep(dt) {
     live.push(f);
   }
   bodiesHit(live);
-  // Лежить на купі й майже стоїть — лягає в шар; страховка — 5 с
+  // Лежить на купі й майже стоїть — лягає в шар (легкий поштовх лише відкладає, а не обнуляє); страховка — 3 с
   for (const f of live) {
     if (f.wait > 0) continue;
     const sp = Math.hypot(f.vx, f.vy);
     if (sp > BODY_MAX) { f.vx *= BODY_MAX / sp; f.vy *= BODY_MAX / sp; }
-    f.still = sp < 0.03 && f.hit ? f.still + dt : 0;
-    if (f.still > 150 || f.life > 5000) f.done = true;
+    f.still = sp < 0.04 && f.near ? f.still + dt : sp < 0.09 && f.near ? Math.max(0, f.still - dt) : 0;
+    if (f.still > 150 || f.life > 3000) f.done = true;
   }
   lv.tick -= dt;
   if (lv.tick > 0) return;
@@ -799,7 +868,7 @@ function slideStep(dt) {
   // Зриваються верхні квіти там, де схил найкрутіший, — разом із сусідом вище по схилу (шматком)
   const dir = Math.sign(lv.gamma);
   const pick = [];
-  if (Math.abs(lv.gamma) >= SLIDE_MIN && lv.rolls.length < 36) {
+  if (Math.abs(lv.gamma) >= SLIDE_MIN && lv.rolls.length < 40) {
     for (let b = 0; b < BUCKETS; b++) if (canRoll(b, dir, 0)) pick.push(b);
     pick.sort((p, q) => (lv.heights[q] - lv.heights[q + dir]) - (lv.heights[p] - lv.heights[p + dir]));
   }
@@ -809,9 +878,15 @@ function slideStep(dt) {
     if (Math.random() < 0.6) liftOff(b - dir, dir * 0.02, 0, wait + 30, boxes);
     if (Math.random() < 0.3) liftOff(b - 2 * dir, dir * 0.02, 0, wait + 60, boxes);
   }
+  // Сильний нахил (≥30°) — раз на ~1,6 с з горки зʼїжджає пласт: кілька стовпчиків, по 3 шари в глибину
+  lv.slab -= 120;
+  if (Math.abs(lv.gamma) >= 30 && !lv.armed && lv.slab <= 0 && pick.length && lv.rolls.length < 30) {
+    lv.slab = 1600;
+    for (let j = 0; j < 5; j++) for (let d = 0; d < 3; d++) liftOff(pick[0] - j * dir, dir * 0.05, 0, j * 25 + d * 10, boxes);
+  }
   // Сильний удар зриває сусіда в бік руху
   for (const k of lv.knocks.splice(0)) {
-    if (lv.rolls.length < 40 && Math.random() < 0.5) liftOff(bucket(k.x), k.vt * 0.6, -0.05, 0, boxes);
+    if (lv.rolls.length < 44 && Math.random() < 0.5) liftOff(bucket(k.x), k.vt * 0.6, -0.05, 0, boxes);
   }
   // Зупинились — лягають у купу там, де стоять
   const landed = lv.rolls.filter((f) => f.done);
@@ -821,6 +896,10 @@ function slideStep(dt) {
     if (!lv.full && level() >= 0.95) loveFull();
   }
   if (boxes.length) pileErase(boxes);
+  // Шурхіт: скільки квітів котиться по купі і як швидко
+  let noise = 0;
+  for (const f of lv.rolls) if (f.hit && !(f.wait > 0)) noise += Math.hypot(f.vx, f.vy);
+  rustle(noise / 2.5);
 }
 // Стерти з шару купи підхоплені квіти: квадрат навколо кожної, а сусідів у ньому домалювати
 function pileErase(boxes) {
@@ -864,20 +943,25 @@ function loveStep(dt) {
   lv.clock += dt;
   // Нахил плавно доганяє датчик (або автонахил після кнопки); тяжіння на екрані повертається разом з ним
   lv.gamma += ((lv.auto || lv.raw) - lv.gamma) * Math.min(1, dt / 250);
+  lv.k += (lv.rawK - lv.k) * Math.min(1, dt / 400);
+  const { k } = lv;
   const [gx, gy] = tiltG();
   const ease = Math.min(1, dt / 700);
   const sh = lean();
   for (let i = 0; i < lv.flowers.length; i++) {
     const f = lv.flowers[i];
-    f.vx += (f.vy * gx - f.vx) * ease;
-    f.y += f.vy * gy * dt;
+    f.vx += (f.vy * gx * k - f.vx) * ease;
+    f.y += f.vy * gy * k * dt;
     f.x += f.vx * dt;
     f.rot += f.vr * dt;
     const x = f.x + Math.sin(lv.clock / 900 + f.ph) * f.amp;
     if (x < -40 - Math.max(0, sh) || x > lv.W + 40 + Math.max(0, -sh)) lv.flowers[i] = newFlower(r, false);
     else if (f.y >= ground(x)) {
       if (lv.pour && lv.fly.length < 140) lv.fly.push({ ...f, x, vx: lv.pour.dir * 0.3, vy: -0.05, life: 0, max: 1200 });
-      else if (!lv.full) {
+      else if (!lv.full && lv.rolls.length < 20 && steep(x, f)) {
+        // Упала на схил — далі як предмет: скотиться з горки й ляже там, де зупиниться (на пологому лягає одразу)
+        lv.rolls.push({ e: f.e, size: f.size, x, y: f.y, rot: f.rot, vx: f.vx, vy: f.vy * gy * k, w: f.vr, m: mass(f), wait: 0, still: 0, life: 0, done: false });
+      } else if (!lv.full) {
         settle({ ...f, x });
         if (level() >= 0.95) loveFull();
       }
@@ -889,7 +973,7 @@ function loveStep(dt) {
   for (let i = 0; i < lv.hearts.length; i++) {
     const p = lv.hearts[i];
     p.vx += (-p.vy * gx * 0.8 - p.vx) * ease;
-    p.y -= p.vy * gy * dt;
+    p.y -= p.vy * gy * k * dt;
     p.x += p.vx * dt;
     if (p.y < -p.size * 2 || p.x < -60 || p.x > lv.W + 60) lv.hearts[i] = newHeart(r, false);
   }
@@ -900,8 +984,8 @@ function loveStep(dt) {
     b.rot += b.vr * dt;
     return b.life < b.max;
   };
-  lv.bits = lv.bits.filter((b) => { b.vx = (b.vx + 0.00035 * gx * dt) * 0.995; b.vy += 0.00035 * gy * dt; return fall(b); });
-  lv.fly = lv.fly.filter((b) => { b.vx += 0.0011 * gx * dt; b.vy += 0.0011 * gy * dt; return fall(b); });
+  lv.bits = lv.bits.filter((b) => { b.vx = (b.vx + 0.00035 * gx * k * dt) * 0.995; b.vy += 0.00035 * gy * k * dt; return fall(b); });
+  lv.fly = lv.fly.filter((b) => { b.vx += 0.0011 * gx * k * dt; b.vy += 0.0011 * gy * k * dt; return fall(b); });
   lv.next -= dt;
   if (lv.next <= 0) { loveBurst(); lv.next = 7000 + Math.random() * 4000; }
   lv.save -= dt;
@@ -925,6 +1009,15 @@ function loveDraw() {
     ctx.setTransform(dpr, 0, 0, dpr, x * dpr, f.y * dpr);
     ctx.rotate(f.rot);
     stamp(ctx, f.e, f.size);
+  }
+  // Тінь на купі під квіткою, що котиться чи підскочила: ближче — темніша й менша
+  for (const f of lv.rolls) {
+    const top = H * GROUND - surface(f.x);
+    const gap = Math.max(0, top - f.y - f.size * 0.25);
+    if (gap > 90 || (gap < 2 && Math.abs(f.vx) + Math.abs(f.vy) < 0.03)) continue;
+    const w = f.size * (1.1 + gap / 90);
+    ctx.setTransform(dpr, 0, 0, dpr, f.x * dpr, (top - 2) * dpr);
+    ctx.drawImage(lv.shadow[Math.min(3, Math.floor(gap / 23))], -w / 2, -w / 6, w, w / 3);
   }
   for (const f of lv.rolls) {
     ctx.setTransform(dpr, 0, 0, dpr, f.x * dpr, f.y * dpr);
@@ -964,6 +1057,10 @@ function loveStop() {
   cancelAnimationFrame(lv.raf);
   if (!lv.full) saveFill(level());
   removeEventListener('deviceorientation', onTilt);
+  removeEventListener('pointerdown', onPileDown, { capture: true });
+  removeEventListener('pointermove', onPileMove, { capture: true });
+  for (const n of ['pointerup', 'pointercancel']) removeEventListener(n, onPileUp, { capture: true });
+  rustleStop();
   hintOff();
   lv = null;
 }
@@ -1035,9 +1132,9 @@ export function weather(next = '') {
 // Для «Отладки» й тестів: порив чи «пуф» зараз і яка погода зараз
 export const weatherGust = () => (kind === 'mind' ? puff() : kind === 'love' ? loveBurst() : gust());
 export const weatherNow = () => kind;
-// Для тестів: скільки квітів купи (разом із тими, що котяться) у лівій і правій половині
+// Для тестів: скільки квітів купи (разом із тими, що котяться) у лівій і правій половині; moving — котяться зараз
 export function weatherLoveMass() {
   if (!lv) return null;
   const all = [...lv.laid, ...lv.rolls];
-  return { l: all.filter((f) => f.x < lv.W / 2).length, r: all.filter((f) => f.x >= lv.W / 2).length };
+  return { l: all.filter((f) => f.x < lv.W / 2).length, r: all.filter((f) => f.x >= lv.W / 2).length, moving: lv.rolls.length };
 }
