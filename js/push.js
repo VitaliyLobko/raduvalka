@@ -4,6 +4,7 @@
 import { get, send } from './api.js';
 import { h, toast } from './ui.js';
 import { DATA, who } from './data.js';
+import { VERSION } from './version.js';
 
 // Другому сповіщення не приходять — сказати прямо, щоб не чекали push, якого не буде
 export function partnerOff() {
@@ -41,7 +42,8 @@ const tz = () => {
 const EP = 'radovalka:push-ep';
 const gotLog = async () => (await caches.open('shared-radovalka')).match('push-log');
 async function diag() {
-  const d = { perm: Notification.permission, app: matchMedia('(display-mode: standalone)').matches };
+  // v — яка версія справді запущена (нова качається у фоні й вмикається лише з наступного відкриття)
+  const d = { v: VERSION, perm: Notification.permission, app: matchMedia('(display-mode: standalone)').matches };
   try { d.was = localStorage.getItem(EP); } catch { /* приватне вікно */ }
   try { const v = await navigator.userAgentData?.getHighEntropyValues(['model', 'platformVersion']); d.dev = v ? `${v.platform} ${v.platformVersion} ${v.model}` : navigator.userAgent.slice(0, 120); } catch { /* без моделі */ }
   try { d.got = await (await gotLog())?.json(); } catch { /* ще не було */ }

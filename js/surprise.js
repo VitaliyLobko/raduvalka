@@ -166,10 +166,10 @@ function puzzle(img, onSolved, { id = null, board = null, invite = false, big = 
   // Чужий хід: міняємо лише місця, що змінились; шматочок під моїм пальцем чи вибраний — відпускаємо
   const applyBoard = (b, force = false) => {
     if (!room || done || !b?.at || (!force && b.n <= room.n)) return;
-    // Дошку замінили іншим розміром (другий почав заново) — ця вже не та, закриваємо
+    // Дошка іншого розміру: другий почав заново (хід) чи вже збирає свою (поклик) — ця вже не та, закриваємо
     if (b.cols && (b.cols !== cols || b.rows !== rows)) {
       stopRoom();
-      toast('Пазл начали заново с другим числом кусочков');
+      toast(force ? `Этот пазл уже собирают вдвоём — ${b.cols * b.rows} кусочков. Зайди по приглашению` : 'Пазл начали заново с другим числом кусочков');
       ui.close();
       return;
     }
@@ -451,8 +451,9 @@ export async function togetherPuzzle(kind, ref, src = null, size = 0) {
   let img; let r;
   try { [img, r] = await Promise.all([src ? loadImg(src) : picFor(kind, ref), liveBoard(id)]); } catch { toast('Не загрузилось — нет связи'); return; }
   let board = r?.duo?.at ? r.duo : null;
-  // Почали раніше з іншим числом кусочків: другого на дошці нема — нова дошка з обраним, є — продовжуємо стару
-  let fresh = false;
+  // Почали раніше з іншим числом кусочків: другого на дошці нема — нова дошка з обраним, є — продовжуємо стару.
+  // Обрали розмір явно — сервер просимо замінити й тоді, коли тут про дошку ще не знали (pulse не встиг)
+  let fresh = !board && JIG_SIZES.includes(size);
   if (board && JIG_SIZES.includes(size)) {
     const [c, rw] = jigGrid(size, img.naturalWidth / img.naturalHeight);
     if (board.cols !== c || board.rows !== rw) {
