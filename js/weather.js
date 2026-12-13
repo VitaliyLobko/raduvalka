@@ -4,7 +4,7 @@
 // позьомка внизу, іній по краях. Звук — тихий вітер (sound.js windSound), лише зі звуками й на відкритому екрані.
 // Спека: тепла імла, велике сонце з променями, що поволі обертаються, над низом тремтить повітря.
 // «🤯» — вихор думок: справжня лійка смерчу гуляє по небу й вигинається, по ній угору закручуються 💡, «?», «!» і формули;
-// раз на 12–18 с вихор на мить розкручується швидше з мʼяким «пуф» під хмарою.
+// раз на 12–18 с під хмарою мʼяко спалахує «пуф»; швидкість обертання стала — прискорення читалось як ривки.
 // Менше руху чи «спокійний фон» — усе стоїть, без поривів
 import { h, reduceMotion } from './ui.js';
 import { windSound } from './sound.js';
@@ -91,8 +91,8 @@ function gustLoop() {
 // тіло вигинається. Знаки й формули підіймаються по тій самій осі й угорі розлітаються.
 // Усе на двох canvas: дим — у половину роздільності (мʼякий, у рази дешевше), знаки — у повній.
 // Жодних змін style щокадру й читань innerWidth у циклі — інакше сторінка перераховується й гальмує
-const GLYPHS = ['E=mc²', '💡', '?', 'a²+b²=c²', '!', '∫', '✨', 'π≈3,14', '?!', '√2', '💭', 'x²', '∞', 'eⁱᵖ+1=0', '💡',
-  '∑', '!?', '2+2', '?', 'sin x', '✨', 'Δ', '!', 'φ', '💡', 'n!'];
+const GLYPHS = ['E=mc²', '💡', '🤔', '?', 'a²+b²=c²', '😊', '!', '∫', '✨', '🤩', 'π≈3,14', '?!', '😂', '√2', '💭', 'x²',
+  '🥰', '∞', 'eⁱᵖ+1=0', '😜', '💡', '∑', '!?', '😍', '2+2', '?', '🙃', 'sin x', '✨', 'Δ', '😅', '!', 'φ', '💡', '🤯', 'n!'];
 const TOP = 0.08;
 const TIP = 0.66;
 const RISE = 9000;
@@ -136,7 +136,7 @@ function sprite([r, g, b]) {
 
 function tornado() {
   const r = seeded(23);
-  const els = GLYPHS.map((g) => ({ g, size: g.length > 4 ? 12 + r() * 4 : 14 + r() * 10 }));
+  const els = GLYPHS.map((g) => ({ g, size: /[\u{1F600}-\u{1FAFF}]/u.test(g) ? 19 + r() * 9 : g.length > 4 ? 12 + r() * 4 : 14 + r() * 10 }));
   const canvas = h('canvas', { class: 'wx-vortex' });
   const ideas = h('canvas', { class: 'wx-ideas' });
   const layer = document.createElement('canvas');
@@ -148,7 +148,7 @@ function tornado() {
       s: 0.75 + r() * 0.5, a: 0.55 + r() * 0.45 })),
     debris: Array.from({ length: DEBRIS }, () => ({ k: r(), th: r() * Math.PI * 2, s: 0.5 + r() * 0.8, h: r() })),
     cloud: Array.from({ length: CLOUD }, () => ({ th: r() * Math.PI * 2, k: 0.6 + r() * 0.7, s: 0.8 + r() * 0.6 })),
-    speed: 1, clock: r() * 20000, rot: 0, last: 0, raf: 0,
+    clock: r() * 20000, rot: 0, last: 0, raf: 0,
   };
   return h('i', { class: 'wx-tornado' }, canvas, ideas, h('i', { class: 'wx-puff' }));
 }
@@ -359,7 +359,7 @@ function frame(now) {
   // На кожному кадрі екрана (на 90–120 Гц — через кадр, рівним кроком): обмеження в 30 к/с на таких екранах давало рваний ритм
   if (dt < 12) return;
   tw.last = now;
-  if (!idle()) { step(Math.min(100, dt) * tw.speed); draw(); place(); }
+  if (!idle()) { step(Math.min(100, dt)); draw(); place(); }
 }
 
 // Розмір екрана — лише при старті й повороті
@@ -373,11 +373,9 @@ function tornadoStop() {
   tw = null;
 }
 
-// «Пуф»: вихор на мить розкручується втричі швидше, під хмарою спалахує — ідеї вилітають
+// «Пуф»: під хмарою спалахує — ідеї вилітають
 function puff() {
   if (!sky || kind !== 'mind' || !tw || idle() || calm()) return;
-  tw.speed = 3;
-  setTimeout(() => { if (tw) tw.speed = 1; }, 1300);
   const flash = sky.querySelector('.wx-puff');
   if (flash) flash.style.left = `${axis(0).toFixed(0)}px`;
   flash?.animate([{ opacity: 0, scale: '.3' }, { opacity: 0.9, scale: '1', offset: 0.25 }, { opacity: 0, scale: '2.2' }],
