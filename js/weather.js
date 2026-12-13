@@ -434,22 +434,29 @@ const bucket = (x) => Math.max(0, Math.min(BUCKETS - 1, Math.floor(x / lv.W * BU
 const ground = (x) => lv.H * GROUND - lv.heights[bucket(x)];
 const level = () => lv.heights.reduce((a, v) => a + v, 0) / BUCKETS / cap();
 
+// Нахил як вектор тяжіння на екрані: gx — уздовж ширини, gy — донизу
+const tiltG = () => { const a = lv.gamma * Math.PI / 180; return [Math.sin(a), Math.cos(a)]; };
+// На скільки квітку знесе вбік, поки вона падає до купи
+const lean = () => { const [gx, gy] = tiltG(); return gx / Math.max(0.5, gy) * lv.H * GROUND; };
 function newFlower(r, spread) {
   const size = Math.round(18 + r() * 16);
-  return { e: FLOWERS[Math.floor(r() * FLOWERS.length)], size, x: r() * lv.W, y: spread ? r() * lv.H * GROUND - lv.H * 0.15 : -size - r() * lv.H * 0.4,
-    vy: 0.06 + r() * 0.04, ph: r() * 6.3, amp: 14 + r() * 26, rot: r() * 6.3, vr: (r() - 0.5) * 0.003 };
+  const vy = 0.048 + r() * 0.032;
+  const sh = spread ? 0 : lean();
+  return { e: FLOWERS[Math.floor(r() * FLOWERS.length)], size, x: r() * (lv.W + Math.abs(sh)) - Math.max(0, sh),
+    y: spread ? r() * lv.H * GROUND - lv.H * 0.15 : -size - r() * lv.H * 0.4,
+    vy, vx: vy * tiltG()[0], ph: r() * 6.3, amp: 14 + r() * 26, rot: r() * 6.3, vr: (r() - 0.5) * 0.003 };
 }
 function newHeart(r, spread) {
   const size = Math.round(16 + r() * 18);
   return { e: HEARTS[Math.floor(r() * HEARTS.length)], size, x: r() * lv.W, y: spread ? lv.H * (0.1 + r() * 0.8) : lv.H * GROUND + r() * 60,
-    vy: 0.03 + r() * 0.035, ph: r() * 6.3, amp: 10 + r() * 18 };
+    vy: 0.03 + r() * 0.035, vx: 0, ph: r() * 6.3, amp: 10 + r() * 18 };
 }
 
 // Квітка лягає на купу: малюємо її в нерухомий шар і піднімаємо «землю» в цьому місці (з сусідами — щоб купа була пологою).
 // Приріст — під висоту екрана: на будь-якому телефоні до верху ≈2 хв
-function settle(f) {
+function settle(f, keep = false) {
   const { pctx, dpr } = lv;
-  const y = ground(f.x) - f.size * 0.25;
+  const y = keep ? f.y : ground(f.x) - f.size * 0.25;
   pctx.setTransform(dpr, 0, 0, dpr, f.x * dpr, y * dpr);
   pctx.rotate(f.rot);
   stamp(pctx, f.e, f.size);
@@ -656,18 +663,39 @@ function canRoll(b, d, dh) {
   const thr = lv.W / BUCKETS * Math.tan((REPOSE - Math.abs(g)) * Math.PI / 180);
   return lv.heights[b] + dh - lv.heights[k] > thr && lv.heights[k] + dh <= cap();
 }
+// Висота купи в точці x — лінійно між серединами стовпчиків (без сходинок)
+function surface(x) {
+  const t = Math.max(0, Math.min(BUCKETS - 1, x / lv.W * BUCKETS - 0.5));
+  const i = Math.min(BUCKETS - 2, Math.floor(t));
+  const k = t - i;
+  return lv.heights[i] * (1 - k) + lv.heights[i + 1] * k;
+}
+const ROLL_G = 0.0016;
+const ROLL_MU = Math.tan(REPOSE * Math.PI / 180);
 function slideStep(dt) {
   if (lv.pour) return;
+  const ang = lv.gamma * Math.PI / 180;
+  const bw = lv.W / BUCKETS;
   for (const f of lv.rolls) {
     if (f.done) continue;
-    f.v = Math.min(0.35, f.v + 0.0008 * dt);
-    const was = bucket(f.x);
-    f.x = Math.max(0, Math.min(lv.W, f.x + f.dir * f.v * dt));
-    f.rot += f.dir * f.v * dt / (f.size * 0.5);
-    const now = bucket(f.x);
-    if (now !== was && !canRoll(now, f.dir, lift(f))) f.done = true;
-    if (f.x <= 0 || f.x >= lv.W) f.done = true;
-    f.y += (ground(f.x) - f.size * 0.25 - f.y) * Math.min(1, dt / 90);
+    if (f.wait > 0) { f.wait -= dt; continue; }
+    f.life = (f.life || 0) + dt;
+    // Кут схилу відносно справжнього горизонту: нахил поверхні на екрані + нахил телефона
+    const th = Math.atan((surface(f.x - bw / 2) - surface(f.x + bw / 2)) / bw) + ang;
+    const push = ROLL_G * Math.sin(th);
+    const rub = ROLL_MU * ROLL_G * Math.cos(th);
+    // Зупинилась: схил тримає, або вже розвернулась у ямці й ледь рухається, або котиться задовго
+    if (Math.abs(f.v) < 0.012 && (Math.abs(push) <= rub || f.turned) || f.life > 3000) { f.done = true; continue; }
+    const dirv = f.v || Math.sign(push);
+    f.v += (push - Math.sign(dirv) * rub) * dt;
+    if (Math.sign(f.v) !== Math.sign(dirv)) { f.v = 0; f.turned = true; }
+    f.v = Math.max(-0.4, Math.min(0.4, f.v)) * (1 - 0.0015 * dt);
+    const x = f.x + f.v * dt;
+    // Докотилась до краю — лягає біля стінки
+    if (x <= 0 || x >= lv.W) f.done = true;
+    f.x = Math.max(0, Math.min(lv.W, x));
+    f.rot += f.v * dt / (f.size * 0.5);
+    f.y += (lv.H * GROUND - surface(f.x) - f.size * 0.25 - f.y) * Math.min(1, dt / 60);
   }
   lv.tick -= dt;
   if (lv.tick > 0) return;
@@ -676,11 +704,11 @@ function slideStep(dt) {
   // Підхоплюємо верхні квіти там, де схил найкрутіший
   const dir = Math.sign(lv.gamma);
   const pick = [];
-  if (Math.abs(lv.gamma) >= SLIDE_MIN && lv.rolls.length < 60) {
+  if (Math.abs(lv.gamma) >= SLIDE_MIN && lv.rolls.length < 40) {
     for (let b = 0; b < BUCKETS; b++) if (canRoll(b, dir, 0)) pick.push(b);
     pick.sort((p, q) => (lv.heights[q] - lv.heights[q + dir]) - (lv.heights[p] - lv.heights[p + dir]));
   }
-  for (const b of pick.slice(0, 10)) {
+  for (const b of pick.slice(0, 6)) {
     let top = -1;
     for (let i = 0; i < lv.laid.length; i++) if (bucket(lv.laid[i].x) === b && (top < 0 || lv.laid[i].y < lv.laid[top].y)) top = i;
     if (top < 0) continue;
@@ -689,14 +717,14 @@ function slideStep(dt) {
       const k = b + i;
       if (k >= 0 && k < BUCKETS) lv.heights[k] = Math.max(0, lv.heights[k] - lift(f) * (i ? 0.5 : 1));
     }
-    lv.rolls.push({ ...f, dir, v: 0.04, done: false });
+    lv.rolls.push({ ...f, v: dir * 0.02, wait: Math.random() * 100, done: false });
     boxes.push(f);
   }
   // Докотились — лягають у купу
   const landed = lv.rolls.filter((f) => f.done);
   if (landed.length) {
     lv.rolls = lv.rolls.filter((f) => !f.done);
-    for (const f of landed) settle(f);
+    for (const f of landed) settle(f, true);
     if (!lv.full && level() >= 0.95) loveFull();
   }
   if (boxes.length) pileErase(boxes);
@@ -741,16 +769,19 @@ function loveBurst() {
 function loveStep(dt) {
   const r = lv.rnd;
   lv.clock += dt;
-  // Нахил плавно доганяє датчик (або автонахил після кнопки); падаючі квіти зносить у той бік
-  lv.gamma += ((lv.auto || lv.raw) - lv.gamma) * Math.min(1, dt / 200);
-  const drift = Math.sin(lv.gamma * Math.PI / 180) * 0.05;
+  // Нахил плавно доганяє датчик (або автонахил після кнопки); тяжіння на екрані повертається разом з ним
+  lv.gamma += ((lv.auto || lv.raw) - lv.gamma) * Math.min(1, dt / 250);
+  const [gx, gy] = tiltG();
+  const ease = Math.min(1, dt / 700);
+  const sh = lean();
   for (let i = 0; i < lv.flowers.length; i++) {
     const f = lv.flowers[i];
-    f.y += f.vy * dt;
-    f.x += drift * dt;
+    f.vx += (f.vy * gx - f.vx) * ease;
+    f.y += f.vy * gy * dt;
+    f.x += f.vx * dt;
     f.rot += f.vr * dt;
     const x = f.x + Math.sin(lv.clock / 900 + f.ph) * f.amp;
-    if (x < -40 || x > lv.W + 40) lv.flowers[i] = newFlower(r, false);
+    if (x < -40 - Math.max(0, sh) || x > lv.W + 40 + Math.max(0, -sh)) lv.flowers[i] = newFlower(r, false);
     else if (f.y >= ground(x)) {
       if (lv.pour && lv.fly.length < 140) lv.fly.push({ ...f, x, vx: lv.pour.dir * 0.3, vy: -0.05, life: 0, max: 1200 });
       else if (!lv.full) {
@@ -764,8 +795,10 @@ function loveStep(dt) {
   slideStep(dt);
   for (let i = 0; i < lv.hearts.length; i++) {
     const p = lv.hearts[i];
-    p.y -= p.vy * dt;
-    if (p.y < -p.size * 2) lv.hearts[i] = newHeart(r, false);
+    p.vx += (-p.vy * gx * 0.8 - p.vx) * ease;
+    p.y -= p.vy * gy * dt;
+    p.x += p.vx * dt;
+    if (p.y < -p.size * 2 || p.x < -60 || p.x > lv.W + 60) lv.hearts[i] = newHeart(r, false);
   }
   const fall = (b) => {
     b.life += dt;
@@ -774,8 +807,8 @@ function loveStep(dt) {
     b.rot += b.vr * dt;
     return b.life < b.max;
   };
-  lv.bits = lv.bits.filter((b) => { b.vy += 0.00035 * dt; b.vx *= 0.995; return fall(b); });
-  lv.fly = lv.fly.filter((b) => { b.vy += 0.0011 * dt; return fall(b); });
+  lv.bits = lv.bits.filter((b) => { b.vx = (b.vx + 0.00035 * gx * dt) * 0.995; b.vy += 0.00035 * gy * dt; return fall(b); });
+  lv.fly = lv.fly.filter((b) => { b.vx += 0.0011 * gx * dt; b.vy += 0.0011 * gy * dt; return fall(b); });
   lv.next -= dt;
   if (lv.next <= 0) { loveBurst(); lv.next = 7000 + Math.random() * 4000; }
   lv.save -= dt;
