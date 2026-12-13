@@ -258,7 +258,10 @@ function draw() {
   lc.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // Легке розмиття шару — згладжує сходинки між смужками; на маленькому шарі майже нічого не коштує
+  ctx.filter = 'blur(2px)';
   ctx.drawImage(tw.layer, 0, 0);
+  ctx.filter = 'none';
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   // Пухнасті клубки по краях — щоб обрис не був рівним
   for (const p of tw.puffs) {
