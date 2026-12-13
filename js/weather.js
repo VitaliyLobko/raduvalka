@@ -513,7 +513,7 @@ function loveBuild() {
   const pile = h('canvas', { class: 'wx-pile' });
   lv = { canvas, ctx: canvas.getContext('2d'), pile, pctx: pile.getContext('2d'), W: 0, H: 0, dpr: 1, rise: 1, heights: new Float32Array(BUCKETS),
     laid: [], sprites: new Map(), flowers: [], hearts: [], bits: [], fly: [], clock: 0, last: 0, raf: 0, next: 3500, save: 5000,
-    full: false, armed: false, hint: null, gamma: 0, raw: 0, auto: 0, pour: null, rolls: [], tick: 0, rnd: seeded(5) };
+    full: false, armed: false, hint: null, gamma: 0, raw: 0, auto: 0, pour: null, rolls: [], knocks: [], tick: 0, rnd: seeded(5) };
   return [pile, canvas];
 }
 
@@ -594,7 +594,7 @@ function pourStep(dt) {
   }
   const { W } = lv;
   const p = lv.pour;
-  p.d += (0.08 + Math.min(1, (Math.abs(g) - TILT) / 25) * 0.32) * dt;
+  p.d += (0.05 + Math.min(1, (Math.abs(g) - TILT) / 25) * 0.22) * dt;
   const cut = dir > 0 ? W - p.d : p.d;
   const r = Math.random;
   while (lv.laid.length && dir * (lv.laid[lv.laid.length - 1].x - cut) > 0) {
@@ -650,12 +650,19 @@ function pourStop() {
   saveFill(level());
 }
 
-// Купа як пісок: нахилила — верхні квіти скочуються в нижній бік, доки схил відносно справжнього горизонту
-// не стане положистим (кут спокою REPOSE). Шар купи міняємо раз на 100 мс: стерти квітку — перемалювати клаптик навколо неї
-const REPOSE = 6;
+// Купа з предметів: нахилила — верхні квіти зриваються з горки (кусками по 2–3) і далі живуть як окремі тіла:
+// тяжіння по нахилу, ковзання з тертям і перекидання, легкий відскок від купи й стінок, зіткнення між собою,
+// сильний удар зриває сусіда. Зупинилась — лягає в нерухомий шар. Шар купи міняємо раз на 120 мс клаптиками
+const REPOSE = 8;
 const SLIDE_MIN = 5;
+const BODY_G = 0.0009;
+const BODY_MAX = 0.28;
+const MU_S = Math.tan(REPOSE * Math.PI / 180);
+const MU_K = 0.12;
+const BOUNCE = 0.3;
 const lift = (f) => f.size * lv.rise;
-// Чи котиться квітка висоти dh зі стовпчика b у бік d (стіна, «до верху» чи пологий схил — ні)
+const rad = (f) => f.size * 0.4;
+// Чи зірветься верхня квітка стовпчика b у бік d (стіна, «до верху» чи пологий схил — ні)
 function canRoll(b, d, dh) {
   const g = lv.gamma;
   const k = b + d;
@@ -670,61 +677,147 @@ function surface(x) {
   const k = t - i;
   return lv.heights[i] * (1 - k) + lv.heights[i + 1] * k;
 }
-const ROLL_G = 0.0016;
-const ROLL_MU = Math.tan(REPOSE * Math.PI / 180);
+// Зняти верхню квітку стовпчика b з нерухомого шару й зробити тілом
+function liftOff(b, vx, vy, wait, boxes) {
+  if (b < 0 || b >= BUCKETS) return;
+  let top = -1;
+  for (let i = 0; i < lv.laid.length; i++) if (bucket(lv.laid[i].x) === b && (top < 0 || lv.laid[i].y < lv.laid[top].y)) top = i;
+  if (top < 0) return;
+  const [f] = lv.laid.splice(top, 1);
+  for (let i = -1; i <= 1; i++) {
+    const k = b + i;
+    if (k >= 0 && k < BUCKETS) lv.heights[k] = Math.max(0, lv.heights[k] - lift(f) * (i ? 0.5 : 1));
+  }
+  lv.rolls.push({ ...f, vx, vy, w: 0, wait, still: 0, life: 0, done: false });
+  boxes.push(f);
+}
+// Одне тіло за кадр: політ або контакт із купою (відскок, тертя, перекидання)
+function bodyStep(f, dt, gx, gy, bw) {
+  f.life += dt;
+  const px = f.x;
+  const py = f.y;
+  f.vx += BODY_G * gx * dt;
+  f.vy += BODY_G * gy * dt;
+  const sp = Math.hypot(f.vx, f.vy);
+  if (sp > BODY_MAX) { f.vx *= BODY_MAX / sp; f.vy *= BODY_MAX / sp; }
+  const ivx = f.vx;
+  const ivy = f.vy;
+  f.x += f.vx * dt;
+  f.y += f.vy * dt;
+  f.rot += f.w * dt;
+  const r = rad(f);
+  let wall = f.x < r || f.x > lv.W - r;
+  if (wall) f.x = Math.max(r, Math.min(lv.W - r, f.x));
+  let sy = lv.H * GROUND - surface(f.x) - f.size * 0.25;
+  // Уперлась у круту стінку купи (вище 45° відносно кроку) — не вилазить на неї, а впирається, як у стінку
+  if (f.y > sy && f.y - sy > Math.abs(f.x - px) + 1 && f.x !== px) {
+    f.x = px;
+    wall = true;
+    sy = lv.H * GROUND - surface(f.x) - f.size * 0.25;
+  }
+  const hit = f.y >= sy;
+  if (hit) f.y = sy;
+  f.hit = hit;
+  // Швидкість — за справжнім зсувом після стінки й купи: уперлась — стоїть (а не накопичує швидкість)
+  f.vx = (f.x - px) / dt;
+  f.vy = (f.y - py) / dt;
+  // Підйом на купу не додає швидкості: не більше, ніж було до кроку
+  const was = Math.hypot(ivx, ivy);
+  const now = Math.hypot(f.vx, f.vy);
+  if (now > was && now > 0) { f.vx *= was / now; f.vy *= was / now; }
+  if (hit) {
+    const s = (surface(f.x - bw / 2) - surface(f.x + bw / 2)) / bw;
+    const len = Math.hypot(1, s);
+    const nx = s / len;
+    const ny = -1 / len;
+    const tx = 1 / len;
+    const ty = s / len;
+    const vin = ivx * nx + ivy * ny;
+    let vt = f.vx * tx + f.vy * ty;
+    const press = -(gx * nx + gy * ny);
+    const pull = gx * tx + gy * ty;
+    const out = vin < -0.08 ? -vin * BOUNCE : 0;
+    if (vin < -0.1 && lv.knocks.length < 4) lv.knocks.push({ x: f.x + Math.sign(vt || pull) * bw, vt });
+    // Стоїть і схил тримає — стоїть; ковзає — гальмує тертям
+    if (Math.abs(vt) < 0.01 && Math.abs(pull) <= MU_S * press) vt = 0;
+    else vt -= Math.sign(vt) * Math.min(Math.abs(vt), MU_K * BODY_G * Math.max(0, press) * dt);
+    f.vx = vt * tx + out * nx;
+    f.vy = vt * ty + out * ny;
+    f.w += (vt / (f.size * 0.45) - f.w) * Math.min(1, dt / 160);
+  }
+  if (wall && Math.abs(ivx) > 0.05) { f.vx = -ivx * BOUNCE; f.w *= -0.5; }
+}
+// Тіла штовхаються, коли хоч одне летить швидко: обмін швидкістю вздовж удару (без розсування — інакше
+// купка біля стінки підскакує). Повільні одне на одне не спираються — лягають на купу
+function bodiesHit(list) {
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i];
+    for (let j = i + 1; j < list.length; j++) {
+      const b = list[j];
+      if (a.wait > 0 || b.wait > 0 || Math.max(Math.abs(a.vx) + Math.abs(a.vy), Math.abs(b.vx) + Math.abs(b.vy)) < 0.1) continue;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const m = rad(a) + rad(b);
+      if (Math.abs(dx) >= m || Math.abs(dy) >= m) continue;
+      const d = Math.hypot(dx, dy);
+      if (d >= m || d === 0) continue;
+      const nx = dx / d;
+      const ny = dy / d;
+      const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (rv < 0) {
+        const k = -(1 + BOUNCE) * rv / 2;
+        a.vx -= k * nx; a.vy -= k * ny;
+        b.vx += k * nx; b.vy += k * ny;
+      }
+    }
+  }
+}
 function slideStep(dt) {
   if (lv.pour) return;
-  const ang = lv.gamma * Math.PI / 180;
+  const [gx, gy] = tiltG();
   const bw = lv.W / BUCKETS;
+  const live = [];
   for (const f of lv.rolls) {
     if (f.done) continue;
-    if (f.wait > 0) { f.wait -= dt; continue; }
-    f.life = (f.life || 0) + dt;
-    // Кут схилу відносно справжнього горизонту: нахил поверхні на екрані + нахил телефона
-    const th = Math.atan((surface(f.x - bw / 2) - surface(f.x + bw / 2)) / bw) + ang;
-    const push = ROLL_G * Math.sin(th);
-    const rub = ROLL_MU * ROLL_G * Math.cos(th);
-    // Зупинилась: схил тримає, або вже розвернулась у ямці й ледь рухається, або котиться задовго
-    if (Math.abs(f.v) < 0.012 && (Math.abs(push) <= rub || f.turned) || f.life > 3000) { f.done = true; continue; }
-    const dirv = f.v || Math.sign(push);
-    f.v += (push - Math.sign(dirv) * rub) * dt;
-    if (Math.sign(f.v) !== Math.sign(dirv)) { f.v = 0; f.turned = true; }
-    f.v = Math.max(-0.4, Math.min(0.4, f.v)) * (1 - 0.0015 * dt);
-    const x = f.x + f.v * dt;
-    // Докотилась до краю — лягає біля стінки
-    if (x <= 0 || x >= lv.W) f.done = true;
-    f.x = Math.max(0, Math.min(lv.W, x));
-    f.rot += f.v * dt / (f.size * 0.5);
-    f.y += (lv.H * GROUND - surface(f.x) - f.size * 0.25 - f.y) * Math.min(1, dt / 60);
+    if (f.wait > 0) f.wait -= dt;
+    else bodyStep(f, dt, gx, gy, bw);
+    live.push(f);
+  }
+  bodiesHit(live);
+  // Лежить на купі й майже стоїть — лягає в шар; страховка — 5 с
+  for (const f of live) {
+    if (f.wait > 0) continue;
+    const sp = Math.hypot(f.vx, f.vy);
+    if (sp > BODY_MAX) { f.vx *= BODY_MAX / sp; f.vy *= BODY_MAX / sp; }
+    f.still = sp < 0.03 && f.hit ? f.still + dt : 0;
+    if (f.still > 150 || f.life > 5000) f.done = true;
   }
   lv.tick -= dt;
   if (lv.tick > 0) return;
-  lv.tick = 100;
+  lv.tick = 120;
   const boxes = [];
-  // Підхоплюємо верхні квіти там, де схил найкрутіший
+  // Зриваються верхні квіти там, де схил найкрутіший, — разом із сусідом вище по схилу (шматком)
   const dir = Math.sign(lv.gamma);
   const pick = [];
-  if (Math.abs(lv.gamma) >= SLIDE_MIN && lv.rolls.length < 40) {
+  if (Math.abs(lv.gamma) >= SLIDE_MIN && lv.rolls.length < 36) {
     for (let b = 0; b < BUCKETS; b++) if (canRoll(b, dir, 0)) pick.push(b);
     pick.sort((p, q) => (lv.heights[q] - lv.heights[q + dir]) - (lv.heights[p] - lv.heights[p + dir]));
   }
-  for (const b of pick.slice(0, 6)) {
-    let top = -1;
-    for (let i = 0; i < lv.laid.length; i++) if (bucket(lv.laid[i].x) === b && (top < 0 || lv.laid[i].y < lv.laid[top].y)) top = i;
-    if (top < 0) continue;
-    const [f] = lv.laid.splice(top, 1);
-    for (let i = -1; i <= 1; i++) {
-      const k = b + i;
-      if (k >= 0 && k < BUCKETS) lv.heights[k] = Math.max(0, lv.heights[k] - lift(f) * (i ? 0.5 : 1));
-    }
-    lv.rolls.push({ ...f, v: dir * 0.02, wait: Math.random() * 100, done: false });
-    boxes.push(f);
+  for (const b of pick.slice(0, 3)) {
+    const wait = Math.random() * 120;
+    liftOff(b, dir * 0.02, 0, wait, boxes);
+    if (Math.random() < 0.6) liftOff(b - dir, dir * 0.02, 0, wait + 30, boxes);
+    if (Math.random() < 0.3) liftOff(b - 2 * dir, dir * 0.02, 0, wait + 60, boxes);
   }
-  // Докотились — лягають у купу
+  // Сильний удар зриває сусіда в бік руху
+  for (const k of lv.knocks.splice(0)) {
+    if (lv.rolls.length < 40 && Math.random() < 0.5) liftOff(bucket(k.x), k.vt * 0.6, -0.05, 0, boxes);
+  }
+  // Зупинились — лягають у купу там, де стоять
   const landed = lv.rolls.filter((f) => f.done);
   if (landed.length) {
     lv.rolls = lv.rolls.filter((f) => !f.done);
-    for (const f of landed) settle(f, true);
+    for (const f of landed) settle(f, f.y >= ground(f.x) - f.size * 0.55);
     if (!lv.full && level() >= 0.95) loveFull();
   }
   if (boxes.length) pileErase(boxes);
@@ -942,3 +1035,9 @@ export function weather(next = '') {
 // Для «Отладки» й тестів: порив чи «пуф» зараз і яка погода зараз
 export const weatherGust = () => (kind === 'mind' ? puff() : kind === 'love' ? loveBurst() : gust());
 export const weatherNow = () => kind;
+// Для тестів: скільки квітів купи (разом із тими, що котяться) у лівій і правій половині
+export function weatherLoveMass() {
+  if (!lv) return null;
+  const all = [...lv.laid, ...lv.rolls];
+  return { l: all.filter((f) => f.x < lv.W / 2).length, r: all.filter((f) => f.x >= lv.W / 2).length };
+}
