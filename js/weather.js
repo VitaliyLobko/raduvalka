@@ -1,10 +1,10 @@
-// Погода від настрою (checkin.js weatherOf): «🥶 Замерзаю» — хуртовина, «🥵 Жарко» — спека з маревом, «🤯» — смерч ідей. В обох на фоні,
+// Погода від настрою (checkin.js weatherOf): «🥶 Замерзаю» — хуртовина, «🥵 Жарко» — спека з маревом, «🤯» — вихор думок. В обох на фоні,
 // поки той, хто відмітив, не відмітиться інакше, і не довше кінця дня; гроза важливіша — під нею погоди нема.
 // Хуртовина: холодна імла, сніг косо за вітром двома шарами, пориви раз на 6–12 с (сніг мчить швидше, біліє імла),
 // позьомка внизу, іній по краях. Звук — тихий вітер (sound.js windSound), лише зі звуками й на відкритому екрані.
 // Спека: тепла імла, велике сонце з променями, що поволі обертаються, над низом тремтить повітря.
-// «🤯» — смерч ідей: лійка посеред неба, по ній знизу вгору закручуються 💡, «?», «!», ✨, 💭 і вгорі розлітаються;
-// раз на 12–18 с смерч на мить розкручується швидше з мʼяким «пуф» угорі.
+// «🤯» — вихор думок: справжня лійка смерчу гуляє по небу й вигинається, по ній угору закручуються 💡, «?», «!» і формули;
+// раз на 12–18 с вихор на мить розкручується швидше з мʼяким «пуф» під хмарою.
 // Менше руху чи «спокійний фон» — усе стоїть, без поривів
 import { h, reduceMotion } from './ui.js';
 import { windSound } from './sound.js';
@@ -86,69 +86,154 @@ function gustLoop() {
   gustTimer = setTimeout(() => { gust(); gustLoop(); }, 6000 + Math.random() * 6000);
 }
 
-// Смерч ідей: лійка, вузька внизу й широка вгорі (частки висоти екрана); знаки піднімаються по ній від вістря вгору,
-// закручуючись по витку, що ширшає, — ближчі до нас (перед лійкою) більші й яскравіші; вгорі розлітаються й тануть.
-// Рух — requestAnimationFrame, лише transform і opacity; поки екран схований чи під шторкою — стоїть
-const GLYPHS = ['💡', '?', '!', '✨', '💭', '∞', 'π', '?!', '★', '💡', '∑', '≈', '!', '?', '✨', '💡', '💭', '!?', '★', 'π', '?', '✨', '💡', '!', '∞', '?'];
-const TOP = 0.07;
-const TIP = 0.62;
+// Вихор думок: справжня лійка торнадо — сотні мʼяких клубків пилу, що кружляють навколо зігнутої осі (широко під хмарою,
+// тонким хоботом донизу), біля землі — вихор уламків. Вісь гуляє: низ ходить по екрану, тіло вигинається.
+// Знаки й формули підіймаються по тій самій осі від вістря до хмари й там розлітаються. Малює canvas (dpr ≤ 2)
+const GLYPHS = ['E=mc²', '💡', '?', 'a²+b²=c²', '!', '∫', '✨', 'π≈3,14', '?!', '√2', '💭', 'x²', '∞', 'eⁱᵖ+1=0', '💡',
+  '∑', '!?', '2+2', '?', 'sin x', '✨', 'Δ', '!', 'φ', '💡', 'n!'];
+const TOP = 0.08;
+const TIP = 0.66;
 const RISE = 9000;
-const funnelR = () => Math.min(innerWidth * 0.42, 190);
+const PUFFS = 520;
+const DEBRIS = 46;
+const CLOUD = 22;
 let tw = null;
 
-// Тіло смерчу — стос мʼяких кілець, що вужчають донизу (ширина — як радіус витка в place()) і гойдаються з
-// відставанням одне від одного: лійка вигинається, як жива
-const RINGS = 15;
-function rings() {
-  const rMax = funnelR();
-  return Array.from({ length: RINGS }, (_, i) => {
-    const t = 1 - i / (RINGS - 1);
-    const w = 2 * (6 + rMax * t ** 1.5) + 24;
-    const el = h('i', { class: 'wx-ring' });
-    el.style.cssText = `top:${((TOP + (TIP - TOP) * (i / (RINGS - 1))) * 100).toFixed(1)}%;width:${w.toFixed(0)}px;height:${(14 + 30 * t).toFixed(0)}px;`
-      + `margin-left:${(-w / 2).toFixed(0)}px;--dl:${(-i * 0.18).toFixed(2)}s;--sw:${(4 + 10 * (1 - t)).toFixed(0)}px`;
-    return el;
-  });
+const rTop = () => Math.min(innerWidth * 0.34, 165);
+// Радіус лійки на висоті u (0 — під хмарою, 1 — вістря): увігнутий конус, як у справжнього смерчу
+const radius = (u) => 7 + (rTop() - 7) * (1 - u) ** 2.3;
+// Кутова швидкість: унизу крутить швидше
+const spin = (u) => 1 / (300 + 520 * (1 - u));
+
+// Вісь: верх майже на місці, низ гуляє по екрану; посередині тіло вигинається хвилею
+function axis(u) {
+  const W = innerWidth;
+  const c = tw.clock;
+  const top = W / 2 + W * 0.06 * Math.sin(c / 9000);
+  const low = W / 2 + W * 0.2 * Math.sin(c / 6100) + W * 0.07 * Math.sin(c / 2300 + 1);
+  return top + (low - top) * u ** 1.4 + W * 0.06 * Math.sin(u * Math.PI) * Math.sin(c / 1700);
+}
+
+// Мʼякий клубок: радіальний градієнт, намальований раз на тему
+function sprite(dark) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  const [r, gg, b] = dark ? [222, 206, 255] : [96, 70, 138];
+  gr.addColorStop(0, `rgba(${r},${gg},${b},1)`);
+  gr.addColorStop(0.45, `rgba(${r},${gg},${b},.5)`);
+  gr.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  return c;
 }
 
 function tornado() {
   const r = seeded(23);
   const els = GLYPHS.map((g) => {
-    const el = h('i', { class: `wx-glyph${/[\u{1F300}-\u{1FAFF}✨]/u.test(g) ? ' is-emoji' : ''}` }, g);
-    el.style.setProperty('--s', `${(14 + r() * 12).toFixed(0)}px`);
+    const emoji = /[\u{1F300}-\u{1FAFF}✨]/u.test(g);
+    const el = h('i', { class: `wx-glyph${emoji ? ' is-emoji' : g.length > 2 ? ' is-math' : ''}` }, g);
+    el.style.setProperty('--s', `${(g.length > 4 ? 12 + r() * 4 : 14 + r() * 10).toFixed(0)}px`);
     return el;
   });
-  tw = { els, ph: GLYPHS.map((_, i) => (i / GLYPHS.length + r() * 0.03) % 1), th: GLYPHS.map(() => r() * Math.PI * 2),
-    speed: 1, clock: 0, last: performance.now(), raf: 0 };
-  return h('i', { class: 'wx-tornado' }, ...rings(), h('i', { class: 'wx-dust' }), ...els, h('i', { class: 'wx-puff' }));
+  const canvas = h('canvas', { class: 'wx-vortex' });
+  tw = {
+    els, canvas, ctx: canvas.getContext('2d'), sprites: {},
+    ph: GLYPHS.map((_, i) => (i / GLYPHS.length + r() * 0.03) % 1), th: GLYPHS.map(() => r() * Math.PI * 2),
+    puffs: Array.from({ length: PUFFS }, () => ({ u: r(), th: r() * Math.PI * 2, s: 0.7 + r() * 0.6, a: 0.5 + r() * 0.5 })),
+    debris: Array.from({ length: DEBRIS }, () => ({ k: r(), th: r() * Math.PI * 2, s: 0.5 + r() * 0.8, h: r() })),
+    cloud: Array.from({ length: CLOUD }, () => ({ th: r() * Math.PI * 2, k: 0.6 + r() * 0.7, s: 0.8 + r() * 0.6 })),
+    speed: 1, clock: r() * 20000, last: performance.now(), raf: 0,
+  };
+  return h('i', { class: 'wx-tornado' }, canvas, ...els, h('i', { class: 'wx-puff' }));
 }
 
-function place() {
+function draw() {
+  const { canvas, ctx } = tw;
+  const W = innerWidth;
   const H = innerHeight;
-  const cx = innerWidth / 2;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+  }
+  const dark = html.hasAttribute('data-dark');
+  const img = tw.sprites[dark] || (tw.sprites[dark] = sprite(dark));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
   const top = H * TOP;
   const tip = H * TIP;
-  const rMax = funnelR();
+  const blob = (x, y, size, a) => { ctx.globalAlpha = a; ctx.drawImage(img, x - size / 2, y - size / 2, size, size); };
+  // Хмара, з якої звисає лійка: широкі клубки, що поволі обертаються
+  const tx = axis(0);
+  for (const p of tw.cloud) {
+    const R = rTop() * 1.25 * p.k;
+    blob(tx + R * Math.cos(p.th), top - 10 + R * 0.18 * Math.sin(p.th), 80 * p.s, 0.16);
+  }
+  // Тіло: спершу задні клубки, потім передні — так видно обʼєм і обертання
+  for (const front of [false, true]) {
+    for (const p of tw.puffs) {
+      if (Math.sin(p.th) > 0 !== front) continue;
+      const R = radius(p.u);
+      const y = top + (tip - top) * p.u + R * 0.14 * Math.sin(p.th);
+      const size = (8 + R * 0.5) * p.s;
+      const fade = Math.min(1, p.u * 6 + 0.25) * Math.min(1, (1 - p.u) * 14 + 0.3);
+      // Край лійки (бік, cos ≈ ±1) щільніший — так читається силует
+      const rim = 0.6 + 0.4 * Math.abs(Math.cos(p.th));
+      blob(axis(p.u) + R * Math.cos(p.th), y, size, (front ? 0.34 : 0.2) * p.a * fade * rim);
+    }
+  }
+  // Уламки біля землі: пласке кільце, що кружляє навколо вістря
+  const bx = axis(1);
+  for (const p of tw.debris) {
+    const R = 14 + 60 * p.k;
+    blob(bx + R * Math.cos(p.th), tip + 4 - 30 * p.h * (1 - p.k) + R * 0.22 * Math.sin(p.th), 14 * p.s + 12 * p.k, 0.26);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Знаки: від вістря (t=0) вгору по лійці (t=1), угорі — розлітаються з хмари
+function place() {
+  const H = innerHeight;
+  const top = H * TOP;
+  const tip = H * TIP;
   tw.els.forEach((el, i) => {
     const t = (tw.ph[i] + tw.clock / RISE) % 1;
+    const u = 1 - t;
     const out = t > 0.86 ? (t - 0.86) / 0.14 : 0;
-    const rad = 6 + rMax * t ** 1.5 + out * 140;
-    const th = tw.th[i] + t * 7 * Math.PI + tw.clock / 650;
+    const rad = radius(u) * 0.85 + out * 140;
+    const th = tw.th[i];
     const depth = (Math.sin(th) + 1) / 2;
-    const x = cx + rad * Math.cos(th);
-    const y = tip - (tip - top) * t + rad * 0.16 * Math.sin(th) - out * 30;
+    const x = axis(u) + rad * Math.cos(th);
+    const y = tip - (tip - top) * t + rad * 0.14 * Math.sin(th) - out * 30;
     const k = 0.65 + 0.5 * depth;
-    const o = Math.min(1, t * 7) * (1 - out) * (0.45 + 0.55 * depth);
+    const o = Math.min(1, t * 7) * (1 - out) * (0.35 + 0.65 * depth);
     el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${k.toFixed(3)})`;
     el.style.opacity = o.toFixed(3);
   });
+  const flash = sky?.querySelector('.wx-puff');
+  if (flash) flash.style.left = `${axis(0).toFixed(0)}px`;
+}
+
+// Крок часу: клубки кружляють і поволі піднімаються, знаки кружляють трохи повільніше за пил
+function step(dt) {
+  tw.clock += dt;
+  for (const p of tw.puffs) {
+    p.th += dt * spin(p.u);
+    p.u -= dt / 26000;
+    if (p.u < 0) p.u += 1;
+  }
+  for (const p of tw.debris) p.th += dt / 230;
+  for (const p of tw.cloud) p.th += dt / 2600;
+  tw.els.forEach((_, i) => { tw.th[i] += dt * spin(1 - (tw.ph[i] + tw.clock / RISE) % 1) * 0.8; });
 }
 
 function frame(now) {
   if (!tw) return;
   const dt = Math.min(100, now - tw.last);
   tw.last = now;
-  if (!idle()) { tw.clock += dt * tw.speed; place(); }
+  if (!idle()) { step(dt * tw.speed); draw(); place(); }
   tw.raf = requestAnimationFrame(frame);
 }
 
@@ -157,7 +242,7 @@ function tornadoStop() {
   tw = null;
 }
 
-// «Пуф»: смерч на мить розкручується втричі швидше, вгорі спалахує хмаринка — ідеї вилітають
+// «Пуф»: вихор на мить розкручується втричі швидше, під хмарою спалахує — ідеї вилітають
 function puff() {
   if (!sky || kind !== 'mind' || !tw || idle() || calm()) return;
   tw.speed = 3;
@@ -203,6 +288,7 @@ export function weather(next = '') {
   (document.querySelector('.depth-root') || document.body).append(sky);
   if (!reduceMotion) sky.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 2500, easing: 'ease-out' });
   if (next === 'mind') {
+    draw();
     place();
     if (!calm()) {
       tw.raf = requestAnimationFrame(frame);
