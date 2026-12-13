@@ -7923,19 +7923,19 @@ html.is-mind .depth > .dv-rain { display: none !important; }
 html[data-dark] .wx-rose { background: linear-gradient(180deg, rgba(120, 30, 80, .45) 0%, rgba(90, 30, 90, .25) 55%, rgba(150, 50, 100, .4) 100%); }
 .wx-love, .wx-pile { position: absolute; inset: 0; width: 100%; height: 100%; }
 html.is-petals .depth > .dv-rain { display: none !important; }
-/* 💐 Засипало до верху — «Потряси телефон»: під шторками (sheet 20), над чатом; шторка відкрита — ховається */
-.love-shake {
+/* 💐 Засипало до верху — «Наклони телефон»: під шторками (sheet 20), над чатом; шторка відкрита — ховається */
+.love-tilt {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 34vh); z-index: 18; transform: translateX(-50%);
   min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px;
   background: rgba(255, 250, 253, .94); color: #8A2F5E; font: 700 1.0625rem/1 var(--ui); white-space: nowrap;
-  box-shadow: 0 10px 28px -8px rgba(138, 47, 94, .55); cursor: pointer; animation: love-shake 2.4s ease-in-out infinite;
+  box-shadow: 0 10px 28px -8px rgba(138, 47, 94, .55); cursor: pointer; animation: love-tilt 3.2s ease-in-out infinite;
 }
-html[data-dark] .love-shake { background: rgba(58, 34, 84, .95); color: #FFD6E6; box-shadow: 0 10px 28px -8px rgba(0, 0, 0, .6); }
-.love-shake:focus-visible { outline: 3px solid #FF6FA8; outline-offset: 3px; }
-html.is-covered .love-shake { display: none; }
-@keyframes love-shake {
-  0%, 70%, 100% { transform: translateX(-50%) rotate(0); }
-  74% { transform: translateX(-50%) rotate(-6deg); } 78% { transform: translateX(-50%) rotate(6deg); }
-  82% { transform: translateX(-50%) rotate(-5deg); } 86% { transform: translateX(-50%) rotate(4deg); } 90% { transform: translateX(-50%) rotate(-2deg); }
+html[data-dark] .love-tilt { background: rgba(58, 34, 84, .95); color: #FFD6E6; box-shadow: 0 10px 28px -8px rgba(0, 0, 0, .6); }
+.love-tilt:focus-visible { outline: 3px solid #FF6FA8; outline-offset: 3px; }
+html.is-covered .love-tilt { display: none; }
+@keyframes love-tilt {
+  0%, 55%, 100% { transform: translateX(-50%) rotate(0); }
+  70% { transform: translateX(-50%) rotate(-9deg); }
+  85% { transform: translateX(-50%) rotate(9deg); }
 }
-@media (prefers-reduced-motion: reduce) { .love-shake { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .love-tilt { animation: none; } }

@@ -393,7 +393,7 @@ function puffLoop() {
 
 // «🥰 Скучаю»: екран засипає — квіти падають, кружляють і лягають купою від поля вводу аж до верху (≈2 хв відкритого
 // застосунку; докуди засипало — памʼятаємо до кінця дня), знизу пливуть сердечка, раз на 7–11 с — феєрверк конфеті.
-// Засипало до верху — «📳 Потряси телефон»: потрусила (чи натиснула) — квіти розлітаються, і все спочатку.
+// Засипало до верху — «📲 Наклони телефон»: тримає нахил — купа сповзає вбік і зсипається за край, рівно — зупинилась.
 // Летюче — один canvas (dpr ≤ 2), купа — окремий нерухомий canvas: малюється лише коли ляже квітка
 const FLOWERS = ['🌸', '🌺', '🌷', '🌹', '🌼', '💐', '🌸', '🌷', '🌺'];
 const HEARTS = ['💖', '💗', '💕', '❤️', '💞', '💓'];
@@ -492,6 +492,8 @@ function loveSize() {
   }
   lv.heights = new Float32Array(BUCKETS);
   lv.laid = [];
+  lv.pour = null;
+  pileMask('');
   lv.sprites = new Map();
   for (const e of [...FLOWERS, ...HEARTS, ...SPARKS]) emojiImg(e);
   heap(savedFill());
@@ -503,7 +505,7 @@ function loveBuild() {
   const pile = h('canvas', { class: 'wx-pile' });
   lv = { canvas, ctx: canvas.getContext('2d'), pile, pctx: pile.getContext('2d'), W: 0, H: 0, dpr: 1, rise: 1, heights: new Float32Array(BUCKETS),
     laid: [], sprites: new Map(), flowers: [], hearts: [], bits: [], fly: [], clock: 0, last: 0, raf: 0, next: 3500, save: 5000,
-    full: false, hint: null, shakes: [], rnd: seeded(5) };
+    full: false, armed: false, hint: null, gamma: 0, raw: 0, auto: 0, pour: null, rnd: seeded(5) };
   return [pile, canvas];
 }
 
@@ -513,51 +515,128 @@ function loveStart() {
   lv.flowers = Array.from({ length: FALLING }, () => newFlower(r, true));
   lv.hearts = Array.from({ length: 14 }, () => newHeart(r, true));
   loveDraw();
+  addEventListener('deviceorientation', onTilt, { passive: true });
 }
 
-// Засипало до верху: просимо потрусити. Трус — devicemotion (на Android без дозволу); кнопка — те саме для тих, у кого датчика нема
+// Засипало до верху: просимо нахилити. Нахил — deviceorientation (gamma, вліво-вправо; на Android без дозволу);
+// кнопка — автонахил для тих, у кого датчика нема
+const TILT = 22;
 function loveFull() {
   if (!lv || lv.full) return;
   lv.full = true;
+  lv.armed = true;
   saveFill(1);
-  lv.hint = h('button', { type: 'button', class: 'love-shake', onclick: () => loveScatter() }, '📳 Потряси телефон');
+  hintShow();
+}
+function hintShow() {
+  if (lv.hint) return;
+  lv.hint = h('button', { type: 'button', class: 'love-tilt', onclick: loveTap }, '📲 Наклони телефон');
   document.body.append(lv.hint);
-  addEventListener('devicemotion', onShake);
 }
-// Два сильні поштовхи за секунду (прискорення відрізняється від земного більш ніж на 12 м/с²)
-function onShake(e) {
-  const a = e.accelerationIncludingGravity;
-  if (!lv?.full || !a) return;
-  const jolt = Math.abs(Math.hypot(a.x || 0, a.y || 0, a.z || 0) - 9.8);
-  if (jolt < 12) return;
-  const now = performance.now();
-  lv.shakes = [...lv.shakes.filter((t) => now - t < 1000), now];
-  if (lv.shakes.length >= 2) loveScatter();
-}
-function shakeOff() {
-  removeEventListener('devicemotion', onShake);
+function hintOff() {
   lv?.hint?.remove();
-  if (lv) { lv.hint = null; lv.shakes = []; }
+  if (lv) lv.hint = null;
+}
+// Лише книжкова орієнтація: у альбомній gamma означає інше
+function onTilt(e) {
+  if (!lv || e.gamma == null) return;
+  lv.raw = screen.orientation?.angle ? 0 : Math.max(-60, Math.min(60, e.gamma));
+}
+function loveTap() {
+  if (!lv) return;
+  window.DeviceOrientationEvent?.requestPermission?.().catch(() => {});
+  if (!lv.raf) { loveClear(); return; }
+  lv.auto = Math.random() < 0.5 ? -40 : 40;
+  hintOff();
 }
 
-// Потрусила: купа злітає (летять верхні квіти, решта зникає разом із шаром), спалах конфеті — і засипає знову
-function loveScatter() {
-  if (!lv?.full) return;
-  shakeOff();
-  lv.full = false;
-  navigator.vibrate?.([60, 40, 90]);
-  const r = Math.random;
-  const pick = [...lv.laid].sort((p, q) => p.y - q.y).slice(0, 260);
-  for (const f of pick) {
-    lv.fly.push({ ...f, vx: (f.x / lv.W - 0.5) * 0.9 + (r() - 0.5) * 0.6, vy: -(0.3 + r() * 0.8), vr: (r() - 0.5) * 0.025, life: 0, max: 1300 + r() * 800 });
-  }
+// Купа зсипалась уся: чисто, і засипає знову
+function loveClear() {
   lv.laid = [];
   lv.heights.fill(0);
   lv.pctx.setTransform(1, 0, 0, 1, 0, 0);
   lv.pctx.clearRect(0, 0, lv.pile.width, lv.pile.height);
+  pileMask('');
+  lv.full = lv.armed = false;
+  lv.pour = null;
+  lv.auto = 0;
+  hintOff();
   saveFill(0);
-  loveBurst();
-  if (!lv.raf) { lv.fly = []; lv.bits = []; loveDraw(); }
+  if (!lv.raf) loveDraw();
+}
+
+// Тримає нахил: межа йде від нижнього краю до протилежного, квіти за нею злітають у той бік.
+// Поки сиплеться, шар купи не малюємо, а гасимо маскою з мʼяким краєм: перемальований canvas щокадру
+// заново йде у відеопамʼять (на слабкому телефоні це ривки)
+function pourStep(dt) {
+  const g = lv.gamma;
+  if (!lv.armed || Math.abs(g) < TILT || !lv.laid.length) {
+    if (lv.pour) pourStop();
+    return;
+  }
+  const dir = g > 0 ? 1 : -1;
+  if (lv.pour?.dir !== dir) {
+    if (lv.pour?.cut != null) pileTrim(lv.pour.cut, lv.pour.dir);
+    lv.laid.sort((p, q) => dir * (p.x - q.x));
+    lv.pour = { dir, d: 0 };
+    hintOff();
+  }
+  const { W } = lv;
+  const p = lv.pour;
+  p.d += (0.08 + Math.min(1, (Math.abs(g) - TILT) / 25) * 0.32) * dt;
+  const cut = dir > 0 ? W - p.d : p.d;
+  const r = Math.random;
+  while (lv.laid.length && dir * (lv.laid[lv.laid.length - 1].x - cut) > 0) {
+    const f = lv.laid.pop();
+    if (lv.fly.length < 140) {
+      lv.fly.push({ ...f, vx: dir * (0.2 + r() * 0.3), vy: -(0.02 + r() * 0.15), vr: dir * (0.004 + r() * 0.01), life: 0, max: 1000 + r() * 400 });
+    }
+  }
+  for (let b = 0; b < BUCKETS; b++) if (dir * ((b + 0.5) * W / BUCKETS - cut) > 0) lv.heights[b] = 0;
+  p.cut = cut;
+  const e = Math.round(cut - dir * 20);
+  pileMask(dir > 0 ? `linear-gradient(to right, #000 ${e - 50}px, transparent ${e}px)` : `linear-gradient(to right, transparent ${e}px, #000 ${e + 50}px)`);
+  if (!lv.laid.length || p.d > W + 40) {
+    loveClear();
+    navigator.vibrate?.(40);
+    loveBurst();
+  }
+}
+// Зупинилась посеред: стираємо з шару купи все за межею, а квіти біля межі домальовуємо цілими
+function pileTrim(cut, dir) {
+  const { pctx, dpr, W, H } = lv;
+  const edge = cut - dir * 30;
+  const x0 = Math.max(0, dir > 0 ? edge : 0);
+  const x1 = Math.min(W, dir > 0 ? W : edge);
+  if (x1 > x0) {
+    pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pctx.clearRect(x0, 0, x1 - x0, H);
+    pctx.save();
+    pctx.beginPath();
+    pctx.rect(x0, 0, x1 - x0, H);
+    pctx.clip();
+    for (let i = lv.laid.length - 1; i >= 0; i--) {
+      const f = lv.laid[i];
+      if (dir * (f.x - edge) < -25) break;
+      pctx.setTransform(dpr, 0, 0, dpr, f.x * dpr, f.y * dpr);
+      pctx.rotate(f.rot);
+      stamp(pctx, f.e, f.size);
+    }
+    pctx.restore();
+  }
+  pileMask('');
+}
+function pileMask(m) {
+  lv.pile.style.maskImage = m;
+  lv.pile.style.webkitMaskImage = m;
+}
+// Повернула рівно посеред: що лишилось — лежить, порожнє місце засипає знову
+function pourStop() {
+  if (lv.pour.cut != null) pileTrim(lv.pour.cut, lv.pour.dir);
+  lv.pour = null;
+  lv.full = level() >= 0.95;
+  if (lv.full) hintShow();
+  saveFill(level());
 }
 
 // Феєрверк: конфеті й зірочки розлітаються з точки вгорі й падають
@@ -578,19 +657,26 @@ function loveBurst() {
 function loveStep(dt) {
   const r = lv.rnd;
   lv.clock += dt;
+  // Нахил плавно доганяє датчик (або автонахил після кнопки); падаючі квіти зносить у той бік
+  lv.gamma += ((lv.auto || lv.raw) - lv.gamma) * Math.min(1, dt / 200);
+  const drift = Math.sin(lv.gamma * Math.PI / 180) * 0.05;
   for (let i = 0; i < lv.flowers.length; i++) {
     const f = lv.flowers[i];
     f.y += f.vy * dt;
+    f.x += drift * dt;
     f.rot += f.vr * dt;
     const x = f.x + Math.sin(lv.clock / 900 + f.ph) * f.amp;
-    if (f.y >= ground(x)) {
-      if (!lv.full) {
+    if (x < -40 || x > lv.W + 40) lv.flowers[i] = newFlower(r, false);
+    else if (f.y >= ground(x)) {
+      if (lv.pour && lv.fly.length < 140) lv.fly.push({ ...f, x, vx: lv.pour.dir * 0.3, vy: -0.05, life: 0, max: 1200 });
+      else if (!lv.full) {
         settle({ ...f, x });
         if (level() >= 0.95) loveFull();
       }
       lv.flowers[i] = newFlower(r, false);
     }
   }
+  pourStep(dt);
   for (let i = 0; i < lv.hearts.length; i++) {
     const p = lv.hearts[i];
     p.y -= p.vy * dt;
@@ -661,18 +747,19 @@ function loveStop() {
   if (!lv) return;
   cancelAnimationFrame(lv.raf);
   if (!lv.full) saveFill(level());
-  shakeOff();
+  removeEventListener('deviceorientation', onTilt);
+  hintOff();
   lv = null;
 }
 
-// Для тестів і «Отладки»: засипати купу до частки f (1 — до верху, з проханням потрусити) і «потрусити»
+// Для тестів і «Отладки»: засипати купу до частки f (1 — до верху, з проханням нахилити) і натиснути кнопку
 export function weatherLoveFill(f = 1) {
   if (!lv) return;
   heap(f);
   if (level() >= 0.95) loveFull();
   else saveFill(level());
 }
-export const weatherLoveShake = () => loveScatter();
+export const weatherLoveTap = () => loveTap();
 
 function build(next) {
   if (next === 'love') return h('div', { class: 'weather-sky is-petals', 'aria-hidden': 'true' }, h('i', { class: 'wx-rose' }), ...loveBuild());
