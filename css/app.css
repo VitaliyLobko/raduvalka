@@ -7903,3 +7903,25 @@ html[data-dark] .wx-ground { background: linear-gradient(0deg, rgba(232, 120, 60
   50% { transform: translate(-3%, -18vh) scaleY(1.7); }
   100% { opacity: 0; transform: translate(2%, -36vh) scaleY(1); }
 }
+/* «🤯» вихор думок (js/weather.js): лілова імла, світіння в центрі вихору, знаки кружляють по колах і лишаються прямими */
+.wx-haze { inset: 0; background: linear-gradient(180deg, rgba(120, 86, 190, .42) 0%, rgba(178, 150, 230, .26) 50%, rgba(232, 208, 246, .3) 100%); }
+html[data-dark] .wx-haze { background: linear-gradient(180deg, rgba(40, 18, 78, .7) 0%, rgba(72, 36, 120, .45) 50%, rgba(110, 60, 150, .3) 100%); }
+.wx-core { left: 50%; top: 32%; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 236, 255, .55), rgba(214, 170, 255, .28) 45%, rgba(190, 140, 255, 0)); }
+.wx-swirl { left: 50%; top: 32%; width: 0; height: 0; }
+.wx-glyph { position: absolute; left: 0; top: 0; width: 2em; height: 2em; margin: -1em 0 0 -1em; display: grid; place-items: center;
+  font: 700 var(--s)/1 var(--ui); color: #FFF6FF; opacity: var(--o); text-shadow: 0 0 8px rgba(200, 150, 255, .9);
+  transform: rotate(var(--a)) translateX(var(--r)) rotate(calc(-1 * var(--a))); }
+.wx-glyph.is-emoji { text-shadow: none; filter: drop-shadow(0 0 6px rgba(220, 180, 255, .8)); }
+html:not([data-dark]) .wx-glyph:not(.is-emoji) { color: #5B2D8A; text-shadow: 0 0 8px rgba(255, 255, 255, .9); }
+.wx-puff { left: 50%; top: 32%; width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255, 250, 255, .95), rgba(230, 200, 255, .6) 40%, rgba(210, 170, 255, 0)); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.is-still) .wx-glyph { animation: wx-orbit var(--d) linear infinite; }
+  html:not(.is-still) .wx-core { animation: wx-glow 5s ease-in-out infinite alternate; }
+}
+@keyframes wx-orbit {
+  from { transform: rotate(var(--a)) translateX(var(--r)) rotate(calc(-1 * var(--a))); }
+  to { transform: rotate(calc(var(--a) + 360deg)) translateX(var(--r)) rotate(calc(-1 * var(--a) - 360deg)); }
+}
+html.is-mind .depth > .dv-rain { display: none !important; }
