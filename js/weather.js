@@ -5,6 +5,7 @@
 // Спека: тепла імла, велике сонце з променями, що поволі обертаються, над низом тремтить повітря.
 // «🤯» — вихор думок: справжня лійка смерчу гуляє по небу й вигинається, по ній угору закручуються 💡, «?», «!» і формули;
 // раз на 12–18 с під хмарою мʼяко спалахує «пуф»; швидкість обертання стала — прискорення читалось як ривки.
+// «🥰 Скучаю» — квіти падають і лягають купою, пливуть сердечка, час від часу конфеті; до кінця дня.
 // Менше руху чи «спокійний фон» — усе стоїть, без поривів
 import { h, reduceMotion } from './ui.js';
 import { windSound } from './sound.js';
@@ -368,6 +369,7 @@ function frame(now) {
 // Розмір екрана — лише при старті й повороті
 function measure() {
   if (tw) { tw.W = innerWidth; tw.H = innerHeight; }
+  if (lv && (lv.W !== innerWidth || lv.H !== innerHeight)) { loveSize(); loveDraw(); }
 }
 addEventListener('resize', measure);
 
@@ -389,7 +391,197 @@ function puffLoop() {
   gustTimer = setTimeout(() => { puff(); puffLoop(); }, 12000 + Math.random() * 6000);
 }
 
+// «🥰 Скучаю»: екран засипає — квіти падають, кружляють і лягають купою над полем вводу (купа росте, поки екран відкритий;
+// на старті вже є невелика гірка), знизу пливуть сердечка, раз на 7–11 с — феєрверк конфеті з зірочками.
+// Летюче — один canvas (dpr ≤ 2), купа — окремий нерухомий canvas: малюється лише коли ляже квітка
+const FLOWERS = ['🌸', '🌺', '🌷', '🌹', '🌼', '💐', '🌸', '🌷', '🌺'];
+const HEARTS = ['💖', '💗', '💕', '❤️', '💞', '💓'];
+const SPARKS = ['✨', '⭐', '🌟'];
+const CONFETTI = ['#FF6FA8', '#FFC94D', '#8FD3FF', '#B78CFF', '#7FE0A8', '#FF8F70'];
+const GROUND = 0.85;
+const PILE_MAX = 0.13;
+const BUCKETS = 28;
+let lv = null;
+
+// Емодзі в картинку — раз на розмір
+function emojiImg(e, size) {
+  const key = `${e}|${size}`;
+  const have = lv.sprites.get(key);
+  if (have) return have;
+  const s = Math.ceil(size * 1.35);
+  const c = document.createElement('canvas');
+  c.width = c.height = Math.ceil(s * lv.dpr);
+  const x = c.getContext('2d');
+  x.scale(lv.dpr, lv.dpr);
+  x.font = `${size}px sans-serif`;
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText(e, s / 2, s / 2 + size * 0.06);
+  const img = { c, s };
+  lv.sprites.set(key, img);
+  return img;
+}
+
+const ground = (x) => lv.H * GROUND - lv.heights[Math.max(0, Math.min(BUCKETS - 1, Math.floor(x / lv.W * BUCKETS)))];
+
+function newFlower(r, spread) {
+  const size = Math.round(18 + r() * 16);
+  return { e: FLOWERS[Math.floor(r() * FLOWERS.length)], size, x: r() * lv.W, y: spread ? r() * lv.H * GROUND - lv.H * 0.15 : -size - r() * lv.H * 0.4,
+    vy: 0.035 + r() * 0.04, ph: r() * 6.3, amp: 14 + r() * 26, rot: r() * 6.3, vr: (r() - 0.5) * 0.003 };
+}
+function newHeart(r, spread) {
+  const size = Math.round(16 + r() * 18);
+  return { e: HEARTS[Math.floor(r() * HEARTS.length)], size, x: r() * lv.W, y: spread ? lv.H * (0.1 + r() * 0.8) : lv.H * GROUND + r() * 60,
+    vy: 0.03 + r() * 0.035, ph: r() * 6.3, amp: 10 + r() * 18 };
+}
+
+// Квітка лягає на купу: малюємо її в нерухомий шар і піднімаємо «землю» в цьому місці (з сусідами — щоб купа була пологою)
+function settle(f) {
+  const { pctx, dpr } = lv;
+  const img = emojiImg(f.e, f.size);
+  const gy = ground(f.x);
+  pctx.save();
+  pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  pctx.translate(f.x, gy - f.size * 0.25);
+  pctx.rotate(f.rot);
+  pctx.drawImage(img.c, -img.s / 2, -img.s / 2, img.s, img.s);
+  pctx.restore();
+  const b = Math.floor(f.x / lv.W * BUCKETS);
+  const cap = lv.H * PILE_MAX;
+  for (let i = -1; i <= 1; i++) {
+    const k = b + i;
+    if (k >= 0 && k < BUCKETS) lv.heights[k] = Math.min(cap, lv.heights[k] + f.size * (i ? 0.1 : 0.22));
+  }
+}
+
+function loveSize() {
+  const { canvas, pile } = lv;
+  lv.W = innerWidth;
+  lv.H = innerHeight;
+  lv.dpr = Math.min(2, devicePixelRatio || 1);
+  for (const c of [canvas, pile]) {
+    c.width = Math.round(lv.W * lv.dpr);
+    c.height = Math.round(lv.H * lv.dpr);
+  }
+  lv.heights = new Float32Array(BUCKETS);
+  lv.sprites = new Map();
+  // Гірка вже є, коли відкриваєш
+  const r = seeded(77);
+  for (let i = 0; i < 46; i++) settle({ ...newFlower(r, false), x: r() * lv.W });
+}
+
+function loveBuild() {
+  const canvas = h('canvas', { class: 'wx-love' });
+  const pile = h('canvas', { class: 'wx-pile' });
+  lv = { canvas, ctx: canvas.getContext('2d'), pile, pctx: pile.getContext('2d'), W: 0, H: 0, dpr: 1, heights: new Float32Array(BUCKETS),
+    sprites: new Map(), flowers: [], hearts: [], bits: [], clock: 0, last: 0, raf: 0, next: 3500, rnd: seeded(5) };
+  return [pile, canvas];
+}
+
+function loveStart() {
+  loveSize();
+  const r = lv.rnd;
+  lv.flowers = Array.from({ length: 26 }, () => newFlower(r, true));
+  lv.hearts = Array.from({ length: 14 }, () => newHeart(r, true));
+  loveDraw();
+}
+
+// Феєрверк: конфеті й зірочки розлітаються з точки вгорі й падають
+function loveBurst() {
+  if (!lv) return;
+  const r = Math.random;
+  const x0 = lv.W * (0.2 + r() * 0.6);
+  const y0 = lv.H * (0.2 + r() * 0.25);
+  for (let i = 0; i < 40; i++) {
+    const a = r() * Math.PI * 2;
+    const v = 0.12 + r() * 0.22;
+    const star = i % 4 === 0;
+    lv.bits.push({ x: x0, y: y0, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.12, life: 0, max: 2200 + r() * 1200, rot: r() * 6.3, vr: (r() - 0.5) * 0.02,
+      star: star ? SPARKS[i % SPARKS.length] : '', c: CONFETTI[i % CONFETTI.length], size: star ? 14 + r() * 8 : 0 });
+  }
+}
+
+function loveStep(dt) {
+  const r = lv.rnd;
+  lv.clock += dt;
+  for (let i = 0; i < lv.flowers.length; i++) {
+    const f = lv.flowers[i];
+    f.y += f.vy * dt;
+    f.rot += f.vr * dt;
+    const x = f.x + Math.sin(lv.clock / 900 + f.ph) * f.amp;
+    if (f.y >= ground(x)) {
+      if (lv.heights.some((v) => v < lv.H * PILE_MAX)) settle({ ...f, x });
+      lv.flowers[i] = newFlower(r, false);
+    }
+  }
+  for (let i = 0; i < lv.hearts.length; i++) {
+    const p = lv.hearts[i];
+    p.y -= p.vy * dt;
+    if (p.y < -p.size * 2) lv.hearts[i] = newHeart(r, false);
+  }
+  lv.bits = lv.bits.filter((b) => {
+    b.life += dt;
+    b.vy += 0.00035 * dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.vx *= 0.995;
+    b.rot += b.vr * dt;
+    return b.life < b.max;
+  });
+  lv.next -= dt;
+  if (lv.next <= 0) { loveBurst(); lv.next = 7000 + Math.random() * 4000; }
+}
+
+function loveDraw() {
+  const { ctx, dpr, W, H } = lv;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  for (const p of lv.hearts) {
+    const img = emojiImg(p.e, p.size);
+    const k = 1 + 0.08 * Math.sin(lv.clock / 280 + p.ph);
+    const x = p.x + Math.sin(lv.clock / 1300 + p.ph) * p.amp;
+    ctx.globalAlpha = Math.min(1, p.y / (H * 0.2)) * Math.min(1, (H * GROUND + 40 - p.y) / 80) * 0.85;
+    ctx.drawImage(img.c, x - img.s * k / 2, p.y - img.s * k / 2, img.s * k, img.s * k);
+  }
+  ctx.globalAlpha = 1;
+  for (const f of lv.flowers) {
+    const img = emojiImg(f.e, f.size);
+    const x = f.x + Math.sin(lv.clock / 900 + f.ph) * f.amp;
+    ctx.setTransform(dpr, 0, 0, dpr, x * dpr, f.y * dpr);
+    ctx.rotate(f.rot);
+    ctx.drawImage(img.c, -img.s / 2, -img.s / 2, img.s, img.s);
+  }
+  for (const b of lv.bits) {
+    ctx.setTransform(dpr, 0, 0, dpr, b.x * dpr, b.y * dpr);
+    ctx.rotate(b.rot);
+    ctx.globalAlpha = Math.min(1, (b.max - b.life) / 600);
+    if (b.star) {
+      const img = emojiImg(b.star, Math.round(b.size));
+      ctx.drawImage(img.c, -img.s / 2, -img.s / 2, img.s, img.s);
+    } else {
+      ctx.fillStyle = b.c;
+      ctx.fillRect(-3, -5, 6, 10);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function loveFrame(now) {
+  if (!lv) return;
+  lv.raf = requestAnimationFrame(loveFrame);
+  const dt = now - lv.last;
+  if (dt < 12) return;
+  lv.last = now;
+  if (!idle()) { loveStep(Math.min(50, dt)); loveDraw(); }
+}
+
+function loveStop() {
+  if (lv) cancelAnimationFrame(lv.raf);
+  lv = null;
+}
+
 function build(next) {
+  if (next === 'love') return h('div', { class: 'weather-sky is-petals', 'aria-hidden': 'true' }, h('i', { class: 'wx-rose' }), ...loveBuild());
   if (next === 'mind') {
     return h('div', { class: 'weather-sky is-mind', 'aria-hidden': 'true' }, h('i', { class: 'wx-haze' }), tornado());
   }
@@ -401,18 +593,20 @@ function build(next) {
     h('i', { class: 'wx-warm' }), h('i', { class: 'wx-rays' }), h('i', { class: 'wx-sun' }), h('i', { class: 'wx-ground' }), ...waves());
 }
 
-// 'snow' | 'heat' | 'mind' | '' — увімкнути, змінити чи прибрати погоду на фоні
+// 'snow' | 'heat' | 'mind' | 'love' | '' — увімкнути, змінити чи прибрати погоду на фоні
 export function weather(next = '') {
   if (next === kind) return;
   clearTimeout(gustTimer);
   clearInterval(windTimer);
   tornadoStop();
+  loveStop();
   const old = sky;
   sky = null;
   kind = next;
   html.classList.toggle('is-snowstorm', next === 'snow');
   html.classList.toggle('is-heat', next === 'heat');
   html.classList.toggle('is-mind', next === 'mind');
+  html.classList.toggle('is-petals', next === 'love');
   windSync();
   // Стара погода розходиться за 2 с (без руху — одразу)
   if (old && !reduceMotion) old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 2000, easing: 'ease-in', fill: 'forwards' }).onfinish = () => old.remove();
@@ -431,6 +625,10 @@ export function weather(next = '') {
       puffLoop();
     }
   }
+  if (next === 'love') {
+    loveStart();
+    if (!calm()) lv.raf = requestAnimationFrame(loveFrame);
+  }
   if (next === 'snow') {
     gustLoop();
     windTimer = setInterval(windSync, 2000);
@@ -438,5 +636,5 @@ export function weather(next = '') {
 }
 
 // Для «Отладки» й тестів: порив чи «пуф» зараз і яка погода зараз
-export const weatherGust = () => (kind === 'mind' ? puff() : gust());
+export const weatherGust = () => (kind === 'mind' ? puff() : kind === 'love' ? loveBurst() : gust());
 export const weatherNow = () => kind;

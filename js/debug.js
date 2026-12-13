@@ -60,7 +60,7 @@ function previewHalloween() {
 // Проба грози (небо, дощ, перша блискавка за 1,5 с), веселки, хуртовини чи спеки — на хвилину; потім усе як насправді (stormRestore)
 async function previewStorm(kind) {
   const [m, c, w] = await Promise.all([import('./storm.js'), import('./checkin.js'), import('./weather.js')]);
-  const wx = { snow: '🌨 Метель', heat: '☀️ Жара', mind: '🌪 Вихрь мыслей' }[kind];
+  const wx = { snow: '🌨 Метель', heat: '☀️ Жара', mind: '🌪 Вихрь мыслей', love: '💐 Цветы и сердечки' }[kind];
   w.weather(wx ? kind : '');
   if (wx) {
     m.storm(false);
@@ -218,7 +218,8 @@ function openSky() {
       aboutRow('🌈', 'Показать радугу', 'Как будет у обоих до конца дня после грозы — на минуту', later(() => close(), () => previewStorm('bow'))),
       aboutRow('🌨', 'Посмотреть метель', 'Как будет у обоих после «🥶» — на минуту, только у тебя', later(() => close(), () => previewStorm('snow'))),
       aboutRow('☀️', 'Посмотреть жару', 'Как будет у обоих после «🥵» — на минуту, только у тебя', later(() => close(), () => previewStorm('heat'))),
-      aboutRow('🌪', 'Посмотреть вихрь мыслей', 'Как будет у обоих после «🤯» — на минуту, только у тебя', later(() => close(), () => previewStorm('mind')))),
+      aboutRow('🌪', 'Посмотреть вихрь мыслей', 'Как будет у обоих после «🤯» — на минуту, только у тебя', later(() => close(), () => previewStorm('mind'))),
+      aboutRow('💐', 'Посмотреть цветы', 'Как будет у обоих после «🥰 Скучаю» — на минуту, только у тебя', later(() => close(), () => previewStorm('love')))),
     aboutGroup('Ночное небо',
       aboutRow('🌠', 'Показать звездопад', 'Как в ночь Геминид, 13–14 декабря, — 30 секунд в твоём небе', later(() => close(), () => previewShower(false))),
       aboutRow('💗', 'Звездопад у неё', 'Её ночное небо с розовыми звёздами — 30 секунд', later(() => close(), () => previewShower(true))),
@@ -245,7 +246,7 @@ export function openDebug() {
     h('p', { class: 'hint' }, 'Видно только тебе. Отсюда ничего не уходит, кроме твоего новогоднего пожелания — его она увидит 1 января'),
     aboutGroup('Посмотреть',
       aboutRow('🎉', 'Праздники', 'Новый год, дни рождения, 14 февраля, Хэллоуин', sub(openHolidays)),
-      aboutRow('🌦', 'Небо и погода', 'Гроза, радуга, метель, жара, вихрь мыслей, звездопад, луна', sub(openSky)),
+      aboutRow('🌦', 'Небо и погода', 'Гроза, радуга, метель, жара, вихрь мыслей, цветы, звездопад, луна', sub(openSky)),
       aboutRow('🥠', 'Печеньки', 'Обычная, золотая, новогодняя — пробные', sub(openCookies))),
     aboutGroup('Справочники',
       aboutRow('📜', 'Все предсказания', null, sub(openFortunes)),

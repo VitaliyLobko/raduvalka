@@ -7912,3 +7912,8 @@ html[data-dark] .wx-haze { background: linear-gradient(180deg, rgba(40, 18, 78, 
 .wx-puff { left: 50%; top: 9%; width: 300px; height: 160px; margin: -80px 0 0 -150px; border-radius: 50%; opacity: 0;
   background: radial-gradient(closest-side, rgba(255, 250, 255, .95), rgba(230, 200, 255, .6) 40%, rgba(210, 170, 255, 0)); }
 html.is-mind .depth > .dv-rain { display: none !important; }
+/* «🥰 Скучаю» (js/weather.js): рожева тепла імла; квіти, сердечка й конфеті малює canvas, купа квітів — окремий canvas */
+.wx-rose { inset: 0; background: linear-gradient(180deg, rgba(255, 182, 214, .32) 0%, rgba(255, 205, 228, .18) 55%, rgba(255, 170, 205, .34) 100%); }
+html[data-dark] .wx-rose { background: linear-gradient(180deg, rgba(120, 30, 80, .45) 0%, rgba(90, 30, 90, .25) 55%, rgba(150, 50, 100, .4) 100%); }
+.wx-love, .wx-pile { position: absolute; inset: 0; width: 100%; height: 100%; }
+html.is-petals .depth > .dv-rain { display: none !important; }
