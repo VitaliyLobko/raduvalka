@@ -269,7 +269,7 @@ export async function checkIn(mood = null) {
     if (r.queued) toast(`Нет связи. Отметка уйдёт сама, когда будет интернет, — с временем ${hhmm(at)}`);
     else if (storm && !was) toast(`⛈️ Гроза. ${cap(partner)} не сможет позвонить, а ${iAmHe() ? 'её' : 'его'} письма подождут. Снять — тап по ⛈️`);
     else if (was && !storm) toast(`🌤 Гроза прошла${r.held ? `. Пока она шла, пришло ${r.held} ${lettersWord(r.held)}` : ''}`);
-    else if (WEATHER[mood]) toast(`${{ snow: '🌨 Метель', heat: '☀️ Жара', mind: '🌀 Вихрь мыслей' }[WEATHER[mood]]} у вас обоих до твоей следующей отметки. ${cap(partner)} ${r.sent ? 'узнает сразу' : 'увидит, когда откроет Радовалку'}`);
+    else if (WEATHER[mood]) toast(`${{ snow: '🌨 Метель', heat: '☀️ Жара', mind: '🌪 Смерч идей' }[WEATHER[mood]]} у вас обоих до твоей следующей отметки. ${cap(partner)} ${r.sent ? 'узнает сразу' : 'увидит, когда откроет Радовалку'}`);
     else if (r.sent) toast(`${cap(partner)} узнает 👌${tip}`);
     else if (!r.reaches) toast(`Отмечено. ${cap(who().partner)} увидит, когда откроет Радовалку`);
     else toast(`Отмечено 👌${tip}`);

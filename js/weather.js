@@ -1,10 +1,10 @@
-// Погода від настрою (checkin.js weatherOf): «🥶 Замерзаю» — хуртовина, «🥵 Жарко» — спека з маревом, «🤯» — вихор думок. В обох на фоні,
+// Погода від настрою (checkin.js weatherOf): «🥶 Замерзаю» — хуртовина, «🥵 Жарко» — спека з маревом, «🤯» — смерч ідей. В обох на фоні,
 // поки той, хто відмітив, не відмітиться інакше, і не довше кінця дня; гроза важливіша — під нею погоди нема.
 // Хуртовина: холодна імла, сніг косо за вітром двома шарами, пориви раз на 6–12 с (сніг мчить швидше, біліє імла),
 // позьомка внизу, іній по краях. Звук — тихий вітер (sound.js windSound), лише зі звуками й на відкритому екрані.
 // Спека: тепла імла, велике сонце з променями, що поволі обертаються, над низом тремтить повітря.
-// «🤯» — вихор думок: угорі неба по спіралі кружляють «?», «!», ✨, 💭, ∞, π (ближчі до центру — швидше); раз на 12–18 с
-// вихор стягується в центр і розлітається з мʼяким «пуф».
+// «🤯» — смерч ідей: лійка посеред неба, по ній знизу вгору закручуються 💡, «?», «!», ✨, 💭 і вгорі розлітаються;
+// раз на 12–18 с смерч на мить розкручується швидше з мʼяким «пуф» угорі.
 // Менше руху чи «спокійний фон» — усе стоїть, без поривів
 import { h, reduceMotion } from './ui.js';
 import { windSound } from './sound.js';
@@ -86,28 +86,84 @@ function gustLoop() {
   gustTimer = setTimeout(() => { gust(); gustLoop(); }, 6000 + Math.random() * 6000);
 }
 
-// Вихор думок: знаки на колах різного радіуса; період росте з радіусом — спіраль, що закручується
-const GLYPHS = ['?', '!', '✨', '💭', '∞', 'π', '?!', '★', '∑', '≈', '💡', '?', '!', '✨', '∞', '💭', '?', '★', '!?', 'π', '✨', '?'];
-function swirl() {
-  const r = seeded(23);
-  const kids = GLYPHS.map((g, i) => {
-    const rad = 34 + (i / GLYPHS.length) * 150 + r() * 14;
-    const el = h('i', { class: `wx-glyph${/[\u{1F300}-\u{1FAFF}\u2728]/u.test(g) ? ' is-emoji' : ''}` }, g);
-    el.style.cssText = `--a:${(i * 137.5 % 360).toFixed(0)}deg;--r:${rad.toFixed(0)}px;--d:${(5 + rad / 14).toFixed(1)}s;`
-      + `--s:${(13 + r() * 13).toFixed(0)}px;--o:${(0.55 + r() * 0.4).toFixed(2)}`;
+// Смерч ідей: лійка, вузька внизу й широка вгорі (частки висоти екрана); знаки піднімаються по ній від вістря вгору,
+// закручуючись по витку, що ширшає, — ближчі до нас (перед лійкою) більші й яскравіші; вгорі розлітаються й тануть.
+// Рух — requestAnimationFrame, лише transform і opacity; поки екран схований чи під шторкою — стоїть
+const GLYPHS = ['💡', '?', '!', '✨', '💭', '∞', 'π', '?!', '★', '💡', '∑', '≈', '!', '?', '✨', '💡', '💭', '!?', '★', 'π', '?', '✨', '💡', '!', '∞', '?'];
+const TOP = 0.07;
+const TIP = 0.62;
+const RISE = 9000;
+const funnelR = () => Math.min(innerWidth * 0.42, 190);
+let tw = null;
+
+// Тіло смерчу — стос мʼяких кілець, що вужчають донизу (ширина — як радіус витка в place()) і гойдаються з
+// відставанням одне від одного: лійка вигинається, як жива
+const RINGS = 15;
+function rings() {
+  const rMax = funnelR();
+  return Array.from({ length: RINGS }, (_, i) => {
+    const t = 1 - i / (RINGS - 1);
+    const w = 2 * (6 + rMax * t ** 1.5) + 24;
+    const el = h('i', { class: 'wx-ring' });
+    el.style.cssText = `top:${((TOP + (TIP - TOP) * (i / (RINGS - 1))) * 100).toFixed(1)}%;width:${w.toFixed(0)}px;height:${(14 + 30 * t).toFixed(0)}px;`
+      + `margin-left:${(-w / 2).toFixed(0)}px;--dl:${(-i * 0.18).toFixed(2)}s;--sw:${(4 + 10 * (1 - t)).toFixed(0)}px`;
     return el;
   });
-  return h('i', { class: 'wx-swirl' }, ...kids);
 }
 
-// «Пуф»: вихор стискається в точку й розлітається, хмаринка-спалах у центрі
+function tornado() {
+  const r = seeded(23);
+  const els = GLYPHS.map((g) => {
+    const el = h('i', { class: `wx-glyph${/[\u{1F300}-\u{1FAFF}✨]/u.test(g) ? ' is-emoji' : ''}` }, g);
+    el.style.setProperty('--s', `${(14 + r() * 12).toFixed(0)}px`);
+    return el;
+  });
+  tw = { els, ph: GLYPHS.map((_, i) => (i / GLYPHS.length + r() * 0.03) % 1), th: GLYPHS.map(() => r() * Math.PI * 2),
+    speed: 1, clock: 0, last: performance.now(), raf: 0 };
+  return h('i', { class: 'wx-tornado' }, ...rings(), h('i', { class: 'wx-dust' }), ...els, h('i', { class: 'wx-puff' }));
+}
+
+function place() {
+  const H = innerHeight;
+  const cx = innerWidth / 2;
+  const top = H * TOP;
+  const tip = H * TIP;
+  const rMax = funnelR();
+  tw.els.forEach((el, i) => {
+    const t = (tw.ph[i] + tw.clock / RISE) % 1;
+    const out = t > 0.86 ? (t - 0.86) / 0.14 : 0;
+    const rad = 6 + rMax * t ** 1.5 + out * 140;
+    const th = tw.th[i] + t * 7 * Math.PI + tw.clock / 650;
+    const depth = (Math.sin(th) + 1) / 2;
+    const x = cx + rad * Math.cos(th);
+    const y = tip - (tip - top) * t + rad * 0.16 * Math.sin(th) - out * 30;
+    const k = 0.65 + 0.5 * depth;
+    const o = Math.min(1, t * 7) * (1 - out) * (0.45 + 0.55 * depth);
+    el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${k.toFixed(3)})`;
+    el.style.opacity = o.toFixed(3);
+  });
+}
+
+function frame(now) {
+  if (!tw) return;
+  const dt = Math.min(100, now - tw.last);
+  tw.last = now;
+  if (!idle()) { tw.clock += dt * tw.speed; place(); }
+  tw.raf = requestAnimationFrame(frame);
+}
+
+function tornadoStop() {
+  if (tw) cancelAnimationFrame(tw.raf);
+  tw = null;
+}
+
+// «Пуф»: смерч на мить розкручується втричі швидше, вгорі спалахує хмаринка — ідеї вилітають
 function puff() {
-  if (!sky || kind !== 'mind' || idle() || calm()) return;
-  sky.querySelector('.wx-swirl')?.animate([
-    { scale: '1', rotate: '0deg' }, { scale: '.12', rotate: '-200deg', offset: 0.55, easing: 'cubic-bezier(.2,.9,.3,1.3)' },
-    { scale: '1.35', rotate: '-240deg', offset: 0.78 }, { scale: '1', rotate: '-250deg' }], { duration: 2600, easing: 'ease-in' });
-  sky.querySelector('.wx-puff')?.animate([{ opacity: 0, scale: '.2' }, { opacity: 0, scale: '.2', offset: 0.5 },
-    { opacity: 0.85, scale: '1', offset: 0.6 }, { opacity: 0, scale: '2.4' }], { duration: 2600, easing: 'ease-out' });
+  if (!sky || kind !== 'mind' || !tw || idle() || calm()) return;
+  tw.speed = 3;
+  setTimeout(() => { if (tw) tw.speed = 1; }, 1300);
+  sky.querySelector('.wx-puff')?.animate([{ opacity: 0, scale: '.3' }, { opacity: 0.9, scale: '1', offset: 0.25 }, { opacity: 0, scale: '2.2' }],
+    { duration: 1800, easing: 'ease-out' });
 }
 function puffLoop() {
   clearTimeout(gustTimer);
@@ -116,8 +172,7 @@ function puffLoop() {
 
 function build(next) {
   if (next === 'mind') {
-    return h('div', { class: 'weather-sky is-mind', 'aria-hidden': 'true' },
-      h('i', { class: 'wx-haze' }), h('i', { class: 'wx-core' }), swirl(), h('i', { class: 'wx-puff' }));
+    return h('div', { class: 'weather-sky is-mind', 'aria-hidden': 'true' }, h('i', { class: 'wx-haze' }), tornado());
   }
   if (next === 'snow') {
     return h('div', { class: 'weather-sky is-snow', 'aria-hidden': 'true' },
@@ -132,6 +187,7 @@ export function weather(next = '') {
   if (next === kind) return;
   clearTimeout(gustTimer);
   clearInterval(windTimer);
+  tornadoStop();
   const old = sky;
   sky = null;
   kind = next;
@@ -146,8 +202,14 @@ export function weather(next = '') {
   sky = build(next);
   (document.querySelector('.depth-root') || document.body).append(sky);
   if (!reduceMotion) sky.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 2500, easing: 'ease-out' });
-  if (next === 'mind') setTimeout(puff, 2500);
-  if (next === 'mind') puffLoop();
+  if (next === 'mind') {
+    place();
+    if (!calm()) {
+      tw.raf = requestAnimationFrame(frame);
+      setTimeout(puff, 2500);
+      puffLoop();
+    }
+  }
   if (next === 'snow') {
     gustLoop();
     windTimer = setInterval(windSync, 2000);
