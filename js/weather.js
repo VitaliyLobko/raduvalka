@@ -86,119 +86,243 @@ function gustLoop() {
   gustTimer = setTimeout(() => { gust(); gustLoop(); }, 6000 + Math.random() * 6000);
 }
 
-// Вихор думок: справжня лійка торнадо — сотні мʼяких клубків пилу, що кружляють навколо зігнутої осі (широко під хмарою,
-// тонким хоботом донизу), біля землі — вихор уламків. Вісь гуляє: низ ходить по екрану, тіло вигинається.
-// Знаки й формули підіймаються по тій самій осі від вістря до хмари й там розлітаються. Малює canvas (dpr ≤ 2)
+// Вихор думок: лійка торнадо — «димова тканина» натягнута смужками на зігнуту вісь (широко під хмарою, тонким хоботом
+// донизу) і зсувається вбік — обертається; клубки по краях, біля землі — вихор уламків. Вісь гуляє: низ ходить по екрану,
+// тіло вигинається. Знаки й формули підіймаються по тій самій осі й угорі розлітаються.
+// Усе на двох canvas: дим — у половину роздільності (мʼякий, у рази дешевше), знаки — у повній; кадр — не частіше 30 на с.
+// Жодних змін style щокадру й читань innerWidth у циклі — інакше сторінка перераховується й гальмує
 const GLYPHS = ['E=mc²', '💡', '?', 'a²+b²=c²', '!', '∫', '✨', 'π≈3,14', '?!', '√2', '💭', 'x²', '∞', 'eⁱᵖ+1=0', '💡',
   '∑', '!?', '2+2', '?', 'sin x', '✨', 'Δ', '!', 'φ', '💡', 'n!'];
 const TOP = 0.08;
 const TIP = 0.66;
 const RISE = 9000;
-const PUFFS = 520;
-const DEBRIS = 46;
-const CLOUD = 22;
+const PUFFS = 110;
+const DEBRIS = 28;
+const CLOUD = 16;
+const BANDS = 5;
+const TWIST = 7;
+const OMEGA = 1 / 420;
+const SCALE = 0.5;
 let tw = null;
 
-const rTop = () => Math.min(innerWidth * 0.34, 165);
+// Розміри екрана — у tw.W, tw.H (measure): читати innerWidth біля кожного клубка після зсуву знаків — це
+// перерахунок розкладки сторінки сотні разів за кадр
+const rTop = () => Math.min(tw.W * 0.34, 165);
 // Радіус лійки на висоті u (0 — під хмарою, 1 — вістря): увігнутий конус, як у справжнього смерчу
 const radius = (u) => 7 + (rTop() - 7) * (1 - u) ** 2.3;
-// Кутова швидкість: унизу крутить швидше
-const spin = (u) => 1 / (300 + 520 * (1 - u));
-
 // Вісь: верх майже на місці, низ гуляє по екрану; посередині тіло вигинається хвилею
 function axis(u) {
-  const W = innerWidth;
+  const W = tw.W;
   const c = tw.clock;
   const top = W / 2 + W * 0.06 * Math.sin(c / 9000);
   const low = W / 2 + W * 0.2 * Math.sin(c / 6100) + W * 0.07 * Math.sin(c / 2300 + 1);
   return top + (low - top) * u ** 1.4 + W * 0.06 * Math.sin(u * Math.PI) * Math.sin(c / 1700);
 }
 
-// Мʼякий клубок: радіальний градієнт, намальований раз на тему
-function sprite(dark) {
+// Мʼякий клубок: радіальний градієнт; два відтінки — освітлений бік і тінь
+const TONES = { dark: [[238, 228, 255], [150, 128, 205]], light: [[150, 128, 190], [70, 50, 108]] };
+function sprite([r, g, b]) {
   const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  const [r, gg, b] = dark ? [222, 206, 255] : [96, 70, 138];
-  gr.addColorStop(0, `rgba(${r},${gg},${b},1)`);
-  gr.addColorStop(0.45, `rgba(${r},${gg},${b},.5)`);
-  gr.addColorStop(1, `rgba(${r},${gg},${b},0)`);
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 64, 64);
+  c.width = c.height = 48;
+  const x = c.getContext('2d');
+  const gr = x.createRadialGradient(24, 24, 0, 24, 24, 24);
+  gr.addColorStop(0, `rgba(${r},${g},${b},1)`);
+  gr.addColorStop(0.45, `rgba(${r},${g},${b},.5)`);
+  gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 48, 48);
   return c;
 }
 
 function tornado() {
   const r = seeded(23);
-  const els = GLYPHS.map((g) => {
-    const emoji = /[\u{1F300}-\u{1FAFF}✨]/u.test(g);
-    const el = h('i', { class: `wx-glyph${emoji ? ' is-emoji' : g.length > 2 ? ' is-math' : ''}` }, g);
-    el.style.setProperty('--s', `${(g.length > 4 ? 12 + r() * 4 : 14 + r() * 10).toFixed(0)}px`);
-    return el;
-  });
+  const els = GLYPHS.map((g) => ({ g, size: g.length > 4 ? 12 + r() * 4 : 14 + r() * 10 }));
   const canvas = h('canvas', { class: 'wx-vortex' });
+  const ideas = h('canvas', { class: 'wx-ideas' });
+  const layer = document.createElement('canvas');
   tw = {
-    els, canvas, ctx: canvas.getContext('2d'), sprites: {},
+    els, canvas, ctx: canvas.getContext('2d'), ideas, ictx: ideas.getContext('2d'), glyphs: {}, layer, lctx: layer.getContext('2d'), edges: null, sprites: {},
     ph: GLYPHS.map((_, i) => (i / GLYPHS.length + r() * 0.03) % 1), th: GLYPHS.map(() => r() * Math.PI * 2),
-    puffs: Array.from({ length: PUFFS }, () => ({ u: r(), th: r() * Math.PI * 2, s: 0.7 + r() * 0.6, a: 0.5 + r() * 0.5 })),
+    // Три чверті клубків — у смугах, що спіраллю обвивають лійку (видно обертання), решта — рівно по тілу
+    puffs: Array.from({ length: PUFFS }, (_, i) => ({ u: r(), off: i % 4 ? (i % BANDS) * Math.PI * 2 / BANDS + (r() - 0.5) * 0.8 : r() * Math.PI * 2,
+      s: 0.75 + r() * 0.5, a: 0.55 + r() * 0.45 })),
     debris: Array.from({ length: DEBRIS }, () => ({ k: r(), th: r() * Math.PI * 2, s: 0.5 + r() * 0.8, h: r() })),
     cloud: Array.from({ length: CLOUD }, () => ({ th: r() * Math.PI * 2, k: 0.6 + r() * 0.7, s: 0.8 + r() * 0.6 })),
-    speed: 1, clock: r() * 20000, last: performance.now(), raf: 0,
+    speed: 1, clock: r() * 20000, rot: 0, last: 0, raf: 0,
   };
-  return h('i', { class: 'wx-tornado' }, canvas, ...els, h('i', { class: 'wx-puff' }));
+  return h('i', { class: 'wx-tornado' }, canvas, ideas, h('i', { class: 'wx-puff' }));
+}
+
+// «Димова тканина» лійки: смуга з клубків, що безшовно повторюється вбік і вниз (TEX_W × TEX_H, праворуч — копія
+// перших TEX_W/2, щоб брати шматок без розриву). Малюється раз на тему
+const TEX_W = 512;
+const TEX_H = 192;
+function fabric(lit, shade) {
+  const c = document.createElement('canvas');
+  c.width = TEX_W * 1.5;
+  c.height = TEX_H;
+  const x = c.getContext('2d');
+  const r = seeded(41);
+  for (let i = 0; i < 140; i++) {
+    const px = r() * TEX_W;
+    const py = r() * TEX_H;
+    const s = 44 + r() * 76;
+    x.globalAlpha = 0.18 + r() * 0.32;
+    const img = r() < 0.55 ? lit : shade;
+    // Повтор по краях — щоб тканина зшивалась сама з собою
+    for (const dx of [-TEX_W, 0, TEX_W]) for (const dy of [-TEX_H, 0, TEX_H]) x.drawImage(img, px + dx - s / 2, py + dy - s / 2, s, s);
+  }
+  x.globalAlpha = 1;
+  return c;
+}
+
+// Мʼякий край смужки: прозоро → щільно (ліворуч) і навпаки (праворуч); стирає краї через destination-out
+function edges() {
+  return [1, -1].map((dir) => {
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 1;
+    const x = c.getContext('2d');
+    const g = x.createLinearGradient(dir > 0 ? 0 : 32, 0, dir > 0 ? 32 : 0, 0);
+    g.addColorStop(0, 'rgba(0,0,0,1)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 32, 1);
+    return c;
+  });
 }
 
 function draw() {
-  const { canvas, ctx } = tw;
-  const W = innerWidth;
-  const H = innerHeight;
-  const dpr = Math.min(2, devicePixelRatio || 1);
-  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
+  const { canvas, ctx, W, H } = tw;
+  if (canvas.width !== Math.round(W * SCALE) || canvas.height !== Math.round(H * SCALE)) {
+    canvas.width = tw.layer.width = Math.round(W * SCALE);
+    canvas.height = tw.layer.height = Math.round(H * SCALE);
   }
-  const dark = html.hasAttribute('data-dark');
-  const img = tw.sprites[dark] || (tw.sprites[dark] = sprite(dark));
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const theme = html.hasAttribute('data-dark') ? 'dark' : 'light';
+  const dark = theme === 'dark';
+  const set = tw.sprites[theme] || (tw.sprites[theme] = (([l, s]) => [l, s, fabric(l, s)])(TONES[theme].map(sprite)));
+  const [lit, shade, tex] = set;
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   ctx.clearRect(0, 0, W, H);
   const top = H * TOP;
   const tip = H * TIP;
-  const blob = (x, y, size, a) => { ctx.globalAlpha = a; ctx.drawImage(img, x - size / 2, y - size / 2, size, size); };
-  // Хмара, з якої звисає лійка: широкі клубки, що поволі обертаються
+  const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`;
+  const [cLit, cShade] = TONES[theme];
+  const blob = (img, x, y, size, a) => { ctx.globalAlpha = a; ctx.drawImage(img, x - size / 2, y - size / 2, size, size); };
+  // Хмара, з якої звисає лійка: темна основа й світліші клубки зверху, поволі обертається
   const tx = axis(0);
-  for (const p of tw.cloud) {
-    const R = rTop() * 1.25 * p.k;
-    blob(tx + R * Math.cos(p.th), top - 10 + R * 0.18 * Math.sin(p.th), 80 * p.s, 0.16);
+  tw.cloud.forEach((p, i) => {
+    const th = p.th + tw.rot * 0.25;
+    const R = rTop() * 1.3 * p.k;
+    blob(i % 3 ? shade : lit, tx + R * Math.cos(th), top - 14 + R * 0.2 * Math.sin(th), 96 * p.s, i % 3 ? 0.22 : 0.16);
+  });
+  // Тіло: смужками згори донизу натягуємо тканину на лійку; зсув убік — обертання (унизу закручено сильніше),
+  // зсув угору — дим піднімається. Малюється на окремому шарі: краї кожної смужки стираються до прозорого
+  const lc = tw.lctx;
+  lc.setTransform(1, 0, 0, 1, 0, 0);
+  lc.clearRect(0, 0, tw.layer.width, tw.layer.height);
+  const [eL, eR] = tw.edges || (tw.edges = edges());
+  const N = 60;
+  const span = tip - top;
+  const turn = TEX_W / (Math.PI * 2);
+  for (let i = 0; i < N; i++) {
+    const u = (i + 0.5) / N;
+    const R = radius(u) * 1.15;
+    const sx = (((tw.rot + TWIST * u) * turn) % TEX_W + TEX_W) % TEX_W;
+    const sy = ((u * TEX_H - tw.clock / 45) % TEX_H + TEX_H) % TEX_H;
+    const sh = Math.min(TEX_H / N * 1.6, TEX_H - sy);
+    // Смужки — у пікселях шару, рівно встик: дробові межі давали світлі лінії на стиках
+    const x0 = (axis(u) - R) * SCALE;
+    const y0 = Math.round((top + span * i / N) * SCALE);
+    const hh = Math.round((top + span * (i + 1) / N) * SCALE) - y0;
+    const w = 2 * R * SCALE;
+    const e = w * 0.28;
+    if (hh <= 0) continue;
+    lc.globalCompositeOperation = 'source-over';
+    lc.globalAlpha = (dark ? 0.95 : 0.9) * Math.min(1, u * 5 + 0.3) * Math.min(1, (1 - u) * 10 + 0.35);
+    lc.drawImage(tex, sx, sy, TEX_W / 2, sh, x0, y0, w, hh);
+    lc.globalCompositeOperation = 'destination-out';
+    lc.globalAlpha = 1;
+    lc.drawImage(eL, x0 - 1, y0, e, hh);
+    lc.drawImage(eR, x0 + w - e + 1, y0, e, hh);
   }
-  // Тіло: спершу задні клубки, потім передні — так видно обʼєм і обертання
-  for (const front of [false, true]) {
-    for (const p of tw.puffs) {
-      if (Math.sin(p.th) > 0 !== front) continue;
-      const R = radius(p.u);
-      const y = top + (tip - top) * p.u + R * 0.14 * Math.sin(p.th);
-      const size = (8 + R * 0.5) * p.s;
-      const fade = Math.min(1, p.u * 6 + 0.25) * Math.min(1, (1 - p.u) * 14 + 0.3);
-      // Край лійки (бік, cos ≈ ±1) щільніший — так читається силует
-      const rim = 0.6 + 0.4 * Math.abs(Math.cos(p.th));
-      blob(axis(p.u) + R * Math.cos(p.th), y, size, (front ? 0.34 : 0.2) * p.a * fade * rim);
-    }
+  // Обʼєм: ліворуч світло, праворуч тінь — лише поверх диму (source-atop), тож краї лишаються мʼякими
+  const mid = axis(0.45);
+  const vol = lc.createLinearGradient((mid - rTop() * 0.6) * SCALE, 0, (mid + rTop() * 0.6) * SCALE, 0);
+  vol.addColorStop(0, rgba(cLit, dark ? 0.35 : 0.25));
+  vol.addColorStop(0.45, rgba(cLit, 0));
+  vol.addColorStop(1, rgba(cShade, dark ? 0.45 : 0.5));
+  lc.globalCompositeOperation = 'source-atop';
+  lc.fillStyle = vol;
+  lc.fillRect(0, 0, tw.layer.width, tw.layer.height);
+  lc.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(tw.layer, 0, 0);
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  // Пухнасті клубки по краях — щоб обрис не був рівним
+  for (const p of tw.puffs) {
+    const th = p.off + tw.rot + TWIST * p.u;
+    const c = Math.cos(th);
+    if (Math.abs(c) < 0.7) continue;
+    const R = radius(p.u);
+    const fade = Math.min(1, p.u * 6 + 0.25) * Math.min(1, (1 - p.u) * 14 + 0.3);
+    blob(c < 0 ? lit : shade, axis(p.u) + R * c, top + span * p.u, (10 + R * 0.6) * p.s, 0.3 * p.a * fade);
   }
-  // Уламки біля землі: пласке кільце, що кружляє навколо вістря
+  // Уламки біля землі: пласке кільце, що кружляє навколо вістря вдвічі швидше
   const bx = axis(1);
   for (const p of tw.debris) {
+    const th = p.th + tw.rot * 2.2;
     const R = 14 + 60 * p.k;
-    blob(bx + R * Math.cos(p.th), tip + 4 - 30 * p.h * (1 - p.k) + R * 0.22 * Math.sin(p.th), 14 * p.s + 12 * p.k, 0.26);
+    blob(shade, bx + R * Math.cos(th), tip + 4 - 30 * p.h * (1 - p.k) + R * 0.22 * Math.sin(th), 16 * p.s + 12 * p.k, 0.28);
   }
   ctx.globalAlpha = 1;
 }
 
+// Знак у картинку — раз на тему: емодзі з ліловим сяйвом, формули курсивом із засічками, решта — шрифтом застосунку.
+// Знаки — теж на canvas (повна роздільність): 26 зсувів через style щокадру разом із димом гальмували всю сторінку
+function glyphSprite({ g, size }, dark, dpr) {
+  const emoji = /[\u{1F300}-\u{1FAFF}✨]/u.test(g);
+  const math = !emoji && g.length > 2;
+  const ui = getComputedStyle(html).getPropertyValue('--ui').trim() || 'sans-serif';
+  const font = math ? `italic 600 ${size}px Georgia, 'Times New Roman', serif` : `700 ${size}px ${ui}`;
+  const probe = document.createElement('canvas').getContext('2d');
+  probe.font = font;
+  const pad = 10;
+  const w = Math.ceil(probe.measureText(g).width + pad * 2);
+  const hgt = Math.ceil(size * 1.4 + pad * 2);
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(w * dpr);
+  c.height = Math.ceil(hgt * dpr);
+  const x = c.getContext('2d');
+  x.scale(dpr, dpr);
+  x.font = font;
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  const light = !dark && !emoji;
+  x.shadowColor = emoji ? 'rgba(220,180,255,.8)' : light ? 'rgba(255,255,255,.9)' : 'rgba(200,150,255,.9)';
+  x.shadowBlur = emoji ? 6 : 8;
+  x.fillStyle = light ? '#5B2D8A' : '#FFF6FF';
+  x.fillText(g, w / 2, hgt / 2);
+  return { c, w, h: hgt };
+}
+
 // Знаки: від вістря (t=0) вгору по лійці (t=1), угорі — розлітаються з хмари
 function place() {
-  const H = innerHeight;
+  const { W, H, ideas, ictx } = tw;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  if (ideas.width !== Math.round(W * dpr) || ideas.height !== Math.round(H * dpr)) {
+    ideas.width = Math.round(W * dpr);
+    ideas.height = Math.round(H * dpr);
+  }
+  const dark = html.hasAttribute('data-dark');
+  const key = `${dark}|${dpr}`;
+  const sprites = tw.glyphs[key] || (tw.glyphs[key] = tw.els.map((e) => glyphSprite(e, dark, dpr)));
+  ictx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ictx.clearRect(0, 0, W, H);
   const top = H * TOP;
   const tip = H * TIP;
-  tw.els.forEach((el, i) => {
+  tw.els.forEach((_, i) => {
     const t = (tw.ph[i] + tw.clock / RISE) % 1;
     const u = 1 - t;
     const out = t > 0.86 ? (t - 0.86) / 0.14 : 0;
@@ -209,33 +333,39 @@ function place() {
     const y = tip - (tip - top) * t + rad * 0.14 * Math.sin(th) - out * 30;
     const k = 0.65 + 0.5 * depth;
     const o = Math.min(1, t * 7) * (1 - out) * (0.35 + 0.65 * depth);
-    el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${k.toFixed(3)})`;
-    el.style.opacity = o.toFixed(3);
+    if (o < 0.02) return;
+    const sp = sprites[i];
+    ictx.globalAlpha = o;
+    ictx.drawImage(sp.c, x - sp.w * k / 2, y - sp.h * k / 2, sp.w * k, sp.h * k);
   });
-  const flash = sky?.querySelector('.wx-puff');
-  if (flash) flash.style.left = `${axis(0).toFixed(0)}px`;
+  ictx.globalAlpha = 1;
 }
 
-// Крок часу: клубки кружляють і поволі піднімаються, знаки кружляють трохи повільніше за пил
+// Крок часу: лійка обертається, клубки поволі піднімаються по спіралі, знаки кружляють трохи повільніше за дим
 function step(dt) {
   tw.clock += dt;
+  tw.rot += dt * OMEGA;
   for (const p of tw.puffs) {
-    p.th += dt * spin(p.u);
-    p.u -= dt / 26000;
+    p.u -= dt / 16000;
     if (p.u < 0) p.u += 1;
   }
-  for (const p of tw.debris) p.th += dt / 230;
-  for (const p of tw.cloud) p.th += dt / 2600;
-  tw.els.forEach((_, i) => { tw.th[i] += dt * spin(1 - (tw.ph[i] + tw.clock / RISE) % 1) * 0.8; });
+  for (let i = 0; i < tw.th.length; i++) tw.th[i] += dt * OMEGA * 0.85;
 }
 
 function frame(now) {
   if (!tw) return;
-  const dt = Math.min(100, now - tw.last);
-  tw.last = now;
-  if (!idle()) { step(dt * tw.speed); draw(); place(); }
   tw.raf = requestAnimationFrame(frame);
+  const dt = now - tw.last;
+  if (dt < 31) return;
+  tw.last = now;
+  if (!idle()) { step(Math.min(100, dt) * tw.speed); draw(); place(); }
 }
+
+// Розмір екрана — лише при старті й повороті
+function measure() {
+  if (tw) { tw.W = innerWidth; tw.H = innerHeight; }
+}
+addEventListener('resize', measure);
 
 function tornadoStop() {
   if (tw) cancelAnimationFrame(tw.raf);
@@ -247,7 +377,9 @@ function puff() {
   if (!sky || kind !== 'mind' || !tw || idle() || calm()) return;
   tw.speed = 3;
   setTimeout(() => { if (tw) tw.speed = 1; }, 1300);
-  sky.querySelector('.wx-puff')?.animate([{ opacity: 0, scale: '.3' }, { opacity: 0.9, scale: '1', offset: 0.25 }, { opacity: 0, scale: '2.2' }],
+  const flash = sky.querySelector('.wx-puff');
+  if (flash) flash.style.left = `${axis(0).toFixed(0)}px`;
+  flash?.animate([{ opacity: 0, scale: '.3' }, { opacity: 0.9, scale: '1', offset: 0.25 }, { opacity: 0, scale: '2.2' }],
     { duration: 1800, easing: 'ease-out' });
 }
 function puffLoop() {
@@ -288,6 +420,7 @@ export function weather(next = '') {
   (document.querySelector('.depth-root') || document.body).append(sky);
   if (!reduceMotion) sky.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 2500, easing: 'ease-out' });
   if (next === 'mind') {
+    measure();
     draw();
     place();
     if (!calm()) {
