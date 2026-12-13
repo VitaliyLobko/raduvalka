@@ -67,11 +67,12 @@ function burst(x, y, n = 28, colors = ['#FFD86B', '#FF8FB4', '#B9A4FF', '#7FE0C0
 
 // Пазл: шматочки перемішано; тягнеш на місце іншого — міняються місцями; той, що став на своє, світиться й тримається.
 // id — дошка вдвох (`wrap:<фото>`, `photo:<фото>`, `art:<картина>`); board — дошка з сервера (зайшли до спільної);
-// invite — можна покликати другого; big — крупніша дошка (одразу вдвох); call — покликати, щойно відкрилось
+// invite — можна покликати другого; big — дошка вдвох (скільки шматочків — jigSize); call — покликати, щойно відкрилось
 function puzzle(img, onSolved, { id = null, board = null, invite = false, big = false, call = false } = {}) {
   const ratio = img.naturalWidth / img.naturalHeight;
-  const cols = board?.cols || (big ? (ratio > 1.15 ? 6 : ratio < 0.87 ? 4 : 5) : ratio > 1.15 ? 4 : 3);
-  const rows = board?.rows || (big ? (ratio > 1.15 ? 4 : ratio < 0.87 ? 6 : 5) : ratio < 0.87 ? 4 : 3);
+  const grid = big ? jigGrid(jigSize(), ratio) : null;
+  const cols = board?.cols || (grid ? grid[0] : ratio > 1.15 ? 4 : 3);
+  const rows = board?.rows || (grid ? grid[1] : ratio < 0.87 ? 4 : 3);
   const n = cols * rows;
   // Коротко: у шапці ще «👫» і годинник, на 360 довша назва обрізається
   const ui = shell('Пазл 🧩', img, cols, rows);
@@ -401,6 +402,15 @@ const markArt = (name) => {
   if (d.includes(name)) return;
   try { localStorage.setItem(DONE, JSON.stringify([...d, name])); } catch { /* приватне вікно */ }
 };
+// Скільки шматочків у пазлі вдвох: вибір у «Пазл вместе», запамʼятовується й для «🧩 Пазл вдвоём» з чату.
+// Сервер приймає сторону від 3 до 6 — більше 36 не буває
+const JIG_SIZE = 'radovalka:jig-size';
+const JIG_SIZES = [12, 16, 24, 30, 36];
+const jigSize = () => { try { const n = Number(localStorage.getItem(JIG_SIZE)); return JIG_SIZES.includes(n) ? n : 24; } catch { return 24; } };
+// [стовпці, рядки] під картинку: книжкова — вища, альбомна — ширша, квадратна — порівну (24 — це 5×5)
+const JIG_GRIDS = { 12: [[3, 4], [4, 3], [4, 3]], 16: [[4, 4], [4, 4], [4, 4]], 24: [[4, 6], [6, 4], [5, 5]], 30: [[5, 6], [6, 5], [6, 5]], 36: [[6, 6], [6, 6], [6, 6]] };
+const jigGrid = (n, ratio) => JIG_GRIDS[n][ratio < 0.87 ? 0 : ratio > 1.15 ? 1 : 2];
+
 // Сцена висока й вузька (екран телефона) — для пазла беремо середину 3:4
 async function artImg(name) {
   const full = await loadImg(`art/season/${name}.webp`);
@@ -438,7 +448,15 @@ export async function openJigsaw() {
     const r = await (await import('./memes.js')).sendPhotoFor(f);
     if (r) togetherPuzzle('photo', r.id, r.src);
   });
+  const sizes = JIG_SIZES.map((n) => h('button', {
+    type: 'button', class: 'mk-chip', role: 'radio', 'aria-checked': String(n === jigSize()),
+    onclick: () => {
+      try { localStorage.setItem(JIG_SIZE, String(n)); } catch { /* приватне вікно — лише на цей раз не запамʼятає */ }
+      sizes.forEach((b, i) => b.setAttribute('aria-checked', String(JIG_SIZES[i] === n)));
+    },
+  }, String(n)));
   sh.body.append(
+    h('div', { class: 'jig-size', role: 'radiogroup', 'aria-label': 'Сколько кусочков' }, h('span', { class: 'jig-size-label' }, 'Кусочков:'), ...sizes),
     h('p', { class: 'jig-hint' }, 'Выбери картинку — второму придёт приглашение собирать вместе'),
     h('div', { class: 'jig-grid' }, ...order.map(([n, title]) => h('button', {
       type: 'button', class: 'jig-pic', 'aria-label': `${title}${n === today ? ', картина дня' : ''}${done.includes(n) ? ', уже собирали' : ''}`,
