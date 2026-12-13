@@ -3,8 +3,9 @@
 // Нову версію застосунок помічає сам (version.js без кешу) і просить updateShell перекачати її цілком
 const SHARE_CACHE = 'shared-radovalka';
 // Назви — не з префіксів інших застосунків на цьому сайті, їх activate їх не прибере.
-// Аварійний вихід, якщо в кеш потрапило зламане: змінити номер — activate прибере старий
-const SHELL = 'shell-radovalka-2';
+// Аварійний вихід, якщо в кеш потрапило зламане: змінити номер — activate прибере старий.
+// 3 — до 0.7.247 модулі, яких не відкривали в сеансі оновлення (пазл), лишались у кеші старими
+const SHELL = 'shell-radovalka-3';
 // Картини сезонів її фону: назва файлу = вміст (змінили малюнок — нова назва), тож із кешу назавжди
 const ART = 'season-art-radovalka';
 const scope = () => self.registration.scope;
@@ -55,9 +56,12 @@ async function fromShell(req, key) {
 // v — версія, яку кладемо. CDN GitHub Pages кілька хвилин після випуску віддає частину файлів старими
 // (cache: 'reload' обходить лише кеш браузера) — тоді в кеш лягла б суміш версій і застосунок не стартував би.
 // Тому кожен файл — за адресою з міткою версії (її CDN не має, бере свіже), а version.js звіряємо
+// Список від сторінки — лише те, що вона завантажила в цьому сеансі; тому й усе, що вже лежить у кеші:
+// інакше модуль, якого цього разу не відкривали (пазл, ігри), лишився б старим поруч із новими
 async function updateShell(urls, v) {
   try {
-    const all = [...new Set([scope(), ...urls.filter((u) => u.startsWith(scope()) && !u.endsWith('/sw.js'))])];
+    const had = (await (await caches.open(SHELL)).keys()).map((r) => r.url);
+    const all = [...new Set([scope(), ...urls, ...had].filter((u) => u.startsWith(scope()) && !u.endsWith('/sw.js')))];
     const fresh = (u) => (v ? `${u}${u.includes('?') ? '&' : '?'}shell=${encodeURIComponent(v)}` : u);
     // Список дає стара версія: файл, який нова прибрала (404), не потрібен — пропускаємо, а не валимо все оновлення
     const got = (await Promise.all(all.map(async (u) => {
