@@ -269,6 +269,7 @@ export async function checkIn(mood = null) {
     if (r.queued) toast(`Нет связи. Отметка уйдёт сама, когда будет интернет, — с временем ${hhmm(at)}`);
     else if (storm && !was) toast(`⛈️ Гроза. ${cap(partner)} не сможет позвонить, а ${iAmHe() ? 'её' : 'его'} письма подождут. Снять — тап по ⛈️`);
     else if (was && !storm) toast(`🌤 Гроза прошла${r.held ? `. Пока она шла, пришло ${r.held} ${lettersWord(r.held)}` : ''}`);
+    else if (WEATHER[mood]) toast(`${mood === '🥶' ? '🌨 Метель' : '☀️ Жара'} у вас обоих до твоей следующей отметки. ${cap(partner)} ${r.sent ? 'узнает сразу' : 'увидит, когда откроет Радовалку'}`);
     else if (r.sent) toast(`${cap(partner)} узнает 👌${tip}`);
     else if (!r.reaches) toast(`Отмечено. ${cap(who().partner)} увидит, когда откроет Радовалку`);
     else toast(`Отмечено 👌${tip}`);
@@ -401,15 +402,24 @@ function umbrellaBtn(she) {
 // Після грози — веселка до кінця дня: гроза сьогодні минула, а нової нема
 let stormKey = '';
 let bowTimer = 0;
-const bowOn = (c) => !c.mineStorm && !c.theirsStorm && !!c.rainbow && isToday(c.rainbow.at);
+// Погода від настрою: свіжіша з двох сьогоднішніх відміток 🥶/🥵 — до наступної відмітки того, хто поставив; гроза важливіша
+const WEATHER = { '🥶': 'snow', '🥵': 'heat' };
+const weatherOf = (c) => {
+  if (c.mineStorm || c.theirsStorm) return '';
+  const [top] = [[c.mine, c.mineMood], [c.theirs, c.theirsMood]]
+    .filter(([at, mood]) => at && WEATHER[mood] && isToday(at)).sort((a, b) => b[0] - a[0]);
+  return top ? WEATHER[top[1]] : '';
+};
+const bowOn = (c) => !c.mineStorm && !c.theirsStorm && !!c.rainbow && isToday(c.rainbow.at) && !weatherOf(c);
 function stormSync() {
   const c = DATA.checkins || {};
   const html = document.documentElement;
   html.classList.toggle('is-storm-them', !!c.theirsStorm);
   html.classList.toggle('is-storm-me', !!c.mineStorm);
   const bow = bowOn(c);
+  const wx = weatherOf(c);
   const sky = `${c.mineStorm || ''}|${c.theirsStorm || ''}`;
-  const key = `${sky}|${bow ? 1 : ''}`;
+  const key = `${sky}|${bow ? 1 : ''}|${wx}`;
   document.querySelector('.storm-note')?.replaceWith(stormNote());
   if (key === stormKey) return;
   const on = !!(c.mineStorm || c.theirsStorm);
@@ -417,9 +427,10 @@ function stormSync() {
   const changed = !stormKey.startsWith(`${sky}|`);
   stormKey = key;
   if (on || bow || was) import('./storm.js').then((m) => { m.storm(on); m.rainbow(bow); }).catch(() => {});
-  // Опівночі веселка йде сама, навіть якщо застосунок увесь час відкритий
+  if (wx || was) import('./weather.js').then((m) => m.weather(wx)).catch(() => {});
+  // Опівночі веселка й погода йдуть самі, навіть якщо застосунок увесь час відкритий
   clearTimeout(bowTimer);
-  if (bow) {
+  if (bow || wx) {
     const midnight = new Date();
     midnight.setHours(24, 0, 1, 0);
     bowTimer = setTimeout(stormSync, midnight.getTime() - Date.now());
@@ -430,6 +441,7 @@ function stormSync() {
 export function stormRestore() {
   const c = DATA.checkins || {};
   import('./storm.js').then((m) => { m.storm(!!(c.mineStorm || c.theirsStorm)); m.rainbow(bowOn(c)); }).catch(() => {});
+  import('./weather.js').then((m) => m.weather(weatherOf(c))).catch(() => {});
   stormKey = '';
   stormSync();
 }

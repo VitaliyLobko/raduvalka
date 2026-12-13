@@ -585,6 +585,78 @@ function rainStop() {
   nodes.forEach((n) => n.stop(t + 1.05));
 }
 
+// Вітер у хуртовині «🥶 Замерзаю» (weather.js): тихий рівний шум без виття — смуга шуму, що поволі ходить вгору-вниз,
+// і глухий низ; тихіше за дощ. Як і дощ: лише зі звуками й на відкритому екрані, windSound(true) повторюють
+let wind = null;
+let windBuf = null;
+export function windSound(want) {
+  if (!want || !soundOn() || document.visibilityState !== 'visible') { windStop(); return; }
+  if (wind) return;
+  try {
+    if (!audio()) return;
+    if (!windBuf) {
+      windBuf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+      const d = windBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
+    }
+    const t = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, t);
+    master.gain.exponentialRampToValueAtTime(1, t + 3);
+    master.connect(dry);
+    const src = (offset) => {
+      const s = ctx.createBufferSource();
+      s.buffer = windBuf;
+      s.loop = true;
+      s.start(t, offset);
+      return s;
+    };
+    // Свист вітру: вузька смуга 500–900 Гц, що повільно пливе (раз на ~10 с)
+    const air = src(0);
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 700;
+    band.Q.value = 1.4;
+    const ag = ctx.createGain();
+    ag.gain.value = 0.016;
+    air.connect(band).connect(ag).connect(master);
+    const sweep = ctx.createOscillator();
+    sweep.frequency.value = 0.1;
+    const sd = ctx.createGain();
+    sd.gain.value = 200;
+    sweep.connect(sd).connect(band.frequency);
+    // Подих: гучність хвилями, повільніше за свист — пориви
+    const puff = ctx.createOscillator();
+    puff.frequency.value = 0.07;
+    const pd = ctx.createGain();
+    pd.gain.value = 0.007;
+    puff.connect(pd).connect(ag.gain);
+    // Глухий низ
+    const low = src(2);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 260;
+    const lg = ctx.createGain();
+    lg.gain.value = 0.014;
+    low.connect(lp).connect(lg).connect(master);
+    sweep.start(t);
+    puff.start(t);
+    wind = { master, nodes: [air, low, sweep, puff] };
+  } catch { wind = null; }
+}
+// Для тестів: чи шумить зараз вітер
+export const windOn = () => !!wind;
+function windStop() {
+  if (!wind || !ctx) return;
+  const { master, nodes } = wind;
+  wind = null;
+  const t = ctx.currentTime;
+  master.gain.cancelScheduledValues(t);
+  master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), t);
+  master.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+  nodes.forEach((n) => n.stop(t + 1.25));
+}
+
 // Послухати інструмент: лише «лист» (три ноти) — так другий чує мої листи; без стуків і шурхотів
 export function preview(instrument) {
   play('letter', 0, instrument);

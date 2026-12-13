@@ -7847,3 +7847,59 @@ html[data-dark] .rainbow-sky { opacity: .42; }
 @keyframes umb-sway { 0%, 100% { rotate: -4deg; } 50% { rotate: 4deg; } }
 @keyframes umb-in { from { opacity: 0; translate: 0 10px; } }
 @keyframes umb-open { from { transform: scaleX(.18); } }
+
+/* «🥶 Замерзаю» / «🥵 Жарко» (js/weather.js): погода на фоні в обох — поверх своєї половини фону, під усім іншим */
+.weather-sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.weather-sky > i { position: absolute; display: block; }
+html.is-covered .weather-sky > i { animation-play-state: paused; }
+/* Хуртовина: холодна імла (згори темніша), сніг косо за вітром, позьомка, іній по краях */
+.wx-cold { inset: 0; background: linear-gradient(180deg, rgba(84, 100, 136, .72) 0%, rgba(160, 178, 208, .55) 42%, rgba(226, 234, 248, .7) 100%); }
+html[data-dark] .wx-cold { background: linear-gradient(180deg, rgba(22, 32, 56, .85) 0%, rgba(58, 76, 112, .66) 48%, rgba(138, 158, 192, .5) 100%); }
+.wx-white { inset: 0; opacity: 0; background: linear-gradient(100deg, rgba(240, 246, 255, .9), rgba(220, 232, 250, .5)); }
+/* Сніжинка лежить уздовж вітру (rotate окремо від transform руху) */
+.weather-sky > .wx-flake { border-radius: 50%; rotate: 33deg; background: radial-gradient(closest-side, rgba(255, 255, 255, var(--o)) 45%, rgba(255, 255, 255, 0)); }
+.weather-sky > .wx-flake.is-near { filter: blur(1px); }
+.weather-sky > .wx-sheet { left: 0; width: 90%; height: 22%; border-radius: 50%; opacity: var(--o); rotate: 33deg; transform: translate(-140%, -60%);
+  background: radial-gradient(closest-side, rgba(246, 250, 255, .85), rgba(246, 250, 255, 0)); filter: blur(10px); }
+.weather-sky > .wx-drift { left: 0; width: 75%; height: 26px; border-radius: 50%; opacity: var(--o); transform: translateX(-130%);
+  background: linear-gradient(90deg, rgba(245, 250, 255, 0), rgba(245, 250, 255, .9) 45%, rgba(245, 250, 255, 0)); filter: blur(7px); }
+.wx-frost { inset: 0; opacity: 1; box-shadow: inset 0 0 90px rgba(232, 242, 255, .8);
+  -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 48%, transparent 58%, #000 100%); mask-image: radial-gradient(ellipse 78% 72% at 50% 48%, transparent 58%, #000 100%); }
+.wx-frost svg { display: block; }
+html[data-dark] .wx-frost { opacity: .7; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.is-still) .weather-sky > .wx-flake { animation: wx-blow var(--d) linear infinite; animation-delay: var(--dl); }
+  html:not(.is-still) .weather-sky > .wx-drift { animation: wx-drift var(--d) linear infinite; animation-delay: var(--dl); }
+  html:not(.is-still) .weather-sky > .wx-sheet { animation: wx-sheet var(--d) ease-in-out infinite; animation-delay: var(--dl); }
+  html:not(.is-still) .wx-rays { animation: wx-turn 140s linear infinite; }
+  html:not(.is-still) .wx-sun { animation: wx-glow 7s ease-in-out infinite alternate; }
+  html:not(.is-still) .weather-sky > .wx-wave { animation: wx-rise var(--d) ease-in-out infinite; animation-delay: var(--dl); }
+}
+@keyframes wx-blow { 0% { transform: translate(0, 0); } 50% { transform: translate(calc(64vw + var(--w)), 22vh); } 100% { transform: translate(130vw, 46vh); } }
+@keyframes wx-sheet { from { transform: translate(-140%, -60%); } to { transform: translate(160%, 60%); } }
+@keyframes wx-drift { from { transform: translateX(-130%); } to { transform: translateX(240%); } }
+/* Свій сезонний дощ під хуртовиною не потрібен; у спеку — ні пелюсток, ні сніжинок сезону */
+html.is-snowstorm .depth > .dv-rain, html.is-heat .depth > .dv-rain, html.is-heat .petal { display: none !important; }
+/* Спека: тепла імла, сонце в правому верхньому куті з променями, що поволі обертаються, марево над низом */
+.wx-warm { inset: 0; background: linear-gradient(180deg, rgba(255, 146, 78, .4) 0%, rgba(255, 188, 108, .28) 45%, rgba(255, 220, 146, .44) 100%); }
+html[data-dark] .wx-warm { background: linear-gradient(180deg, rgba(84, 20, 30, .62) 0%, rgba(146, 48, 38, .44) 50%, rgba(216, 106, 48, .4) 100%); }
+.wx-sun { left: 40vw; top: calc(4vh - 0vw); width: 78vw; height: 78vw; border-radius: 50%;
+  background: radial-gradient(circle, #FFF9E0 0 17%, #FFE28C 25%, rgba(255, 186, 90, .7) 36%, rgba(255, 150, 70, .28) 54%, rgba(255, 140, 60, 0) 70%); }
+.wx-rays { left: calc(79vw - 100vw); top: calc(4vh + 39vw - 100vw); width: 200vw; height: 200vw; opacity: .85;
+  background: repeating-conic-gradient(rgba(255, 238, 176, .26) 0deg 5deg, rgba(255, 238, 176, 0) 5deg 15deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 14%, transparent 62%); mask-image: radial-gradient(closest-side, #000 14%, transparent 62%); }
+html[data-dark] .wx-rays { opacity: .5; }
+html[data-dark] .wx-sun { opacity: .7; }
+.wx-ground { left: 0; right: 0; bottom: 0; height: 36%; background: linear-gradient(0deg, rgba(255, 204, 128, .5), rgba(255, 204, 128, 0)); }
+html[data-dark] .wx-ground { background: linear-gradient(0deg, rgba(232, 120, 60, .42), rgba(232, 120, 60, 0)); }
+.weather-sky > .wx-wave { left: -10%; width: 120%; height: 18px; opacity: .3; filter: blur(1.2px); }
+.wx-wave svg { display: block; width: 100%; height: 100%; }
+.wx-wave path { stroke: rgba(255, 250, 232, .7); stroke-width: 1.6; }
+@keyframes wx-turn { to { transform: rotate(360deg); } }
+@keyframes wx-glow { from { transform: scale(1); } to { transform: scale(1.05); } }
+@keyframes wx-rise {
+  0% { opacity: 0; transform: translate(0, 0) scaleY(1); }
+  25% { opacity: .85; }
+  50% { transform: translate(-3%, -18vh) scaleY(1.7); }
+  100% { opacity: 0; transform: translate(2%, -36vh) scaleY(1); }
+}

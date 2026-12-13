@@ -1,4 +1,5 @@
-// «🛠 Отладка» — лише на його половині: печеньки, запас ідей, питання «Совпадёт?». Нічого звідси не йде до неї
+// «🛠 Отладка» — лише на його половині: «Посмотреть» (свята, небо й погода, печеньки — кожне на своїй підшторці),
+// «Справочники» (передбачення, ідеї, питання «Совпадёт?», звуки) і «Проверка». Нічого звідси не йде до неї
 import { DATA } from './data.js';
 import { get, swapKeys } from './api.js';
 import { forgetFirstDay } from './tour.js';
@@ -56,10 +57,16 @@ function previewHalloween() {
   setTimeout(() => { root.dataset.side = was.side; root.toggleAttribute('data-dark', was.dark); root.className = was.cls; }, 20000);
 }
 
-// Проба грози (небо, дощ, перша блискавка за 1,5 с) чи веселки — на хвилину; потім усе як насправді (stormRestore)
+// Проба грози (небо, дощ, перша блискавка за 1,5 с), веселки, хуртовини чи спеки — на хвилину; потім усе як насправді (stormRestore)
 async function previewStorm(kind) {
-  const [m, c] = await Promise.all([import('./storm.js'), import('./checkin.js')]);
-  if (kind === 'storm') {
+  const [m, c, w] = await Promise.all([import('./storm.js'), import('./checkin.js'), import('./weather.js')]);
+  w.weather(kind === 'snow' || kind === 'heat' ? kind : '');
+  if (kind === 'snow' || kind === 'heat') {
+    m.storm(false);
+    m.rainbow(false);
+    if (kind === 'snow') setTimeout(w.weatherGust, 3000);
+    toast(kind === 'snow' ? '🌨 Метель — на минуту, только у тебя' : '☀️ Жара — на минуту, только у тебя');
+  } else if (kind === 'storm') {
     m.rainbow(false);
     m.storm(true);
     setTimeout(m.stormStrike, 1500);
@@ -175,45 +182,75 @@ async function rehearse() {
   location.replace(location.pathname);
 }
 
-export function openDebug() {
-  if (DATA.side !== 'vin') return;
-  const cookie = (gold) => () => { close(); setTimeout(() => previewCookie(gold), 300); };
-  const sub = (open) => () => { close(); open(); };
-  // Пробний Новий рік; у її вигляді — з його побажанням (якщо написав)
-  const ny = (look) => async () => {
+// Пункт, що закриває шторку й за мить показує пробу (щоб шторка не закривала фон)
+const later = (close, fn) => () => { close(); setTimeout(fn, 300); };
+
+// «Праздники»: Новий рік, Хелловін, 14 лютого, дні народження
+function openHolidays() {
+  // Пробний Новий рік — у тій темі, що зараз на екрані (обмін темами чи її половина — так само); у її вигляді — з його побажанням
+  const de = document.documentElement;
+  const look = de.dataset.side === 'vin' ? null : de.hasAttribute('data-dark') ? 'dark' : 'light';
+  const ny = async () => {
     close();
     let wish = null;
     if (look) { try { wish = (await get('ny-wish'))?.mine || null; } catch { /* без мережі — фраза зі списку */ } }
     setTimeout(() => previewNewYear({ look, wish }), 300);
   };
+  const close = sheet('Праздники', 'debug-sub', openDebug,
+    h('h2', { class: 'title' }, 'Праздники'),
+    aboutGroup('Новый год',
+      aboutRow('🎆', 'Показать Новый год', 'Отсчёт, печенька и салют — в текущей теме', ny)),
+    aboutGroup('Дни рождения',
+      aboutRow('🔥', 'Показать твой день рождения', 'Фон, шары, салют и торт: песенка, желание, задуть свечи (с уровнем микрофона) — на 3 минуты', later(() => close(), () => previewBday(true))),
+      aboutRow('🌹', 'Показать её день рождения', 'Тоже на 3 минуты', later(() => close(), () => previewBday(false)))),
+    aboutGroup('Другие дни',
+      aboutRow('❤️‍🔥', 'Показать День влюблённых', 'Фон, который 14 февраля будет у вас обоих, — на минуту', later(() => close(), previewLove)),
+      aboutRow('🎃', 'Показать Хэллоуин у неё', '31 октября тыква становится Джеком-фонарём, летают мыши и ведьма, привидение пугается хохота — 20 секунд', later(() => close(), previewHalloween))));
+}
+
+// «Небо и погода»: гроза, веселка, хуртовина, спека, зорепад, місяць
+function openSky() {
+  const close = sheet('Небо и погода', 'debug-sub', openDebug,
+    h('h2', { class: 'title' }, 'Небо и погода'),
+    aboutGroup('Погода от настроения',
+      aboutRow('⛈️', 'Посмотреть грозу', 'Небо, дождь и молнии — только у тебя, на минуту; настроение не меняется', later(() => close(), () => previewStorm('storm'))),
+      aboutRow('🌈', 'Показать радугу', 'Как будет у обоих до конца дня после грозы — на минуту', later(() => close(), () => previewStorm('bow'))),
+      aboutRow('🌨', 'Посмотреть метель', 'Как будет у обоих после «🥶» — на минуту, только у тебя', later(() => close(), () => previewStorm('snow'))),
+      aboutRow('☀️', 'Посмотреть жару', 'Как будет у обоих после «🥵» — на минуту, только у тебя', later(() => close(), () => previewStorm('heat')))),
+    aboutGroup('Ночное небо',
+      aboutRow('🌠', 'Показать звездопад', 'Как в ночь Геминид, 13–14 декабря, — 30 секунд в твоём небе', later(() => close(), () => previewShower(false))),
+      aboutRow('💗', 'Звездопад у неё', 'Её ночное небо с розовыми звёздами — 30 секунд', later(() => close(), () => previewShower(true))),
+      aboutRow('🌙', 'Попробовать «Спокойной ночи»', 'Как светится луна у того, кому пожелали, и кнопка под луной днём — 3 минуты', later(() => close(), () => previewMoon('night'))),
+      aboutRow('🌕', 'Показать полнолуние', 'Луна крупнее и ярче, на второй тап воет Джастис — 3 минуты', later(() => close(), () => previewMoon('full')))));
+}
+
+// «Печеньки»: пробні печеньки (справжню не тратять)
+function openCookies() {
+  const close = sheet('Печеньки', 'debug-sub', openDebug,
+    h('h2', { class: 'title' }, 'Печеньки'),
+    aboutGroup('Попробовать',
+      aboutRow('🥠', 'Показать печеньку', 'Пробная: настоящую не тратит, отправить нельзя', later(() => close(), () => previewCookie(false))),
+      aboutRow('✨', 'Показать золотую', null, later(() => close(), () => previewCookie(true))),
+      aboutRow('🎄', 'Показать новогоднюю', 'Та, что выпадет 1 января', later(() => close(), () => previewCookie('ny')))));
+}
+
+export function openDebug() {
+  if (DATA.side !== 'vin') return;
+  const sub = (open) => () => { close(); open(); };
   const count = SAME_TOPICS.reduce((n, [, , qs]) => n + Object.keys(qs).length, 0);
   const close = sheet('Отладка', 'debug-sheet', null,
     h('h2', { class: 'title' }, 'Отладка'),
     h('p', { class: 'hint' }, 'Видно только тебе. Отсюда ничего не уходит, кроме твоего новогоднего пожелания — его она увидит 1 января'),
-    aboutGroup('Печеньки',
-      aboutRow('🥠', 'Показать печеньку', 'Пробная: настоящую не тратит, отправить нельзя', cookie(false)),
-      aboutRow('✨', 'Показать золотую', null, cookie(true)),
-      aboutRow('🎄', 'Показать новогоднюю', 'Та, что выпадет 1 января', cookie('ny')),
-      aboutRow('📜', 'Все предсказания', null, sub(openFortunes))),
-    aboutGroup('Новый год',
-      // Пробний Новий рік — у тій темі, що зараз на екрані (обмін темами чи її половина — так само)
-      aboutRow('🎆', 'Показать Новый год', 'Отсчёт, печенька и салют — в текущей теме', ny(document.documentElement.dataset.side === 'vin' ? null : document.documentElement.hasAttribute('data-dark') ? 'dark' : 'light'))),
-    aboutGroup('Первый день', aboutRow('🎬', 'Репетиция первого дня у неё', 'Открытка, тур с разрешениями, весна днём — как в первый раз. Письма и ключи остаются', () => { close(); rehearse(); })),
-    aboutGroup('Хэллоуин', aboutRow('🎃', 'Показать Хэллоуин у неё', '31 октября тыква становится Джеком-фонарём, летают мыши и ведьма, привидение пугается хохота — 20 секунд', () => { close(); setTimeout(previewHalloween, 300); })),
-    aboutGroup('14 февраля', aboutRow('❤️‍🔥', 'Показать День влюблённых', 'Фон, который 14 февраля будет у вас обоих, — на минуту', () => { close(); setTimeout(previewLove, 300); })),
-    aboutGroup('Дни рождения',
-      aboutRow('🔥', 'Показать твой день рождения', 'Фон, шары, салют и торт: песенка, желание, задуть свечи (с уровнем микрофона) — на 3 минуты', () => { close(); setTimeout(() => previewBday(true), 300); }),
-      aboutRow('🌹', 'Показать её день рождения', 'Тоже на 3 минуты', () => { close(); setTimeout(() => previewBday(false), 300); })),
-    aboutGroup('Звездопад',
-      aboutRow('🌠', 'Показать звездопад', 'Как в ночь Геминид, 13–14 декабря, — 30 секунд в твоём небе', () => { close(); setTimeout(() => previewShower(false), 300); }),
-      aboutRow('💗', 'Звездопад у неё', 'Её ночное небо с розовыми звёздами — 30 секунд', () => { close(); setTimeout(() => previewShower(true), 300); })),
-    aboutGroup('Луна',
-      aboutRow('🌙', 'Попробовать «Спокойной ночи»', 'Как светится луна у того, кому пожелали, и кнопка под луной днём — 3 минуты', () => { close(); setTimeout(() => previewMoon('night'), 300); }),
-      aboutRow('🌕', 'Показать полнолуние', 'Луна крупнее и ярче, на второй тап воет Джастис — 3 минуты', () => { close(); setTimeout(() => previewMoon('full'), 300); })),
-    aboutGroup('Гроза',
-      aboutRow('⛈️', 'Посмотреть грозу', 'Небо, дождь и молнии — только у тебя, на минуту; настроение не меняется', () => { close(); setTimeout(() => previewStorm('storm'), 300); }),
-      aboutRow('🌈', 'Показать радугу', 'Как будет у обоих до конца дня после грозы — на минуту', () => { close(); setTimeout(() => previewStorm('bow'), 300); })),
-    aboutGroup('Планы', aboutRow('💡', 'Все идеи', 'Запас для «Подкинуть идеи»', sub(openPool))),
-    aboutGroup('Игры', aboutRow('💞', 'Вопросы «Совпадёт?»', `${count} штук по темам`, sub(openSameQs)), bothRow()),
-    aboutGroup('Звуки', aboutRow('🎻', 'Все звуки', 'Любой инструмент, любое событие', sub(openSounds))));
+    aboutGroup('Посмотреть',
+      aboutRow('🎉', 'Праздники', 'Новый год, дни рождения, 14 февраля, Хэллоуин', sub(openHolidays)),
+      aboutRow('🌦', 'Небо и погода', 'Гроза, радуга, метель, жара, звездопад, луна', sub(openSky)),
+      aboutRow('🥠', 'Печеньки', 'Обычная, золотая, новогодняя — пробные', sub(openCookies))),
+    aboutGroup('Справочники',
+      aboutRow('📜', 'Все предсказания', null, sub(openFortunes)),
+      aboutRow('💡', 'Все идеи', 'Запас для «Подкинуть идеи»', sub(openPool)),
+      aboutRow('💞', 'Вопросы «Совпадёт?»', `${count} штук по темам`, sub(openSameQs)),
+      aboutRow('🎻', 'Все звуки', 'Любой инструмент, любое событие', sub(openSounds))),
+    aboutGroup('Проверка',
+      bothRow(),
+      aboutRow('🎬', 'Репетиция первого дня у неё', 'Открытка, тур с разрешениями, весна днём — как в первый раз. Письма и ключи остаются', () => { close(); rehearse(); })));
 }
