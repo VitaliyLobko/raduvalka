@@ -903,11 +903,13 @@ function row(it) {
   return li;
 }
 
-// Кому можна відповісти: лише на чуже і лише раз
-// Відповісти можна на кожне отримане повідомлення і скільки завгодно разів: відповідь — нове повідомлення з цитатою
+// Відповісти можна на кожне повідомлення і скільки завгодно разів: відповідь — нове повідомлення з цитатою.
+// Своє — лише те, що другий уже бачить: лист у конверті й святковий — коли відкрито, «на утро» — коли настав час,
+// пазл і стирашку — коли розгадано; інакше цитата видала б сюрприз раніше
 function replyTarget(it) {
   if (it.type === 'in') return it.l.tpl ? { tpl: true, obj: it.l } : { path: `letters/${it.l.id}`, obj: it.l };
-  if (it.type === 'meme' && !it.m.mine) return { path: `memes/${it.m.id}`, obj: it.m };
+  if (it.type === 'meme') return !it.m.mine || !it.m.wrap || it.m.solved ? { path: `memes/${it.m.id}`, obj: it.m } : null;
+  if (it.type === 'out' && it.l.id && (it.l.opened || (!it.later && !['env', 'date'].includes(it.l.kind)))) return { path: `letters/${it.l.id}`, obj: it.l };
   return null;
 }
 
@@ -1305,7 +1307,10 @@ function outBubble(l, later) {
   const edit = canEdit({ type: 'out', l, at: l.at })
     ? icoBtn('sent-take sent-edit', 'Изменить', EDIT_ICON, async (ev) => { ev.stopPropagation(); (await import('./compose.js')).composeEdit(l); })
     : null;
-  const acts = [peek, fix, edit, take, l.reply ? againBtn(l.reply) : null].filter(Boolean);
+  // ↩ на своє — цитата свого тексту; коли вже є її відповідь, ↩ відповідає на неї, а своє цитується свайпом
+  const own = { type: 'out', l, later };
+  const quoteOwn = !l.reply && replyTarget(own) ? icoBtn('sent-take feed-reply', 'Ответить', REPLY_ICON, (e) => { e.stopPropagation(); openReplyFor(own); }) : null;
+  const acts = [peek, fix, quoteOwn, edit, take, l.reply ? againBtn(l.reply) : null].filter(Boolean);
   const wide = acts.filter((b) => !b.classList.contains('is-ico')).length > 1;
   const tube = mediaBlock(plain(l.text));
   if (tube) bubble.classList.add('has-media');
@@ -1399,7 +1404,7 @@ function memeBubble(m) {
       m.wrap === 'puzzle' && !m.solved && DATA.duo?.id === `wrap:${m.id}`
         ? h('button', { type: 'button', class: 'feed-act', 'aria-label': 'Собирать пазл вместе', onclick: () => import('./surprise.js').then((x) => x.joinDuo(DATA.duo, draw)) }, '👫')
         : null,
-      m.reply ? againBtn(m.reply) : null,
+      m.reply ? againBtn(m.reply) : replyTarget(it) ? replyBtn(it) : null,
       h('button', { type: 'button', class: 'feed-act', 'aria-label': 'Удалить у обоих', onclick: () => removeMeme(m) }, '🗑'),
     ];
   } else {
@@ -1482,8 +1487,8 @@ function openReplyFor(it) {
   const meme = it.type === 'meme';
   // Цитата — без міток і без скритого (вона висить над рядком і йде в лист відкритим текстом)
   const quote = meme ? memeSaid(it.m) : plain(it.l.text || '');
-  // Відповіла на лист — значить, прочитала
-  const sent = meme || it.l.opened ? null : () => {
+  // Відповіла на лист — значить, прочитала (своє — не чіпаємо)
+  const sent = it.type !== 'in' || it.l.opened ? null : () => {
     liveLetter(it.l).opened = true;
     send(target.path, 'PUT', { opened: true }).catch(() => {});
   };
