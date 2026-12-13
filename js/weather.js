@@ -493,6 +493,7 @@ function loveSize() {
   lv.heights = new Float32Array(BUCKETS);
   lv.laid = [];
   lv.pour = null;
+  lv.rolls = [];
   pileMask('');
   lv.sprites = new Map();
   for (const e of [...FLOWERS, ...HEARTS, ...SPARKS]) emojiImg(e);
@@ -505,7 +506,7 @@ function loveBuild() {
   const pile = h('canvas', { class: 'wx-pile' });
   lv = { canvas, ctx: canvas.getContext('2d'), pile, pctx: pile.getContext('2d'), W: 0, H: 0, dpr: 1, rise: 1, heights: new Float32Array(BUCKETS),
     laid: [], sprites: new Map(), flowers: [], hearts: [], bits: [], fly: [], clock: 0, last: 0, raf: 0, next: 3500, save: 5000,
-    full: false, armed: false, hint: null, gamma: 0, raw: 0, auto: 0, pour: null, rnd: seeded(5) };
+    full: false, armed: false, hint: null, gamma: 0, raw: 0, auto: 0, pour: null, rolls: [], tick: 0, rnd: seeded(5) };
   return [pile, canvas];
 }
 
@@ -559,6 +560,7 @@ function loveClear() {
   pileMask('');
   lv.full = lv.armed = false;
   lv.pour = null;
+  lv.rolls = [];
   lv.auto = 0;
   hintOff();
   saveFill(0);
@@ -579,6 +581,8 @@ function pourStep(dt) {
     if (lv.pour?.cut != null) pileTrim(lv.pour.cut, lv.pour.dir);
     lv.laid.sort((p, q) => dir * (p.x - q.x));
     lv.pour = { dir, d: 0 };
+    for (const f of lv.rolls) lv.fly.push({ ...f, vx: dir * 0.3, vy: -0.05, vr: 0, life: 0, max: 1200 });
+    lv.rolls = [];
     hintOff();
   }
   const { W } = lv;
@@ -639,6 +643,86 @@ function pourStop() {
   saveFill(level());
 }
 
+// Купа як пісок: нахилила — верхні квіти скочуються в нижній бік, доки схил відносно справжнього горизонту
+// не стане положистим (кут спокою REPOSE). Шар купи міняємо раз на 100 мс: стерти квітку — перемалювати клаптик навколо неї
+const REPOSE = 6;
+const SLIDE_MIN = 5;
+const lift = (f) => f.size * lv.rise;
+// Чи котиться квітка висоти dh зі стовпчика b у бік d (стіна, «до верху» чи пологий схил — ні)
+function canRoll(b, d, dh) {
+  const g = lv.gamma;
+  const k = b + d;
+  if (Math.abs(g) < SLIDE_MIN || d !== Math.sign(g) || k < 0 || k >= BUCKETS) return false;
+  const thr = lv.W / BUCKETS * Math.tan((REPOSE - Math.abs(g)) * Math.PI / 180);
+  return lv.heights[b] + dh - lv.heights[k] > thr && lv.heights[k] + dh <= cap();
+}
+function slideStep(dt) {
+  if (lv.pour) return;
+  for (const f of lv.rolls) {
+    if (f.done) continue;
+    f.v = Math.min(0.35, f.v + 0.0008 * dt);
+    const was = bucket(f.x);
+    f.x = Math.max(0, Math.min(lv.W, f.x + f.dir * f.v * dt));
+    f.rot += f.dir * f.v * dt / (f.size * 0.5);
+    const now = bucket(f.x);
+    if (now !== was && !canRoll(now, f.dir, lift(f))) f.done = true;
+    if (f.x <= 0 || f.x >= lv.W) f.done = true;
+    f.y += (ground(f.x) - f.size * 0.25 - f.y) * Math.min(1, dt / 90);
+  }
+  lv.tick -= dt;
+  if (lv.tick > 0) return;
+  lv.tick = 100;
+  const boxes = [];
+  // Підхоплюємо верхні квіти там, де схил найкрутіший
+  const dir = Math.sign(lv.gamma);
+  const pick = [];
+  if (Math.abs(lv.gamma) >= SLIDE_MIN && lv.rolls.length < 60) {
+    for (let b = 0; b < BUCKETS; b++) if (canRoll(b, dir, 0)) pick.push(b);
+    pick.sort((p, q) => (lv.heights[q] - lv.heights[q + dir]) - (lv.heights[p] - lv.heights[p + dir]));
+  }
+  for (const b of pick.slice(0, 10)) {
+    let top = -1;
+    for (let i = 0; i < lv.laid.length; i++) if (bucket(lv.laid[i].x) === b && (top < 0 || lv.laid[i].y < lv.laid[top].y)) top = i;
+    if (top < 0) continue;
+    const [f] = lv.laid.splice(top, 1);
+    for (let i = -1; i <= 1; i++) {
+      const k = b + i;
+      if (k >= 0 && k < BUCKETS) lv.heights[k] = Math.max(0, lv.heights[k] - lift(f) * (i ? 0.5 : 1));
+    }
+    lv.rolls.push({ ...f, dir, v: 0.04, done: false });
+    boxes.push(f);
+  }
+  // Докотились — лягають у купу
+  const landed = lv.rolls.filter((f) => f.done);
+  if (landed.length) {
+    lv.rolls = lv.rolls.filter((f) => !f.done);
+    for (const f of landed) settle(f);
+    if (!lv.full && level() >= 0.95) loveFull();
+  }
+  if (boxes.length) pileErase(boxes);
+}
+// Стерти з шару купи підхоплені квіти: квадрат навколо кожної, а сусідів у ньому домалювати
+function pileErase(boxes) {
+  const { pctx, dpr } = lv;
+  for (const b of boxes) {
+    const r = b.size * 0.95 + 1;
+    pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pctx.clearRect(b.x - r, b.y - r, r * 2, r * 2);
+    pctx.save();
+    pctx.beginPath();
+    pctx.rect(b.x - r, b.y - r, r * 2, r * 2);
+    pctx.clip();
+    for (const f of lv.laid) {
+      const near = r + f.size * 0.95;
+      if (Math.abs(f.x - b.x) > near || Math.abs(f.y - b.y) > near) continue;
+      pctx.setTransform(dpr, 0, 0, dpr, f.x * dpr, f.y * dpr);
+      pctx.rotate(f.rot);
+      stamp(pctx, f.e, f.size);
+    }
+    pctx.restore();
+  }
+}
+
 // Феєрверк: конфеті й зірочки розлітаються з точки вгорі й падають
 function loveBurst() {
   if (!lv) return;
@@ -677,6 +761,7 @@ function loveStep(dt) {
     }
   }
   pourStep(dt);
+  slideStep(dt);
   for (let i = 0; i < lv.hearts.length; i++) {
     const p = lv.hearts[i];
     p.y -= p.vy * dt;
@@ -712,6 +797,11 @@ function loveDraw() {
   for (const f of lv.flowers) {
     const x = f.x + Math.sin(lv.clock / 900 + f.ph) * f.amp;
     ctx.setTransform(dpr, 0, 0, dpr, x * dpr, f.y * dpr);
+    ctx.rotate(f.rot);
+    stamp(ctx, f.e, f.size);
+  }
+  for (const f of lv.rolls) {
+    ctx.setTransform(dpr, 0, 0, dpr, f.x * dpr, f.y * dpr);
     ctx.rotate(f.rot);
     stamp(ctx, f.e, f.size);
   }
