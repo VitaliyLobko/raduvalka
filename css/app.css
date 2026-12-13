@@ -3574,6 +3574,7 @@ html.is-covered .confetti { animation-play-state: paused; }
 .feed-react.is-tap { cursor: pointer; }
 [data-dark] .feed-react { background: var(--dk-raise, #1d5469); }
 .react-layer { position: fixed; inset: 0; z-index: 90; }
+.react-layer, .is-hold { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .react-pick {
   position: fixed; display: flex; gap: 2px; padding: 6px; border-radius: 999px;
   background: var(--paper); box-shadow: 0 10px 28px -8px rgba(42, 23, 48, .45); animation: fade .15s;

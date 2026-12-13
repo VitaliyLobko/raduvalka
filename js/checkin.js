@@ -159,6 +159,7 @@ function askBtn(she) {
 function holdForMood(btn) {
   let timer = 0;
   let held = false;
+  btn.classList.add('is-hold');
   btn.addEventListener('pointerdown', () => {
     held = false;
     clearTimeout(timer);
@@ -185,6 +186,9 @@ function openMoods(btn) {
     }, e)));
   const layer = h('div', { class: 'react-layer', onclick: () => { if (!fresh()) close(); } }, pick);
   document.body.append(layer);
+  // Android на довге натискання ще й виділяє текст під пальцем — прибрати, якщо встиг
+  getSelection()?.removeAllRanges();
+  setTimeout(() => getSelection()?.removeAllRanges(), 120);
   const w = pick.offsetWidth;
   pick.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
   // Над кнопкою цілком (у вікні два рядки) — щоб палець не опинився на смайлику; нема місця згори — під кнопкою
