@@ -653,8 +653,6 @@ function newsRow(n) {
 
 // «Я в порядке» і «Как ты?» — дрібний рядок з боку того, хто відмітився: моє праворуч, другого ліворуч
 function markRow(n, she) {
-  // «🥰 Скучаю» сьогодні — квіти й сердечка до кінця дня (checkin.js памʼятає, навіть якщо потім була інша відмітка)
-  if (n.kind === 'ok' && n.mood === '🥰') document.dispatchEvent(new CustomEvent('radovalka:love', { detail: n.at }));
   const female = n.mine ? DATA.side === 'vona' : she;
   const word = n.mood ? moodWord(n.mood, female) : '';
   const mood = n.mood ? ` ${n.mood}${word ? ` ${word}` : ''}` : '';

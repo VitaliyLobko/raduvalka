@@ -657,50 +657,6 @@ function windStop() {
   nodes.forEach((n) => n.stop(t + 1.25));
 }
 
-// Шурхіт пелюсток (weather.js 💐): квіти котяться купою — тихий шелест; level 0..1 — скільки й як швидко котиться.
-// Кличуть часто (раз на ~120 мс); замовкло на ~1,5 с — джерело зупиняємо. Лише зі звуками й на відкритому екрані
-let rust = null;
-let rustBuf = null;
-export function rustle(level) {
-  if (!soundOn() || document.visibilityState !== 'visible') level = 0;
-  if (!rust) {
-    if (level <= 0.02) return;
-    try {
-      if (!audio()) return;
-      if (!rustBuf) {
-        rustBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-        const d = rustBuf.getChannelData(0);
-        for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
-      }
-      const s = ctx.createBufferSource();
-      s.buffer = rustBuf;
-      s.loop = true;
-      const band = ctx.createBiquadFilter();
-      band.type = 'bandpass';
-      band.frequency.value = 4200;
-      band.Q.value = 0.7;
-      const g = ctx.createGain();
-      g.gain.value = 0;
-      s.connect(band).connect(g).connect(dry);
-      s.start();
-      rust = { s, g, quiet: 0 };
-    } catch { rust = null; return; }
-  }
-  const t = ctx.currentTime;
-  rust.g.gain.setTargetAtTime(Math.min(1, level) * 0.045, t, 0.08);
-  if (level > 0.02) rust.quiet = 0;
-  else if (++rust.quiet > 12) rustleStop();
-}
-export function rustleStop() {
-  if (!rust || !ctx) return;
-  const t = ctx.currentTime;
-  rust.g.gain.setTargetAtTime(0, t, 0.05);
-  rust.s.stop(t + 0.3);
-  rust = null;
-}
-// Для тестів: чи шелестить
-export const rustleOn = () => !!rust;
-
 // Послухати інструмент: лише «лист» (три ноти) — так другий чує мої листи; без стуків і шурхотів
 export function preview(instrument) {
   play('letter', 0, instrument);

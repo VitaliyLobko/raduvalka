@@ -269,7 +269,7 @@ export async function checkIn(mood = null) {
     if (r.queued) toast(`Нет связи. Отметка уйдёт сама, когда будет интернет, — с временем ${hhmm(at)}`);
     else if (storm && !was) toast(`⛈️ Гроза. ${cap(partner)} не сможет позвонить, а ${iAmHe() ? 'её' : 'его'} письма подождут. Снять — тап по ⛈️`);
     else if (was && !storm) toast(`🌤 Гроза прошла${r.held ? `. Пока она шла, пришло ${r.held} ${lettersWord(r.held)}` : ''}`);
-    else if (mood === LOVE) toast(`💐 ${cap(partner)} увидит у себя цветы и сердечки — до конца дня`);
+    else if (mood === LOVE) toast(`💐 ${cap(partner)} увидит у себя цветы и сердечки — до твоей следующей отметки`);
     else if (WEATHER[mood]) toast(`${{ snow: '🌨 Метель', heat: '☀️ Жара', mind: '🌪 Вихрь мыслей' }[WEATHER[mood]]} у вас обоих до твоей следующей отметки. ${cap(partner)} ${r.sent ? 'узнает сразу' : 'увидит, когда откроет Радовалку'}`);
     else if (r.sent) toast(`${cap(partner)} узнает 👌${tip}`);
     else if (!r.reaches) toast(`Отмечено. ${cap(who().partner)} увидит, когда откроет Радовалку`);
@@ -404,25 +404,12 @@ function umbrellaBtn(she) {
 let stormKey = '';
 let bowTimer = 0;
 // Погода від настрою: свіжіша з двох сьогоднішніх відміток 🥶/🥵/🤯 — до наступної відмітки того, хто поставив; гроза важливіша.
-// «🥰 Скучаю» — квіти й сердечка в обох до кінця дня: у стані лише остання відмітка, тож час 🥰 запамʼятовуємо на день
-// (з відмітки в стані чи з рядка стрічки — якщо другий уже відмітився інакше, поки застосунок був закритий)
+// «🥰 Скучаю» — так само: квіти й сердечка, поки той, хто поставив, не відмітиться інакше (з 0.7.254; раніше — до кінця дня)
 const LOVE = '🥰';
 const WEATHER = { '🥶': 'snow', '🥵': 'heat', '🤯': 'mind', [LOVE]: 'love' };
-const loveKey = () => `radovalka:love:${new Date().toDateString()}`;
-const loveAt = () => { try { return +(localStorage.getItem(loveKey()) || 0); } catch { return 0; } };
-function loveKeep(at) {
-  if (!at || !isToday(at) || at <= loveAt()) return false;
-  try {
-    for (const k of Object.keys(localStorage)) if (k.startsWith('radovalka:love:') && k !== loveKey()) localStorage.removeItem(k);
-    localStorage.setItem(loveKey(), String(at));
-  } catch { return false; }
-  return true;
-}
-document.addEventListener('radovalka:love', (e) => setTimeout(() => { if (loveKeep(/** @type {CustomEvent} */ (e).detail)) stormSync(); }, 0));
 const weatherOf = (c) => {
   if (c.mineStorm || c.theirsStorm) return '';
-  for (const [at, mood] of [[c.mine, c.mineMood], [c.theirs, c.theirsMood]]) if (mood === LOVE) loveKeep(at);
-  const [top] = [[c.mine, c.mineMood], [c.theirs, c.theirsMood], [loveAt(), LOVE]]
+  const [top] = [[c.mine, c.mineMood], [c.theirs, c.theirsMood]]
     .filter(([at, mood]) => at && WEATHER[mood] && isToday(at)).sort((a, b) => b[0] - a[0]);
   return top ? WEATHER[top[1]] : '';
 };

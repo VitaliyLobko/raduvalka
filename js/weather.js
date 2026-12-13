@@ -5,10 +5,10 @@
 // Спека: тепла імла, велике сонце з променями, що поволі обертаються, над низом тремтить повітря.
 // «🤯» — вихор думок: справжня лійка смерчу гуляє по небу й вигинається, по ній угору закручуються 💡, «?», «!» і формули;
 // раз на 12–18 с під хмарою мʼяко спалахує «пуф»; швидкість обертання стала — прискорення читалось як ривки.
-// «🥰 Скучаю» — квіти падають і лягають купою, пливуть сердечка, час від часу конфеті; до кінця дня.
+// «🥰 Скучаю» — квіти падають і лягають купою, пливуть сердечка, час від часу конфеті; до наступної відмітки того, хто поставив.
 // Менше руху чи «спокійний фон» — усе стоїть, без поривів
 import { h, reduceMotion } from './ui.js';
-import { windSound, rustle, rustleStop } from './sound.js';
+import { windSound } from './sound.js';
 
 const html = document.documentElement;
 const calm = () => reduceMotion || html.classList.contains('is-still');
@@ -896,10 +896,6 @@ function slideStep(dt) {
     if (!lv.full && level() >= 0.95) loveFull();
   }
   if (boxes.length) pileErase(boxes);
-  // Шурхіт: скільки квітів котиться по купі і як швидко
-  let noise = 0;
-  for (const f of lv.rolls) if (f.hit && !(f.wait > 0)) noise += Math.hypot(f.vx, f.vy);
-  rustle(noise / 2.5);
 }
 // Стерти з шару купи підхоплені квіти: квадрат навколо кожної, а сусідів у ньому домалювати
 function pileErase(boxes) {
@@ -1060,7 +1056,6 @@ function loveStop() {
   removeEventListener('pointerdown', onPileDown, { capture: true });
   removeEventListener('pointermove', onPileMove, { capture: true });
   for (const n of ['pointerup', 'pointercancel']) removeEventListener(n, onPileUp, { capture: true });
-  rustleStop();
   hintOff();
   lv = null;
 }
