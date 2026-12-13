@@ -1515,10 +1515,16 @@ function showMeme(m, pic) {
         type: 'button', class: 'feed-full-save', 'aria-label': `Сохранить ${m.url ? 'гифку' : 'фото'} на устройство`,
         onclick: (e) => { e.stopPropagation(); saveMeme(m, el); },
       }, '⬇ Сохранить'),
-      // Звичайне фото (не гифка й не закритий сюрприз) — пазлом удвох
+      // Звичайне фото (не гифка й не закритий сюрприз) — пазлом удвох: спершу скільки шматочків, замість кнопок
       !m.url && !m.file && !(m.wrap && !m.solved) && el?.tagName === 'IMG' ? h('button', {
         type: 'button', class: 'feed-full-save', 'aria-label': 'Собрать это фото пазлом вместе',
-        onclick: (e) => { e.stopPropagation(); close(); import('./surprise.js').then((x) => x.togetherPuzzle('photo', m.id, src)); },
+        onclick: async (e) => {
+          e.stopPropagation();
+          const acts = e.currentTarget.parentElement;
+          const sp = await import('./surprise.js');
+          acts.replaceChildren(sp.jigSizeRow((n) => { close(); sp.togetherPuzzle('photo', m.id, src, n); }));
+          acts.querySelector('[aria-checked="true"]')?.focus();
+        },
       }, '🧩 Пазл вдвоём') : null),
     h('button', { type: 'button', class: 'photo-view-close', 'aria-label': 'Закрыть' }, '✕'));
   document.addEventListener('keydown', onKey);
