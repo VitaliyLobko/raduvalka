@@ -391,43 +391,53 @@ function puffLoop() {
   gustTimer = setTimeout(() => { puff(); puffLoop(); }, 12000 + Math.random() * 6000);
 }
 
-// «🥰 Скучаю»: екран засипає — квіти падають, кружляють і лягають купою над полем вводу (купа росте, поки екран відкритий;
-// на старті вже є невелика гірка), знизу пливуть сердечка, раз на 7–11 с — феєрверк конфеті з зірочками.
+// «🥰 Скучаю»: екран засипає — квіти падають, кружляють і лягають купою від поля вводу аж до верху (≈2 хв відкритого
+// застосунку; докуди засипало — памʼятаємо до кінця дня), знизу пливуть сердечка, раз на 7–11 с — феєрверк конфеті.
+// Засипало до верху — «📳 Потряси телефон»: потрусила (чи натиснула) — квіти розлітаються, і все спочатку.
 // Летюче — один canvas (dpr ≤ 2), купа — окремий нерухомий canvas: малюється лише коли ляже квітка
 const FLOWERS = ['🌸', '🌺', '🌷', '🌹', '🌼', '💐', '🌸', '🌷', '🌺'];
 const HEARTS = ['💖', '💗', '💕', '❤️', '💞', '💓'];
 const SPARKS = ['✨', '⭐', '🌟'];
 const CONFETTI = ['#FF6FA8', '#FFC94D', '#8FD3FF', '#B78CFF', '#7FE0A8', '#FF8F70'];
 const GROUND = 0.85;
-const PILE_MAX = 0.13;
+const LOVE_TOP = 0.04;
 const BUCKETS = 28;
+const FALLING = 40;
+// Кожне емодзі — одна картинка 48 px, далі лише масштаб: малювати емодзі в canvas дорого (на кожен новий розмір були ривки)
+const SPRITE = 48;
+const FILL = 'radovalka:love-fill';
 let lv = null;
 
-// Емодзі в картинку — раз на розмір
-function emojiImg(e, size) {
-  const key = `${e}|${size}`;
-  const have = lv.sprites.get(key);
+function emojiImg(e) {
+  const have = lv.sprites.get(e);
   if (have) return have;
-  const s = Math.ceil(size * 1.35);
+  const s = Math.ceil(SPRITE * 1.35);
   const c = document.createElement('canvas');
   c.width = c.height = Math.ceil(s * lv.dpr);
   const x = c.getContext('2d');
   x.scale(lv.dpr, lv.dpr);
-  x.font = `${size}px sans-serif`;
+  x.font = `${SPRITE}px sans-serif`;
   x.textAlign = 'center';
   x.textBaseline = 'middle';
-  x.fillText(e, s / 2, s / 2 + size * 0.06);
-  const img = { c, s };
-  lv.sprites.set(key, img);
-  return img;
+  x.fillText(e, s / 2, s / 2 + SPRITE * 0.06);
+  lv.sprites.set(e, c);
+  return c;
+}
+// Емодзі розміру size з центром у (0, 0) поточного перетворення
+function stamp(g, e, size) {
+  const d = size * 1.35;
+  g.drawImage(emojiImg(e), -d / 2, -d / 2, d, d);
 }
 
-const ground = (x) => lv.H * GROUND - lv.heights[Math.max(0, Math.min(BUCKETS - 1, Math.floor(x / lv.W * BUCKETS)))];
+const cap = () => lv.H * (GROUND - LOVE_TOP);
+const bucket = (x) => Math.max(0, Math.min(BUCKETS - 1, Math.floor(x / lv.W * BUCKETS)));
+const ground = (x) => lv.H * GROUND - lv.heights[bucket(x)];
+const level = () => lv.heights.reduce((a, v) => a + v, 0) / BUCKETS / cap();
 
 function newFlower(r, spread) {
   const size = Math.round(18 + r() * 16);
   return { e: FLOWERS[Math.floor(r() * FLOWERS.length)], size, x: r() * lv.W, y: spread ? r() * lv.H * GROUND - lv.H * 0.15 : -size - r() * lv.H * 0.4,
-    vy: 0.035 + r() * 0.04, ph: r() * 6.3, amp: 14 + r() * 26, rot: r() * 6.3, vr: (r() - 0.5) * 0.003 };
+    vy: 0.06 + r() * 0.04, ph: r() * 6.3, amp: 14 + r() * 26, rot: r() * 6.3, vr: (r() - 0.5) * 0.003 };
 }
 function newHeart(r, spread) {
   const size = Math.round(16 + r() * 18);
@@ -435,23 +445,39 @@ function newHeart(r, spread) {
     vy: 0.03 + r() * 0.035, ph: r() * 6.3, amp: 10 + r() * 18 };
 }
 
-// Квітка лягає на купу: малюємо її в нерухомий шар і піднімаємо «землю» в цьому місці (з сусідами — щоб купа була пологою)
+// Квітка лягає на купу: малюємо її в нерухомий шар і піднімаємо «землю» в цьому місці (з сусідами — щоб купа була пологою).
+// Приріст — під висоту екрана: на будь-якому телефоні до верху ≈2 хв
 function settle(f) {
   const { pctx, dpr } = lv;
-  const img = emojiImg(f.e, f.size);
-  const gy = ground(f.x);
-  pctx.save();
-  pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  pctx.translate(f.x, gy - f.size * 0.25);
+  const y = ground(f.x) - f.size * 0.25;
+  pctx.setTransform(dpr, 0, 0, dpr, f.x * dpr, y * dpr);
   pctx.rotate(f.rot);
-  pctx.drawImage(img.c, -img.s / 2, -img.s / 2, img.s, img.s);
-  pctx.restore();
-  const b = Math.floor(f.x / lv.W * BUCKETS);
-  const cap = lv.H * PILE_MAX;
+  stamp(pctx, f.e, f.size);
+  lv.laid.push({ e: f.e, size: f.size, x: f.x, y, rot: f.rot });
+  const b = bucket(f.x);
+  const top = cap();
   for (let i = -1; i <= 1; i++) {
     const k = b + i;
-    if (k >= 0 && k < BUCKETS) lv.heights[k] = Math.min(cap, lv.heights[k] + f.size * (i ? 0.1 : 0.22));
+    if (k >= 0 && k < BUCKETS) lv.heights[k] = Math.min(top, lv.heights[k] + f.size * lv.rise * (i ? 0.5 : 1));
   }
+}
+
+// Докуди засипало сьогодні — щоб наступне відкриття продовжувало, а не починало з гірки
+const today = () => new Date().toDateString();
+function savedFill() {
+  try { const v = JSON.parse(localStorage.getItem(FILL) || 'null'); return v?.d === today() ? Math.min(1, Math.max(0, Number(v.f) || 0)) : 0; } catch { return 0; }
+}
+function saveFill(f) {
+  try { localStorage.setItem(FILL, JSON.stringify({ d: today(), f: Math.round(f * 1000) / 1000 })); } catch { /* приватне вікно */ }
+}
+// Згорнула застосунок — записуємо одразу (інакше — раз на 5 с)
+document.addEventListener('visibilitychange', () => { if (document.hidden && lv && !lv.full) saveFill(level()); });
+
+// Купа до частки f (і щонайменше невелика гірка): ті самі квіти, лише одразу
+function heap(f) {
+  const r = seeded(77);
+  const to = Math.min(f, 0.96);
+  for (let i = 0; i < 4000 && (i < 46 || level() < to); i++) settle({ ...newFlower(r, false), x: r() * lv.W });
 }
 
 function loveSize() {
@@ -459,31 +485,79 @@ function loveSize() {
   lv.W = innerWidth;
   lv.H = innerHeight;
   lv.dpr = Math.min(2, devicePixelRatio || 1);
+  lv.rise = 0.8 * (lv.H / 915) ** 2;
   for (const c of [canvas, pile]) {
     c.width = Math.round(lv.W * lv.dpr);
     c.height = Math.round(lv.H * lv.dpr);
   }
   lv.heights = new Float32Array(BUCKETS);
+  lv.laid = [];
   lv.sprites = new Map();
-  // Гірка вже є, коли відкриваєш
-  const r = seeded(77);
-  for (let i = 0; i < 46; i++) settle({ ...newFlower(r, false), x: r() * lv.W });
+  for (const e of [...FLOWERS, ...HEARTS, ...SPARKS]) emojiImg(e);
+  heap(savedFill());
+  if (level() >= 0.95) loveFull();
 }
 
 function loveBuild() {
   const canvas = h('canvas', { class: 'wx-love' });
   const pile = h('canvas', { class: 'wx-pile' });
-  lv = { canvas, ctx: canvas.getContext('2d'), pile, pctx: pile.getContext('2d'), W: 0, H: 0, dpr: 1, heights: new Float32Array(BUCKETS),
-    sprites: new Map(), flowers: [], hearts: [], bits: [], clock: 0, last: 0, raf: 0, next: 3500, rnd: seeded(5) };
+  lv = { canvas, ctx: canvas.getContext('2d'), pile, pctx: pile.getContext('2d'), W: 0, H: 0, dpr: 1, rise: 1, heights: new Float32Array(BUCKETS),
+    laid: [], sprites: new Map(), flowers: [], hearts: [], bits: [], fly: [], clock: 0, last: 0, raf: 0, next: 3500, save: 5000,
+    full: false, hint: null, shakes: [], rnd: seeded(5) };
   return [pile, canvas];
 }
 
 function loveStart() {
   loveSize();
   const r = lv.rnd;
-  lv.flowers = Array.from({ length: 26 }, () => newFlower(r, true));
+  lv.flowers = Array.from({ length: FALLING }, () => newFlower(r, true));
   lv.hearts = Array.from({ length: 14 }, () => newHeart(r, true));
   loveDraw();
+}
+
+// Засипало до верху: просимо потрусити. Трус — devicemotion (на Android без дозволу); кнопка — те саме для тих, у кого датчика нема
+function loveFull() {
+  if (!lv || lv.full) return;
+  lv.full = true;
+  saveFill(1);
+  lv.hint = h('button', { type: 'button', class: 'love-shake', onclick: () => loveScatter() }, '📳 Потряси телефон');
+  document.body.append(lv.hint);
+  addEventListener('devicemotion', onShake);
+}
+// Два сильні поштовхи за секунду (прискорення відрізняється від земного більш ніж на 12 м/с²)
+function onShake(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!lv?.full || !a) return;
+  const jolt = Math.abs(Math.hypot(a.x || 0, a.y || 0, a.z || 0) - 9.8);
+  if (jolt < 12) return;
+  const now = performance.now();
+  lv.shakes = [...lv.shakes.filter((t) => now - t < 1000), now];
+  if (lv.shakes.length >= 2) loveScatter();
+}
+function shakeOff() {
+  removeEventListener('devicemotion', onShake);
+  lv?.hint?.remove();
+  if (lv) { lv.hint = null; lv.shakes = []; }
+}
+
+// Потрусила: купа злітає (летять верхні квіти, решта зникає разом із шаром), спалах конфеті — і засипає знову
+function loveScatter() {
+  if (!lv?.full) return;
+  shakeOff();
+  lv.full = false;
+  navigator.vibrate?.([60, 40, 90]);
+  const r = Math.random;
+  const pick = [...lv.laid].sort((p, q) => p.y - q.y).slice(0, 260);
+  for (const f of pick) {
+    lv.fly.push({ ...f, vx: (f.x / lv.W - 0.5) * 0.9 + (r() - 0.5) * 0.6, vy: -(0.3 + r() * 0.8), vr: (r() - 0.5) * 0.025, life: 0, max: 1300 + r() * 800 });
+  }
+  lv.laid = [];
+  lv.heights.fill(0);
+  lv.pctx.setTransform(1, 0, 0, 1, 0, 0);
+  lv.pctx.clearRect(0, 0, lv.pile.width, lv.pile.height);
+  saveFill(0);
+  loveBurst();
+  if (!lv.raf) { lv.fly = []; lv.bits = []; loveDraw(); }
 }
 
 // Феєрверк: конфеті й зірочки розлітаються з точки вгорі й падають
@@ -510,7 +584,10 @@ function loveStep(dt) {
     f.rot += f.vr * dt;
     const x = f.x + Math.sin(lv.clock / 900 + f.ph) * f.amp;
     if (f.y >= ground(x)) {
-      if (lv.heights.some((v) => v < lv.H * PILE_MAX)) settle({ ...f, x });
+      if (!lv.full) {
+        settle({ ...f, x });
+        if (level() >= 0.95) loveFull();
+      }
       lv.flowers[i] = newFlower(r, false);
     }
   }
@@ -519,17 +596,19 @@ function loveStep(dt) {
     p.y -= p.vy * dt;
     if (p.y < -p.size * 2) lv.hearts[i] = newHeart(r, false);
   }
-  lv.bits = lv.bits.filter((b) => {
+  const fall = (b) => {
     b.life += dt;
-    b.vy += 0.00035 * dt;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
-    b.vx *= 0.995;
     b.rot += b.vr * dt;
     return b.life < b.max;
-  });
+  };
+  lv.bits = lv.bits.filter((b) => { b.vy += 0.00035 * dt; b.vx *= 0.995; return fall(b); });
+  lv.fly = lv.fly.filter((b) => { b.vy += 0.0011 * dt; return fall(b); });
   lv.next -= dt;
   if (lv.next <= 0) { loveBurst(); lv.next = 7000 + Math.random() * 4000; }
+  lv.save -= dt;
+  if (lv.save <= 0) { lv.save = 5000; if (!lv.full) saveFill(level()); }
 }
 
 function loveDraw() {
@@ -537,28 +616,31 @@ function loveDraw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   for (const p of lv.hearts) {
-    const img = emojiImg(p.e, p.size);
     const k = 1 + 0.08 * Math.sin(lv.clock / 280 + p.ph);
     const x = p.x + Math.sin(lv.clock / 1300 + p.ph) * p.amp;
-    ctx.globalAlpha = Math.min(1, p.y / (H * 0.2)) * Math.min(1, (H * GROUND + 40 - p.y) / 80) * 0.85;
-    ctx.drawImage(img.c, x - img.s * k / 2, p.y - img.s * k / 2, img.s * k, img.s * k);
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.y / (H * 0.2)) * Math.min(1, (H * GROUND + 40 - p.y) / 80) * 0.85);
+    ctx.setTransform(dpr, 0, 0, dpr, x * dpr, p.y * dpr);
+    stamp(ctx, p.e, p.size * k);
   }
   ctx.globalAlpha = 1;
   for (const f of lv.flowers) {
-    const img = emojiImg(f.e, f.size);
     const x = f.x + Math.sin(lv.clock / 900 + f.ph) * f.amp;
     ctx.setTransform(dpr, 0, 0, dpr, x * dpr, f.y * dpr);
     ctx.rotate(f.rot);
-    ctx.drawImage(img.c, -img.s / 2, -img.s / 2, img.s, img.s);
+    stamp(ctx, f.e, f.size);
+  }
+  for (const f of lv.fly) {
+    ctx.setTransform(dpr, 0, 0, dpr, f.x * dpr, f.y * dpr);
+    ctx.rotate(f.rot);
+    ctx.globalAlpha = Math.min(1, (f.max - f.life) / 400);
+    stamp(ctx, f.e, f.size);
   }
   for (const b of lv.bits) {
     ctx.setTransform(dpr, 0, 0, dpr, b.x * dpr, b.y * dpr);
     ctx.rotate(b.rot);
     ctx.globalAlpha = Math.min(1, (b.max - b.life) / 600);
-    if (b.star) {
-      const img = emojiImg(b.star, Math.round(b.size));
-      ctx.drawImage(img.c, -img.s / 2, -img.s / 2, img.s, img.s);
-    } else {
+    if (b.star) stamp(ctx, b.star, b.size);
+    else {
       ctx.fillStyle = b.c;
       ctx.fillRect(-3, -5, 6, 10);
     }
@@ -576,9 +658,21 @@ function loveFrame(now) {
 }
 
 function loveStop() {
-  if (lv) cancelAnimationFrame(lv.raf);
+  if (!lv) return;
+  cancelAnimationFrame(lv.raf);
+  if (!lv.full) saveFill(level());
+  shakeOff();
   lv = null;
 }
+
+// Для тестів і «Отладки»: засипати купу до частки f (1 — до верху, з проханням потрусити) і «потрусити»
+export function weatherLoveFill(f = 1) {
+  if (!lv) return;
+  heap(f);
+  if (level() >= 0.95) loveFull();
+  else saveFill(level());
+}
+export const weatherLoveShake = () => loveScatter();
 
 function build(next) {
   if (next === 'love') return h('div', { class: 'weather-sky is-petals', 'aria-hidden': 'true' }, h('i', { class: 'wx-rose' }), ...loveBuild());
