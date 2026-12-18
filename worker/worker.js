@@ -1089,7 +1089,7 @@ async function fileQuota(db, side, len, hard, voice = false) {
 // R2 <album>-photo-<id> поза чисткою файлів: та стирає тільки f-/l- за рядками бази. Перше фото з 0.4.116 лежить як us-photo
 // (у списку — id '0'). doc <album>-photo: { at — час останньої зміни (boot і letter віддають його телефонам), list: [{ id, at, by }] }
 const US_MAX = 600 * 1024;
-const US_LIMIT = 10;
+const US_LIMIT = 16;
 const US_ID = /^(0|[0-9a-f]{12})$/;
 // avin / avona — аватарки: свою веде кожен сам (бачать обоє)
 const ALBUMS = { us: null, her: 'vin', his: 'vona', avin: 'vin', avona: 'vona' };

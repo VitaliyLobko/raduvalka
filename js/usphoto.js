@@ -6,7 +6,7 @@ import { API, authFetch } from './api.js';
 import { hasSecret, sealFile, openBlob } from './seal.js';
 import { DATA } from './data.js';
 
-export const LIMIT = 10;
+export const LIMIT = 16;
 const CACHE = 'us-radovalka';
 const MAGIC = [0x52, 0x41, 0x44, 0x31];
 const sealed = async (blob) => {
