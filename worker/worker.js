@@ -250,6 +250,8 @@ export default {
       if (event.cron !== EVERY_MINUTE || new Date(at).getUTCMinutes() % 15 === 0) {
         await weatherTick(env, at).catch((e) => console.error('weather', e));
       }
+      // Новий рік: о 23:58 за Києвом — обом «загадуємо бажання», раз на рік
+      await nyCall(env, at).catch((e) => console.error('ny-call', e));
       if (!all) return;
       await wishReminders(env);
       await sosCleanup(env.DB);
@@ -3844,8 +3846,9 @@ function quietAt(tz) {
 
 // Одна підписка: 404/410 — телефон відписався, прибираємо
 async function pushOne(env, sub, note) {
-  // «Нужна помощь» — і вночі зі звуком, і з високим пріоритетом (Android не відкладає до пробудження)
-  const body = await encryptPush(sub, JSON.stringify({ ...note, silent: !note.urgent && (!!note.silent || quietAt(sub.tz)) }));
+  // «Нужна помощь» — і вночі зі звуком, і з високим пріоритетом (Android не відкладає до пробудження);
+  // loud — разовий виняток із нічної тиші (новорічне «загадуємо бажання» о 23:58)
+  const body = await encryptPush(sub, JSON.stringify({ ...note, silent: !note.urgent && (!!note.silent || (!note.loud && quietAt(sub.tz))) }));
   const res = await fetch(sub.endpoint, {
     method: 'POST',
     headers: {
@@ -3944,7 +3947,7 @@ async function pushSeen(env, side) {
 // Що треба отримати одразу — висока терміновість: Android у сплячому режимі не притримує такі push пачкою.
 // Листи, фото й гифки, відповіді, дзвоночок і відповідь на нього, «Как ты?», «Я в порядке», сердечко, «Да, капитан», ходи в іграх
 // (і 18+: кубики, «Клубничка», «Совпадёт? 🔥»). Хотілки, плани, ❤️ на лист і конверти — звичайні, не горять
-const HIGH_TAGS = /^(letter|meme|reply|bell|bell-answer|ask|checkin|heart|captain|duel|same|hot|berry|gwish|ticket|safe|tarot|call)/;
+const HIGH_TAGS = /^(letter|meme|reply|bell|bell-answer|ask|checkin|heart|captain|duel|same|hot|berry|gwish|ticket|safe|tarot|call|ny-call)/;
 function pusher(req, env, ctx) {
   const on = !!env.VAPID_PRIVATE && req.headers.get('x-no-push') !== '1';
   return {
@@ -7512,6 +7515,24 @@ export function hadNote(w) {
     tag: `wish-had-${w.id}`, go: `wish:${w.id}`,
   };
 }
+
+// Новий рік: 31.12 о 23:58 за Києвом (пропустив хвилину — о 23:59) обом push, раз на рік — зі звуком і вночі.
+// Бажання загадують подумки на екрані застосунку (js/newyear.js), сюди нічого не приходить
+export async function nyCall(env, at) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: STOCK_TZ, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
+  }).formatToParts(new Date(at)).filter((x) => x.type !== 'literal').map((x) => [x.type, Number(x.value)]));
+  if (p.month !== 12 || p.day !== 31 || p.hour !== 23 || p.minute < 58) return false;
+  const key = `ny-call:${p.year}`;
+  if (await getDoc(env.DB, key)) return false;
+  await putDoc(env.DB, key, { at });
+  await Promise.all(SIDES.map((side) => pushSide(env, side, nyCallNote())));
+  return true;
+}
+export const nyCallNote = () => ({
+  title: '🕯 Через минуту — Новый год', body: 'Открой Радовалку — загадаем желание под бой часов ✨',
+  tag: 'ny-call', go: 'letter', loud: true, ttl: 600,
+});
 
 function giftedNote(from) {
   return { title: 'Сбылось ✨', body: sender(from, 'Он подарил то, что ты хотела', 'Она подарила то, что ты хотел'), tag: 'wish-gifted', go: 'wish' };

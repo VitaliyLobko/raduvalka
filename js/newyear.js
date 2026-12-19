@@ -1,5 +1,6 @@
-// Новий рік в обох: 31.12 у шапці відлік до півночі за Києвом, опівночі — новорічна печенька, а коли її закрили, —
-// салют на весь екран і «С Новым годом!». Відкрили застосунок 1.01 до третьої ночі й салюту ще не бачили — так само раз. Лише transform/opacity (WAAPI)
+// Новий рік в обох: 31.12 у шапці відлік до півночі за Києвом; останню хвилину — «🕯 Загадай желание» (подумки, нікуди
+// не пишемо): свічку запалює дотик, за 12 с до півночі — 12 ударів годинника, опівночі в обох одночасно салют і «С Новым годом!»,
+// а тоді новорічна печенька. Відкрили застосунок 1.01 до третьої ночі й салюту ще не бачили — так само раз. Лише transform/opacity (WAAPI)
 import { h, reduceMotion, toast } from './ui.js';
 import { sfx } from './sound.js';
 import { maybeCookie, previewCookie } from './cookie.js';
@@ -53,9 +54,15 @@ const markSeen = (y) => { try { localStorage.setItem(SEEN, String(y)); } catch {
 
 let timer = 0;
 let row = null;
+// Опівночі: салют, тоді новорічна печенька. Раз на рік — і з екрана бажання, і з відліку, хто перший
+function midnight(y) {
+  if (seen(y)) return;
+  markSeen(y);
+  salute(() => thenCookie(() => maybeCookie({ now: true }), null));
+}
 export function checkNewYear() {
   const [m, d, sec, y] = kyiv();
-  if (m === 1 && d === 1 && sec < 3 * 3600 && !seen(y)) { markSeen(y); cookieThenSalute(() => maybeCookie({ now: true }), null); }
+  if (m === 1 && d === 1 && sec < 3 * 3600) midnight(y);
   if (m !== 12 || d !== 31) { row?.remove(); row = null; return; }
   if (!row) {
     row = h('p', { class: 'ny-count', role: 'status' });
@@ -65,6 +72,8 @@ export function checkNewYear() {
   const hh = Math.floor(left / 3600);
   const mm = Math.floor((left % 3600) / 60);
   row.textContent = hh ? `🎄 До Нового года ${hh} ч ${mm} мин` : mm ? `🎄 До Нового года ${mm} мин` : `🎄 До Нового года ${left} с…`;
+  // Межа секунди за Києвом та сама, що й за UTC (пояс — цілі години), тож північ — рівно через left с від початку цієї секунди
+  if (left <= 60 && !wishShut) { const now = Date.now(); openWish(now - (now % 1000) + left * 1000, () => midnight(y + 1)); }
   clearTimeout(timer);
   // Останню хвилину — щосекунди, інакше раз на півхвилини; опівночі цей самий виклик запустить салют
   timer = setTimeout(checkNewYear, left <= 60 ? 1000 : 30000);
@@ -75,26 +84,72 @@ export function checkNewYear() {
 // wish — його побажання їй: у пробній печеньці так, як вона побачить
 export function previewNewYear({ look = null, wish = null } = {}) {
   const back = look ? herLook(look) : null;
-  document.querySelector('.ny-count')?.remove();
-  const tmp = h('p', { class: 'ny-count', role: 'status' });
-  document.querySelector('.top')?.append(tmp);
-  let left = 10;
-  const tick = () => {
-    if (left > 0) { tmp.textContent = `🎄 До Нового года ${left} с… (пробно)`; left -= 1; setTimeout(tick, 1000); return; }
-    tmp.remove();
-    cookieThenSalute(() => previewCookie('ny', look ? wish : null, 'от него'), back);
-  };
-  tick();
+  // 20 с: 8 с — запалити свічку, далі 12 ударів
+  openWish(Date.now() + 20000, () => salute(() => thenCookie(() => previewCookie('ny', look ? wish : null, 'от него'), back)), { preview: true, onShut: back });
 }
 
-// Спершу новорічна печенька (1 січня вона завжди новорічна — cookie.js), салют — коли її закрили чи відправили.
-// Печеньки немає (уже була сьогодні, або поверх шторка) — салют одразу
-// Печенька може чекати мережу (побажання другого) — тож спершу дочекаємось, поки вона відкриється
-async function cookieThenSalute(open, after) {
+// Остання хвилина року: свічка, відлік і 12 ударів. Бажання — подумки, тож ні поля, ні запису. end — північ (мс),
+// onEnd — що опівночі. ✕ — закрити (цього року вже не відкривається; салют опівночі однаково буде)
+let wishBox = null;
+let wishShut = false;
+function openWish(end, onEnd, { preview = false, onShut = null } = {}) {
+  if (wishBox) return;
+  const time = h('p', { class: 'ny-make-time', role: 'timer' });
+  const candle = h('button', { type: 'button', class: 'ny-candle', 'aria-label': 'Зажечь свечу' },
+    h('span', { class: 'ny-halo' }), h('span', { class: 'ny-flame' }), h('span', { class: 'ny-wax' }));
+  const hint = h('p', { class: 'ny-make-hint' }, 'Коснись свечи, чтобы зажечь');
+  const dots = Array.from({ length: 12 }, () => h('i'));
+  const timers = [];
+  let clock = 0;
+  const shut = (byUser) => {
+    timers.forEach(clearTimeout);
+    clearInterval(clock);
+    document.removeEventListener('keydown', onKey);
+    box.remove();
+    wishBox = null;
+    if (byUser) { if (preview) onShut?.(); else wishShut = true; }
+  };
+  const onKey = (e) => { if (e.key === 'Escape') shut(true); };
+  const box = h('div', { class: 'ny-make', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Загадай желание', tabindex: '-1' },
+    h('button', { type: 'button', class: 'sheet-close ny-make-close', 'aria-label': 'Закрыть', onclick: () => shut(true) }, '✕'),
+    time, candle,
+    h('h2', { class: 'ny-make-title' }, 'Загадай желание'),
+    hint,
+    h('p', { class: 'ny-strikes', 'aria-hidden': 'true' }, ...dots));
+  // Дотик до свічки ще й дозволяє звук (браузер грає лише після дотику); не торкнулись — загориться сама з першим ударом
+  const light = () => {
+    if (box.classList.contains('is-lit')) return;
+    box.classList.add('is-lit');
+    candle.setAttribute('aria-label', 'Свеча горит');
+    hint.textContent = 'Про себя — и никому не говори 🤫';
+  };
+  candle.addEventListener('click', light);
+  const show = () => {
+    const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    time.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  show();
+  clock = setInterval(show, 250);
+  // Удари — о 23:59:48 … 23:59:59; ті, що вже минули (відкрили пізно), — просто горять, без звуку
+  for (let k = 0; k < 12; k += 1) {
+    const at = end - (12 - k) * 1000;
+    if (at < Date.now() - 300) { dots[k].classList.add('is-on'); continue; }
+    timers.push(setTimeout(() => { light(); dots[k].classList.add('is-on'); sfx('chime'); }, at - Date.now()));
+  }
+  timers.push(setTimeout(() => { shut(false); onEnd(); }, Math.max(0, end - Date.now())));
+  wishBox = box;
+  document.body.append(box);
+  document.addEventListener('keydown', onKey);
+  box.focus();
+}
+
+// Новорічна печенька (1 січня вона завжди новорічна — cookie.js) — після салюту; after — коли її закрили чи відправили.
+// Печеньки немає (уже була сьогодні, або поверх шторка) — after одразу. Печенька може чекати мережу (побажання другого)
+async function thenCookie(open, after) {
   await open();
   const layer = document.querySelector('.cookie-layer');
-  if (!layer) { salute(after); return; }
-  new MutationObserver((_, ob) => { if (!layer.isConnected) { ob.disconnect(); salute(after); } }).observe(document.body, { childList: true });
+  if (!layer) { after?.(); return; }
+  new MutationObserver((_, ob) => { if (!layer.isConnected) { ob.disconnect(); after?.(); } }).observe(document.body, { childList: true });
 }
 
 // Її вигляд на його телефоні на час проби: її половина тла, Новий рік, світла чи нічна. Повертає «як було»

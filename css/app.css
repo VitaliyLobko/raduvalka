@@ -6426,6 +6426,29 @@ html:is(.is-still, .is-covered) .bulb-ph { animation-play-state: paused; }
 .ny-salute span { position: absolute; left: 0; top: 0; border-radius: 50%; will-change: transform, opacity; }
 .ny-rocket { width: 4px; height: 12px; margin: -6px 0 0 -2px; background: linear-gradient(180deg, #FFFFFF, var(--c) 40%, transparent); }
 .ny-salute .ny-veil { position: absolute; inset: 0; border-radius: 0; will-change: opacity; background: radial-gradient(ellipse at 50% 40%, rgba(30, 12, 40, .5), rgba(14, 6, 20, .8)); }
+/* Остання хвилина року: «🕯 Загадай желание» — свічка (дотик запалює), відлік, 12 ударів крапками. Над усім, крім салюту */
+.ny-make { position: fixed; inset: 0; z-index: 990; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center; color: #FFF3D6; background: radial-gradient(ellipse at 50% 40%, rgba(58, 28, 52, .985), rgba(10, 6, 18, .995)); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); outline: none; animation: fade .6s; }
+.ny-make-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; color: #FFF3D6; }
+.ny-make-time { margin: 0; font: 700 2.4rem/1 var(--hand); color: #FFD98A; font-variant-numeric: tabular-nums; }
+.ny-make-title { margin: 4px 0 0; font: 700 2.1rem/1.15 var(--hand); color: #FFF3D6; }
+.ny-make-hint { margin: 0; min-height: 1.4em; font-size: 1rem; color: rgba(255, 243, 214, .82); }
+.ny-candle:focus { outline: none; }
+.ny-candle:focus-visible .ny-wax { outline: 2px solid #FFD98A; outline-offset: 4px; }
+.ny-candle { position: relative; width: 140px; height: 210px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ny-wax { position: absolute; left: 50%; bottom: 0; width: 36px; height: 112px; margin-left: -18px; border-radius: 7px 7px 4px 4px; background: linear-gradient(90deg, #DCC8A8, #FFF7E8 42%, #CDB48F); box-shadow: inset 0 7px 6px -5px rgba(0, 0, 0, .25); }
+.ny-wax::before { content: ""; position: absolute; left: 50%; top: -10px; width: 2px; height: 11px; margin-left: -1px; border-radius: 1px; background: #3A2A20; }
+.ny-flame { position: absolute; left: 50%; bottom: 114px; width: 22px; height: 50px; margin-left: -11px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: radial-gradient(ellipse at 50% 76%, #FFFFFF 0 16%, #FFE38A 34%, #FF9A3C 62%, rgba(255, 120, 40, 0) 72%); transform-origin: 50% 92%; opacity: 0; transform: scale(.3); transition: opacity .5s, transform .5s; will-change: transform, opacity; }
+.ny-halo { position: absolute; left: 50%; bottom: 70px; width: 240px; height: 240px; margin-left: -120px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 186, 90, .38), transparent 64%); opacity: 0; transition: opacity .8s; will-change: transform, opacity; }
+.ny-make.is-lit .ny-flame { opacity: 1; transform: none; animation: ny-flicker 1.5s ease-in-out infinite alternate; }
+.ny-make.is-lit .ny-halo { opacity: 1; animation: ny-halo 2.3s ease-in-out infinite alternate; }
+/* Не запалена — фітиль ледь пульсує: «торкнись» */
+.ny-make:not(.is-lit) .ny-halo { opacity: .25; animation: ny-halo 1.4s ease-in-out infinite alternate; }
+@keyframes ny-flicker { 0% { transform: rotate(-2deg); } 30% { transform: scale(.94, 1.06) rotate(1.5deg); } 60% { transform: scale(1.03, .96) rotate(-1deg); } 100% { transform: scale(.97, 1.04) rotate(2deg); } }
+@keyframes ny-halo { from { transform: scale(.94); } to { transform: scale(1.06); } }
+.ny-strikes { display: flex; gap: 7px; margin: 10px 0 0; }
+.ny-strikes i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 243, 214, .2); transition: background-color .2s, transform .2s; }
+.ny-strikes i.is-on { background: #FFD98A; box-shadow: 0 0 8px #FFB347; transform: scale(1.2); }
+@media (prefers-reduced-motion: reduce) { .ny-make .ny-flame, .ny-make .ny-halo { animation: none !important; } }
 .ny-spark { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--c); box-shadow: 0 0 6px 1px var(--c); }
 .ny-text { position: fixed; left: 50%; top: 42%; z-index: 1001; margin: 0; pointer-events: none; white-space: nowrap; font: 700 2.9rem/1 var(--hand); color: #FFE9A8;
   text-shadow: 0 0 18px rgba(255, 210, 90, .7), 0 2px 4px rgba(0, 0, 0, .4); }
