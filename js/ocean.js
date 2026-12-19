@@ -13,7 +13,20 @@ const WHALE = `<svg viewBox="0 0 120 60" aria-hidden="true"><path d="M60 58 C58 
 export function oceanLayer() {
   return h('span', { class: 'sea-fx' },
     h('span', { class: 'sea-lamp' }, h('span', { class: 'sea-ray' }), h('span', { class: 'sea-ray is-back' }), h('span', { class: 'sea-flash' }), h('span', { class: 'sea-glare' }), h('span', { class: 'sea-streak' })),
-    h('span', { class: 'sea-horizon' }));
+    h('span', { class: 'sea-horizon' }),
+    // Місячна доріжка: відблиски під Луною від обрію до берега — ширші ближче до нас; яскравість — за фазою (--moon-lit)
+    h('span', { class: 'sea-moonpath' }, ...Array.from({ length: 34 }, () => {
+      // Глибина 0 — біля обрію (вузько, дрібно), 1 — біля берега (ширше, більші іскри)
+      const r = Math.random() ** 0.8;
+      const g = h('i');
+      g.style.setProperty('--y', `${(r * 100).toFixed(1)}%`);
+      g.style.setProperty('--j', `${((Math.random() - 0.5) * (10 + r * 190)).toFixed(1)}px`);
+      g.style.setProperty('--w', `${(5 + r * 34 + Math.random() * 10).toFixed(1)}px`);
+      g.style.setProperty('--hh', `${(1.5 + r * 3).toFixed(1)}px`);
+      g.style.setProperty('--t', `${(0.9 + Math.random() * 1.6).toFixed(2)}s`);
+      g.style.setProperty('--delay', `${(-Math.random() * 2.5).toFixed(2)}s`);
+      return g;
+    })));
 }
 
 const horizonY = () => document.querySelector('.depth-vin .sea-horizon')?.getBoundingClientRect().top ?? innerHeight * 0.55;

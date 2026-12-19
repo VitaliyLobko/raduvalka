@@ -572,6 +572,8 @@ function moon(id) {
     el.classList.toggle('is-full', isFull(p));
     // Ореол — за освітленою часткою: у повню сяє, у молодик майже зникає
     halo.style.opacity = String(0.15 + 0.85 * (1 - Math.cos(2 * Math.PI * p)) / 2);
+    // Його Луна світить і на воду «Океана»: місячна доріжка — за освітленою часткою
+    if (id === 'ds-moon') document.documentElement.style.setProperty('--moon-lit', ((1 - Math.cos(2 * Math.PI * p)) / 2).toFixed(3));
   };
   paint();
   moonPaints.add(paint);
