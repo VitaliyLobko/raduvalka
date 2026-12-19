@@ -11,6 +11,7 @@ import { isLove, fireArrow, jack, tapJack, ripples, loop, skyLifeLoop } from './
 import { isBday, cake, tapBday, bdayLoop, wishToday } from './bday.js';
 import { hare, tapHare } from './hare.js';
 import { oceanLayer, tapOcean, whale } from './ocean.js';
+import { forestLayer, tapForest, owl, nibble, forestSound } from './forest.js';
 import { applyTheme, BDAYS } from './theme.js';
 
 const MAX = 1;
@@ -1006,7 +1007,7 @@ export function startDepth() {
   // Його космос (без туману): Луна, далекі дрібні зірки, середні, кілька близьких великих, що мерехтять; падаючі зірки — starLoop
   const near = h('i', { class: 'ds-near' }, sky(9, 5));
   const vin = h('div', { class: 'depth depth-vin' },
-    h('i', { class: 'ds-pic' }, h('span', { class: 'sky-b' }), h('span', { class: 'link-spark' }), h('span', { class: 'love-heart' }), cake(), oceanLayer()),
+    h('i', { class: 'ds-pic' }, h('span', { class: 'sky-b' }), h('span', { class: 'link-spark' }), h('span', { class: 'love-heart' }), cake(), oceanLayer(), forestLayer()),
     h('i', { class: 'ds-moon' }, moon('ds-moon')),
     h('i', { class: 'ds-mid' }, constellation(false)),
     // Новий рік у нього — та сама гірлянда, що в неї (CSS: is-nyseason)
@@ -1053,6 +1054,7 @@ export function startDepth() {
     else if (document.documentElement.dataset.side !== 'vin' && document.documentElement.classList.contains('is-summer')) gullFlock(Math.min(e.clientY, innerHeight * 0.5));
     else if (halloween()) batFlock(e.clientX, e.clientY);
     else if (tapOcean(e.clientX, e.clientY)) return;
+    else if (tapForest(e.clientX, e.clientY)) return;
     else if (document.documentElement.dataset.side !== 'vin' && (document.documentElement.classList.contains('is-autumn') || document.documentElement.classList.contains('is-spring'))) leafGust(e.clientY);
   });
   // Ритуал торта в день народження — і без анімацій (там він тихіший)
@@ -1067,6 +1069,10 @@ export function startDepth() {
   loop(hare, 7000, 40000, 0.6);
   // Океан у нього: кит на обрії — зрідка
   loop(whale, 15000, 70000, 0.45);
+  // Ліс у нього: зрідка сова на гілці, клює на поплавок; тріск вогнища — поки видно й нічого не звучить
+  loop(owl, 25000, 80000, 0.4);
+  loop(nibble, 12000, 30000, 0.5);
+  setInterval(forestSound, 1500);
   starLayer = near;
   herStars = vona.querySelector('.dv-front');
   starLoop();

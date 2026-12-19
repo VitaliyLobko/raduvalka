@@ -701,6 +701,55 @@ export function rustleStop() {
 // Для тестів: чи шелестить
 export const rustleOn = () => !!rust;
 
+// Тріск вогнища в його «Лесе»: тихий низький гул і рідкі клацання вуглинок (шум, без записів)
+let crack = null;
+export function crackleStop() {
+  if (!crack || !ctx) return;
+  clearTimeout(crack.timer);
+  const t = ctx.currentTime;
+  crack.g.gain.setTargetAtTime(0, t, 0.08);
+  crack.s.stop(t + 0.5);
+  crack = null;
+}
+export function crackle(want) {
+  if (!want || !soundOn() || document.visibilityState !== 'visible') { crackleStop(); return; }
+  if (crack) return;
+  try {
+    if (!audio()) return;
+    const t = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(1, t + 2);
+    g.connect(dry);
+    const s = ctx.createBufferSource();
+    s.buffer = noiseBuf;
+    s.loop = true;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 320;
+    const hum = ctx.createGain();
+    hum.gain.value = 0.03;
+    s.connect(lp).connect(hum).connect(g);
+    s.start(t);
+    crack = { s, g, timer: 0 };
+    const pop = () => {
+      if (!crack) return;
+      const at = ctx.currentTime + 0.01;
+      // Інколи — дрібна черга з 2–3 клацань, як сира гілка
+      const n = Math.random() < 0.25 ? 3 : 1;
+      for (let i = 0; i < n; i += 1) {
+        noise(at + i * (0.025 + Math.random() * 0.06), 0.01 + Math.random() * 0.025, 1600 + Math.random() * 2600, 700 + Math.random() * 1200,
+          { v: 0.025 + Math.random() * 0.045, q: 1.3, attack: 0.001, dest: g });
+      }
+      crack.timer = setTimeout(pop, 140 + Math.random() * 1100);
+    };
+    pop();
+  } catch {
+    crack = null;
+  }
+}
+export const crackleOn = () => !!crack;
+
 // Послухати інструмент: лише «лист» (три ноти) — так другий чує мої листи; без стуків і шурхотів
 export function preview(instrument) {
   play('letter', 0, instrument);

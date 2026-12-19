@@ -29,9 +29,9 @@ const PATTERNS = {
   vona: { key: 'radovalka:season', list: [['auto', '🗓️', 'По сезону'], ['spring', '🌸', 'Весна'], ['lavender', '💜', 'Лаванда'], ['summer', '🏖️', 'Море'], ['autumn', '🍁', 'Осень'], ['winter', '❄️', 'Зима'], ['newyear', '🎄', 'Новый год']],
     names: { spring: 'весна', lavender: 'лаванда', summer: 'море', autumn: 'осень', winter: 'зима', newyear: 'Новый год', love: 'День влюблённых', hisday: 'день рождения', herday: 'день рождения' },
     about: 'В июне лаванда, в июле и августе море, остальные сезоны по три месяца. Новый год — с 25 декабря по 14 января' },
-  vin: { key: 'radovalka:season:vin', list: [['auto', '🗓️', 'По сезону'], ['stars', '🌍', 'Земля'], ['milky', '🏔️', 'Горы'], ['ocean', '🌊', 'Океан']],
-    names: { stars: 'ночная Земля', aurora: 'горы и северное сияние', milky: 'горы и Млечный Путь', ocean: 'ночной океан', love: 'День влюблённых', hisday: 'день рождения', herday: 'день рождения' },
-    about: 'Горы — зимой и летом, океан — осенью, весной — Земля. Над горами северное сияние, когда на Земле настоящая магнитная буря' },
+  vin: { key: 'radovalka:season:vin', list: [['auto', '🗓️', 'По сезону'], ['stars', '🌍', 'Земля'], ['milky', '🏔️', 'Горы'], ['ocean', '🌊', 'Океан'], ['forest', '🔥', 'Лес']],
+    names: { stars: 'ночная Земля', aurora: 'горы и северное сияние', milky: 'горы и Млечный Путь', ocean: 'ночной океан', forest: 'лесное озеро у костра', love: 'День влюблённых', hisday: 'день рождения', herday: 'день рождения' },
+    about: 'Горы — зимой, лес у озера — летом, океан — осенью, весной — Земля. Над горами северное сияние, когда на Земле настоящая магнитная буря' },
 };
 const sideOf = (side) => (side === 'vin' ? 'vin' : 'vona');
 // «Сияние» і «Млечный Путь» тепер одна плитка «Горы» (milky): старий вибір сяйва — теж гори
@@ -64,7 +64,7 @@ function bySeason(side) {
   if (m === 2 && d === 14) return 'love';
   const bday = readBdays().indexOf(`${m}-${d}`);
   if (bday >= 0) return bday ? 'herday' : 'hisday';
-  if (sideOf(side) === 'vin') return winter || [6, 7, 8].includes(m) ? 'milky' : [9, 10, 11].includes(m) ? 'ocean' : 'stars';
+  if (sideOf(side) === 'vin') return winter ? 'milky' : [6, 7, 8].includes(m) ? 'forest' : [9, 10, 11].includes(m) ? 'ocean' : 'stars';
   if ((m === 12 && d >= 25) || (m === 1 && d <= 14)) return 'newyear';
   return winter ? 'winter' : m === 6 ? 'lavender' : [7, 8].includes(m) ? 'summer' : [9, 10, 11].includes(m) ? 'autumn' : 'spring';
 }
@@ -78,7 +78,7 @@ const pattern = (side) => { const s = readPattern(side); return sky(s === 'auto'
 // Сьогодні справді чийсь день народження (не проба з «Отладки»): 'hisday' | 'herday' | null
 export const bdayToday = () => { const p = bySeason(document.documentElement.dataset.side); return p === 'hisday' || p === 'herday' ? p : null; };
 // Колір смужки браузера — під тло: його ніч, її слива чи лаванда, біля моря — індиго чи блакить, лаванда — бузок, восени — каштан чи персик
-const BAR = { ocean: ['#071630', '#071630'], summer: ['#14163A', '#CDEDF6'], lavender: ['#1C1546', '#D8DBF8'], autumn: ['#331D14', '#FFF6E8'], love: ['#120818', '#120818'], hisday: ['#070B1C', '#070B1C'], herday: ['#170A22', '#170A22'] };
+const BAR = { ocean: ['#071630', '#071630'], forest: ['#0A111C', '#0A111C'], summer: ['#14163A', '#CDEDF6'], lavender: ['#1C1546', '#D8DBF8'], autumn: ['#331D14', '#FFF6E8'], love: ['#120818', '#120818'], hisday: ['#070B1C', '#070B1C'], herday: ['#170A22', '#170A22'] };
 const color = (side, dark, p) => (BAR[p] ? BAR[p][dark ? 0 : 1] : side === 'vin' ? '#0B384B' : dark ? '#2A1730' : '#EADFFB');
 
 let shown = null;
@@ -105,6 +105,7 @@ export function applyTheme(side = document.documentElement.dataset.side) {
   root.classList.toggle('is-aurora', p === 'aurora');
   root.classList.toggle('is-milky', p === 'milky');
   root.classList.toggle('is-ocean', p === 'ocean');
+  root.classList.toggle('is-forest', p === 'forest');
   // У неї в магнітну бурю — північне сяйво поверх будь-якого її фону
   root.classList.toggle('is-storm', side !== 'vin' && stormNow());
   // Сила бури: у неї — скільки завіс і як високо, у нього — наскільки проступає сяйво над горами
