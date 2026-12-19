@@ -153,6 +153,8 @@ const removing = new Map();
 const UNDO_MS = 5000;
 // Згорнуті розділи («Куплено», «Сбылось»): перемальовка екрана не має їх згортати
 const unfolded = new Set();
+const WAIT_FOLD = 'radovalka:wish-wait-folded';
+const waitFolded = () => { try { return localStorage.getItem(WAIT_FOLD) === '1'; } catch { return false; } };
 function wantFold(key, summary, ...children) {
   const el = h('details', { class: 'want-fold' }, h('summary', {}, summary), ...children);
   el.open = unfolded.has(key);
@@ -271,8 +273,14 @@ export function renderWishes(screen) {
           w.gifted ? h('span', { class: 'want-came' }, `🎁 ${dayMonth(w.gifted)}`) : markBtn(screen, w, 'bought', '✓ куплено'),
           w.mark === 'bought' || w.gifted ? giftBtn(screen, w) : null),
       });
-      waitBox.replaceChildren(wait.length ? h('section', { class: 'want-wait' }, h('h3', { class: 'want-group-head' }, h('span', {}, `🎁 Ждёт вручения · ${wait.length}`)),
-        h('ul', { class: 'want-list' }, ...wait.map((w) => card(w, false)))) : '');
+      // Згортається; за замовчуванням розгорнуте — це те, що треба зробити; згорнув — так і лишається
+      const box = wait.length ? h('details', { class: 'want-wait' }, h('summary', { class: 'want-group-head' }, h('span', {}, `🎁 Ждёт вручения · ${wait.length}`)),
+        h('ul', { class: 'want-list' }, ...wait.map((w) => card(w, false)))) : null;
+      if (box) {
+        box.open = !waitFolded();
+        box.addEventListener('toggle', () => { try { localStorage.setItem(WAIT_FOLD, box.open ? '0' : '1'); } catch { /* приватний режим */ } });
+      }
+      waitBox.replaceChildren(box || '');
       listBox.replaceChildren(
         list.length ? byOccasion(list, card)
           : h('p', { class: 'mk-wait' }, left.length ? 'В этот бюджет ничего — сдвинь бегунки.'
@@ -284,6 +292,7 @@ export function renderWishes(screen) {
     const focus = focusId && data.theirs.find((w) => w.id === focusId);
     if (focus && !fitsBudget(focus, budget)) budget = ANY_BUDGET;
     if (focus?.gifted) unfolded.add('gifted');
+    if (focus && focus.mark === 'bought' && !focus.gifted) { try { localStorage.setItem(WAIT_FOLD, '0'); } catch { /* приватний режим */ } }
     // Повзунок — до першого малювання: застарілий бюджет він сам поправить, а без повзунка фільтра немає
     const slider = budgetSlider(data.theirs.map((w) => w.price), budget, (b) => { budget = b; });
     if (!slider) budget = ANY_BUDGET;
@@ -292,7 +301,7 @@ export function renderWishes(screen) {
     if (focus) {
       focusId = null;
       requestAnimationFrame(() => {
-        const el = listBox.querySelector(`.want[data-id="${CSS.escape(focus.id)}"]`);
+        const el = screen.querySelector(`.want[data-id="${CSS.escape(focus.id)}"]`);
         if (!el) return;
         el.scrollIntoView({ block: 'center', behavior: 'smooth' });
         el.classList.add('is-hinted');

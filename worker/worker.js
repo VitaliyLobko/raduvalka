@@ -7338,7 +7338,7 @@ async function releaseStock(db, now) {
 // «К дате» в хотілках: другому (хто дарує) — за 7 і за 2 дні, зранку від 9:00 за Києвом; «куплено» — не нагадуємо.
 // Назва зашифрована — у push лише дата й «хотелка к этому дню»
 const WISH_REMIND_HOUR = 9;
-async function wishReminders(env) {
+export async function wishReminders(env) {
   if (!env.VAPID_PRIVATE) return;
   const now = new Date();
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: STOCK_TZ }).format(now));
@@ -7358,7 +7358,29 @@ async function wishReminders(env) {
       .bind(`${w.due}:${stage}`, w.id, w.reminded ?? null).run();
     if (res.meta?.changes) await pushSide(env, other(w.owner), wishDueNote(w.owner, w.due, days));
   }
+  // Наступного ранку після дати: куплене, але не відмічене «Подарено» — «Вручил? Отметь 🎁» (раз; до 3 днів, якщо cron пропустив)
+  const from = new Date(Date.parse(`${today}T00:00Z`) - 3 * 864e5).toISOString().slice(0, 10);
+  const { results: after } = await env.DB.prepare(
+    "SELECT id, owner, title, due, reminded FROM wishes WHERE due IS NOT NULL AND due < ? AND due >= ? AND gifted IS NULL AND mark = 'bought'",
+  ).bind(today, from).all();
+  for (const w of after) {
+    if (w.reminded === `${w.due}:after`) continue;
+    const res = await env.DB.prepare('UPDATE wishes SET reminded = ? WHERE id = ? AND reminded IS ?')
+      .bind(`${w.due}:after`, w.id, w.reminded ?? null).run();
+    if (res.meta?.changes) await pushSide(env, other(w.owner), giftAskNote(w));
+  }
   await feastReminders(env, today);
+}
+// «Вручил? Отметь 🎁» тому, хто дарує; зашифрована назва — без назви
+export function giftAskNote(w) {
+  const name = SEALED.test(w.title || '') ? '' : w.title;
+  const giver = other(w.owner);
+  const gave = sender(giver, 'Вручил', 'Вручила');
+  return {
+    title: name ? `🎁 ${gave} «${name}»?` : `🎁 ${gave} подарок?`,
+    body: `${sender(giver, 'Ты купил', 'Ты купила')} ${sender(w.owner, 'его', 'её')} хотелку к ${meetDay(w.due)}. Если уже ${sender(giver, 'подарил', 'подарила')} — отметь «🎁 Подарено», ${sender(w.owner, 'ему', 'ей')} придёт «Сбылось ✨»`,
+    tag: `wish-after-${w.id}`, go: `wish:${w.id}`,
+  };
 }
 
 // За 10 днів до дня народження (з «Вместе») і Нового року — тому, хто дарує: скільки хотілок і скільки «очень хочу».
