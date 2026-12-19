@@ -99,7 +99,7 @@ export function wxPanel() {
     if (busy) return;
     busy = true;
     try {
-      const r = await send('place', method, body || {});
+      const r = await send('wxplace', method, body || {});
       setWx(r.wx);
       paint();
       input.value = '';

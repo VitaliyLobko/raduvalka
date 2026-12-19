@@ -455,7 +455,7 @@ async function route(req, env, ctx, info = {}) {
   if (path === 'call' || path.startsWith('call/')) return callRoute(req, env, side, path, notify);
   if (m === 'POST' && path === 'checkin/seen') return checkinSeen(req, env.DB, side);
   if (m === 'POST' && path === 'checkin/note') return checkinLoveNote(req, env.DB, side, notify);
-  if (path === 'place' && (m === 'POST' || m === 'DELETE')) return setPlace(req, env, side, m);
+  if (path === 'wxplace' && (m === 'POST' || m === 'DELETE')) return setPlace(req, env, side, m);
   if (m === 'POST' && path === 'checkin/ask') return checkinAsk(req, env.DB, side, notify);
   if (m === 'POST' && path === 'checkin/umbrella') return holdUmbrella(env.DB, side);
   if (path === 'sos' || path.startsWith('sos/')) return sosRoute(req, env.DB, side, path, notify);
@@ -4205,13 +4205,22 @@ async function geomag(db, at) {
   if (kp != null) await putDoc(db, 'geomag', { kp, at });
 }
 
-// Погода за вікном кожного. Місто — обране в «Оформлении» (документ place:<side>) або із закритих налаштувань сервера
+// Погода за вікном кожного. Місто — обране в «Оформлении» (документ wxplace:<side>; place:<side> — це «Место», не чіпати) або із закритих налаштувань сервера
 // (PLACES — JSON { vona: {name, lat, lon}, vin: {...} }; у коді міст нема). Open-Meteo: без ключа, CC BY 4.0
 const WX_URL = 'https://api.open-meteo.com/v1/forecast';
 const WX_GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const wxLoad = (u) => fetch(u, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'raduvalka' } }).then((r) => (r.ok ? r.json() : null));
 async function placeOf(env, side) {
-  const own = await getDoc(env.DB, `place:${side}`);
+  let own = await getDoc(env.DB, `wxplace:${side}`);
+  if (!own) {
+    // 0.7.268–269 клали місто в place:<side> — у документ «Места». Переносимо й звільняємо його
+    const old = await getDoc(env.DB, `place:${side}`);
+    if (old && !old.started && (old.off || Number.isFinite(old.lat))) {
+      own = old.off ? { off: true } : { name: old.name, lat: old.lat, lon: old.lon };
+      await putDoc(env.DB, `wxplace:${side}`, own);
+      await env.DB.prepare('DELETE FROM docs WHERE k = ?').bind(`place:${side}`).run();
+    }
+  }
   if (own) return own.off ? null : own;
   try { return JSON.parse(env.PLACES || '{}')[side] || null; } catch { return null; }
 }
@@ -4277,11 +4286,11 @@ async function weatherTick(env, at) {
 // DELETE — назад до міста за замовчуванням
 async function setPlace(req, env, side, m) {
   if (m === 'DELETE') {
-    await env.DB.prepare('DELETE FROM docs WHERE k = ?').bind(`place:${side}`).run();
+    await env.DB.prepare('DELETE FROM docs WHERE k = ?').bind(`wxplace:${side}`).run();
   } else {
     const b = await readJson(req);
     if (b.off) {
-      await putDoc(env.DB, `place:${side}`, { off: true });
+      await putDoc(env.DB, `wxplace:${side}`, { off: true });
       await env.DB.prepare('DELETE FROM docs WHERE k = ?').bind(`wx:${side}`).run();
       return json({ place: null, wx: null });
     }
@@ -4292,7 +4301,7 @@ async function setPlace(req, env, side, m) {
     const hit = list.find((r) => r.country_code === 'UA') || list[0];
     if (!hit) throw fail(404, 'place');
     // Координати — до міста (2 знаки ≈ 1 км), не точніше
-    await putDoc(env.DB, `place:${side}`, { name: hit.name, lat: Math.round(hit.latitude * 100) / 100, lon: Math.round(hit.longitude * 100) / 100 });
+    await putDoc(env.DB, `wxplace:${side}`, { name: hit.name, lat: Math.round(hit.latitude * 100) / 100, lon: Math.round(hit.longitude * 100) / 100 });
   }
   const place = await placeOf(env, side);
   const wx = place ? await wxFetch(env, side, place, Date.now()) : null;
