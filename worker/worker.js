@@ -254,6 +254,8 @@ export default {
       const d = new Date(at);
       const local = event.cron !== EVERY_MINUTE;
       if (!local && d.getUTCMinutes() >= 10) return;
+      // Магнітна буря для його «Гор» (сяйво від Kp 5): NOAA раз на годину; збій — лише в журнал, прибирання далі йде своїм ходом
+      await geomag(env.DB, at).catch((e) => console.error('geomag', e));
       await openedAttachCleanup(env, at);
       await photoCleanup(env);
       await fileCleanup(env);
@@ -349,6 +351,8 @@ async function route(req, env, ctx, info = {}) {
       // Репетиція першого дня: мітка часу — пристрій, що бачив давнішу, сам забуває слід першого дня (ставиться в базі вручну)
       firstday: (await getDoc(env.DB, 'firstday'))?.at || 0,
       checkins,
+      // Магнітна буря зараз (його «Горы»: сяйво від Kp 5): { kp, at } чи null
+      geomag: (await getDoc(env.DB, 'geomag')) || null,
       letter,
       // Привітальний лист-заготовка — першим повідомленням чату назавжди, а не лише поки нема справжніх
       welcome: welcome || null,
@@ -431,9 +435,9 @@ async function route(req, env, ctx, info = {}) {
   }
 
   if (m === 'GET' && path === 'letter') {
-    const [letter, checkins, us, her, his, avin, avona] = await Promise.all([dayLetter(env.DB, side), checkinsOf(env.DB, side), getDoc(env.DB, 'us-photo'), getDoc(env.DB, 'her-photo'), getDoc(env.DB, 'his-photo'), getDoc(env.DB, 'avin-photo'), getDoc(env.DB, 'avona-photo')]);
+    const [letter, checkins, us, her, his, avin, avona, geo] = await Promise.all([dayLetter(env.DB, side), checkinsOf(env.DB, side), getDoc(env.DB, 'us-photo'), getDoc(env.DB, 'her-photo'), getDoc(env.DB, 'his-photo'), getDoc(env.DB, 'avin-photo'), getDoc(env.DB, 'avona-photo'), getDoc(env.DB, 'geomag')]);
     // us / her / his — час останньої зміни альбомів: телефон, що повернувся з фону, дотягне нове без повного boot
-    return json({ letter, checkins, us: us?.at || null, her: her?.at || null, his: his?.at || null, avin: avin?.at || null, avona: avona?.at || null });
+    return json({ letter, checkins, us: us?.at || null, her: her?.at || null, his: his?.at || null, avin: avin?.at || null, avona: avona?.at || null, geomag: geo || null });
   }
   if (path === 'seal/todo' || path === 'seal' || path === 'seal-img') return sealRoute(req, env.DB, side, path);
   if (m === 'POST' && path === 'checkin') return checkin(req, env.DB, side, notify);
@@ -4156,6 +4160,29 @@ async function saveCheckin(db, side, at, mood, notify) {
   if ((mood === STORM) !== !!storm) await bumpPulse(db, [other(side)]).catch(() => {});
   if (push) notify.send(other(side), checkinNote(side, at, now, mood, !!storm && mood !== STORM));
   return json({ at, reaches, sent: push, held });
+}
+
+// Індекс Kp від NOAA SWPC: найбільший за останні 6 год (тригодинні значення; останнє — ще незавершений проміжок)
+// і поточна оцінка щохвилинного ряду, якщо вона свіжа. Обидва ряди — масиви об'єктів; старий формат (масив масивів
+// із рядком-заголовком) теж розбираємо. Нічого не прочитали — документ не чіпаємо: клієнт сам вимкне сяйво за 4 год
+const KP_URL = 'https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json';
+const KP_NOW_URL = 'https://services.swpc.noaa.gov/json/planetary_k_index_1m.json';
+const kpRows = (rows) => (Array.isArray(rows) ? rows : []).map((r) => (Array.isArray(r)
+  ? { t: Date.parse(`${String(r[0]).replace(' ', 'T')}Z`), kp: Number(r[1]) }
+  : { t: Date.parse(`${r?.time_tag}Z`), kp: Number(r?.Kp ?? r?.estimated_kp ?? r?.kp_index) }))
+  .filter((r) => Number.isFinite(r.t) && Number.isFinite(r.kp) && r.kp >= 0 && r.kp <= 9);
+const kpLoad = (u) => fetch(u, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'raduvalka' } }).then((r) => (r.ok ? r.json() : null));
+export async function readKp(at, load = kpLoad) {
+  const [three, now] = await Promise.all([load(KP_URL).catch(() => null), load(KP_NOW_URL).catch(() => null)]);
+  const kps = [
+    ...kpRows(three).filter((r) => r.t > at - 6 * 3600e3 && r.t <= at),
+    ...kpRows(now).filter((r) => r.t > at - 3600e3 && r.t <= at + 60e3).slice(-1),
+  ].map((r) => r.kp);
+  return kps.length ? Math.round(Math.max(...kps) * 100) / 100 : null;
+}
+async function geomag(db, at) {
+  const kp = await readKp(at);
+  if (kp != null) await putDoc(db, 'geomag', { kp, at });
 }
 
 // «💌 Записка» до щойно поставленої «🥰 Скучаю»: лягає в той самий документ, другий бачить її конвертом у букеті.

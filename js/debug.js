@@ -13,7 +13,7 @@ import { bdayNow } from './bday.js';
 import { CATS } from './plans.js';
 import { SAME_TOPICS } from './samefeed.js';
 import { INSTRUMENTS, SOUND_NAMES, myInstrument, playAs, soundOn, soundParts } from './sound.js';
-import { previewTheme, previewing, HER_PATTERNS } from './theme.js';
+import { previewTheme, previewing, HER_PATTERNS, auroraTry } from './theme.js';
 
 // Одна шторка за раз; підшторка замість «Отладки», після ✕ чи Escape — назад до неї (back)
 function sheet(label, cls, back, ...kids) {
@@ -50,7 +50,7 @@ function previewHalloween() {
   const was = { side: root.dataset.side, dark: root.hasAttribute('data-dark'), cls: root.className };
   root.dataset.side = 'vona';
   root.removeAttribute('data-dark');
-  root.classList.remove('is-aurora', 'is-milky', 'is-summer', 'is-winter', 'is-newyear', 'is-love', 'is-bday');
+  root.classList.remove('is-aurora', 'is-milky', 'is-ocean', 'is-summer', 'is-winter', 'is-newyear', 'is-love', 'is-bday');
   root.classList.add('is-autumn', 'is-halloween');
   toast('Хэллоуин у неё — 20 секунд 🎃 Тапни по небу');
   batsNow();
@@ -84,7 +84,7 @@ async function previewStorm(kind) {
 // Проба 14 лютого: картина в обох однакова, тож на хвилину — просто на його половині
 function previewLove() {
   const root = document.documentElement;
-  const was = ['is-aurora', 'is-milky'].filter((c) => root.classList.contains(c));
+  const was = ['is-aurora', 'is-milky', 'is-ocean'].filter((c) => root.classList.contains(c));
   root.classList.remove(...was);
   root.classList.add('is-love');
   skyNow();
@@ -96,7 +96,7 @@ function previewLove() {
 function previewBday(mine) {
   const root = document.documentElement;
   const was = root.className;
-  root.classList.remove('is-aurora', 'is-milky', 'is-love');
+  root.classList.remove('is-aurora', 'is-milky', 'is-ocean', 'is-love');
   root.classList.add('is-bday');
   root.classList.toggle('is-hisday', mine);
   bdayNow();
@@ -222,6 +222,7 @@ function openSky() {
       aboutRow('🌪', 'Посмотреть вихрь мыслей', 'Как будет у обоих после «🤯» — на минуту, только у тебя', later(() => close(), () => previewStorm('mind'))),
       aboutRow('💐', 'Посмотреть цветы', 'Как будет у обоих после «🥰 Скучаю» — на минуту, только у тебя', later(() => close(), () => previewStorm('love')))),
     aboutGroup('Ночное небо',
+      aboutRow('🌌', 'Сияние над горами', 'Как в настоящую магнитную бурю (Kp от 5) — на минуту', later(() => close(), () => { auroraTry(60000); toast('🌌 Магнитная буря — сияние на минуту'); })),
       aboutRow('🌠', 'Показать звездопад', 'Как в ночь Геминид, 13–14 декабря, — 30 секунд в твоём небе', later(() => close(), () => previewShower(false))),
       aboutRow('💗', 'Звездопад у неё', 'Её ночное небо с розовыми звёздами — 30 секунд', later(() => close(), () => previewShower(true))),
       aboutRow('🌙', 'Попробовать «Спокойной ночи»', 'Как светится луна у того, кому пожелали, и кнопка под луной днём — 3 минуты', later(() => close(), () => previewMoon('night'))),

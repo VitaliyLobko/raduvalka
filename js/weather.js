@@ -411,8 +411,8 @@ const CONFETTI = ['#FF6FA8', '#FFC94D', '#8FD3FF', '#B78CFF', '#7FE0A8', '#FF8F7
 const GROUND = 0.85;
 const LOVE_TOP = 0.04;
 const BUCKETS = 28;
-// Падає разом: при щільнішій купі (rise 0.5) — більше квітів, щоб до верху так само ≈2 хв
-const FALLING = 64;
+// Падає разом: купа щільна (квітка лягає між тими, що під нею), тож квітів більше — до верху ≈2,5–3 хв, як і раніше
+const FALLING = 76;
 // Кожне емодзі — одна картинка 48 px, далі лише масштаб: малювати емодзі в canvas дорого (на кожен новий розмір були ривки)
 const SPRITE = 48;
 const FILL = 'radovalka:love-fill';
@@ -478,23 +478,51 @@ function newHeart(r, spread) {
     vy: 0.03 + r() * 0.035, vx: 0, ph: r() * 6.3, amp: 10 + r() * 18 };
 }
 
-// Квітка лягає на купу: малюємо її в нерухомий шар і піднімаємо «землю» в цьому місці (з сусідами — щоб купа була пологою).
-// Приріст — під висоту екрана: на будь-якому телефоні до верху ≈2 хв
-// Горбик від однієї квітки — на 5 стовпчиків (сума та сама, що була в 3: 1 + 0,5 + 0,5), щоб купа росла пагорбом, а не стовпом
-const SPREAD = [0.15, 0.4, 0.9, 0.4, 0.15];
+// Поверхня купи — верх намальованих квітів: стовпчик тримає найвища квітка над ним (верх емодзі ≈ центр − 0,4 розміру),
+// у боки від неї — крутий укіс (SKIRT px на px), щоб між сусідніми квітками не було провалів у стовпчик. Так нова квітка лягає саме на видимий верх
+// (раніше «земля» рахувалась площею й розходилась із малюнком: квіти провалювались, виринали зсередини)
+const CROWN = 0.4;
+// Де сидить центр квітки над поверхнею (у частках розміру): і та, що лягла, і та, що котиться
+const SEAT = 0.05;
+const SKIRT = 2;
+const crownAt = (l, cx) => lv.H * GROUND - l.y + l.size * CROWN - SKIRT * Math.max(0, Math.abs(l.x - cx) - l.size * 0.3);
+const reachOf = (size) => Math.ceil(size / (lv.W / BUCKETS));
+function raise(l) {
+  const bw = lv.W / BUCKETS;
+  const b = bucket(l.x);
+  const top = cap();
+  for (let k = Math.max(0, b - reachOf(l.size)); k <= Math.min(BUCKETS - 1, b + reachOf(l.size)); k++) {
+    lv.heights[k] = Math.min(top, Math.max(lv.heights[k], crownAt(l, (k + 0.5) * bw)));
+  }
+}
+// Квітку зняли — стовпчики навколо перераховуємо з тих, що лишились
+function rebuild(from, to) {
+  const bw = lv.W / BUCKETS;
+  const a = Math.max(0, from);
+  const z = Math.min(BUCKETS - 1, to);
+  for (let k = a; k <= z; k++) lv.heights[k] = 0;
+  const x0 = a * bw - 60;
+  const x1 = (z + 1) * bw + 60;
+  const top = cap();
+  for (const l of lv.laid) {
+    if (l.x < x0 || l.x > x1) continue;
+    for (let k = a; k <= z; k++) {
+      const v = crownAt(l, (k + 0.5) * bw);
+      if (v > lv.heights[k]) lv.heights[k] = Math.min(top, v);
+    }
+  }
+}
+// Квітка лягає на купу: малюємо її в нерухомий шар, вона трохи входить між тими, що під нею
 function settle(f, keep = false) {
   const { pctx, dpr } = lv;
-  const y = keep ? f.y : lv.H * GROUND - surface(f.x) - f.size * 0.25;
+  // Центр — трохи над верхом тих, що під нею: квітка входить між ними (щільна купа, без просвітів)
+  const y = keep ? f.y : lv.H * GROUND - surface(f.x) - f.size * SEAT;
   pctx.setTransform(dpr, 0, 0, dpr, f.x * dpr, y * dpr);
   pctx.rotate(f.rot);
   stamp(pctx, f.e, f.size);
-  lv.laid.push({ e: f.e, size: f.size, x: f.x, y, rot: f.rot });
-  const b = bucket(f.x);
-  const top = cap();
-  for (let i = -2; i <= 2; i++) {
-    const k = b + i;
-    if (k >= 0 && k < BUCKETS) lv.heights[k] = Math.min(top, lv.heights[k] + f.size * lv.rise * SPREAD[i + 2]);
-  }
+  const l = { e: f.e, size: f.size, x: f.x, y, rot: f.rot };
+  lv.laid.push(l);
+  raise(l);
 }
 // Куди скотиться квітка, що впала на стовпчик b: поки сусід нижчий за кут природного укосу (з нахилом телефона) — туди.
 // Без цього вершина стовпа локально рівна, квітки лягають на неї — і купа росте баштами
@@ -546,8 +574,6 @@ function loveSize() {
   lv.W = innerWidth;
   lv.H = innerHeight;
   lv.dpr = Math.min(2, devicePixelRatio || 1);
-  // Щільність купи: на скільки квітка піднімає поверхню. 0.8 давало пухку купу (під верхом ~половина пікселів — просвічує фон)
-  lv.rise = 0.5 * (lv.H / 915) ** 2;
   for (const c of [canvas, pile]) {
     c.width = Math.round(lv.W * lv.dpr);
     c.height = Math.round(lv.H * lv.dpr);
@@ -568,7 +594,7 @@ function loveSize() {
 function loveBuild() {
   const canvas = h('canvas', { class: 'wx-love' });
   const pile = h('canvas', { class: 'wx-pile' });
-  lv = { canvas, ctx: canvas.getContext('2d'), pile, pctx: pile.getContext('2d'), W: 0, H: 0, dpr: 1, rise: 1, heights: new Float32Array(BUCKETS),
+  lv = { canvas, ctx: canvas.getContext('2d'), pile, pctx: pile.getContext('2d'), W: 0, H: 0, dpr: 1, heights: new Float32Array(BUCKETS),
     laid: [], sprites: new Map(), flowers: [], hearts: [], bits: [], fly: [], clock: 0, last: 0, raf: 0, next: 3500, save: 5000,
     full: false, armed: false, hint: null, gamma: 0, raw: 0, auto: 0, k: 1, rawK: 1, pour: null, rolls: [], knocks: [], tick: 0, slab: 0, finger: null, shadow: null, rnd: seeded(5) };
   return [pile, canvas];
@@ -754,7 +780,6 @@ const BODY_MAX = 0.28;
 const MU_S = Math.tan(REPOSE * Math.PI / 180);
 const MU_K = 0.12;
 const BOUNCE = 0.3;
-const lift = (f) => f.size * lv.rise;
 const rad = (f) => f.size * 0.4;
 // Вага: за розміром, букет важчий. Важкі котяться далі й легше збивають сусідів, дрібні застрягають раніше
 const mass = (f) => (f.size / 26) ** 2 * (f.e === '💐' ? 1.6 : 1);
@@ -794,18 +819,16 @@ function liftOff(b, vx, vy, wait, boxes) {
     const d = bucket(l.x) - b;
     if (d < -1 || d > 1) continue;
     // Свій стовпчик — у пріоритеті; сусідній — лише якщо там квітка помітно ближче до поверхні
-    const deep = l.y - (lv.H * GROUND - surface(l.x) - l.size * 0.25) + (d ? l.size * 0.3 : 0);
+    const deep = l.y - (lv.H * GROUND - surface(l.x) - l.size * SEAT) + (d ? l.size * 0.3 : 0);
     if (deep < best) { best = deep; top = i; }
   }
   if (top < 0) return;
   const [f] = lv.laid.splice(top, 1);
-  // Знімаємо тим самим горбиком, яким вона лягла (SPREAD): інакше після кожного «зірвалась — лягла» висота по краях
-  // зайва, розрахунковий верх іде над намальованими квітами — купа порожня всередині, нові лягають у повітря
-  for (let i = -2; i <= 2; i++) {
-    const k = b + i;
-    if (k >= 0 && k < BUCKETS) lv.heights[k] = Math.max(0, lv.heights[k] - lift(f) * SPREAD[i + 2]);
-  }
-  lv.rolls.push({ ...f, vx, vy, w: 0, m: mass(f), wait, still: 0, life: 0, done: false });
+  const at = bucket(f.x);
+  const r = reachOf(f.size);
+  rebuild(at - r, at + r);
+  // Підкинута пальцем — вилітає з купи вгору крізь сусідок, а не впирається в них
+  lv.rolls.push({ ...f, vx, vy, w: 0, m: mass(f), wait, still: 0, life: 0, done: false, pop: vy < -0.08 });
   boxes.push(f);
 }
 // Одне тіло за кадр: політ або контакт із купою (відскок, тертя, перекидання)
@@ -813,6 +836,8 @@ function bodyStep(f, dt, gx, gy, bw) {
   f.life += dt;
   const px = f.x;
   const py = f.y;
+  // Ще всередині купи (зірвана з-під верхніх) — ковзає з нахилом крізь сусідок, без стінки й тертя, поки спливає
+  const inside = py > lv.H * GROUND - surface(px) - f.size * SEAT + 2;
   f.vx += BODY_G * gx * dt;
   f.vy += BODY_G * gy * dt;
   const sp = Math.hypot(f.vx, f.vy);
@@ -825,14 +850,15 @@ function bodyStep(f, dt, gx, gy, bw) {
   const r = rad(f);
   let wall = f.x < r || f.x > lv.W - r;
   if (wall) f.x = Math.max(r, Math.min(lv.W - r, f.x));
-  let sy = lv.H * GROUND - surface(f.x) - f.size * 0.25;
+  let sy = lv.H * GROUND - surface(f.x) - f.size * SEAT;
   // Уперлась у круту стінку купи (вище 45° відносно кроку) — не вилазить на неї, а впирається, як у стінку
-  if (f.y > sy && f.y - sy > Math.abs(f.x - px) + 1 && f.x !== px) {
+  if (!inside && f.y > sy && f.y - sy > Math.abs(f.x - px) + 1 && f.x !== px) {
     f.x = px;
     wall = true;
-    sy = lv.H * GROUND - surface(f.x) - f.size * 0.25;
+    sy = lv.H * GROUND - surface(f.x) - f.size * SEAT;
   }
-  const hit = f.y >= sy;
+  if (f.pop && f.vy >= 0) f.pop = false;
+  const hit = f.y >= sy && !f.pop;
   // Нижче поверхні (купа під ним виросла чи його зірвали зсередини) — спливає плавно, не більше UP px за кадр, а не стрибком
   if (hit) f.y = Math.max(sy, f.y - UP * dt / 16);
   f.hit = hit;
@@ -845,7 +871,9 @@ function bodyStep(f, dt, gx, gy, bw) {
   const was = Math.hypot(ivx, ivy);
   const now = Math.hypot(f.vx, f.vy);
   if (now > was && now > 0) { f.vx *= was / now; f.vy *= was / now; }
-  if (hit) {
+  // Спливання — не поштовх угору: вийшовши з купи, не підстрибує
+  if (hit && inside && f.vy < 0) f.vy = 0;
+  if (hit && !inside) {
     const s = (surface(f.x - bw / 2) - surface(f.x + bw / 2)) / bw;
     const len = Math.hypot(1, s);
     const nx = s / len;
@@ -1023,7 +1051,7 @@ function loveStep(dt) {
         const at = bucket(x);
         const rest = restBucket(at);
         const to = Math.sign(rest - at);
-        if (lv.rolls.length < 18 && (to || steep(x, f))) {
+        if (lv.rolls.length < 18 && (to || (Math.abs(lv.gamma) >= SLIDE_MIN && steep(x, f)))) {
           // Упала на схил — далі як предмет: скотиться з горки й ляже там, де зупиниться.
           // Вершина стовпа рівна, сама квітка з неї не зрушить — підштовхуємо в бік, куди скотилась би
           lv.rolls.push({ e: f.e, size: f.size, x, y: f.y, rot: f.rot, vx: to ? to * (0.035 + Math.random() * 0.02) : f.vx, vy: f.vy * gy * k, w: f.vr, m: mass(f), wait: 0, still: 0, life: 0, done: false });

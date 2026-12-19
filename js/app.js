@@ -35,7 +35,7 @@ import { initBack, tabChanged, leave } from './back.js';
 import { initVoice } from './voice.js';
 import { startOutbox } from './outbox.js';
 import { applyTextSize, textSizePanel } from './textsize.js';
-import { applyTheme, themePanel, bdayToday } from './theme.js';
+import { applyTheme, themePanel, bdayToday, setGeomag } from './theme.js';
 import { checkinRow, checkIn, paint as paintCheckin, stormNote } from './checkin.js';
 import { sosBox, loadSos, sosCheck, sosSlider } from './sos.js';
 import { placeBox, loadPlace } from './place.js';
@@ -117,7 +117,8 @@ function markLetter() {
 // Push ще нема: свіжий лист і мемчики дотягуємо при поверненні в застосунок
 async function refreshLetter() {
   try {
-    const { letter, checkins, us, her, his, avin, avona } = await get('letter');
+    const { letter, checkins, us, her, his, avin, avona, geomag } = await get('letter');
+    setGeomag(geomag);
     // Альбоми фото змінили, поки застосунок був у фоні (старий воркер us/her не віддає — тоді не чіпаємо)
     if (us !== undefined && us !== (DATA.us || null)) US.sync(us);
     if (her !== undefined && her !== (DATA.her || null)) HER.sync(her);
@@ -1129,6 +1130,7 @@ async function start() {
     perfAt('data');
     perfMark('boot');
     setFree(DATA.free);
+    setGeomag(DATA.geomag);
     // Фото улюбленців — не чекаємо (0.7.197; на телефоні це було ~0,2 с до екрана): екран малюється одразу,
     // фото встають у свої картки (img[data-pet]), щойно готові; поки нема — картка тримає місце
     petsReady = loadPets().then((rest) => { perfAt('pets'); return rest; }, () => null);

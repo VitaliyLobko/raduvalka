@@ -2,7 +2,8 @@
 // чи «По времени» (ніч від заходу до сходу сонця над Києвом).
 // Узор фону — у кожного свій: у неї 25.12–14.01 Новий рік, решта грудня–лютого зима, червень лаванда, липень–серпень море, вересень–листопад осінь, інакше весна (сакура);
 // 14 лютого в обох — двоє на вогняному місяці; у дні народження (дати — з «Вместе») — святкова картина того, чий день;
-// у нього взимку північне сяйво, влітку Чумацький Шлях, восени нічний океан з маяком, навесні Земля вночі. Або обраний вручну.
+// у нього взимку й улітку гори (Чумацький Шлях, а в справжню магнітну бурю — північне сяйво), восени нічний океан з маяком,
+// навесні Земля вночі. Або обраний вручну.
 // Пам'ятає цей телефон; ранній скрипт в index.html ставить те саме ще до першого кадру
 import { h } from './ui.js';
 
@@ -28,11 +29,21 @@ const PATTERNS = {
   vona: { key: 'radovalka:season', list: [['auto', '🗓️', 'По сезону'], ['spring', '🌸', 'Весна'], ['lavender', '💜', 'Лаванда'], ['summer', '🏖️', 'Море'], ['autumn', '🍁', 'Осень'], ['winter', '❄️', 'Зима'], ['newyear', '🎄', 'Новый год']],
     names: { spring: 'весна', lavender: 'лаванда', summer: 'море', autumn: 'осень', winter: 'зима', newyear: 'Новый год', love: 'День влюблённых', hisday: 'день рождения', herday: 'день рождения' },
     about: 'В июне лаванда, в июле и августе море, остальные сезоны по три месяца. Новый год — с 25 декабря по 14 января' },
-  vin: { key: 'radovalka:season:vin', list: [['auto', '🗓️', 'По сезону'], ['stars', '🌍', 'Земля'], ['aurora', '🌌', 'Сияние'], ['milky', '🌠', 'Млечный Путь'], ['ocean', '🌊', 'Океан']],
-    names: { stars: 'ночная Земля', aurora: 'северное сияние', milky: 'Млечный Путь', ocean: 'ночной океан', love: 'День влюблённых', hisday: 'день рождения', herday: 'день рождения' }, about: 'Сияние с декабря по февраль, Млечный Путь — с июня по август, океан — с сентября по ноябрь, весной — Земля' },
+  vin: { key: 'radovalka:season:vin', list: [['auto', '🗓️', 'По сезону'], ['stars', '🌍', 'Земля'], ['milky', '🏔️', 'Горы'], ['ocean', '🌊', 'Океан']],
+    names: { stars: 'ночная Земля', aurora: 'горы и северное сияние', milky: 'горы и Млечный Путь', ocean: 'ночной океан', love: 'День влюблённых', hisday: 'день рождения', herday: 'день рождения' },
+    about: 'Горы — зимой и летом, океан — осенью, весной — Земля. Над горами северное сияние, когда на Земле настоящая магнитная буря' },
 };
 const sideOf = (side) => (side === 'vin' ? 'vin' : 'vona');
-const readPattern = (side) => { try { return localStorage.getItem(PATTERNS[sideOf(side)].key) || 'auto'; } catch { return 'auto'; } };
+// «Сияние» і «Млечный Путь» тепер одна плитка «Горы» (milky): старий вибір сяйва — теж гори
+const readPattern = (side) => { try { const v = localStorage.getItem(PATTERNS[sideOf(side)].key) || 'auto'; return v === 'aurora' ? 'milky' : v; } catch { return 'auto'; } };
+// Магнітна буря (індекс Kp NOAA, сервер бере щогодини): { kp, at }. Сяйво — від Kp 5 і лише за свіжими даними (≤ 4 год),
+// щоб замовклий сервер не лишив його назавжди. Пам'ятає телефон — ранній скрипт в index.html малює сяйво з першого кадру
+const GEO = 'radovalka:geomag';
+const KP_STORM = 5;
+const GEO_FRESH = 4 * 3600e3;
+const readGeo = () => { try { return JSON.parse(localStorage.getItem(GEO) || 'null'); } catch { return null; } };
+let tryAurora = 0;
+const stormNow = () => Date.now() < tryAurora || (() => { const g = readGeo(); return !!g && g.kp >= KP_STORM && Date.now() - g.at < GEO_FRESH; })();
 const readBdays = () => { try { return (localStorage.getItem(BDAYS) || '').split(','); } catch { return []; } };
 // Дні Нового року за Києвом — 25 грудня … 14 січня
 export function nySeason() {
@@ -48,7 +59,7 @@ function bySeason(side) {
   if (m === 2 && d === 14) return 'love';
   const bday = readBdays().indexOf(`${m}-${d}`);
   if (bday >= 0) return bday ? 'herday' : 'hisday';
-  if (sideOf(side) === 'vin') return winter ? 'aurora' : [6, 7, 8].includes(m) ? 'milky' : [9, 10, 11].includes(m) ? 'ocean' : 'stars';
+  if (sideOf(side) === 'vin') return winter || [6, 7, 8].includes(m) ? 'milky' : [9, 10, 11].includes(m) ? 'ocean' : 'stars';
   if ((m === 12 && d >= 25) || (m === 1 && d <= 14)) return 'newyear';
   return winter ? 'winter' : m === 6 ? 'lavender' : [7, 8].includes(m) ? 'summer' : [9, 10, 11].includes(m) ? 'autumn' : 'spring';
 }
@@ -56,7 +67,9 @@ function bySeason(side) {
 // вмикаються завжди, а назавтра повертається вибране
 const isHalloween = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date()).slice(5) === '10-31';
 const feast = (side) => { const p = bySeason(side); return ['love', 'hisday', 'herday', 'newyear'].includes(p) || (p === 'autumn' && isHalloween()) ? p : null; };
-const pattern = (side) => { const s = readPattern(side); return s === 'auto' ? bySeason(side) : feast(side) || s; };
+// Гори: у бурю над ними сяйво (та сама картина, інше небо)
+const sky = (p) => (p === 'milky' && stormNow() ? 'aurora' : p);
+const pattern = (side) => { const s = readPattern(side); return sky(s === 'auto' ? bySeason(side) : feast(side) || s); };
 // Сьогодні справді чийсь день народження (не проба з «Отладки»): 'hisday' | 'herday' | null
 export const bdayToday = () => { const p = bySeason(document.documentElement.dataset.side); return p === 'hisday' || p === 'herday' ? p : null; };
 // Колір смужки браузера — під тло: його ніч, її слива чи лаванда, біля моря — індиго чи блакить, лаванда — бузок, восени — каштан чи персик
@@ -113,6 +126,19 @@ export function previewTheme(v) {
   applyTheme();
 }
 export const previewing = () => preview;
+// Свіжий Kp від сервера (boot, повернення в застосунок): запамʼятати й перемалювати, якщо сяйво зʼявилось чи зникло
+export function setGeomag(g) {
+  if (!g || typeof g.kp !== 'number') return;
+  const was = stormNow();
+  try { localStorage.setItem(GEO, JSON.stringify({ kp: g.kp, at: g.at })); } catch { /* приватне вікно */ }
+  if (stormNow() !== was) applyTheme();
+}
+// «Отладка»: сяйво над горами на ms, ніби буря
+export function auroraTry(ms = 60000) {
+  tryAurora = Date.now() + ms;
+  applyTheme();
+  setTimeout(() => { tryAurora = 0; applyTheme(); }, ms);
+}
 export const HER_PATTERNS = PATTERNS.vona.list.filter(([v]) => v !== 'auto');
 setInterval(byTime, 60000);
 document.addEventListener('visibilitychange', byTime);
@@ -145,9 +171,12 @@ export function themePanel(side) {
   paintTime();
   const paint = () => {
     const f = readPattern(side) !== 'auto' && feast(side);
-    note.textContent = readPattern(side) === 'auto' ? `Сейчас — ${P.names[bySeason(side)]}. ${P.about}`
+    const g = readGeo();
+    const geo = sideOf(side) === 'vin' && g && Date.now() - g.at < GEO_FRESH
+      ? (g.kp >= KP_STORM ? ` Сейчас магнитная буря (Kp ${Math.round(g.kp)}) — над горами сияние.` : ` Сейчас спокойно (Kp ${Math.round(g.kp)}).`) : '';
+    note.textContent = readPattern(side) === 'auto' ? `Сейчас — ${P.names[sky(bySeason(side))]}. ${P.about}.${geo}`
       : f ? `Сегодня праздник — ${f === 'autumn' ? 'Хэллоуин' : P.names[f]}. Потом вернётся выбранный узор`
-        : 'Узор выбран вручную — «По сезону» вернёт смену по календарю';
+        : `Узор выбран вручную — «По сезону» вернёт смену по календарю.${readPattern(side) === 'milky' ? geo : ''}`;
   };
   paint();
   return h('div', { class: 'theme-panel' },
