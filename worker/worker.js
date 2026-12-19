@@ -241,6 +241,10 @@ export default {
       if (all) await releaseStock(env.DB, at);
       await cronPush(env);
       await sosRepeat(env, at);
+      // Погода за вікном кожного — щочверть години: Open-Meteo частіше «зараз» і не оновлює
+      if (event.cron !== EVERY_MINUTE || new Date(at).getUTCMinutes() % 15 === 0) {
+        await weatherTick(env, at).catch((e) => console.error('weather', e));
+      }
       if (!all) return;
       await wishReminders(env);
       await sosCleanup(env.DB);
@@ -253,8 +257,6 @@ export default {
       // за годину переповнитись не встигне (запас — 30 % бази й 2 ГБ R2, файлів за добу — до 1 ГБ на половину)
       const d = new Date(at);
       const local = event.cron !== EVERY_MINUTE;
-      // Погода за вікном кожного — раз на пів години
-      if (local || d.getUTCMinutes() % 30 < 10) await weatherTick(env, at).catch((e) => console.error('weather', e));
       if (!local && d.getUTCMinutes() >= 10) return;
       // Магнітна буря для його «Гор» (сяйво від Kp 5): NOAA раз на годину; збій — лише в журнал, прибирання далі йде своїм ходом
       await geomag(env.DB, at).catch((e) => console.error('geomag', e));
@@ -4246,7 +4248,6 @@ const WX_WARN = {
   wind: ['🌬️', 'Сильный ветер', 'Порывы больше 65 км/ч'],
   cold: ['🥶', 'Резко похолодает', 'Температура упадёт на 8° и больше — одевайся теплее'],
 };
-const wxHour = () => Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: STOCK_TZ }).format(new Date()));
 async function wxFetch(env, side, place, at) {
   const q = 'current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_gusts_10m,precipitation'
     + '&hourly=temperature_2m,weather_code,precipitation,wind_gusts_10m&forecast_hours=6&timezone=auto';
@@ -4256,15 +4257,14 @@ async function wxFetch(env, side, place, at) {
   await putDoc(env.DB, `wx:${side}`, doc);
   return doc;
 }
-// Кожному — про свою погоду: раз на день на кожне явище; вночі (22–8 за Києвом) мовчимо — скаже зранку, якщо ще актуально
+// Кожному — про свою погоду: раз на день на кожне явище, у будь-яку годину (вночі тихо — як усі push, quietAt)
 async function weatherTick(env, at) {
   for (const side of SIDES) {
     const place = await placeOf(env, side);
     if (!place) continue;
     const w = await wxFetch(env, side, place, at);
     const warn = w && wxWarn(w);
-    const hour = wxHour();
-    if (!warn || hour < 8 || hour >= 22) continue;
+    if (!warn) continue;
     const day = kyivDay();
     const done = await getDoc(env.DB, `wxwarn:${side}`);
     if (done?.day === day && done.kinds?.includes(warn)) continue;
