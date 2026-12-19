@@ -183,6 +183,11 @@ const MIGRATIONS = [
   'ALTER TABLE devices ADD COLUMN th TEXT',
   // «💭 Намекнуть»: коли автор востаннє намекнув на свою хотілку (бачить лише він)
   'ALTER TABLE wishes ADD COLUMN hinted INTEGER',
+  // Захист купленого: автор прибрав куплену другим хотілку (у нього картка лишається з позначкою), відмітив
+  // «Уже есть», змінив після покупки — was: якою хотілка була до першої такої зміни (JSON)
+  'ALTER TABLE wishes ADD COLUMN gone INTEGER',
+  'ALTER TABLE wishes ADD COLUMN had INTEGER',
+  'ALTER TABLE wishes ADD COLUMN was TEXT',
 ];
 
 // Текстовий ИИ (листи, мемчики, плани, бажання). Qwen 3.8 обрано порівнянням 24.11: природніша російська й 1–4 с;
@@ -1343,6 +1348,8 @@ async function mascotOf(db, key) {
 
 const WISH_MARKS = ['eye', 'bought'];
 
+const wasOf = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
+
 function wishFields(b) {
   const rawLink = String(b.link || '').trim();
   const link = rawLink.slice(0, 500);
@@ -1380,12 +1387,13 @@ async function wishesRoute(req, db, side, rest, notify) {
     const { results } = await db.prepare('SELECT * FROM wishes ORDER BY hot DESC, created DESC').all();
     const view = (r, withMark) => ({
       id: r.id, title: r.title, price: r.price, link: r.link, note: r.note, hot: !!r.hot, due: r.due || null, img: r.img || null, created: r.created,
-      gifted: r.gifted || null,
-      ...(withMark ? { mark: r.mark } : { hinted: r.hinted || null }),
+      gifted: r.gifted || null, had: r.had || null,
+      ...(withMark ? { mark: r.mark, gone: r.gone || null, was: r.mark === 'bought' ? wasOf(r.was) : null } : { hinted: r.hinted || null }),
     });
+    // Прибране автором і «Уже есть» другий бачить, лише поки воно в нього куплене — щоб знав, що з подарунком
     return json({
-      mine: results.filter((r) => r.owner === side).map((r) => view(r, false)),
-      theirs: results.filter((r) => r.owner === other(side)).map((r) => view(r, true)),
+      mine: results.filter((r) => r.owner === side && (!r.gone || r.gifted)).map((r) => view(r, false)),
+      theirs: results.filter((r) => r.owner === other(side) && (!(r.gone || r.had) || r.mark === 'bought' || r.gifted)).map((r) => view(r, true)),
     });
   }
   if (m === 'POST' && !rest) {
@@ -1408,7 +1416,7 @@ async function wishesRoute(req, db, side, rest, notify) {
     const w = await db.prepare('SELECT * FROM wishes WHERE id = ?').bind(rest.slice(0, -5)).first();
     if (!w) throw fail(404, 'not found');
     if (w.owner !== side) throw fail(403, 'forbidden');
-    if (w.gifted) throw fail(409, 'gifted');
+    if (w.gifted || w.had || w.gone) throw fail(409, 'gifted');
     const b = await readJson(req, 1024);
     const tone = HINT_TONES.includes(b.tone) ? b.tone : 'soft';
     const hinted = Date.now();
@@ -1418,24 +1426,54 @@ async function wishesRoute(req, db, side, rest, notify) {
   }
   const r = await db.prepare('SELECT * FROM wishes WHERE id = ?').bind(rest).first();
   if (!r) throw fail(404, 'not found');
+  const drop = () => db.batch([
+    db.prepare('DELETE FROM wishes WHERE id = ?').bind(r.id),
+    ...(r.img ? [dropImg(db, r.img)] : []),
+  ]);
+  // Куплене другим і ще не вручене: автор про покупку не знає, тож його зміни не мають мовчки зіпсувати подарунок
+  const bought = r.mark === 'bought' && !r.gifted;
   if (m === 'PUT') {
     const b = await readJson(req, MAX_B64 + 8192);
     // Власник править свою хотілку; другий — лише ставить чи знімає позначку
     if (r.owner === side) {
+      if (r.gone) throw fail(404, 'not found');
+      // «Уже есть»: хотілка в «Сбылось» у автора; у другого зникає, а якщо він її купив — пометка і push
+      if ('had' in b) {
+        if (r.gifted) throw fail(409, 'gifted');
+        const had = b.had ? (r.had || Date.now()) : null;
+        await db.prepare('UPDATE wishes SET had = ? WHERE id = ?').bind(had, r.id).run();
+        if (had && !r.had && bought) notify.send(other(side), hadNote(r));
+        return json({ ok: true, had });
+      }
       const f = wishFields({ ...r, hot: !!r.hot, ...b });
       if (!f.title) throw fail(400, 'title');
       // img: { type, data } — нове фото, null — прибрати, нема ключа — лишити як було
       const img = 'img' in b ? wishImg(db, b.img) : null;
       const imgName = 'img' in b ? (img?.name ?? null) : r.img;
+      // Зашифровані поля телефон шле, лише коли їх змінили (шифр щоразу інший — порівняти тут не можна);
+      // що саме змінилось, телефон другого покаже сам, розшифрувавши «було» і «стало»
+      const changed = ['title', 'link', 'note'].some((k) => k in b) || f.price !== r.price || f.due !== (r.due || null) || imgName !== r.img;
+      const was = bought && changed && !r.was
+        ? JSON.stringify({ title: r.title, price: r.price, link: r.link, note: r.note, due: r.due || null, img: r.img || null })
+        : r.was;
       await db.batch([
         ...(img ? [img.stmt] : []),
-        db.prepare('UPDATE wishes SET title = ?, price = ?, link = ?, note = ?, hot = ?, img = ?, due = ? WHERE id = ?')
-          .bind(f.title, f.price, f.link, f.note, f.hot, imgName, f.due, r.id),
+        db.prepare('UPDATE wishes SET title = ?, price = ?, link = ?, note = ?, hot = ?, img = ?, due = ?, was = ? WHERE id = ?')
+          .bind(f.title, f.price, f.link, f.note, f.hot, imgName, f.due, was ?? null, r.id),
         ...(r.img && r.img !== imgName ? [dropImg(db, r.img)] : []),
       ]);
       return json({ ok: true, img: imgName });
     }
-    // «Подарено» — бачить і автор: хотілка в нього переїжджає в «Сбылось», йому push; подароване — заодно й «куплено»
+    // Другий прочитав пометку: прибрану автором — стерти зовсім, «Уже есть» — зняти «куплено» (зникне), зміни — забути
+    if (b.ack) {
+      if (r.gifted) return json({ ok: true });
+      if (r.gone) await drop();
+      else await db.prepare(`UPDATE wishes SET was = NULL${r.had ? ', mark = NULL' : ''} WHERE id = ?`).bind(r.id).run();
+      return json({ ok: true });
+    }
+    // «Подарено» — бачить і автор: хотілка в нього переїжджає в «Сбылось», йому push; подароване — заодно й «куплено».
+    // Подарував прибрану чи «Уже есть» — це все одно подарунок: у автора в «Сбылось». Пометки не стираємо —
+    // зняв «Подарено» (помилився) — усе як було
     if ('gifted' in b) {
       const gifted = b.gifted ? (r.gifted || Date.now()) : null;
       await db.prepare("UPDATE wishes SET gifted = ?, mark = CASE WHEN ? IS NULL THEN mark ELSE 'bought' END WHERE id = ?")
@@ -1444,15 +1482,19 @@ async function wishesRoute(req, db, side, rest, notify) {
       return json({ ok: true, gifted });
     }
     const mark = WISH_MARKS.includes(b.mark) ? b.mark : null;
-    await db.prepare('UPDATE wishes SET mark = ? WHERE id = ?').bind(mark, r.id).run();
+    // Прибрану автором уже не купить — зняв «куплено», картка зникає зовсім
+    if (r.gone && !r.gifted && mark !== 'bought') { await drop(); return json({ ok: true }); }
+    await db.prepare("UPDATE wishes SET mark = ?, was = CASE WHEN ? = 'bought' THEN was END WHERE id = ?").bind(mark, mark, r.id).run();
     return json({ ok: true });
   }
   if (m === 'DELETE') {
     if (r.owner !== side) throw fail(403, 'forbidden');
-    await db.batch([
-      db.prepare('DELETE FROM wishes WHERE id = ?').bind(r.id),
-      ...(r.img ? [dropImg(db, r.img)] : []),
-    ]);
+    // Куплене другим не зникає в нього: картка лишається з пометкою «убрала из списка», поки він її не прибере
+    if (bought) {
+      if (!r.gone) await db.prepare('UPDATE wishes SET gone = ? WHERE id = ?').bind(Date.now(), r.id).run();
+      return json({ ok: true });
+    }
+    await drop();
     return json({ ok: true });
   }
   throw fail(405, 'method');
@@ -2389,7 +2431,7 @@ async function feedPage(db, side, url) {
     db.prepare('SELECT *, created AS t FROM memes WHERE (src = ? OR (dst = ? AND created < ?)) AND created < ? ORDER BY created DESC LIMIT ?')
       .bind(side, side, cut, before, take).all(),
     // Новини в чаті: другий додав хотілку чи план (ідеї від ШІ — не новина)
-    db.prepare("SELECT 'wish' AS kind, id, title, NULL AS cat, created AS t FROM wishes WHERE owner = ? AND created < ? "
+    db.prepare("SELECT 'wish' AS kind, id, title, NULL AS cat, created AS t FROM wishes WHERE owner = ? AND gone IS NULL AND created < ? "
       + "UNION ALL SELECT 'plan' AS kind, id, title, cat, created AS t FROM ideas WHERE author = ? AND ai = 0 AND created < ? "
       + 'ORDER BY t DESC LIMIT ?').bind(other(side), before, other(side), before, take).all(),
     // «Я в порядке» і «Как ты?» обох — рядками в чаті
@@ -7345,7 +7387,7 @@ export async function wishReminders(env) {
   if (hour < WISH_REMIND_HOUR) return;
   const today = kyivDay();
   const { results } = await env.DB.prepare(
-    "SELECT id, owner, due, reminded FROM wishes WHERE due IS NOT NULL AND due >= ? AND gifted IS NULL AND (mark IS NULL OR mark != 'bought')",
+    "SELECT id, owner, due, reminded FROM wishes WHERE due IS NOT NULL AND due >= ? AND gifted IS NULL AND had IS NULL AND gone IS NULL AND (mark IS NULL OR mark != 'bought')",
   ).bind(today).all();
   for (const w of results) {
     const days = Math.round((Date.parse(`${w.due}T00:00Z`) - Date.parse(`${today}T00:00Z`)) / 864e5);
@@ -7361,7 +7403,7 @@ export async function wishReminders(env) {
   // Наступного ранку після дати: куплене, але не відмічене «Подарено» — «Вручил? Отметь 🎁» (раз; до 3 днів, якщо cron пропустив)
   const from = new Date(Date.parse(`${today}T00:00Z`) - 3 * 864e5).toISOString().slice(0, 10);
   const { results: after } = await env.DB.prepare(
-    "SELECT id, owner, title, due, reminded FROM wishes WHERE due IS NOT NULL AND due < ? AND due >= ? AND gifted IS NULL AND mark = 'bought'",
+    "SELECT id, owner, title, due, reminded FROM wishes WHERE due IS NOT NULL AND due < ? AND due >= ? AND gifted IS NULL AND had IS NULL AND mark = 'bought'",
   ).bind(today, from).all();
   for (const w of after) {
     if (w.reminded === `${w.due}:after`) continue;
@@ -7403,7 +7445,7 @@ async function feastReminders(env, today) {
       const key = `remind:${to}:${kind}:${date}`;
       if (await getDoc(env.DB, key)) continue;
       await putDoc(env.DB, key, { at: Date.now() });
-      const c = await env.DB.prepare("SELECT count(*) n, sum(hot) hot, sum(CASE WHEN mark = 'bought' THEN 1 ELSE 0 END) bought FROM wishes WHERE owner = ? AND gifted IS NULL")
+      const c = await env.DB.prepare("SELECT count(*) n, sum(hot) hot, sum(CASE WHEN mark = 'bought' THEN 1 ELSE 0 END) bought FROM wishes WHERE owner = ? AND gifted IS NULL AND gone IS NULL AND had IS NULL")
         .bind(owner).first();
       await pushSide(env, to, feastNote(owner, kind, days, c || {}));
     }
@@ -7458,6 +7500,17 @@ export function hintNote(w, tone, together, today) {
   }
   return { ...base, title: '💭 Намёк',
     body: `${sender(o, 'Он тут вспоминал', 'Она тут вспоминала')} ${name ? `про «${name}»` : 'одну свою хотелку'}… 😉` };
+}
+
+// Автор відмітив «Уже есть» хотілку, яку другий уже купив: про покупку автор так і не дізнається
+export function hadNote(w) {
+  const name = SEALED.test(w.title || '') ? '' : w.title;
+  const giver = other(w.owner);
+  return {
+    title: name ? `✓ «${name}» ${sender(w.owner, 'у него', 'у неё')} уже есть` : `✓ ${sender(w.owner, 'У него', 'У неё')} уже есть то, что ты ${sender(giver, 'купил', 'купила')}`,
+    body: `${sender(w.owner, 'Он отметил', 'Она отметила')} хотелку «Уже есть». Подарок можно приберечь к другому поводу — о покупке ${sender(w.owner, 'он', 'она')} не узнает 🤫`,
+    tag: `wish-had-${w.id}`, go: `wish:${w.id}`,
+  };
 }
 
 function giftedNote(from) {

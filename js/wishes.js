@@ -7,7 +7,7 @@ import { prepare, prepareError, toBase64 } from './memes.js';
 import { swipeable } from './feed.js';
 import { ask } from './ask.js';
 
-export const money = (n) => `~${Number(n).toLocaleString('ru')} ₴`;
+export const money = (n) => `~${Number(n).toLocaleString('ru')}\u00a0₴`;
 const PHOTO_SIDE = 720;
 
 // Кроки бюджету «от — до»: ліворуч 0, праворуч ∞ («без верхней границы»), між ними — лише до найдорожчої хотілки
@@ -231,8 +231,9 @@ export function renderWishes(screen) {
   let body;
   if (view === 'mine') {
     // Подароване — окремо внизу, «Сбылось ✨»: список бажань не росте тим, що вже здійснилось
-    const live = data.mine.filter((w) => !w.gifted);
-    const came = data.mine.filter((w) => w.gifted).sort((a, b) => b.gifted - a.gifted);
+    // «Уже есть» — теж сюди: здійснилось, хай і не подарунком
+    const live = data.mine.filter((w) => !w.gifted && !w.had);
+    const came = data.mine.filter((w) => w.gifted || w.had).sort((a, b) => (b.gifted || b.had) - (a.gifted || a.had));
     const gave = me.partner === 'она' ? 'подарила' : 'подарил';
     body = [
       h('button', { type: 'button', class: 'btn btn-primary want-add', onclick: () => editWish(screen, null) }, '+ Хочу'),
@@ -242,7 +243,9 @@ export function renderWishes(screen) {
           : `Пока пусто. Добавь первое — можно просто вставить ссылку из магазина. ${cap(me.partner)} увидит.`),
       came.length ? wantFold('came', `Сбылось ✨ · ${came.length}`,
         h('ul', { class: 'want-list' }, ...came.map((w) => wishCard(w, {
-          actions: h('span', { class: 'want-came' }, `✨ ${cap(me.partner)} ${gave} ${dayMonth(w.gifted)}`),
+          actions: w.gifted ? h('span', { class: 'want-came' }, `✨ ${cap(me.partner)} ${gave} ${dayMonth(w.gifted)}`)
+            : h('span', { class: 'want-marks' }, h('span', { class: 'want-came' }, `✓ Уже есть · ${dayMonth(w.had)}`),
+              h('button', { type: 'button', class: 'want-mark want-unhad', onclick: () => setHad(screen, w, false) }, '↩ Вернуть')),
         })))) : null,
     ];
   } else {
@@ -264,21 +267,34 @@ export function renderWishes(screen) {
       const wait = all.filter((w) => !w.gifted && w.mark === 'bought').sort((a, b) => soon(a) - soon(b));
       const gone = all.filter((w) => w.gifted).sort((a, b) => b.gifted - a.gifted);
       const list = left.filter((w) => fitsBudget(w, budget));
-      const card = (w, grouped) => wishCard(w, {
-        open: true,
-        noDue: grouped,
-        fresh: freshFrom != null && w.created > freshFrom,
-        actions: h('span', { class: 'want-marks' },
-          w.mark === 'bought' || w.gifted ? null : markBtn(screen, w, 'eye', `🤫 ${iMark}`),
-          w.gifted ? h('span', { class: 'want-came' }, `🎁 ${dayMonth(w.gifted)}`) : markBtn(screen, w, 'bought', '✓ куплено'),
-          w.mark === 'bought' || w.gifted ? giftBtn(screen, w) : null),
-      });
+      const card = (w, grouped) => {
+        // Купив, а вона прибрала, відмітила «Уже есть» чи змінила — пометка і «Убрать»/«Понятно» замість «куплено»
+        const flag = !w.gifted && w.mark === 'bought' ? boughtFlag(w) : null;
+        return wishCard(w, {
+          open: true,
+          noDue: grouped,
+          fresh: freshFrom != null && w.created > freshFrom,
+          flag: flag?.text,
+          actions: h('span', { class: 'want-marks' },
+            w.mark === 'bought' || w.gifted ? null : markBtn(screen, w, 'eye', `🤫 ${iMark}`),
+            w.gifted ? h('span', { class: 'want-came' }, `🎁 ${dayMonth(w.gifted)}`)
+              : flag ? ackBtn(screen, w, flag.ack) : markBtn(screen, w, 'bought', '✓ куплено'),
+            w.mark === 'bought' || w.gifted ? giftBtn(screen, w) : null),
+        });
+      };
       // Згортається; за замовчуванням розгорнуте — це те, що треба зробити; згорнув — так і лишається
       const box = wait.length ? h('details', { class: 'want-wait' }, h('summary', { class: 'want-group-head' }, h('span', {}, `🎁 Ждёт вручения · ${wait.length}`)),
         h('ul', { class: 'want-list' }, ...wait.map((w) => card(w, false)))) : null;
       if (box) {
-        box.open = !waitFolded();
-        box.addEventListener('toggle', () => { try { localStorage.setItem(WAIT_FOLD, box.open ? '0' : '1'); } catch { /* приватний режим */ } });
+        // Є пометка (прибрала, «Уже есть», змінила) — відкрите, навіть якщо згорнув: інакше не побачить
+        const forced = waitFolded() && wait.some((w) => boughtFlag(w));
+        box.open = !waitFolded() || forced;
+        // Відкрили через пометку — не його вибір: перший toggle (від цього ж open) не запамʼятовуємо
+        let skip = forced;
+        box.addEventListener('toggle', () => {
+          if (skip) { skip = false; return; }
+          try { localStorage.setItem(WAIT_FOLD, box.open ? '0' : '1'); } catch { /* приватний режим */ }
+        });
       }
       waitBox.replaceChildren(box || '');
       listBox.replaceChildren(
@@ -327,7 +343,7 @@ function photo(name, alt = '') {
 }
 
 // open — уся картка веде в магазин (чужі хотілки); onclick — відкриває форму (свої)
-function wishCard(w, { onclick, actions, open, fresh, noDue, tag = 'li' } = {}) {
+function wishCard(w, { onclick, actions, open, fresh, noDue, flag, tag = 'li' } = {}) {
   const toShop = open && w.link;
   const inner = [
     w.img ? photo(w.img) : null,
@@ -335,7 +351,8 @@ function wishCard(w, { onclick, actions, open, fresh, noDue, tag = 'li' } = {}) 
       h('span', { class: 'want-title' }, `${w.hot ? '🔥 ' : ''}${w.title}`, fresh ? h('span', { class: 'inbox-new want-new' }, 'новое') : null),
       h('span', { class: 'want-meta' }, `${w.price ? money(w.price) : 'цена не указана'}${toShop ? ' · в магазин ↗' : ''}`),
       dueText(w.due) && !noDue ? h('span', { class: 'want-due' }, dueText(w.due)) : null,
-      w.note ? h('span', { class: 'want-note' }, w.note) : null),
+      w.note ? h('span', { class: 'want-note' }, w.note) : null,
+      flag ? h('span', { class: 'want-flag' }, flag) : null),
   ];
   const ext = { href: w.link, target: '_blank', rel: 'noopener noreferrer' };
   const link = w.link && !toShop ? h('a', { class: 'want-link', ...ext }, 'открыть ↗') : null;
@@ -412,6 +429,64 @@ function giftBtn(screen, w) {
       }
     },
   }, w.gifted ? '🎁 подарено' : '🎁 Подарено');
+}
+
+// Куплене, а вона тим часом прибрала, відмітила «Уже есть» чи змінила: { text, ack } або null.
+// «Було» сервер зберіг зашифрованим, як і саму хотілку, — порівнюємо вже розшифроване; нічого не відрізняється — пометки нема
+const longDay = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('ru', { day: 'numeric', month: 'long' });
+function boughtFlag(w) {
+  const she = who().partner === 'она';
+  const did = (m, f) => `${cap(who().partner)} ${she ? f : m}`;
+  if (w.gone) return { text: `🗑 ${did('убрал', 'убрала')} из списка ${dayMonth(w.gone)}. Подарок всё равно можно вручить`, ack: 'Убрать' };
+  if (w.had) return { text: `✓ ${did('отметил', 'отметила')} «Уже есть» ${dayMonth(w.had)}. О покупке ${she ? 'она' : 'он'} не знает — подарок можно приберечь`, ack: 'Убрать' };
+  const was = w.was;
+  if (!was) return null;
+  const bits = [];
+  if ((was.title || '') !== (w.title || '')) bits.push(`было «${was.title}»`);
+  if ((was.price || null) !== (w.price || null)) bits.push(was.price ? `цена была ${money(was.price)}` : 'цены не было');
+  if ((was.due || null) !== (w.due || null)) bits.push(was.due ? `дата была ${longDay(was.due)}` : 'даты не было');
+  if ((was.note || '') !== (w.note || '')) bits.push(was.note ? `подробности были: ${was.note}` : 'добавлены подробности');
+  if ((was.link || '') !== (w.link || '')) bits.push('ссылка другая');
+  if ((was.img || null) !== (w.img || null)) bits.push('фото другое');
+  if (!bits.length) return null;
+  return { text: `✏️ ${did('изменил', 'изменила')} после покупки: ${bits.join(' · ')}`, ack: 'Понятно' };
+}
+
+// «Убрать» / «Понятно»: прибрана картка зникає зовсім, «Уже есть» — з його списку, змін пометка — гасне
+function ackBtn(screen, w, label) {
+  return h('button', {
+    type: 'button', class: 'want-mark want-ack',
+    onclick: async () => {
+      const list = DATA.wishes.theirs;
+      const at = list.indexOf(w);
+      const prev = { was: w.was };
+      if (w.gone || w.had) list.splice(at, 1); else w.was = null;
+      renderWishes(screen);
+      try {
+        await send(`wishes/${w.id}`, 'PUT', { ack: true });
+      } catch {
+        if (w.gone || w.had) list.splice(at, 0, w); else Object.assign(w, prev);
+        if (onWishTab()) renderWishes(screen);
+        toast('Не сохранилось — нет связи');
+      }
+    },
+  }, label);
+}
+
+// «✓ Уже есть» (купила сама чи подарував хтось інший) — у «Сбылось»; «↩ Вернуть» — назад у список
+async function setHad(screen, w, had) {
+  const prev = w.had;
+  w.had = had ? Date.now() : null;
+  if (onWishTab()) renderWishes(screen);
+  try {
+    const r = await send(`wishes/${w.id}`, 'PUT', { had });
+    w.had = r?.had ?? w.had;
+    if (had) toast('В «Сбылось» ✨');
+  } catch (e) {
+    w.had = prev;
+    if (onWishTab()) renderWishes(screen);
+    toast(e.status === 409 ? 'Это уже подарено ✨' : 'Не сохранилось — нет связи');
+  }
 }
 
 // Своя хотілка: «💭 Намекнуть» і коли намекала востаннє (бачить лише автор)
@@ -628,6 +703,13 @@ function editWish(screen, w, sharedLink = '') {
     if (!title.value.trim()) { title.focus(); return; }
     saveBtn.disabled = true;
     const body = { title: title.value, price: price.value, link: linkIn(link.value), note: note.value, hot, due };
+    // Правка: незмінений текст не шлемо — шифр щоразу інший, і сервер прийняв би його за зміну (а другий,
+    // якщо вже купив, побачив би пометку «изменила после покупки»)
+    if (w) {
+      if (body.title.trim() === (w.title || '')) delete body.title;
+      if (body.link === (w.link || '')) delete body.link;
+      if (body.note.trim() === (w.note || '')) delete body.note;
+    }
     try {
       if (pic instanceof Blob) body.img = { type: pic.type, data: await toBase64(pic) };
       else if (pic === null) body.img = null;
@@ -677,6 +759,7 @@ function editWish(screen, w, sharedLink = '') {
       dueChips, dueIn,
       h('div', { class: 'sheet-actions' },
         w ? h('button', { type: 'button', class: 'btn want-remove', onclick: remove }, 'Уже не хочу') : null,
+        w ? h('button', { type: 'button', class: 'btn want-had', onclick: () => { close(); setHad(screen, w, true); } }, '✓ Уже есть') : null,
         saveBtn)));
   document.body.append(backdrop, sheet);
   if (sharedLink) fill();
