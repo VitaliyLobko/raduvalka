@@ -6,6 +6,7 @@ import { deliver, waiting } from './outbox.js';
 import { send, mineInlineOn } from './api.js';
 import { burst } from './fx.js';
 import { sosSlider, sosShown } from './sos.js';
+import { stormKp } from './theme.js';
 
 const FRESH = 48 * 3600 * 1000;
 const isToday = (ms) => new Date(ms).toDateString() === new Date().toDateString();
@@ -72,6 +73,17 @@ let lastTheirs = null;
 let flashUntil = 0;
 
 // Дрібний рядок над кнопками: відмітка другого (свіжість — кольором пульсу), моя відмітка, сповіщення, черга
+// Магнітна буря зараз — чип «🧲 7» поруч із відміткою (обоє бачать); тап — що за бал
+const GEO_WORDS = ['', '', '', '', '', 'слабая', 'умеренная', 'сильная', 'очень сильная', 'экстремальная'];
+function geoChip() {
+  const k = stormKp();
+  if (!(k >= 5)) return null;
+  const n = Math.min(9, Math.round(k));
+  return h('button', {
+    type: 'button', class: 'checkin-geo', 'aria-label': `Магнитная буря: ${n} из 9`,
+    onclick: () => toast(`🧲 Магнитная буря: ${n} из 9 — ${GEO_WORDS[n]}. Чем сильнее, тем ярче сияние`),
+  }, `🧲 ${n}`);
+}
 function statusLine() {
   const me = who();
   const c = DATA.checkins || {};
@@ -108,6 +120,7 @@ function statusLine() {
       type: 'button', class: 'checkin-nopush is-icon', 'aria-label': `У ${she ? 'неё' : 'него'} выключены уведомления`,
       onclick: () => toast(`🔕 У ${she ? 'неё' : 'него'} выключены уведомления: ${she ? 'она' : 'он'} увидит, только когда откроет Радовалку`),
     }, '🔕') : null,
+    geoChip(),
     mineShort,
     // Спитали «как ты?» — відповісти одним тапом смайликом (це й відмітка «в порядке» з настроєм)
     c.asked ? h('span', { class: 'checkin-asked' }, `💬 ${she ? 'Она' : 'Он'} спрашивает, как ты:`, answerRow()) : null,
@@ -476,3 +489,4 @@ export function paint() {
 
 document.addEventListener('radovalka:outbox', paint);
 document.addEventListener('radovalka:partner-push', paint);
+document.addEventListener('radovalka:geostorm', paint);

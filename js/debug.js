@@ -222,13 +222,14 @@ function openSky() {
       aboutRow('🌪', 'Посмотреть вихрь мыслей', 'Как будет у обоих после «🤯» — на минуту, только у тебя', later(() => close(), () => previewStorm('mind'))),
       aboutRow('💐', 'Посмотреть цветы', 'Как будет у обоих после «🥰 Скучаю» — на минуту, только у тебя', later(() => close(), () => previewStorm('love')))),
     aboutGroup('Ночное небо',
-      aboutRow('🌌', 'Сияние над горами', 'Как в настоящую магнитную бурю (Kp от 5) — на минуту', later(() => close(), () => { auroraTry(60000); toast('🌌 Магнитная буря — сияние на минуту'); })),
-      aboutRow('💚', 'Сияние у неё', 'Её ночное небо в магнитную бурю — на минуту', later(() => close(), () => {
+      aboutRow('🌌', 'Сияние над горами', 'Как в настоящую магнитную бурю — на минуту; каждое нажатие — буря сильнее (5 → 9)', later(() => close(), () => { const k = nextKp(); auroraTry(60000, k); toast(`🌌 Буря ${k} из 9 — сияние на минуту`); })),
+      aboutRow('💚', 'Сияние у неё', 'Её ночное небо в магнитную бурю — на минуту; каждое нажатие — буря сильнее (5 → 9)', later(() => close(), () => {
         const mine = document.documentElement.dataset.side !== 'vona';
         if (mine) previewTheme({ p: herSeason(), dark: true });
-        auroraTry(60000);
+        const k = nextKp();
+        auroraTry(60000, k);
         if (mine) setTimeout(() => { if (previewing()) previewTheme(null); }, 60000);
-        toast('💚 Магнитная буря — у неё сияние на минуту');
+        toast(`💚 Буря ${k} из 9 — у неё сияние на минуту`);
       })),
       aboutRow('🌠', 'Показать звездопад', 'Как в ночь Геминид, 13–14 декабря, — 30 секунд в твоём небе', later(() => close(), () => previewShower(false))),
       aboutRow('💗', 'Звездопад у неё', 'Её ночное небо с розовыми звёздами — 30 секунд', later(() => close(), () => previewShower(true))),
@@ -239,6 +240,10 @@ function openSky() {
 // «Её темы»: її узор (весна, лаванда, море, осінь, зима, Новий рік) днем чи вночі — на його телефоні, поки не поверне.
 // Нічого не зберігається: перезапуск Радовалки теж повертає свою
 let herDark = false;
+// Проба сили бури: 5, 6, 7, 9 по колу
+const TRY_KP = [5, 6, 7, 9];
+let tryKpAt = -1;
+const nextKp = () => TRY_KP[(tryKpAt = (tryKpAt + 1) % TRY_KP.length)];
 const backRow = (close) => aboutRow('↩️', 'Вернуть мою тему', 'Сейчас на экране её тема', () => { close(); previewTheme(null); toast('Твоя тема вернулась'); });
 function openHerThemes() {
   const now = previewing();

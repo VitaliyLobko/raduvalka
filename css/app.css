@@ -224,6 +224,20 @@ html:not([data-dark]) #au-g stop:is(:nth-child(5), :nth-child(6)) { stop-color: 
 @keyframes au-drift { from { transform: translateX(-7%); } to { transform: translateX(7%); } }
 @keyframes au-breathe { from { transform: scaleY(.88) skewX(-4deg); opacity: .6; } to { transform: scaleY(1.12) skewX(5deg); opacity: 1; } }
 html:is(.is-still, .is-covered) .dv-aurora :is(.au, .au svg) { animation-play-state: paused; }
+/* Сила бури в неї: 5 — одна бліда завіса низько, 6 — дві, 7 — три й вище, вночі верх у багрянець (як у справжні сильні бурі),
+   8–9 — на пів неба й колишеться швидше */
+.dv-aurora .au-3 { display: none; top: 4%; animation-duration: 38s; animation-delay: -9s; }
+.dv-aurora .au-3 svg { animation-duration: 9s; animation-delay: -3s; }
+html[data-storm="1"] .dv-aurora .au-2 { display: none; }
+html.is-storm[data-storm="1"] .depth > .dv-aurora { height: 40%; opacity: .5; }
+html.is-storm[data-storm="1"][data-dark] .depth > .dv-aurora { opacity: .72; }
+html:is([data-storm="3"], [data-storm="4"]) .dv-aurora .au-3 { display: block; }
+html.is-storm[data-storm="3"] .depth > .dv-aurora { height: 51%; }
+html.is-storm[data-storm="4"] .depth > .dv-aurora { height: 54%; }
+html:is([data-storm="3"], [data-storm="4"])[data-dark] #au-g stop:nth-child(1) { stop-color: #E0306A; }
+html:is([data-storm="3"], [data-storm="4"])[data-dark] #au-g stop:nth-child(2) { stop-color: #FF5A82; stop-opacity: .5; }
+html[data-storm="4"] .dv-aurora .au { animation-duration: 26s; }
+html[data-storm="4"] .dv-aurora .au svg { animation-duration: 6s; }
 @media (prefers-reduced-motion: reduce) { .dv-aurora :is(.au, .au svg) { animation: none; } }
 
 /* Його космос: що далі — то менше й тьмяніше, і тим менше зсувається */
@@ -5929,17 +5943,24 @@ html[data-side="vin"] { --ih: max(100vh + 64px, 206.67vw + 132px); }
 @media (min-aspect-ratio: 1/1) { html[data-side="vin"] { --ih: max(100vh + 64px, 56.25vw + 36px); } }
 .ds-pic { --k: 5px; background: center bottom / cover no-repeat; }
 html[data-side="vin"] .ds-pic { background-image: url("../art/season/his-earth.webp"); }
-html[data-side="vin"].is-aurora .ds-pic { background-image: url("../art/season/his-aurora-a.webp"); }
-html[data-side="vin"].is-milky .ds-pic { background-image: url("../art/season/his-milky.webp"); }
+html[data-side="vin"]:is(.is-aurora, .is-milky) .ds-pic { background-image: url("../art/season/his-milky.webp"); }
+/* Сила бури: сяйво проступає над тим самим Чумацьким Шляхом (картини збігаються до пікселя) — Kp 5 ледь, 6 помітно,
+   з 7 — на повну, 8–9 — ще яскравіше й переливається швидше (data-storm з js/theme.js) */
+.ds-pic::before { content: ""; position: absolute; inset: 0; display: none; background: center bottom / cover no-repeat; }
+html[data-side="vin"].is-aurora .ds-pic::before { display: block; background-image: url("../art/season/his-aurora-a.webp"); opacity: var(--au-a, 1); }
+html[data-side="vin"][data-storm="1"] { --au-a: .45; --au-b: .4; }
+html[data-side="vin"][data-storm="2"] { --au-a: .75; --au-b: .7; }
+html[data-side="vin"][data-storm="4"].is-aurora .ds-pic::before, html[data-side="vin"][data-storm="4"].is-aurora .sky-b { filter: saturate(1.3) brightness(1.08); }
+html[data-side="vin"][data-storm="4"].is-aurora .sky-b { animation-duration: 7s; }
 html[data-side="vin"].is-ocean .ds-pic { background-image: url("../art/season/his-ocean.webp"); }
 /* Сяйво живе: поверх — та сама картина в іншій фазі, то зʼявляється, то тане (лише opacity) */
 .sky-b { position: absolute; inset: 0; display: none; background: center bottom / cover no-repeat; animation: sky-b 16s ease-in-out infinite alternate; }
 html[data-side="vin"].is-aurora .sky-b { display: block; background-image: url("../art/season/his-aurora-b.webp"); }
-@keyframes sky-b { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sky-b { from { opacity: 0; } to { opacity: var(--au-b, 1); } }
 @media (min-aspect-ratio: 1/1) {
 html[data-side="vin"] .ds-pic { background-image: url("../art/season/his-earth-wide.webp"); }
-html[data-side="vin"].is-aurora .ds-pic { background-image: url("../art/season/his-aurora-wide-a.webp"); }
-html[data-side="vin"].is-milky .ds-pic { background-image: url("../art/season/his-milky-wide.webp"); }
+html[data-side="vin"]:is(.is-aurora, .is-milky) .ds-pic { background-image: url("../art/season/his-milky-wide.webp"); }
+html[data-side="vin"].is-aurora .ds-pic::before { background-image: url("../art/season/his-aurora-wide-a.webp"); }
 html[data-side="vin"].is-ocean .ds-pic { background-image: url("../art/season/his-ocean-wide.webp"); }
 html[data-side="vin"].is-aurora .sky-b { background-image: url("../art/season/his-aurora-wide-b.webp"); }
 }
@@ -7553,6 +7574,10 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
   border: 0; border-radius: 50%; background: none; font-size: .9375rem; line-height: 1; cursor: pointer;
 }
 .checkin-nopush.is-icon:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; }
+/* «🧲 7» — магнітна буря зараз (js/checkin.js geoChip) */
+.checkin-row .checkin-status > .checkin-geo { flex-basis: auto; }
+.checkin-geo { display: inline-flex; align-items: center; min-height: 32px; margin: -6px 0; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.checkin-geo:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; border-radius: 8px; }
 /* Стрілка ˄ у правому верхньому куті ширша за 40px відступу — короткий рядок не налазить на неї */
 .checkin-row .checkin-status.is-short { padding-right: 52px; }
 /* «Так увидит она» — js/fmt.js fmtPreview: лише коли в листі є оформлення */

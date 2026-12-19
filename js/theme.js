@@ -43,7 +43,12 @@ const KP_STORM = 5;
 const GEO_FRESH = 4 * 3600e3;
 const readGeo = () => { try { return JSON.parse(localStorage.getItem(GEO) || 'null'); } catch { return null; } };
 let tryAurora = 0;
-const stormNow = () => Date.now() < tryAurora || (() => { const g = readGeo(); return !!g && g.kp >= KP_STORM && Date.now() - g.at < GEO_FRESH; })();
+let tryKp = 6;
+// Kp зараз (проба з «Отладки» — свій) або null, якщо даних нема чи застаріли
+export const stormKp = () => { if (Date.now() < tryAurora) return tryKp; const g = readGeo(); return g && Date.now() - g.at < GEO_FRESH ? g.kp : null; };
+const stormNow = () => stormKp() >= KP_STORM;
+// Сила бури для сяйва: 1 — слабка (Kp 5), 2 — помірна (6), 3 — сильна (7), 4 — дуже сильна й екстремальна (8–9); 0 — спокійно
+export const stormLevel = () => { const k = stormKp(); return k >= 8 ? 4 : k >= 7 ? 3 : k >= 6 ? 2 : k >= KP_STORM ? 1 : 0; };
 const readBdays = () => { try { return (localStorage.getItem(BDAYS) || '').split(','); } catch { return []; } };
 // Дні Нового року за Києвом — 25 грудня … 14 січня
 export function nySeason() {
@@ -102,6 +107,12 @@ export function applyTheme(side = document.documentElement.dataset.side) {
   root.classList.toggle('is-ocean', p === 'ocean');
   // У неї в магнітну бурю — північне сяйво поверх будь-якого її фону
   root.classList.toggle('is-storm', side !== 'vin' && stormNow());
+  // Сила бури: у неї — скільки завіс і як високо, у нього — наскільки проступає сяйво над горами
+  const lv = String(stormLevel() || '');
+  if ((root.dataset.storm || '') !== lv) {
+    if (lv) root.dataset.storm = lv; else delete root.dataset.storm;
+    document.dispatchEvent(new Event('radovalka:geostorm'));
+  }
   root.classList.toggle('is-love', p === 'love');
   root.classList.toggle('is-bday', p === 'hisday' || p === 'herday');
   root.classList.toggle('is-hisday', p === 'hisday');
@@ -131,13 +142,14 @@ export const previewing = () => preview;
 // Свіжий Kp від сервера (boot, повернення в застосунок): запамʼятати й перемалювати, якщо сяйво зʼявилось чи зникло
 export function setGeomag(g) {
   if (!g || typeof g.kp !== 'number') return;
-  const was = stormNow();
+  const was = stormLevel();
   try { localStorage.setItem(GEO, JSON.stringify({ kp: g.kp, at: g.at })); } catch { /* приватне вікно */ }
-  if (stormNow() !== was) applyTheme();
+  if (stormLevel() !== was) applyTheme();
 }
 // «Отладка»: сяйво над горами на ms, ніби буря
-export function auroraTry(ms = 60000) {
+export function auroraTry(ms = 60000, kp = 6) {
   tryAurora = Date.now() + ms;
+  tryKp = kp;
   applyTheme();
   setTimeout(() => { tryAurora = 0; applyTheme(); }, ms);
 }

@@ -988,7 +988,7 @@ function aurora() {
     + '<stop offset="0" stop-color="#9B6BFF" stop-opacity="0"/><stop offset=".35" stop-color="#A57CFF" stop-opacity=".35"/>'
     + '<stop offset=".68" stop-color="#4FF0A8" stop-opacity=".75"/><stop offset=".86" stop-color="#8CFFC9"/>'
     + '<stop offset=".93" stop-color="#FF7AC6"/><stop offset="1" stop-color="#FF5FB4" stop-opacity="0"/></linearGradient></defs></svg>' });
-  return [grad, curtain(1, 150, 20, 1.1, 0.4), curtain(2, 112, 24, 0.7, 2.1)];
+  return [grad, curtain(1, 150, 20, 1.1, 0.4), curtain(2, 112, 24, 0.7, 2.1), curtain(3, 132, 18, 1.5, 4.2)];
 }
 
 export function startDepth() {
