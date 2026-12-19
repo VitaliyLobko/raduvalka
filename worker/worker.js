@@ -253,6 +253,8 @@ export default {
       // за годину переповнитись не встигне (запас — 30 % бази й 2 ГБ R2, файлів за добу — до 1 ГБ на половину)
       const d = new Date(at);
       const local = event.cron !== EVERY_MINUTE;
+      // Погода за вікном кожного — раз на пів години
+      if (local || d.getUTCMinutes() % 30 < 10) await weatherTick(env, at).catch((e) => console.error('weather', e));
       if (!local && d.getUTCMinutes() >= 10) return;
       // Магнітна буря для його «Гор» (сяйво від Kp 5): NOAA раз на годину; збій — лише в журнал, прибирання далі йде своїм ходом
       await geomag(env.DB, at).catch((e) => console.error('geomag', e));
@@ -353,6 +355,8 @@ async function route(req, env, ctx, info = {}) {
       checkins,
       // Магнітна буря зараз (його «Горы»: сяйво від Kp 5): { kp, at } чи null
       geomag: (await getDoc(env.DB, 'geomag')) || null,
+      // Своя погода за вікном (фон і градуси в шапці): лише своя, міста другого телефон не бачить
+      wx: (await getDoc(env.DB, `wx:${side}`)) || null,
       letter,
       // Привітальний лист-заготовка — першим повідомленням чату назавжди, а не лише поки нема справжніх
       welcome: welcome || null,
@@ -435,9 +439,9 @@ async function route(req, env, ctx, info = {}) {
   }
 
   if (m === 'GET' && path === 'letter') {
-    const [letter, checkins, us, her, his, avin, avona, geo] = await Promise.all([dayLetter(env.DB, side), checkinsOf(env.DB, side), getDoc(env.DB, 'us-photo'), getDoc(env.DB, 'her-photo'), getDoc(env.DB, 'his-photo'), getDoc(env.DB, 'avin-photo'), getDoc(env.DB, 'avona-photo'), getDoc(env.DB, 'geomag')]);
+    const [letter, checkins, us, her, his, avin, avona, geo, wx] = await Promise.all([dayLetter(env.DB, side), checkinsOf(env.DB, side), getDoc(env.DB, 'us-photo'), getDoc(env.DB, 'her-photo'), getDoc(env.DB, 'his-photo'), getDoc(env.DB, 'avin-photo'), getDoc(env.DB, 'avona-photo'), getDoc(env.DB, 'geomag'), getDoc(env.DB, `wx:${side}`)]);
     // us / her / his — час останньої зміни альбомів: телефон, що повернувся з фону, дотягне нове без повного boot
-    return json({ letter, checkins, us: us?.at || null, her: her?.at || null, his: his?.at || null, avin: avin?.at || null, avona: avona?.at || null, geomag: geo || null });
+    return json({ letter, checkins, us: us?.at || null, her: her?.at || null, his: his?.at || null, avin: avin?.at || null, avona: avona?.at || null, geomag: geo || null, wx: wx || null });
   }
   if (path === 'seal/todo' || path === 'seal' || path === 'seal-img') return sealRoute(req, env.DB, side, path);
   if (m === 'POST' && path === 'checkin') return checkin(req, env.DB, side, notify);
@@ -449,6 +453,7 @@ async function route(req, env, ctx, info = {}) {
   if (path === 'call' || path.startsWith('call/')) return callRoute(req, env, side, path, notify);
   if (m === 'POST' && path === 'checkin/seen') return checkinSeen(req, env.DB, side);
   if (m === 'POST' && path === 'checkin/note') return checkinLoveNote(req, env.DB, side, notify);
+  if (path === 'place' && (m === 'POST' || m === 'DELETE')) return setPlace(req, env, side, m);
   if (m === 'POST' && path === 'checkin/ask') return checkinAsk(req, env.DB, side, notify);
   if (m === 'POST' && path === 'checkin/umbrella') return holdUmbrella(env.DB, side);
   if (path === 'sos' || path.startsWith('sos/')) return sosRoute(req, env.DB, side, path, notify);
@@ -1612,8 +1617,9 @@ const PHANTOMS = [
   /(?:dima|дима)\s*torzo\S*[.!?…]*/giu,
   /редактор\s+субтитров(?:\s+[А-ЯЁA-Z]\.\s?[А-ЯЁ][а-яё]+)?[.!?…]*/giu,
   /корректор\s+[А-ЯЁA-Z]\.\s?[А-ЯЁ][а-яё]+[.!?…]*/giu,
-  /продолжение\s+следует[.!?…]*/giu,
-  /спасибо\s+за\s+просмотр[^.!?\n]*[.!?…]*/giu,
+  // Ці дві людина може сказати й сама — лише в самому кінці запису, де Whisper їх і досочиняє
+  /продолжение\s+следует[.!?…]*(?=\s*$)/giu,
+  /спасибо\s+за\s+просмотр[.!?…]*(?=\s*$)/giu,
   /amara\.org[^.!?\n]*[.!?…]*/giu,
   /thanks?\s+(?:you\s+)?for\s+watching[^.!?\n]*[.!?…]*/giu,
 ];
@@ -4195,6 +4201,102 @@ export async function readKp(at, load = kpLoad) {
 async function geomag(db, at) {
   const kp = await readKp(at);
   if (kp != null) await putDoc(db, 'geomag', { kp, at });
+}
+
+// Погода за вікном кожного. Місто — обране в «Оформлении» (документ place:<side>) або із закритих налаштувань сервера
+// (PLACES — JSON { vona: {name, lat, lon}, vin: {...} }; у коді міст нема). Open-Meteo: без ключа, CC BY 4.0
+const WX_URL = 'https://api.open-meteo.com/v1/forecast';
+const WX_GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';
+const wxLoad = (u) => fetch(u, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'raduvalka' } }).then((r) => (r.ok ? r.json() : null));
+async function placeOf(env, side) {
+  const own = await getDoc(env.DB, `place:${side}`);
+  if (own) return own.off ? null : own;
+  try { return JSON.parse(env.PLACES || '{}')[side] || null; } catch { return null; }
+}
+const num = (v) => (Number.isFinite(v) ? v : null);
+// Відповідь Open-Meteo → { t, feels, code, day, wind, gust, mm, next: [{ t, code, mm, gust }] (6 год), at }
+export function wxRead(j, at) {
+  const c = j?.current;
+  if (!c || !Number.isFinite(c.temperature_2m) || !Number.isFinite(c.weather_code)) return null;
+  const h = j.hourly || {};
+  const next = (h.time || []).map((_, i) => ({ t: num(h.temperature_2m?.[i]), code: num(h.weather_code?.[i]), mm: num(h.precipitation?.[i]), gust: num(h.wind_gusts_10m?.[i]) }));
+  return { t: Math.round(c.temperature_2m * 10) / 10, feels: num(c.apparent_temperature), code: c.weather_code, day: !!c.is_day, wind: num(c.wind_speed_10m), gust: num(c.wind_gusts_10m), mm: num(c.precipitation), next, at };
+}
+// Від чого попередити на найближчі 6 год (найважливіше першим): гололід, гроза, злива, сильний сніг, буревій, різке похолодання
+export function wxWarn(w) {
+  const all = [{ t: w.t, code: w.code, mm: w.mm, gust: w.gust }, ...(w.next || [])];
+  const has = (f) => all.some(f);
+  if (has((x) => [56, 57, 66, 67].includes(x.code))) return 'ice';
+  // Мокро при нулі й вище, а потім мороз — підмерзне
+  const wet = all.findIndex((x) => x.mm > 0.2 && x.t >= 0);
+  if (wet >= 0 && all.slice(wet + 1).some((x) => x.t <= -1)) return 'ice';
+  if (has((x) => x.code >= 95)) return 'thunder';
+  if (has((x) => [65, 82].includes(x.code) || x.mm >= 4)) return 'downpour';
+  if (has((x) => [75, 86].includes(x.code))) return 'snowfall';
+  if (has((x) => x.gust >= 65)) return 'wind';
+  const ts = all.map((x) => x.t).filter(Number.isFinite);
+  if (ts.length > 2 && ts[0] - Math.min(...ts) >= 8) return 'cold';
+  return null;
+}
+const WX_WARN = {
+  ice: ['🧊', 'Гололёд', 'Скользко на улице — береги себя, ступай осторожно'],
+  thunder: ['⛈️', 'Гроза', 'В ближайшие часы — гроза'],
+  downpour: ['🌧️', 'Ливень', 'Скоро сильный дождь — возьми зонт'],
+  snowfall: ['🌨️', 'Сильный снег', 'Скоро сильный снегопад'],
+  wind: ['🌬️', 'Сильный ветер', 'Порывы больше 65 км/ч'],
+  cold: ['🥶', 'Резко похолодает', 'Температура упадёт на 8° и больше — одевайся теплее'],
+};
+const wxHour = () => Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: STOCK_TZ }).format(new Date()));
+async function wxFetch(env, side, place, at) {
+  const q = 'current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_gusts_10m,precipitation'
+    + '&hourly=temperature_2m,weather_code,precipitation,wind_gusts_10m&forecast_hours=6&timezone=auto';
+  const w = wxRead(await wxLoad(`${WX_URL}?latitude=${place.lat}&longitude=${place.lon}&${q}`).catch(() => null), at);
+  if (!w) return null;
+  const doc = { ...w, name: place.name || '' };
+  await putDoc(env.DB, `wx:${side}`, doc);
+  return doc;
+}
+// Кожному — про свою погоду: раз на день на кожне явище; вночі (22–8 за Києвом) мовчимо — скаже зранку, якщо ще актуально
+async function weatherTick(env, at) {
+  for (const side of SIDES) {
+    const place = await placeOf(env, side);
+    if (!place) continue;
+    const w = await wxFetch(env, side, place, at);
+    const warn = w && wxWarn(w);
+    const hour = wxHour();
+    if (!warn || hour < 8 || hour >= 22) continue;
+    const day = kyivDay();
+    const done = await getDoc(env.DB, `wxwarn:${side}`);
+    if (done?.day === day && done.kinds?.includes(warn)) continue;
+    await putDoc(env.DB, `wxwarn:${side}`, { day, kinds: [...(done?.day === day ? done.kinds || [] : []), warn] });
+    const [ic, title, body] = WX_WARN[warn];
+    await pushSide(env, side, { title: `${ic} ${title}`, body: `${place.name ? `${place.name}: ` : ''}${body}`, tag: `wx-${warn}`, go: 'letter' });
+  }
+}
+// «Оформление» → «Погода за окном»: { q } — знайти місто (спершу в Україні) і погода одразу; { off: true } — без погоди;
+// DELETE — назад до міста за замовчуванням
+async function setPlace(req, env, side, m) {
+  if (m === 'DELETE') {
+    await env.DB.prepare('DELETE FROM docs WHERE k = ?').bind(`place:${side}`).run();
+  } else {
+    const b = await readJson(req);
+    if (b.off) {
+      await putDoc(env.DB, `place:${side}`, { off: true });
+      await env.DB.prepare('DELETE FROM docs WHERE k = ?').bind(`wx:${side}`).run();
+      return json({ place: null, wx: null });
+    }
+    const q = String(b.q || '').trim().slice(0, 80);
+    if (!q) throw fail(400, 'q');
+    const g = await wxLoad(`${WX_GEO_URL}?name=${encodeURIComponent(q)}&count=10&language=ru&format=json`).catch(() => null);
+    const list = Array.isArray(g?.results) ? g.results : [];
+    const hit = list.find((r) => r.country_code === 'UA') || list[0];
+    if (!hit) throw fail(404, 'place');
+    // Координати — до міста (2 знаки ≈ 1 км), не точніше
+    await putDoc(env.DB, `place:${side}`, { name: hit.name, lat: Math.round(hit.latitude * 100) / 100, lon: Math.round(hit.longitude * 100) / 100 });
+  }
+  const place = await placeOf(env, side);
+  const wx = place ? await wxFetch(env, side, place, Date.now()) : null;
+  return json({ place: place?.name || null, wx });
 }
 
 // «💌 Записка» до щойно поставленої «🥰 Скучаю»: лягає в той самий документ, другий бачить її конвертом у букеті.

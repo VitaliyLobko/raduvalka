@@ -36,6 +36,7 @@ import { initVoice } from './voice.js';
 import { startOutbox } from './outbox.js';
 import { applyTextSize, textSizePanel } from './textsize.js';
 import { applyTheme, themePanel, bdayToday, setGeomag } from './theme.js';
+import { setWx, wxPanel } from './realwx.js';
 import { checkinRow, checkIn, paint as paintCheckin, stormNote } from './checkin.js';
 import { sosBox, loadSos, sosCheck, sosSlider } from './sos.js';
 import { placeBox, loadPlace } from './place.js';
@@ -117,8 +118,9 @@ function markLetter() {
 // Push ще нема: свіжий лист і мемчики дотягуємо при поверненні в застосунок
 async function refreshLetter() {
   try {
-    const { letter, checkins, us, her, his, avin, avona, geomag } = await get('letter');
+    const { letter, checkins, us, her, his, avin, avona, geomag, wx } = await get('letter');
     setGeomag(geomag);
+    setWx(wx);
     // Альбоми фото змінили, поки застосунок був у фоні (старий воркер us/her не віддає — тоді не чіпаємо)
     if (us !== undefined && us !== (DATA.us || null)) US.sync(us);
     if (her !== undefined && her !== (DATA.her || null)) HER.sync(her);
@@ -995,7 +997,7 @@ function openAbout(showNews, warm) {
         // У грудні — побажання другому на Новий рік (відкриється в його новорічній печеньці опівночі)
         nyWishMonth() ? aboutRow('🎄', `Моё пожелание ${DATA.side === 'vin' ? 'ей' : 'ему'} на Новый год`, `${DATA.side === 'vin' ? 'Она прочтёт' : 'Он прочтёт'} его в новогодней печеньке ровно в полночь`, () => { close(); setTimeout(openNyWish, 300); }) : null),
       // Далі налаштування; довідкове — нижче, вихід — дрібно в самому низу
-      aboutGroup('Оформление', themePanel(DATA.side), stillSwitch(), swapRow(), h('div', {}, h('p', { class: 'about-sub' }, 'Размер букв'), textSizePanel()))));
+      aboutGroup('Оформление', themePanel(DATA.side), wxPanel(), stillSwitch(), swapRow(), h('div', {}, h('p', { class: 'about-sub' }, 'Размер букв'), textSizePanel()))));
   // Решта груп — нижче першого екрана: дописуємо по одній у наступних кадрах. Перше відкриття розкладає весь текст
   // меню вперше (браузер ще не знає форми слів) — разом це довга пауза перед появою шторки, а частинами її не видно
   const rest = [
@@ -1131,6 +1133,7 @@ async function start() {
     perfMark('boot');
     setFree(DATA.free);
     setGeomag(DATA.geomag);
+    setWx(DATA.wx);
     // Фото улюбленців — не чекаємо (0.7.197; на телефоні це було ~0,2 с до екрана): екран малюється одразу,
     // фото встають у свої картки (img[data-pet]), щойно готові; поки нема — картка тримає місце
     petsReady = loadPets().then((rest) => { perfAt('pets'); return rest; }, () => null);
