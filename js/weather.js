@@ -395,7 +395,16 @@ function puffLoop() {
 // застосунку; докуди засипало — памʼятаємо до кінця дня), знизу пливуть сердечка, раз на 7–11 с — феєрверк конфеті.
 // Засипало до верху — «📲 Наклони телефон»: тримає нахил — купа сповзає вбік і зсипається за край, рівно — зупинилась.
 // Летюче — один canvas (dpr ≤ 2), купа — окремий нерухомий canvas: малюється лише коли ляже квітка
-const FLOWERS = ['🌸', '🌺', '🌷', '🌹', '🌼', '💐', '🌸', '🌷', '🌺'];
+// Квіти за сезоном (місяць за Києвом): зима — троянди й сніжинки, весна — тюльпани й сакура, літо — соняшники, осінь — листя
+const SEASON_FLOWERS = {
+  winter: ['🌹', '🌹', '💐', '🌺', '🌹', '❄️', '🌷', '🌺', '💐'],
+  spring: ['🌸', '🌺', '🌷', '🌹', '🌼', '💐', '🌸', '🌷', '🌺'],
+  summer: ['🌻', '🌼', '🌺', '🌻', '🌹', '💐', '🌸', '🌼', '🌻'],
+  autumn: ['🍁', '🌹', '🍂', '🌻', '💐', '🍁', '🌺', '🍂', '🌹'],
+};
+const seasonOf = (m) => (m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn');
+const kyivMonth = () => Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv', month: 'numeric' }).format(new Date()));
+let FLOWERS = SEASON_FLOWERS[seasonOf(kyivMonth())];
 const HEARTS = ['💖', '💗', '💕', '❤️', '💞', '💓'];
 const SPARKS = ['✨', '⭐', '🌟'];
 const CONFETTI = ['#FF6FA8', '#FFC94D', '#8FD3FF', '#B78CFF', '#7FE0A8', '#FF8F70'];
@@ -549,6 +558,7 @@ function loveSize() {
   lv.rolls = [];
   pileMask('');
   lv.sprites = new Map();
+  FLOWERS = SEASON_FLOWERS[lv.season || seasonOf(kyivMonth())];
   for (const e of [...FLOWERS, ...HEARTS, ...SPARKS]) emojiImg(e);
   lv.shadow = shadowImg();
   heap(savedFill());
@@ -1171,6 +1181,14 @@ export function weather(next = '') {
   }
 }
 
+// Для тестів: квіти іншого сезону (winter/spring/summer/autumn; '' — за календарем), купа перебудовується
+export function weatherLoveSeason(v = '') {
+  if (!lv) return;
+  lv.season = SEASON_FLOWERS[v] ? v : '';
+  loveSize();
+  lv.flowers = lv.flowers.map(() => newFlower(Math.random, true));
+  loveDraw();
+}
 // Для «Отладки» й тестів: порив чи «пуф» зараз і яка погода зараз
 export const weatherGust = () => (kind === 'mind' ? puff() : kind === 'love' ? loveBurst() : gust());
 export const weatherNow = () => kind;
@@ -1178,5 +1196,5 @@ export const weatherNow = () => kind;
 export function weatherLoveMass() {
   if (!lv) return null;
   const all = [...lv.laid, ...lv.rolls];
-  return { l: all.filter((f) => f.x < lv.W / 2).length, r: all.filter((f) => f.x >= lv.W / 2).length, moving: lv.rolls.length, heights: [...lv.heights].map(Math.round), bw: lv.W / BUCKETS };
+  return { l: all.filter((f) => f.x < lv.W / 2).length, r: all.filter((f) => f.x >= lv.W / 2).length, moving: lv.rolls.length, heights: [...lv.heights].map(Math.round), bw: lv.W / BUCKETS, kinds: [...new Set(lv.laid.map((f) => f.e))] };
 }
