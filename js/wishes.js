@@ -94,13 +94,40 @@ function ourDays() {
   });
   return out;
 }
+// «к …»: назва свята чи дня з «Вместе», інакше — дата
+const dueName = (due) => ourDays()[due.slice(5)] || HOLIDAYS[due.slice(5)] || (due === easterOf(+due.slice(0, 4)) ? 'Пасхе' : '')
+  || new Date(`${due}T00:00:00`).toLocaleDateString('ru', { day: 'numeric', month: 'long' });
+const inDays = (days) => (days > 1 ? `через ${days} дн.` : days === 1 ? 'завтра' : 'сегодня');
 export function dueText(due) {
   if (!due) return '';
   const days = daysTo(due);
   if (days < 0) return '';
-  const name = ourDays()[due.slice(5)] || HOLIDAYS[due.slice(5)] || (due === easterOf(+due.slice(0, 4)) ? 'Пасхе' : '')
-    || new Date(`${due}T00:00:00`).toLocaleDateString('ru', { day: 'numeric', month: 'long' });
-  return `🎁 к ${name}${days > 1 ? ` · через ${days} дн.` : days === 1 ? ' · завтра' : ' · сегодня'}`;
+  return `🎁 к ${dueName(due)} · ${inDays(days)}`;
+}
+// Привід для групи: та сама дата — одна група; без дати чи дата минула — «Когда-нибудь» (остання)
+const OCC_EMOJI = { '12-31': '🎄', '01-01': '🎄', '02-14': '💘', '03-08': '💐', '12-06': '🎁', '12-25': '🌟', '10-01': '🛡️' };
+function occasion(due) {
+  if (!due || daysTo(due) < 0) return { key: '', emoji: '🌙', title: 'Когда-нибудь', sub: '', days: Infinity };
+  const md = due.slice(5);
+  const T = DATA.together || {};
+  const emoji = [T.bdayVona, T.bdayVin].some((d) => d?.slice(5) === md) ? '🎂' : T.since?.slice(5) === md ? '💞'
+    : due === easterOf(+due.slice(0, 4)) ? '🐣' : OCC_EMOJI[md] || '📅';
+  const days = daysTo(due);
+  return { key: due, emoji, title: `К ${dueName(due)}`, sub: inDays(days), days };
+}
+// Список групами за приводом, найближчий — першим; лише «Когда-нибудь» — без заголовка
+function byOccasion(list, card) {
+  const groups = new Map();
+  for (const w of list) {
+    const o = occasion(w.due);
+    if (!groups.has(o.key)) groups.set(o.key, { o, items: [] });
+    groups.get(o.key).items.push(w);
+  }
+  const all = [...groups.values()].sort((a, b) => a.o.days - b.o.days);
+  if (all.length === 1 && !all[0].o.key) return h('ul', { class: 'want-list' }, ...list.map((w) => card(w, true)));
+  return h('div', { class: 'want-groups' }, ...all.map(({ o, items }) => h('section', { class: 'want-group', 'data-occ': o.key || 'someday' },
+    h('h3', { class: 'want-group-head' }, h('span', {}, `${o.emoji} ${o.title}`), o.sub ? h('span', { class: 'want-group-sub' }, o.sub) : null),
+    h('ul', { class: 'want-list' }, ...items.map((w) => card(w, true))))));
 }
 // Найближчий такий день: цього року, а якщо вже минув — наступного
 // 29 лютого в невисокосний рік — 28-го, інакше рядок дати вийде неіснуючим
@@ -208,7 +235,7 @@ export function renderWishes(screen) {
     body = [
       h('button', { type: 'button', class: 'btn btn-primary want-add', onclick: () => editWish(screen, null) }, '+ Хочу'),
       live.length
-        ? h('ul', { class: 'want-list' }, ...live.map((w) => mineCard(screen, w, hintFoot(screen, w))))
+        ? byOccasion(live, (w, grouped) => mineCard(screen, w, hintFoot(screen, w), grouped))
         : h('p', { class: 'mk-wait' }, came.length ? 'Всё, что хотелось, сбылось ✨ Добавь новое.'
           : `Пока пусто. Добавь первое — можно просто вставить ссылку из магазина. ${cap(me.partner)} увидит.`),
       came.length ? wantFold('came', `Сбылось ✨ · ${came.length}`,
@@ -226,32 +253,37 @@ export function renderWishes(screen) {
     markWishes();
     // Повзунок перемальовує лише список під собою — інакше палець зірвався б із нього посеред руху
     const listBox = h('div', { class: 'want-theirs' });
+    // «Ждёт вручения» — над бюджетом: повзунок його не фільтрує
+    const waitBox = h('div', { class: 'want-wait-box' });
     const drawList = () => {
-      // Куплене й подароване — вниз, згорнутим «Куплено»: зверху лишається те, що ще шукати
-      const done = (w) => !!w.gifted || w.mark === 'bought';
+      // Куплене, ще не вручене, — угорі «Ждёт вручения» (до найближчої дати); вручене — внизу згорнутим «Подарено»
       const all = byDue(data.theirs);
-      const left = all.filter((w) => !done(w));
-      const got = all.filter(done);
+      const left = all.filter((w) => !w.gifted && w.mark !== 'bought');
+      const wait = all.filter((w) => !w.gifted && w.mark === 'bought').sort((a, b) => soon(a) - soon(b));
+      const gone = all.filter((w) => w.gifted).sort((a, b) => b.gifted - a.gifted);
       const list = left.filter((w) => fitsBudget(w, budget));
-      const card = (w) => wishCard(w, {
+      const card = (w, grouped) => wishCard(w, {
         open: true,
+        noDue: grouped,
         fresh: freshFrom != null && w.created > freshFrom,
         actions: h('span', { class: 'want-marks' },
-          done(w) ? null : markBtn(screen, w, 'eye', `🤫 ${iMark}`),
-          w.gifted ? null : markBtn(screen, w, 'bought', '✓ куплено'),
-          done(w) ? giftBtn(screen, w) : null),
+          w.mark === 'bought' || w.gifted ? null : markBtn(screen, w, 'eye', `🤫 ${iMark}`),
+          w.gifted ? h('span', { class: 'want-came' }, `🎁 ${dayMonth(w.gifted)}`) : markBtn(screen, w, 'bought', '✓ куплено'),
+          w.mark === 'bought' || w.gifted ? giftBtn(screen, w) : null),
       });
-      listBox.replaceChildren(list.length
-        ? h('ul', { class: 'want-list' }, ...list.map(card))
-        : h('p', { class: 'mk-wait' }, left.length ? 'В этот бюджет ничего — сдвинь бегунки.'
-          : got.length ? 'Всё уже куплено — оно внизу 🎉'
-          : `${cap(me.partner)} пока ничего не ${me.partner === 'она' ? 'добавила' : 'добавил'}.`),
-        got.length ? wantFold('got', `Куплено · ${got.length}`, h('ul', { class: 'want-list' }, ...got.map(card))) : '');
+      waitBox.replaceChildren(wait.length ? h('section', { class: 'want-wait' }, h('h3', { class: 'want-group-head' }, h('span', {}, `🎁 Ждёт вручения · ${wait.length}`)),
+        h('ul', { class: 'want-list' }, ...wait.map((w) => card(w, false)))) : '');
+      listBox.replaceChildren(
+        list.length ? byOccasion(list, card)
+          : h('p', { class: 'mk-wait' }, left.length ? 'В этот бюджет ничего — сдвинь бегунки.'
+            : wait.length || gone.length ? 'Всё уже куплено 🎉'
+            : `${cap(me.partner)} пока ничего не ${me.partner === 'она' ? 'добавила' : 'добавил'}.`),
+        gone.length ? wantFold('gifted', `Подарено · ${gone.length}`, h('ul', { class: 'want-list' }, ...gone.map((w) => card(w, false)))) : '');
     };
-    // Намекнули на хотілку, якої не видно (поза бюджетом чи в згорнутому «Куплено»), — показуємо її
+    // Намекнули на хотілку, якої не видно (поза бюджетом чи в згорнутому «Подарено»), — показуємо її
     const focus = focusId && data.theirs.find((w) => w.id === focusId);
     if (focus && !fitsBudget(focus, budget)) budget = ANY_BUDGET;
-    if (focus && (focus.gifted || focus.mark === 'bought')) unfolded.add('got');
+    if (focus?.gifted) unfolded.add('gifted');
     // Повзунок — до першого малювання: застарілий бюджет він сам поправить, а без повзунка фільтра немає
     const slider = budgetSlider(data.theirs.map((w) => w.price), budget, (b) => { budget = b; });
     if (!slider) budget = ANY_BUDGET;
@@ -268,6 +300,7 @@ export function renderWishes(screen) {
       });
     }
     body = [
+      waitBox,
       slider,
       listBox,
       h('p', { class: 'hint' }, `Твои отметки ${me.partner} не видит.`),
@@ -285,14 +318,14 @@ function photo(name, alt = '') {
 }
 
 // open — уся картка веде в магазин (чужі хотілки); onclick — відкриває форму (свої)
-function wishCard(w, { onclick, actions, open, fresh, tag = 'li' } = {}) {
+function wishCard(w, { onclick, actions, open, fresh, noDue, tag = 'li' } = {}) {
   const toShop = open && w.link;
   const inner = [
     w.img ? photo(w.img) : null,
     h('span', { class: 'want-text' },
       h('span', { class: 'want-title' }, `${w.hot ? '🔥 ' : ''}${w.title}`, fresh ? h('span', { class: 'inbox-new want-new' }, 'новое') : null),
       h('span', { class: 'want-meta' }, `${w.price ? money(w.price) : 'цена не указана'}${toShop ? ' · в магазин ↗' : ''}`),
-      dueText(w.due) ? h('span', { class: 'want-due' }, dueText(w.due)) : null,
+      dueText(w.due) && !noDue ? h('span', { class: 'want-due' }, dueText(w.due)) : null,
       w.note ? h('span', { class: 'want-note' }, w.note) : null),
   ];
   const ext = { href: w.link, target: '_blank', rel: 'noopener noreferrer' };
@@ -306,10 +339,10 @@ function wishCard(w, { onclick, actions, open, fresh, tag = 'li' } = {}) {
 }
 
 // Своя хотілка: тап — форма, змах уліво — прибрати (з «Вернуть»)
-function mineCard(screen, w, actions = null) {
+function mineCard(screen, w, actions = null, noDue = false) {
   if (removing.has(w.id)) return undoRow(screen, w);
   // Картка їде за пальцем, а під нею відкривається, що станеться
-  const card = wishCard(w, { onclick: () => editWish(screen, w), tag: 'div', actions });
+  const card = wishCard(w, { onclick: () => editWish(screen, w), tag: 'div', actions, noDue });
   const li = h('li', { class: 'want-swipe' }, card);
   swipeable(li, card, {
     place: 'wish',

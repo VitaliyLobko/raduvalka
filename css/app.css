@@ -1868,6 +1868,15 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 .want.is-eye { outline: 2px dashed var(--wax); outline-offset: -2px; }
 /* «Куплено» / «Сбылось ✨» — згорнуті розділи під списком */
 .want-fold { margin-top: 14px; }
+.want-group, .want-wait { margin-top: 14px; }
+.want-groups > .want-group:first-child { margin-top: 4px; }
+.want-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: .95rem; font-weight: 600; color: var(--ink); }
+.want-group-sub { flex: none; font-size: .8125rem; font-weight: 400; color: var(--ink-soft); }
+.want-wait { padding: 10px 10px 12px; border-radius: 16px; background: rgba(var(--star-rgb), .16); box-shadow: inset 0 0 0 1px rgba(var(--star-rgb), .35); }
+.want-wait-box:empty { display: none; }
+.want-wait-box .want-wait { margin: 4px 0 14px; }
+.want-wait .want.is-bought .want-body { opacity: 1; }
+.want-wait .want.is-bought .want-title { text-decoration: none; }
 .want-fold > summary { padding: 8px 0; font-weight: 500; color: var(--ink); cursor: pointer; }
 .want-fold > .want-list { margin-top: 6px; }
 .want-came { margin-left: auto; font-size: .8125rem; color: var(--ink-soft); }
