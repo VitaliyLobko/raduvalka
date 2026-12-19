@@ -1606,6 +1606,18 @@ const WISH_PROMPT = [
 // Голосове → текст лише на прохання людини (кнопка на голосовому): телефон сам розшифровує файл і шле звук сюди.
 // Ні звук, ні текст тут не зберігаються — відповідь іде тільки тому, хто питав
 const MAX_SPEECH = 8 * 1024 * 1024;
+// Whisper учився на субтитрах із YouTube і на тиші чи шумі «досочиняє» їхні титри — у записі такого ніхто не казав
+const PHANTOMS = [
+  /субтитр[ыи]\s+(?:делал|сделал|создавал|создал|подготовил|подготовила|робив|зробив|от|by)(?=[\s.,!?…]|$)[^.!?\n]*[.!?…]*/giu,
+  /(?:dima|дима)\s*torzo\S*[.!?…]*/giu,
+  /редактор\s+субтитров(?:\s+[А-ЯЁA-Z]\.\s?[А-ЯЁ][а-яё]+)?[.!?…]*/giu,
+  /корректор\s+[А-ЯЁA-Z]\.\s?[А-ЯЁ][а-яё]+[.!?…]*/giu,
+  /продолжение\s+следует[.!?…]*/giu,
+  /спасибо\s+за\s+просмотр[^.!?\n]*[.!?…]*/giu,
+  /amara\.org[^.!?\n]*[.!?…]*/giu,
+  /thanks?\s+(?:you\s+)?for\s+watching[^.!?\n]*[.!?…]*/giu,
+];
+export const cleanSpeech = (t) => PHANTOMS.reduce((x, re) => x.replace(re, ' '), String(t || '')).replace(/\s{2,}/g, ' ').replace(/^\s*[.,!?…-]+\s*/, '').trim();
 async function transcribe(req, env) {
   if (!env.AI) throw fail(503, 'ai');
   if (!/^audio\//.test(req.headers.get('content-type') || '')) throw fail(415, 'type');
@@ -1622,7 +1634,7 @@ async function transcribe(req, env) {
     console.log('transcribe failed', buf.byteLength, String(e?.message || e).slice(0, 200));
     throw fail(502, 'ai');
   }
-  return json({ text: String(out?.text || '').trim(), lang: out?.transcription_info?.language || '' });
+  return json({ text: cleanSpeech(out?.text), lang: out?.transcription_info?.language || '' });
 }
 
 /**

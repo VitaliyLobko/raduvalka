@@ -319,7 +319,8 @@ export function voiceCard(m, { side, load, save, said = null }) {
   };
   if (say) {
     // Уже розпізнавали на цьому телефоні — текст одразу під голосовим
-    saidGet(m.id).then((t) => { if (t != null) show(t); }).catch(() => {});
+    // Текст із фантомними титрами Whisper («Субтитры делал…») — з часів до фільтра на сервері: не показуємо, розпізнається заново
+    saidGet(m.id).then((t) => { if (t != null && !/субтитр|torzo|продолжение следует/i.test(t)) show(t); }).catch(() => {});
     say.addEventListener('click', async (e) => {
       e.stopPropagation();
       if (card.classList.contains('is-saying')) return;

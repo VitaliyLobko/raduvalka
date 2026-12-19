@@ -196,6 +196,35 @@ html.is-covered :is(.petal, .petal-in) { animation-play-state: paused; }
 /* «Движение фона» вимкнено в меню: усе стоїть */
 html.is-still :is(.petal, .meteor) { display: none; }
 html.is-still .depth .sky i { animation: none; }
+/* Її північне сяйво в магнітну бурю (js/depth.js aurora, клас is-storm): три завіси вгорі неба. Повільно пливуть
+   убік і «дихають» — розтягуються вгору від нижнього краю; вдень — мʼякше, вночі світиться поверх неба */
+.depth > .dv-aurora { display: none; inset: 32px 32px auto; height: 46%; --k: 4px; opacity: .55;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent); }
+html.is-storm .depth > .dv-aurora { display: block; animation: au-in 4s ease-out both; }
+html.is-storm[data-dark] .depth > .dv-aurora { opacity: 1; }
+/* Вдень сяйво не справжнє, а в тон її фону (вночі — справжні кольори): верх, середина, яскрава смуга, облямівка */
+html.is-storm:not([data-dark]) .depth > .dv-aurora { opacity: .66; }
+html:not([data-dark]) { --au-top: #8A5FE0; --au-mid: #1FB98C; --au-hi: #2ED3A2; --au-edge: #EC4F9E; }
+html.is-spring:not([data-dark]) { --au-top: #5FCFA8; --au-mid: #F27DB0; --au-hi: #FFA6CB; --au-edge: #9B72E6; }
+html.is-lavender:not([data-dark]) { --au-top: #E08AC0; --au-mid: #9461E6; --au-hi: #B892FF; --au-edge: #EE6FAE; }
+html.is-summer:not([data-dark]) { --au-top: #7A86EE; --au-mid: #16AEC2; --au-hi: #4FD6DE; --au-edge: #FF7F63; }
+html.is-autumn:not([data-dark]) { --au-top: #B0608C; --au-mid: #E8962C; --au-hi: #F5BE4E; --au-edge: #DE4F68; }
+html.is-winter:not([data-dark]) { --au-top: #A48CF0; --au-mid: #4FAEE8; --au-hi: #92D8FF; --au-edge: #B77CEE; }
+html.is-newyear:not([data-dark]) { --au-top: #2FA57C; --au-mid: #E0A82E; --au-hi: #F6CF62; --au-edge: #DC4558; }
+html:not([data-dark]) #au-g stop:nth-child(2) { stop-color: var(--au-top); stop-opacity: .3; }
+html:not([data-dark]) #au-g stop:nth-child(3) { stop-color: var(--au-mid); stop-opacity: .62; }
+html:not([data-dark]) #au-g stop:nth-child(4) { stop-color: var(--au-hi); }
+html:not([data-dark]) #au-g stop:is(:nth-child(5), :nth-child(6)) { stop-color: var(--au-edge); }
+.dv-aurora .au-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.dv-aurora .au { position: absolute; left: -18%; width: 136%; top: 0; height: 100%; will-change: transform; animation: au-drift 52s ease-in-out infinite alternate; }
+.dv-aurora .au svg { display: block; width: 100%; height: 100%; transform-origin: 50% 85%; will-change: transform, opacity; animation: au-breathe 11s ease-in-out infinite alternate; }
+.dv-aurora .au-2 { top: -6%; animation-duration: 67s; animation-delay: -21s; animation-direction: alternate-reverse; }
+.dv-aurora .au-2 svg { animation-duration: 14s; animation-delay: -5s; }
+@keyframes au-in { from { opacity: 0; } }
+@keyframes au-drift { from { transform: translateX(-7%); } to { transform: translateX(7%); } }
+@keyframes au-breathe { from { transform: scaleY(.88) skewX(-4deg); opacity: .6; } to { transform: scaleY(1.12) skewX(5deg); opacity: 1; } }
+html:is(.is-still, .is-covered) .dv-aurora :is(.au, .au svg) { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .dv-aurora :is(.au, .au svg) { animation: none; } }
 
 /* Його космос: що далі — то менше й тьмяніше, і тим менше зсувається */
 /* Сузірʼя Стрільця: у нього — золоті зірки з тонкими лініями, у неї — сердечка й сливові лінії */

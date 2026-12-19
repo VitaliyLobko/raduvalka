@@ -13,7 +13,7 @@ import { bdayNow } from './bday.js';
 import { CATS } from './plans.js';
 import { SAME_TOPICS } from './samefeed.js';
 import { INSTRUMENTS, SOUND_NAMES, myInstrument, playAs, soundOn, soundParts } from './sound.js';
-import { previewTheme, previewing, HER_PATTERNS, auroraTry } from './theme.js';
+import { previewTheme, previewing, HER_PATTERNS, auroraTry, herSeason } from './theme.js';
 
 // Одна шторка за раз; підшторка замість «Отладки», після ✕ чи Escape — назад до неї (back)
 function sheet(label, cls, back, ...kids) {
@@ -223,6 +223,13 @@ function openSky() {
       aboutRow('💐', 'Посмотреть цветы', 'Как будет у обоих после «🥰 Скучаю» — на минуту, только у тебя', later(() => close(), () => previewStorm('love')))),
     aboutGroup('Ночное небо',
       aboutRow('🌌', 'Сияние над горами', 'Как в настоящую магнитную бурю (Kp от 5) — на минуту', later(() => close(), () => { auroraTry(60000); toast('🌌 Магнитная буря — сияние на минуту'); })),
+      aboutRow('💚', 'Сияние у неё', 'Её ночное небо в магнитную бурю — на минуту', later(() => close(), () => {
+        const mine = document.documentElement.dataset.side !== 'vona';
+        if (mine) previewTheme({ p: herSeason(), dark: true });
+        auroraTry(60000);
+        if (mine) setTimeout(() => { if (previewing()) previewTheme(null); }, 60000);
+        toast('💚 Магнитная буря — у неё сияние на минуту');
+      })),
       aboutRow('🌠', 'Показать звездопад', 'Как в ночь Геминид, 13–14 декабря, — 30 секунд в твоём небе', later(() => close(), () => previewShower(false))),
       aboutRow('💗', 'Звездопад у неё', 'Её ночное небо с розовыми звёздами — 30 секунд', later(() => close(), () => previewShower(true))),
       aboutRow('🌙', 'Попробовать «Спокойной ночи»', 'Как светится луна у того, кому пожелали, и кнопка под луной днём — 3 минуты', later(() => close(), () => previewMoon('night'))),

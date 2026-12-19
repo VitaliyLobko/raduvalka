@@ -964,10 +964,39 @@ function batFlock(x, y) {
   setTimeout(() => { box.remove(); flocking = false; }, 2700);
 }
 
+// Її північне сяйво в магнітну бурю (CSS: is-storm). Як справжнє: яскравий зелений низ із рожевою облямівкою,
+// промені вгору тануть у фіолетовий. Кожен промінь — окремий прямокутник: градієнт іде по його висоті, тож світла смуга
+// повторює хвилю нижнього краю. Малюється раз (і розмиття — всередині SVG, а не filter у CSS, що рахувався б щокадру);
+// рухаються лише transform і opacity
+function aurora() {
+  let s = 7;
+  const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+  const curtain = (i, base, amp, waves, phase) => {
+    let rays = '';
+    for (let x = 0; x < 400;) {
+      const w = 1 + r() * 3.5;
+      const bottom = base + amp * Math.sin((x / 400) * Math.PI * 2 * waves + phase) + amp * 0.35 * Math.sin((x / 400) * Math.PI * 7 + phase * 2);
+      const len = 38 + r() * 42 + 20 * Math.sin((x / 400) * Math.PI * 3 + phase);
+      // Яскравість хвилями вздовж завіси — то густіше, то майже прогалина, а не рівний «штрихкод»
+      const glow = 0.5 + 0.5 * Math.sin((x / 400) * Math.PI * 2.4 + phase * 1.7);
+      rays += `<rect x="${x.toFixed(1)}" y="${(bottom - len).toFixed(1)}" width="${w.toFixed(1)}" height="${len.toFixed(1)}" fill-opacity="${(0.22 + (0.3 + r() * 0.7) * glow * 0.78).toFixed(2)}"/>`;
+      x += w + 0.6 + r() * 4;
+    }
+    return h('span', { class: `au au-${i}`, html: `<svg viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true"><g fill="url(#au-g)" filter="url(#au-blur)">${rays}</g></svg>` });
+  };
+  const grad = h('span', { class: 'au-defs', html: '<svg width="0" height="0" aria-hidden="true"><defs><filter id="au-blur" x="-5%" y="-10%" width="110%" height="120%"><feGaussianBlur stdDeviation="1.3 1"/></filter><linearGradient id="au-g" x1="0" y1="0" x2="0" y2="1">'
+    + '<stop offset="0" stop-color="#9B6BFF" stop-opacity="0"/><stop offset=".35" stop-color="#A57CFF" stop-opacity=".35"/>'
+    + '<stop offset=".68" stop-color="#4FF0A8" stop-opacity=".75"/><stop offset=".86" stop-color="#8CFFC9"/>'
+    + '<stop offset=".93" stop-color="#FF7AC6"/><stop offset="1" stop-color="#FF5FB4" stop-opacity="0"/></linearGradient></defs></svg>' });
+  return [grad, curtain(1, 150, 20, 1.1, 0.4), curtain(2, 112, 24, 0.7, 2.1)];
+}
+
 export function startDepth() {
   // Її половина: плями (далеко), сердечка й хвилі (посередині), лотос і сакура (близько)
   const vona = h('div', { class: 'depth depth-vona' },
     h('i', { class: 'dv-mid' }, constellation(true), ...petals(5, 7, 0.75)),
+    // Над картиною неба (вона — фон .dv-mid), під переднім планом
+    h('i', { class: 'dv-aurora' }, ...aurora()),
     h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), h('span', { class: 'floater' }), h('span', { class: 'floater is-far' }), ...fireflies(7, 11), ...firLights(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'love-heart' }), cake(), jack(), h('span', { class: 'meteor meteor-vona' })),
     h('i', { class: 'dv-moon' }, moon('dv-moon')),
     h('i', { class: 'dv-garland' }, ...garland(14)),
