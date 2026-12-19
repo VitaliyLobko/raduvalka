@@ -14,7 +14,7 @@ import { composeBar, composeReply, composeFocus, composeLeave, composeShare } fr
 import { isMediaLink, cleanMediaLink, mediaBlock } from './medialink.js';
 import { rich, plain, scratchOf } from './rich.js';
 import { letterFeed, chatTitle, refreshFeed, invalidateFeed, feedFresh, findLetter, feedLoaded, redrawFeed, feedToLatest, autoOpen, setAutoOpen } from './feed.js';
-import { renderWishes, loadWishes, wishFromShare, linkIn, markWishes, forgetFreshWishes } from './wishes.js';
+import { renderWishes, loadWishes, wishFromShare, linkIn, markWishes, forgetFreshWishes, focusWish } from './wishes.js';
 import { h, toast, cap, reduceMotion, aboutGroup, aboutRow, aboutRowBody, waxSeal, SAGITTARIUS_GLYPH, signLine, ENV_POCKET as POCKET, hhmm } from './ui.js';
 import { renderEnvelopes, markEnvelopes, envHint } from './envelopes.js';
 import { renderTogether, chipLabel, chipFestive } from './together.js';
@@ -466,9 +466,11 @@ function goTo(go) {
   if (go === 'hot') { if (tab !== 'letter') selectTab('letter'); openHot(); return true; }
   if (go === 'berry') { if (tab !== 'letter') selectTab('letter'); openBerry(); return true; }
   if (go === 'wheel') { showWheel(); go = 'plans'; } else if (go === 'deck') { showDeck(); go = 'plans'; } else if (go === 'plans') showOurs();
+  // «💭 Намёк» — у «Хотелки», її список, підсвічена саме та хотілка
+  if (String(go || '').startsWith('wish:')) { focusWish(go.slice(5)); go = 'wish'; }
   if (!GO_TABS.includes(go)) return false;
   if (tab !== go) selectTab(go);
-  else if (go === 'plans') render();
+  else if (go === 'plans' || go === 'wish') render();
   return true;
 }
 navigator.serviceWorker?.addEventListener('message', (e) => {

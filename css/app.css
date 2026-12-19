@@ -1837,6 +1837,26 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
   border-color: var(--wax); background: color-mix(in srgb, var(--wax) 22%, var(--field)); color: var(--ink); font-weight: 600;
 }
 
+/* «💭 Намекнуть» на своїй хотілці і вікно вибору тону */
+.want-hint-row { align-items: center; }
+.want-hinted { font-size: .8125rem; color: var(--ink-soft); }
+.hint-opts { display: grid; gap: 8px; margin-top: 14px; text-align: left; }
+.hint-opt {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center;
+  min-height: 56px; padding: 8px 14px; border: 1.5px solid var(--lavender); border-radius: 18px;
+  background: var(--field); color: var(--plum); font: inherit; cursor: pointer;
+}
+.hint-opt:active { transform: scale(.98); }
+.hint-emoji { grid-row: span 2; font-size: 1.6rem; line-height: 1; }
+.hint-label { font-weight: 700; }
+.hint-sub { font-size: .8125rem; color: var(--ink-soft); }
+[data-dark] .hint-opt { border-color: rgba(var(--star-rgb), .35); }
+/* Тап по push «Намёк»: та сама хотілка коротко світиться */
+.want.is-hinted { --hint-c: var(--wax); animation: want-hinted 1.3s ease-in-out 2; }
+@keyframes want-hinted { 50% { box-shadow: 0 0 0 3px var(--hint-c), 0 0 24px 4px color-mix(in srgb, var(--hint-c) 45%, transparent); } }
+[data-dark] .want.is-hinted { --hint-c: var(--star); }
+@media (prefers-reduced-motion: reduce) { .want.is-hinted { animation: none; box-shadow: 0 0 0 3px var(--hint-c); } }
+
 .want-form input { margin-bottom: 8px; }
 
 /* Посилання й «Заповнити» — першими: зазвичай хотілку додають із магазину */

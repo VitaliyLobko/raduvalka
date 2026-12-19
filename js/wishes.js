@@ -1,7 +1,7 @@
 // «Хотелки»: свій список бажань і список другого. Позначки «присмотрел/куплено» бачить лише той, хто ставить
 import { DATA, who } from './data.js';
 import { get, send, save, postBlob, imageUrl } from './api.js';
-import { mascotImg, petName, petFor, petLine } from './icons.js';
+import { mascotImg, petName, petFor, petLine, boxPet, firstPose } from './icons.js';
 import { h, toast, cap, showPhoto, ribbon, dayMonth, dateField } from './ui.js';
 import { prepare, prepareError, toBase64 } from './memes.js';
 import { swipeable } from './feed.js';
@@ -133,6 +133,10 @@ function wantFold(key, summary, ...children) {
   return el;
 }
 
+// Тап по push «💭 Намёк» (go 'wish:<id>'): відкрити її список і підсвітити саме цю хотілку
+let focusId = null;
+export function focusWish(id) { focusId = id || null; view = 'theirs'; }
+
 // Відповідь сервера могла прийти, коли вже відкрита інша вкладка, — тоді не малюємо
 const onWishTab = () => !!document.querySelector('.tab[data-tab="wish"].is-active');
 
@@ -204,7 +208,7 @@ export function renderWishes(screen) {
     body = [
       h('button', { type: 'button', class: 'btn btn-primary want-add', onclick: () => editWish(screen, null) }, '+ Хочу'),
       live.length
-        ? h('ul', { class: 'want-list' }, ...live.map((w) => mineCard(screen, w)))
+        ? h('ul', { class: 'want-list' }, ...live.map((w) => mineCard(screen, w, hintFoot(screen, w))))
         : h('p', { class: 'mk-wait' }, came.length ? 'Всё, что хотелось, сбылось ✨ Добавь новое.'
           : `Пока пусто. Добавь первое — можно просто вставить ссылку из магазина. ${cap(me.partner)} увидит.`),
       came.length ? wantFold('came', `Сбылось ✨ · ${came.length}`,
@@ -244,11 +248,25 @@ export function renderWishes(screen) {
           : `${cap(me.partner)} пока ничего не ${me.partner === 'она' ? 'добавила' : 'добавил'}.`),
         got.length ? wantFold('got', `Куплено · ${got.length}`, h('ul', { class: 'want-list' }, ...got.map(card))) : '');
     };
+    // Намекнули на хотілку, якої не видно (поза бюджетом чи в згорнутому «Куплено»), — показуємо її
+    const focus = focusId && data.theirs.find((w) => w.id === focusId);
+    if (focus && !fitsBudget(focus, budget)) budget = ANY_BUDGET;
+    if (focus && (focus.gifted || focus.mark === 'bought')) unfolded.add('got');
     // Повзунок — до першого малювання: застарілий бюджет він сам поправить, а без повзунка фільтра немає
     const slider = budgetSlider(data.theirs.map((w) => w.price), budget, (b) => { budget = b; });
     if (!slider) budget = ANY_BUDGET;
     slider?.addEventListener('input', drawList);
     drawList();
+    if (focus) {
+      focusId = null;
+      requestAnimationFrame(() => {
+        const el = listBox.querySelector(`.want[data-id="${CSS.escape(focus.id)}"]`);
+        if (!el) return;
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        el.classList.add('is-hinted');
+        setTimeout(() => el.classList.remove('is-hinted'), 2600);
+      });
+    }
     body = [
       slider,
       listBox,
@@ -282,16 +300,16 @@ function wishCard(w, { onclick, actions, open, fresh, tag = 'li' } = {}) {
   const body = toShop ? h('a', { class: 'want-body', ...ext, 'aria-label': `${w.title} — открыть в магазине` }, ...inner)
     : onclick ? h('button', { type: 'button', class: 'want-body', onclick }, ...inner)
     : h('div', { class: 'want-body' }, ...inner);
-  return h(tag, { class: `want${w.mark ? ` is-${w.mark}` : ''}${w.img ? ' has-img' : ''}${fresh ? ' is-fresh' : ''}` },
+  return h(tag, { class: `want${w.mark ? ` is-${w.mark}` : ''}${w.img ? ' has-img' : ''}${fresh ? ' is-fresh' : ''}`, 'data-id': w.id },
     body,
     link || actions ? h('div', { class: 'want-foot' }, link, actions) : null);
 }
 
 // Своя хотілка: тап — форма, змах уліво — прибрати (з «Вернуть»)
-function mineCard(screen, w) {
+function mineCard(screen, w, actions = null) {
   if (removing.has(w.id)) return undoRow(screen, w);
   // Картка їде за пальцем, а під нею відкривається, що станеться
-  const card = wishCard(w, { onclick: () => editWish(screen, w), tag: 'div' });
+  const card = wishCard(w, { onclick: () => editWish(screen, w), tag: 'div', actions });
   const li = h('li', { class: 'want-swipe' }, card);
   swipeable(li, card, {
     place: 'wish',
@@ -352,6 +370,58 @@ function giftBtn(screen, w) {
       }
     },
   }, w.gifted ? '🎁 подарено' : '🎁 Подарено');
+}
+
+// Своя хотілка: «💭 Намекнуть» і коли намекала востаннє (бачить лише автор)
+function hintFoot(screen, w) {
+  return h('span', { class: 'want-marks want-hint-row' },
+    w.hinted ? h('span', { class: 'want-hinted' }, `💭 ${dayMonth(w.hinted)}`) : null,
+    h('button', { type: 'button', class: 'want-mark want-hint', onclick: () => hintWish(screen, w) }, '💭 Намекнуть'));
+}
+
+// Тон намьоку — вікно в стилі «Точно?» (ask.js): улюбленець, назва хотілки, три варіанти
+function hintWish(screen, w) {
+  const me = who();
+  const toHer = me.partner === 'она';
+  const pet = boxPet();
+  const opts = [
+    ['soft', '💭', 'Легонько', `${cap(me.partner)} просто вспомнит о ней`],
+    ...(w.due && daysTo(w.due) >= 0 ? [['date', '⏳', 'Время поджимает', dueText(w.due).replace(/^🎁 /, '')]] : []),
+    ['hot', '🥺', 'Очень-очень', `Чтобы ${toHer ? 'поняла' : 'понял'}, как хочется`],
+  ];
+  const prev = document.activeElement;
+  const close = () => { box.remove(); document.removeEventListener('keydown', onKey, true); prev?.focus?.(); };
+  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  const go = async (tone) => {
+    close();
+    try {
+      const r = await send(`wishes/${w.id}/hint`, 'POST', { tone });
+      w.hinted = r?.hinted || Date.now();
+      toast('Намёк улетел 😉');
+      if (onWishTab()) renderWishes(screen);
+    } catch (e) {
+      if (e.status === 409) {
+        toast('Это уже сбылось ✨');
+        loadWishes().then(() => { if (onWishTab()) renderWishes(screen); }).catch(() => {});
+      } else toast('Не отправилось — нет связи');
+    }
+  };
+  const box = h('div', {
+    class: 'ask want-hint-ask', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'hint-title',
+    onclick: (e) => { if (e.target === box) close(); },
+  }, h('div', { class: 'ask-card' },
+    pet ? h('span', { class: 'mascot', 'aria-hidden': 'true', html: mascotImg(pet, firstPose(pet, 'look', 'main')) }) : null,
+    h('h2', { id: 'hint-title', class: 'ask-title' }, 'Намекнуть'),
+    h('p', { class: 'ask-text' }, `на «${w.title}»`),
+    h('div', { class: 'hint-opts' }, ...opts.map(([tone, emoji, label, sub]) => h('button', {
+      type: 'button', class: 'hint-opt', onclick: () => go(tone),
+    }, h('span', { class: 'hint-emoji', 'aria-hidden': 'true' }, emoji),
+      h('span', { class: 'hint-label' }, label),
+      h('span', { class: 'hint-sub' }, sub)))),
+    h('div', { class: 'ask-btns' }, h('button', { type: 'button', class: 'btn ask-no', onclick: close }, toHer ? 'Передумал' : 'Передумала'))));
+  document.body.append(box);
+  document.addEventListener('keydown', onKey, true);
+  box.querySelector('.hint-opt').focus();
 }
 
 function markBtn(screen, w, mark, label) {

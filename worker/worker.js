@@ -181,6 +181,8 @@ const MIGRATIONS = [
   'ALTER TABLE letters ADD COLUMN edited INTEGER',
   // Пристрої (крок 3 e2e-keys-plan): відбиток токена, яким привязаний пристрій ходить замість ключа з посилання
   'ALTER TABLE devices ADD COLUMN th TEXT',
+  // «💭 Намекнуть»: коли автор востаннє намекнув на свою хотілку (бачить лише він)
+  'ALTER TABLE wishes ADD COLUMN hinted INTEGER',
 ];
 
 // Текстовий ИИ (листи, мемчики, плани, бажання). Qwen 3.8 обрано порівнянням 24.11: природніша російська й 1–4 с;
@@ -1367,7 +1369,7 @@ async function wishesRoute(req, db, side, rest, notify) {
     const view = (r, withMark) => ({
       id: r.id, title: r.title, price: r.price, link: r.link, note: r.note, hot: !!r.hot, due: r.due || null, img: r.img || null, created: r.created,
       gifted: r.gifted || null,
-      ...(withMark ? { mark: r.mark } : {}),
+      ...(withMark ? { mark: r.mark } : { hinted: r.hinted || null }),
     });
     return json({
       mine: results.filter((r) => r.owner === side).map((r) => view(r, false)),
@@ -1388,6 +1390,19 @@ async function wishesRoute(req, db, side, rest, notify) {
     ]);
     notify.send(other(side), wishNote(side, f.title));
     return json({ id, ...f, hot: !!f.hot, img: img?.name ?? null, created }, 201);
+  }
+  // «💭 Намекнуть» на свою хотілку: другому push у вибраному тоні; що вона вже куплена, автор не дізнається
+  if (m === 'POST' && rest.endsWith('/hint')) {
+    const w = await db.prepare('SELECT * FROM wishes WHERE id = ?').bind(rest.slice(0, -5)).first();
+    if (!w) throw fail(404, 'not found');
+    if (w.owner !== side) throw fail(403, 'forbidden');
+    if (w.gifted) throw fail(409, 'gifted');
+    const b = await readJson(req, 1024);
+    const tone = HINT_TONES.includes(b.tone) ? b.tone : 'soft';
+    const hinted = Date.now();
+    await db.prepare('UPDATE wishes SET hinted = ? WHERE id = ?').bind(hinted, w.id).run();
+    notify.send(other(side), hintNote(w, tone, (await getDoc(db, 'together')) || {}, kyivDay()));
+    return json({ ok: true, hinted });
   }
   const r = await db.prepare('SELECT * FROM wishes WHERE id = ?').bind(rest).first();
   if (!r) throw fail(404, 'not found');
@@ -7205,6 +7220,44 @@ function feastNote(owner, kind, days, c) {
   const body = !n ? `${sender(owner, 'У него', 'У неё')} пока нет хотелок — можно спросить, о чём ${sender(owner, 'мечтает', 'мечтает')}`
     : `В ${sender(owner, 'его', 'её')} хотелках: ${n}${hot ? `, из них «очень хочу» — ${hot}` : ''}${bought ? `. Уже куплено: ${bought}` : ''}`;
   return { title, body, tag: `feast-${kind}`, go: 'wish' };
+}
+
+// «💭 Намекнуть»: soft — просто нагадати, date — «к дате» підтискає, hot — «очень-очень»
+const HINT_TONES = ['soft', 'date', 'hot'];
+const HINT_FEASTS = { '12-31': 'Новому году', '01-01': 'Новому году', '02-14': '14 февраля', '03-08': '8 марта',
+  '12-06': 'Николаю', '12-25': 'Рождеству', '10-01': 'Дню защитников' };
+// «к её дню рождения» / «к 8 марта» / «к 12 апреля» — очима того, хто дарує
+function hintDueName(owner, due, together) {
+  const md = due.slice(5);
+  if (together[owner === 'vona' ? 'bdayVona' : 'bdayVin']?.slice(5) === md) return `к ${sender(owner, 'его', 'её')} дню рождения`;
+  if (together[owner === 'vona' ? 'bdayVin' : 'bdayVona']?.slice(5) === md) return 'к твоему дню рождения';
+  if (together.since?.slice(5) === md) return 'к годовщине';
+  if (HINT_FEASTS[md]) return `к ${HINT_FEASTS[md]}`;
+  return `к ${new Date(`${due}T00:00Z`).toLocaleDateString('ru', { day: 'numeric', month: 'long', timeZone: 'UTC' })}`;
+}
+// Назва зашифрована (e1.…) — сервер її не знає, тоді «одна хотелка» без назви. Уже куплено — тихо і з підморгуванням:
+// автор цього не бачить, а дарувальник не має хвилюватись, що щось пропустив
+export function hintNote(w, tone, together, today) {
+  const o = w.owner;
+  const name = SEALED.test(w.title || '') ? '' : w.title;
+  const go = `wish:${w.id}`;
+  const base = { tag: 'wish-hint', go };
+  if (w.mark === 'bought') {
+    return { ...base, silent: true, title: '😏 Намёк',
+      body: `${sender(o, 'Он намекает', 'Она намекает')} на ${name ? `«${name}»` : 'хотелку'}, а ты уже ${sender(o, 'купила', 'купил')}. Сюрприз в силе 🤫` };
+  }
+  const days = w.due ? Math.round((Date.parse(`${w.due}T00:00Z`) - Date.parse(`${today}T00:00Z`)) / 864e5) : -1;
+  if (tone === 'date' && days >= 0) {
+    const when = days === 0 ? 'уже сегодня' : days === 1 ? 'уже завтра' : `через ${days} ${daysWord(days)}`;
+    return { ...base, title: '⏳ Время поджимает',
+      body: `${name ? `«${name}»` : sender(o, 'Его хотелка', 'Её хотелка')} ждёт ${hintDueName(o, w.due, together)} — ${when} 🎁` };
+  }
+  if (tone === 'hot') {
+    return { ...base, title: '🥺 Очень-очень',
+      body: `${sender(o, 'Он', 'Она')} очень-очень хочет ${name ? `«${name}»` : 'одну штуку из своих хотелок'} 🥺` };
+  }
+  return { ...base, title: '💭 Намёк',
+    body: `${sender(o, 'Он тут вспоминал', 'Она тут вспоминала')} ${name ? `про «${name}»` : 'одну свою хотелку'}… 😉` };
 }
 
 function giftedNote(from) {
