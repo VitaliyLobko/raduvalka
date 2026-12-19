@@ -2,7 +2,7 @@
 // чи «По времени» (ніч від заходу до сходу сонця над Києвом).
 // Узор фону — у кожного свій: у неї 25.12–14.01 Новий рік, решта грудня–лютого зима, червень лаванда, липень–серпень море, вересень–листопад осінь, інакше весна (сакура);
 // 14 лютого в обох — двоє на вогняному місяці; у дні народження (дати — з «Вместе») — святкова картина того, чий день;
-// у нього взимку північне сяйво, влітку Чумацький Шлях, інакше Земля вночі. Або обраний вручну.
+// у нього взимку північне сяйво, влітку Чумацький Шлях, восени нічний океан з маяком, навесні Земля вночі. Або обраний вручну.
 // Пам'ятає цей телефон; ранній скрипт в index.html ставить те саме ще до першого кадру
 import { h } from './ui.js';
 
@@ -28,8 +28,8 @@ const PATTERNS = {
   vona: { key: 'radovalka:season', list: [['auto', '🗓️', 'По сезону'], ['spring', '🌸', 'Весна'], ['lavender', '💜', 'Лаванда'], ['summer', '🏖️', 'Море'], ['autumn', '🍁', 'Осень'], ['winter', '❄️', 'Зима'], ['newyear', '🎄', 'Новый год']],
     names: { spring: 'весна', lavender: 'лаванда', summer: 'море', autumn: 'осень', winter: 'зима', newyear: 'Новый год', love: 'День влюблённых', hisday: 'день рождения', herday: 'день рождения' },
     about: 'В июне лаванда, в июле и августе море, остальные сезоны по три месяца. Новый год — с 25 декабря по 14 января' },
-  vin: { key: 'radovalka:season:vin', list: [['auto', '🗓️', 'По сезону'], ['stars', '🌍', 'Земля'], ['aurora', '🌌', 'Сияние'], ['milky', '🌠', 'Млечный Путь']],
-    names: { stars: 'ночная Земля', aurora: 'северное сияние', milky: 'Млечный Путь', love: 'День влюблённых', hisday: 'день рождения', herday: 'день рождения' }, about: 'Сияние с декабря по февраль, Млечный Путь — с июня по август' },
+  vin: { key: 'radovalka:season:vin', list: [['auto', '🗓️', 'По сезону'], ['stars', '🌍', 'Земля'], ['aurora', '🌌', 'Сияние'], ['milky', '🌠', 'Млечный Путь'], ['ocean', '🌊', 'Океан']],
+    names: { stars: 'ночная Земля', aurora: 'северное сияние', milky: 'Млечный Путь', ocean: 'ночной океан', love: 'День влюблённых', hisday: 'день рождения', herday: 'день рождения' }, about: 'Сияние с декабря по февраль, Млечный Путь — с июня по август, океан — с сентября по ноябрь, весной — Земля' },
 };
 const sideOf = (side) => (side === 'vin' ? 'vin' : 'vona');
 const readPattern = (side) => { try { return localStorage.getItem(PATTERNS[sideOf(side)].key) || 'auto'; } catch { return 'auto'; } };
@@ -48,7 +48,7 @@ function bySeason(side) {
   if (m === 2 && d === 14) return 'love';
   const bday = readBdays().indexOf(`${m}-${d}`);
   if (bday >= 0) return bday ? 'herday' : 'hisday';
-  if (sideOf(side) === 'vin') return winter ? 'aurora' : [6, 7, 8].includes(m) ? 'milky' : 'stars';
+  if (sideOf(side) === 'vin') return winter ? 'aurora' : [6, 7, 8].includes(m) ? 'milky' : [9, 10, 11].includes(m) ? 'ocean' : 'stars';
   if ((m === 12 && d >= 25) || (m === 1 && d <= 14)) return 'newyear';
   return winter ? 'winter' : m === 6 ? 'lavender' : [7, 8].includes(m) ? 'summer' : [9, 10, 11].includes(m) ? 'autumn' : 'spring';
 }
@@ -60,7 +60,7 @@ const pattern = (side) => { const s = readPattern(side); return s === 'auto' ? b
 // Сьогодні справді чийсь день народження (не проба з «Отладки»): 'hisday' | 'herday' | null
 export const bdayToday = () => { const p = bySeason(document.documentElement.dataset.side); return p === 'hisday' || p === 'herday' ? p : null; };
 // Колір смужки браузера — під тло: його ніч, її слива чи лаванда, біля моря — індиго чи блакить, лаванда — бузок, восени — каштан чи персик
-const BAR = { summer: ['#14163A', '#CDEDF6'], lavender: ['#1C1546', '#D8DBF8'], autumn: ['#331D14', '#FFF6E8'], love: ['#120818', '#120818'], hisday: ['#070B1C', '#070B1C'], herday: ['#170A22', '#170A22'] };
+const BAR = { ocean: ['#071630', '#071630'], summer: ['#14163A', '#CDEDF6'], lavender: ['#1C1546', '#D8DBF8'], autumn: ['#331D14', '#FFF6E8'], love: ['#120818', '#120818'], hisday: ['#070B1C', '#070B1C'], herday: ['#170A22', '#170A22'] };
 const color = (side, dark, p) => (BAR[p] ? BAR[p][dark ? 0 : 1] : side === 'vin' ? '#0B384B' : dark ? '#2A1730' : '#EADFFB');
 
 let shown = null;
@@ -86,6 +86,7 @@ export function applyTheme(side = document.documentElement.dataset.side) {
   root.classList.toggle('is-halloween', p === 'autumn' && isHalloween());
   root.classList.toggle('is-aurora', p === 'aurora');
   root.classList.toggle('is-milky', p === 'milky');
+  root.classList.toggle('is-ocean', p === 'ocean');
   root.classList.toggle('is-love', p === 'love');
   root.classList.toggle('is-bday', p === 'hisday' || p === 'herday');
   root.classList.toggle('is-hisday', p === 'hisday');

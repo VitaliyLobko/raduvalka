@@ -5902,6 +5902,7 @@ html[data-side="vin"] { --ih: max(100vh + 64px, 206.67vw + 132px); }
 html[data-side="vin"] .ds-pic { background-image: url("../art/season/his-earth.webp"); }
 html[data-side="vin"].is-aurora .ds-pic { background-image: url("../art/season/his-aurora-a.webp"); }
 html[data-side="vin"].is-milky .ds-pic { background-image: url("../art/season/his-milky.webp"); }
+html[data-side="vin"].is-ocean .ds-pic { background-image: url("../art/season/his-ocean.webp"); }
 /* Сяйво живе: поверх — та сама картина в іншій фазі, то зʼявляється, то тане (лише opacity) */
 .sky-b { position: absolute; inset: 0; display: none; background: center bottom / cover no-repeat; animation: sky-b 16s ease-in-out infinite alternate; }
 html[data-side="vin"].is-aurora .sky-b { display: block; background-image: url("../art/season/his-aurora-b.webp"); }
@@ -5910,18 +5911,58 @@ html[data-side="vin"].is-aurora .sky-b { display: block; background-image: url("
 html[data-side="vin"] .ds-pic { background-image: url("../art/season/his-earth-wide.webp"); }
 html[data-side="vin"].is-aurora .ds-pic { background-image: url("../art/season/his-aurora-wide-a.webp"); }
 html[data-side="vin"].is-milky .ds-pic { background-image: url("../art/season/his-milky-wide.webp"); }
+html[data-side="vin"].is-ocean .ds-pic { background-image: url("../art/season/his-ocean-wide.webp"); }
 html[data-side="vin"].is-aurora .sky-b { background-image: url("../art/season/his-aurora-wide-b.webp"); }
 }
 /* Іскра біжить дугою від одного вогника до другого */
 .link-spark { position: absolute; left: 50%; bottom: 0; width: 20px; height: 20px; margin: 0 0 -10px -10px; border-radius: 50%; opacity: 0; background: radial-gradient(circle, #FFF6D8 0 2px, rgba(255, 206, 110, .75) 3px, rgba(255, 180, 80, .2) 6px, transparent 10px); animation: link-spark 6.5s linear infinite; }
-html[data-side="vin"]:is(.is-aurora, .is-milky) .link-spark { display: none; }
+html[data-side="vin"]:is(.is-aurora, .is-milky, .is-ocean) .link-spark { display: none; }
 .ds-pic:not(.has-link) .link-spark { display: none; }
+/* «Ночной океан» (js/ocean.js): шар у розмір картини; ліхтар і обрій — з dev/shaders/ocean.frag */
+.sea-fx { --a: .48387; --u: .2255; --v: .5239; position: absolute; left: 50%; bottom: 0; display: none; width: calc(var(--ih) * var(--a)); height: var(--ih); transform: translateX(-50%); pointer-events: none; }
+@media (min-aspect-ratio: 1/1) { .sea-fx { --a: 1.7778; --u: .1924; } }
+html[data-side="vin"].is-ocean .sea-fx { display: block; }
+.sea-lamp { position: absolute; left: calc(var(--u) * 100%); bottom: calc(var(--v) * 100%); width: 0; height: 0; }
+/* Два промені навпроти: обертаються — видно як розмах уліво-вправо; до нас — спалах ліхтаря, від нас — гасне */
+.sea-ray { position: absolute; left: 0; top: -26px; width: 160vmax; height: 52px; transform-origin: 0 50%;
+  background: linear-gradient(90deg, rgba(255, 228, 165, .50), rgba(255, 228, 165, .14) 28%, rgba(255, 228, 165, 0) 70%);
+  clip-path: polygon(0 47%, 100% 6%, 100% 100%, 0 53%); animation: sea-sweep 12s linear infinite; will-change: transform, opacity; }
+.sea-ray.is-back { animation-delay: -6s; }
+.sea-flash { position: absolute; left: -44px; top: -44px; width: 88px; height: 88px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 244, 210, .95) 0, rgba(255, 214, 140, .38) 28%, rgba(255, 214, 140, 0) 70%); animation: sea-flash 6s ease-in-out infinite; will-change: transform, opacity; }
+@keyframes sea-sweep {
+  0% { transform: scaleX(.02); opacity: 1; animation-timing-function: cubic-bezier(.33, .66, .66, 1); }
+  25% { transform: scaleX(1); opacity: .75; animation-timing-function: cubic-bezier(.33, 0, .66, .34); }
+  50% { transform: scaleX(.02); opacity: .08; animation-timing-function: cubic-bezier(.33, .66, .66, 1); }
+  75% { transform: scaleX(-1); opacity: .75; animation-timing-function: cubic-bezier(.33, 0, .66, .34); }
+  100% { transform: scaleX(.02); opacity: 1; }
+}
+@keyframes sea-flash { 0%, 100% { opacity: 1; transform: scale(1.15); } 18%, 82% { opacity: .18; transform: scale(.55); } }
+.sea-horizon { position: absolute; left: 0; right: 0; bottom: 36%; height: 0; }
+/* Кит: спершу фонтан, потім хвіст із води — і пірнає; низ хвоста ховається під обрієм (overflow) */
+.sea-whale { position: absolute; left: calc(var(--x) * 100%); bottom: 33.4%; width: 48px; height: 25px; margin-left: -24px; overflow: hidden; }
+.sea-whale svg { display: block; width: 100%; height: 100%; transform: translateY(105%); transform-origin: 50% 100%; animation: sea-tail 9s ease-in-out forwards; }
+@keyframes sea-tail { 0%, 30% { transform: translateY(105%); } 45% { transform: translateY(0) rotate(-5deg); } 62% { transform: translateY(2%) rotate(4deg); } 80%, 100% { transform: translateY(105%) rotate(0); } }
+.sea-spout { position: absolute; left: calc(var(--x) * 100% - 16px); bottom: 33.6%; width: 0; height: 0; }
+.sea-spout i { position: absolute; left: -3px; bottom: 0; width: 6px; height: 6px; border-radius: 50%; background: rgba(205, 228, 246, .85); opacity: 0; animation: sea-drop 2.4s ease-out forwards; }
+.sea-spout i:nth-child(1) { --dx: -7px; }
+.sea-spout i:nth-child(2) { --dx: 0px; animation-delay: .12s; }
+.sea-spout i:nth-child(3) { --dx: 7px; animation-delay: .24s; }
+@keyframes sea-drop { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 20% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--dx), -36px) scale(1.6); } }
+html.is-still .sea-fx :is(.sea-ray, .sea-flash) { animation: none; }
+html.is-still .sea-ray { display: none; }
+html.is-covered .sea-fx :is(.sea-ray, .sea-flash, svg, i) { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .sea-ray { display: none; } .sea-flash { animation: none; opacity: .5; } }
+/* Планктон: бірюзові іскри кільцем від тапу по воді */
+.sea-glow { position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
+.sea-glow span { position: absolute; left: 0; top: 0; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: radial-gradient(circle, #E6FFFF 0, #44E8E2 38%, rgba(40, 200, 220, 0) 72%); will-change: transform, opacity; }
+.sea-glow i { position: absolute; left: 0; top: 0; width: 110px; height: 110px; margin: -55px; border-radius: 50%; border: 2px solid rgba(96, 240, 228, .7); box-shadow: 0 0 14px rgba(96, 240, 228, .45); will-change: transform, opacity; }
 .sky-link { position: absolute; left: 50%; bottom: 0; width: var(--ih); height: var(--ih); margin-left: calc(var(--ih) / -2); }
 .sky-link svg { display: block; width: 100%; height: 100%; }
 .sky-link path { fill: none; stroke: #FFD27A; stroke-linecap: round; }
 .sl-line { stroke-width: 2.6; stroke-dasharray: .1 7; }
 .sky-link .sl-glow { stroke-width: 9; stroke-opacity: .13; }
-html[data-side="vin"]:is(.is-aurora, .is-milky) .sky-link { display: none; }
+html[data-side="vin"]:is(.is-aurora, .is-milky, .is-ocean) .sky-link { display: none; }
 /* Мерехтливі зірки й сузірʼя — лише в небі, не на землі */
 .ds-near .sky { inset: 0 0 auto; height: max(20%, calc(100% - var(--ih) * .60)); }
 html[data-side="vin"] .chat-free-btn { border-color: color-mix(in srgb, #B9791F 60%, transparent); background: rgba(12, 52, 66, .8); color: #FFE0A0; }
@@ -5939,6 +5980,7 @@ html[data-side="vin"].is-milky .chat-head.is-me-free .chat-free-btn::before { ba
 html[data-side="vin"] .depth .sgr { left: 44%; top: 17%; width: min(35%, 165px); }
 html[data-side="vin"].is-aurora .depth .sgr { left: 34%; top: 27%; width: min(30%, 145px); }
 html[data-side="vin"].is-milky .depth .sgr { left: 7%; top: 18%; }
+html[data-side="vin"].is-ocean .depth .sgr { left: 40%; top: 11%; width: min(30%, 140px); }
 html[data-side="vin"] .ds-chart { opacity: .16; }
 html[data-side="vin"] .feed-mark, html[data-side="vin"] main :is(.hint, .mk-wait) { --halo: #06202B; width: fit-content; background: color-mix(in srgb, var(--halo) 58%, transparent); border-radius: 999px; }
 html[data-side="vin"] main :is(.hint, .mk-wait) { padding: 1px 8px; }
