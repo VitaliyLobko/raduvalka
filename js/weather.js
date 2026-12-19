@@ -470,20 +470,46 @@ function newHeart(r, spread) {
 
 // Квітка лягає на купу: малюємо її в нерухомий шар і піднімаємо «землю» в цьому місці (з сусідами — щоб купа була пологою).
 // Приріст — під висоту екрана: на будь-якому телефоні до верху ≈2 хв
+// Горбик від однієї квітки — на 5 стовпчиків (сума та сама, що була в 3: 1 + 0,5 + 0,5), щоб купа росла пагорбом, а не стовпом
+const SPREAD = [0.15, 0.4, 0.9, 0.4, 0.15];
 function settle(f, keep = false) {
   const { pctx, dpr } = lv;
-  const y = keep ? f.y : ground(f.x) - f.size * 0.25;
+  const y = keep ? f.y : lv.H * GROUND - surface(f.x) - f.size * 0.25;
   pctx.setTransform(dpr, 0, 0, dpr, f.x * dpr, y * dpr);
   pctx.rotate(f.rot);
   stamp(pctx, f.e, f.size);
   lv.laid.push({ e: f.e, size: f.size, x: f.x, y, rot: f.rot });
   const b = bucket(f.x);
   const top = cap();
-  for (let i = -1; i <= 1; i++) {
+  for (let i = -2; i <= 2; i++) {
     const k = b + i;
-    if (k >= 0 && k < BUCKETS) lv.heights[k] = Math.min(top, lv.heights[k] + f.size * lv.rise * (i ? 0.5 : 1));
+    if (k >= 0 && k < BUCKETS) lv.heights[k] = Math.min(top, lv.heights[k] + f.size * lv.rise * SPREAD[i + 2]);
   }
 }
+// Куди скотиться квітка, що впала на стовпчик b: поки сусід нижчий за кут природного укосу (з нахилом телефона) — туди.
+// Без цього вершина стовпа локально рівна, квітки лягають на неї — і купа росте баштами
+const REST = 30;
+function restBucket(b) {
+  const bw = lv.W / BUCKETS;
+  const [gx, gy] = tiltG();
+  const tg = gx / Math.max(0.3, gy);
+  const thr = bw * Math.tan(REST * Math.PI / 180);
+  for (let n = 0; n < BUCKETS; n++) {
+    let best = 0;
+    let drop = thr;
+    for (const d of Math.random() < 0.5 ? [-1, 1] : [1, -1]) {
+      const k = b + d;
+      if (k < 0 || k >= BUCKETS) continue;
+      const fall = lv.heights[b] - lv.heights[k] + tg * d * bw;
+      if (fall > drop) { drop = fall; best = d; }
+    }
+    if (!best) return b;
+    b += best;
+  }
+  return b;
+}
+// Точка всередині стовпчика b, ближча до x (щоб квітка не стрибала, коли скочуватись нікуди)
+const inBucket = (b, x) => { const bw = lv.W / BUCKETS; return Math.max(b * bw + 2, Math.min((b + 1) * bw - 2, x)); };
 
 // Докуди засипало сьогодні — щоб наступне відкриття продовжувало, а не починало з гірки
 const today = () => new Date().toDateString();
@@ -500,7 +526,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && lv 
 function heap(f) {
   const r = seeded(77);
   const to = Math.min(f, 0.96);
-  for (let i = 0; i < 4000 && (i < 46 || level() < to); i++) settle({ ...newFlower(r, false), x: r() * lv.W });
+  for (let i = 0; i < 4000 && (i < 46 || level() < to); i++) {
+    const x = r() * lv.W;
+    const b = restBucket(bucket(x));
+    settle({ ...newFlower(r, false), x: b === bucket(x) ? x : (b + r()) * lv.W / BUCKETS });
+  }
 }
 
 function loveSize() {
@@ -868,11 +898,11 @@ function slideStep(dt) {
   // Зриваються верхні квіти там, де схил найкрутіший, — разом із сусідом вище по схилу (шматком)
   const dir = Math.sign(lv.gamma);
   const pick = [];
-  if (Math.abs(lv.gamma) >= SLIDE_MIN && lv.rolls.length < 40) {
+  if (Math.abs(lv.gamma) >= SLIDE_MIN && lv.rolls.length < 46) {
     for (let b = 0; b < BUCKETS; b++) if (canRoll(b, dir, 0)) pick.push(b);
     pick.sort((p, q) => (lv.heights[q] - lv.heights[q + dir]) - (lv.heights[p] - lv.heights[p + dir]));
   }
-  for (const b of pick.slice(0, 3)) {
+  for (const b of pick.slice(0, 4)) {
     const wait = Math.random() * 120;
     liftOff(b, dir * 0.02, 0, wait, boxes);
     if (Math.random() < 0.6) liftOff(b - dir, dir * 0.02, 0, wait + 30, boxes);
@@ -892,7 +922,12 @@ function slideStep(dt) {
   const landed = lv.rolls.filter((f) => f.done);
   if (landed.length) {
     lv.rolls = lv.rolls.filter((f) => !f.done);
-    for (const f of landed) settle(f, f.y >= ground(f.x) - f.size * 0.55);
+    for (const f of landed) {
+      // Застрягла на гребені — лягає туди, де купа стійка (у свій стовпчик, якщо скочуватись нікуди)
+      const b = restBucket(bucket(f.x));
+      if (b !== bucket(f.x)) settle({ ...f, x: inBucket(b, f.x) });
+      else settle(f, f.y >= lv.H * GROUND - surface(f.x) - f.size * 0.55);
+    }
     if (!lv.full && level() >= 0.95) loveFull();
   }
   if (boxes.length) pileErase(boxes);
@@ -958,12 +993,19 @@ function loveStep(dt) {
     if (x < -40 - Math.max(0, sh) || x > lv.W + 40 + Math.max(0, -sh)) lv.flowers[i] = newFlower(r, false);
     else if (f.y >= ground(x)) {
       if (lv.pour && lv.fly.length < 140) lv.fly.push({ ...f, x, vx: lv.pour.dir * 0.3, vy: -0.05, life: 0, max: 1200 });
-      else if (!lv.full && lv.rolls.length < 20 && steep(x, f)) {
-        // Упала на схил — далі як предмет: скотиться з горки й ляже там, де зупиниться (на пологому лягає одразу)
-        lv.rolls.push({ e: f.e, size: f.size, x, y: f.y, rot: f.rot, vx: f.vx, vy: f.vy * gy * k, w: f.vr, m: mass(f), wait: 0, still: 0, life: 0, done: false });
-      } else if (!lv.full) {
-        settle({ ...f, x });
-        if (level() >= 0.95) loveFull();
+      else if (!lv.full) {
+        // Куди скотилась би: падаючим — не більше 12 тіл разом, щоб при нахилі лишались місця для зсуву купи (там ліміт 46)
+        const at = bucket(x);
+        const rest = restBucket(at);
+        const to = Math.sign(rest - at);
+        if (lv.rolls.length < 12 && (to || steep(x, f))) {
+          // Упала на схил — далі як предмет: скотиться з горки й ляже там, де зупиниться.
+          // Вершина стовпа рівна, сама квітка з неї не зрушить — підштовхуємо в бік, куди скотилась би
+          lv.rolls.push({ e: f.e, size: f.size, x, y: f.y, rot: f.rot, vx: to ? to * (0.07 + Math.random() * 0.04) : f.vx, vy: f.vy * gy * k, w: f.vr, m: mass(f), wait: 0, still: 0, life: 0, done: false });
+        } else {
+          settle({ ...f, x: to ? inBucket(rest, x + (rest - at) * lv.W / BUCKETS) : x });
+          if (level() >= 0.95) loveFull();
+        }
       }
       lv.flowers[i] = newFlower(r, false);
     }
@@ -1136,5 +1178,5 @@ export const weatherNow = () => kind;
 export function weatherLoveMass() {
   if (!lv) return null;
   const all = [...lv.laid, ...lv.rolls];
-  return { l: all.filter((f) => f.x < lv.W / 2).length, r: all.filter((f) => f.x >= lv.W / 2).length, moving: lv.rolls.length };
+  return { l: all.filter((f) => f.x < lv.W / 2).length, r: all.filter((f) => f.x >= lv.W / 2).length, moving: lv.rolls.length, heights: [...lv.heights].map(Math.round), bw: lv.W / BUCKETS };
 }
