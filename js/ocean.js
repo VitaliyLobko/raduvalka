@@ -12,7 +12,7 @@ const WHALE = `<svg viewBox="0 0 120 60" aria-hidden="true"><path d="M60 58 C58 
 // Шар у .ds-pic: промінь і спалах біля ліхтаря, позначка обрію, місце для кита
 export function oceanLayer() {
   return h('span', { class: 'sea-fx' },
-    h('span', { class: 'sea-lamp' }, h('span', { class: 'sea-ray' }), h('span', { class: 'sea-ray is-back' }), h('span', { class: 'sea-flash' })),
+    h('span', { class: 'sea-lamp' }, h('span', { class: 'sea-ray' }), h('span', { class: 'sea-ray is-back' }), h('span', { class: 'sea-flash' }), h('span', { class: 'sea-glare' }), h('span', { class: 'sea-streak' })),
     h('span', { class: 'sea-horizon' }));
 }
 

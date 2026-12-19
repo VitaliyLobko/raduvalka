@@ -5988,6 +5988,16 @@ html[data-side="vin"].is-ocean .sea-fx { display: block; }
   100% { transform: scaleX(.02); opacity: 1; }
 }
 @keyframes sea-flash { 0%, 100% { opacity: 1; transform: scale(1.15); } 18%, 82% { opacity: .18; transform: scale(.55); } }
+/* Промінь дивиться прямо на нас — сліпить: тепле світло розливається від ліхтаря на все небо, крізь ліхтар — блік, як в обʼєктиві.
+   Коротко, у такт зі спалахом (кожні 6 с); лише opacity й transform */
+.sea-glare { position: absolute; left: -130vmax; top: -130vmax; width: 260vmax; height: 260vmax; border-radius: 50%; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle closest-side, rgba(255, 248, 226, .95) 0, rgba(255, 236, 186, .62) 4%, rgba(255, 222, 160, .3) 14%, rgba(255, 214, 150, .1) 34%, rgba(255, 214, 150, 0) 62%);
+  animation: sea-glare 6s linear infinite; will-change: opacity, transform; }
+.sea-streak { position: absolute; left: -90vmax; top: -9px; width: 180vmax; height: 18px; opacity: 0; pointer-events: none;
+  background: radial-gradient(ellipse closest-side, rgba(255, 252, 236, .95), rgba(255, 232, 180, .45) 40%, rgba(255, 232, 180, 0));
+  animation: sea-streak 6s linear infinite; will-change: opacity, transform; }
+@keyframes sea-glare { 0%, 100% { opacity: .9; transform: scale(1); } 5%, 95% { opacity: .35; transform: scale(.7); } 11%, 89% { opacity: 0; transform: scale(.45); } }
+@keyframes sea-streak { 0%, 100% { opacity: 1; transform: scaleX(1); } 4%, 96% { opacity: .3; transform: scaleX(.55); } 9%, 91% { opacity: 0; transform: scaleX(.2); } }
 .sea-horizon { position: absolute; left: 0; right: 0; bottom: 36%; height: 0; }
 /* Кит: спершу фонтан, потім хвіст із води — і пірнає; низ хвоста ховається під обрієм (overflow) */
 .sea-whale { position: absolute; left: calc(var(--x) * 100%); bottom: 33.4%; width: 48px; height: 25px; margin-left: -24px; overflow: hidden; }
@@ -6000,9 +6010,10 @@ html[data-side="vin"].is-ocean .sea-fx { display: block; }
 .sea-spout i:nth-child(3) { --dx: 7px; animation-delay: .24s; }
 @keyframes sea-drop { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 20% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--dx), -36px) scale(1.6); } }
 html.is-still .sea-fx :is(.sea-ray, .sea-flash) { animation: none; }
+html.is-still .sea-fx :is(.sea-glare, .sea-streak) { display: none; }
 html.is-still .sea-ray { display: none; }
-html.is-covered .sea-fx :is(.sea-ray, .sea-flash, svg, i) { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .sea-ray { display: none; } .sea-flash { animation: none; opacity: .5; } }
+html.is-covered .sea-fx :is(.sea-ray, .sea-flash, .sea-glare, .sea-streak, svg, i) { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .sea-ray, .sea-glare, .sea-streak { display: none; } .sea-flash { animation: none; opacity: .5; } }
 /* Планктон: бірюзові іскри кільцем від тапу по воді */
 .sea-glow { position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
 .sea-glow span { position: absolute; left: 0; top: 0; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: radial-gradient(circle, #E6FFFF 0, #44E8E2 38%, rgba(40, 200, 220, 0) 72%); will-change: transform, opacity; }
