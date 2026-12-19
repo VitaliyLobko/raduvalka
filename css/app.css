@@ -5888,6 +5888,8 @@ html:is(.is-still, .is-covered) .wm-snow { animation-play-state: paused; }
 .theme-tiles { display: grid; gap: 8px; }
 .theme-tiles.is-3 { grid-template-columns: repeat(3, 1fr); }
 .theme-tiles.is-4 { grid-template-columns: repeat(4, 1fr); }
+/* «Отладка» → «Её темы»: день/ніч над плитками узорів */
+.her-seg { margin: 14px 0 12px; }
 .theme-tile { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 66px; padding: 8px 4px; border: 1.5px solid var(--lavender); border-radius: 14px; background: var(--field); color: var(--ink); font: 600 .78rem/1.15 var(--ui); text-align: center; }
 .theme-tile-ic { font-size: 1.35rem; line-height: 1; }
 .theme-tile[aria-pressed="true"] { border-color: var(--wax); background: color-mix(in srgb, var(--powder) 38%, var(--field)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--wax) 22%, transparent); }

@@ -13,6 +13,7 @@ import { bdayNow } from './bday.js';
 import { CATS } from './plans.js';
 import { SAME_TOPICS } from './samefeed.js';
 import { INSTRUMENTS, SOUND_NAMES, myInstrument, playAs, soundOn, soundParts } from './sound.js';
+import { previewTheme, previewing, HER_PATTERNS } from './theme.js';
 
 // Одна шторка за раз; підшторка замість «Отладки», після ✕ чи Escape — назад до неї (back)
 function sheet(label, cls, back, ...kids) {
@@ -227,6 +228,36 @@ function openSky() {
       aboutRow('🌕', 'Показать полнолуние', 'Луна крупнее и ярче, на второй тап воет Джастис — 3 минуты', later(() => close(), () => previewMoon('full')))));
 }
 
+// «Её темы»: її узор (весна, лаванда, море, осінь, зима, Новий рік) днем чи вночі — на його телефоні, поки не поверне.
+// Нічого не зберігається: перезапуск Радовалки теж повертає свою
+let herDark = false;
+const backRow = (close) => aboutRow('↩️', 'Вернуть мою тему', 'Сейчас на экране её тема', () => { close(); previewTheme(null); toast('Твоя тема вернулась'); });
+function openHerThemes() {
+  const now = previewing();
+  if (now) herDark = now.dark;
+  const seg = h('div', { class: 'mk-chips mk-kind want-seg her-seg', role: 'radiogroup', 'aria-label': 'Днём или ночью' });
+  const drawSeg = () => seg.replaceChildren(...[[false, '☀️ Днём'], [true, '🌙 Ночью']].map(([v, label]) => h('button', {
+    type: 'button', role: 'radio', class: 'mk-chip', 'aria-checked': String(herDark === v), onclick: () => { herDark = v; drawSeg(); },
+  }, label)));
+  drawSeg();
+  const tiles = HER_PATTERNS.map(([v, icon, label]) => h('button', {
+    type: 'button', class: 'theme-tile', 'aria-pressed': String(now?.p === v),
+    onclick: () => {
+      close();
+      setTimeout(() => {
+        previewTheme({ p: v, dark: herDark });
+        toast(`Её «${label}» ${herDark ? 'ночью' : 'днём'}`, { label: 'Вернуть', run: () => previewTheme(null) });
+      }, 300);
+    },
+  }, h('span', { class: 'theme-tile-ic', 'aria-hidden': 'true' }, icon), h('span', {}, label)));
+  const close = sheet('Её темы', 'debug-sub', openDebug,
+    h('h2', { class: 'title' }, 'Её темы'),
+    h('p', { class: 'hint' }, 'Её узор у тебя на экране, пока не нажмёшь «Вернуть» (или до перезапуска). У неё ничего не меняется'),
+    now ? aboutGroup('Сейчас', backRow(() => close())) : null,
+    seg,
+    h('div', { class: 'theme-tiles is-3 her-themes', role: 'group', 'aria-label': 'Узор' }, ...tiles));
+}
+
 // «Печеньки»: пробні печеньки (справжню не тратять)
 function openCookies() {
   const close = sheet('Печеньки', 'debug-sub', openDebug,
@@ -247,7 +278,9 @@ export function openDebug() {
     aboutGroup('Посмотреть',
       aboutRow('🎉', 'Праздники', 'Новый год, дни рождения, 14 февраля, Хэллоуин', sub(openHolidays)),
       aboutRow('🌦', 'Небо и погода', 'Гроза, радуга, метель, жара, вихрь мыслей, цветы, звездопад, луна', sub(openSky)),
-      aboutRow('🥠', 'Печеньки', 'Обычная, золотая, новогодняя — пробные', sub(openCookies))),
+      aboutRow('🥠', 'Печеньки', 'Обычная, золотая, новогодняя — пробные', sub(openCookies)),
+      aboutRow('🌸', 'Её темы', previewing() ? 'Сейчас на экране её тема' : 'Весна, лаванда, море, осень, зима, Новый год — днём и ночью', sub(openHerThemes))),
+    previewing() ? aboutGroup('Сейчас', backRow(() => close())) : null,
     aboutGroup('Справочники',
       aboutRow('📜', 'Все предсказания', null, sub(openFortunes)),
       aboutRow('💡', 'Все идеи', 'Запас для «Подкинуть идеи»', sub(openPool)),

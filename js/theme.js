@@ -64,12 +64,15 @@ const BAR = { summer: ['#14163A', '#CDEDF6'], lavender: ['#1C1546', '#D8DBF8'], 
 const color = (side, dark, p) => (BAR[p] ? BAR[p][dark ? 0 : 1] : side === 'vin' ? '#0B384B' : dark ? '#2A1730' : '#EADFFB');
 
 let shown = null;
+// Проба з «Отладки» (його телефон): { side, p, dark } — чужий узор і день/ніч, поки не повернуть (previewTheme(null))
+let preview = null;
 export function applyTheme(side = document.documentElement.dataset.side) {
   const m = read();
-  const p = pattern(side);
+  const p = preview ? preview.p : pattern(side);
   shown = p;
   // Святкові картини нічні в обох — і зі світлою темою
-  const dark = side === 'vin' || ['love', 'hisday', 'herday'].includes(p) || m === 'dark' || (m === 'auto' && mq.matches) || (m === 'time' && nightNow());
+  const dark = preview ? preview.dark
+    : side === 'vin' || ['love', 'hisday', 'herday'].includes(p) || m === 'dark' || (m === 'auto' && mq.matches) || (m === 'time' && nightNow());
   const root = document.documentElement;
   root.toggleAttribute('data-dark', dark);
   root.classList.toggle('is-winter', p === 'winter' || p === 'newyear');
@@ -91,7 +94,25 @@ export function applyTheme(side = document.documentElement.dataset.side) {
 mq.addEventListener?.('change', () => applyTheme());
 // «По времени»: раз на хвилину звіряємось із сонцем (і щойно застосунок знову на екрані) — тема міняється сама.
 // Так само опівночі: настав день народження чи інше свято, а застосунок відкритий з вечора — тло міняється без перезапуску
-const byTime = () => { if (!document.hidden && (read() === 'time' || pattern(document.documentElement.dataset.side) !== shown)) applyTheme(); };
+const byTime = () => { if (!preview && !document.hidden && (read() === 'time' || pattern(document.documentElement.dataset.side) !== shown)) applyTheme(); };
+
+// Подивитись її вигляд на своєму телефоні: v — { p: узор, dark }; null — повернути свій (і обмін темами, якщо діє)
+let ownSide = null;
+export function previewTheme(v) {
+  const root = document.documentElement;
+  if (v) {
+    ownSide ??= root.dataset.side;
+    preview = { p: v.p, dark: !!v.dark };
+    root.dataset.side = 'vona';
+  } else {
+    preview = null;
+    if (ownSide) root.dataset.side = ownSide;
+    ownSide = null;
+  }
+  applyTheme();
+}
+export const previewing = () => preview;
+export const HER_PATTERNS = PATTERNS.vona.list.filter(([v]) => v !== 'auto');
 setInterval(byTime, 60000);
 document.addEventListener('visibilitychange', byTime);
 
