@@ -269,7 +269,7 @@ export async function checkIn(mood = null) {
     if (r.queued) toast(`Нет связи. Отметка уйдёт сама, когда будет интернет, — с временем ${hhmm(at)}`);
     else if (storm && !was) toast(`⛈️ Гроза. ${cap(partner)} не сможет позвонить, а ${iAmHe() ? 'её' : 'его'} письма подождут. Снять — тап по ⛈️`);
     else if (was && !storm) toast(`🌤 Гроза прошла${r.held ? `. Пока она шла, пришло ${r.held} ${lettersWord(r.held)}` : ''}`);
-    else if (mood === LOVE) toast(`💐 ${cap(partner)} увидит у себя цветы и сердечки — до твоей следующей отметки`);
+    else if (mood === LOVE) toast(`💐 ${cap(partner)} увидит цветы`, { label: '💌 Записка', run: () => import('./lovenote.js').then((m) => m.writeLoveNote(r.at || at)) }, 6000);
     else if (WEATHER[mood]) toast(`${{ snow: '🌨 Метель', heat: '☀️ Жара', mind: '🌪 Вихрь мыслей' }[WEATHER[mood]]} у вас обоих до твоей следующей отметки. ${cap(partner)} ${r.sent ? 'узнает сразу' : 'увидит, когда откроет Радовалку'}`);
     else if (r.sent) toast(`${cap(partner)} узнает 👌${tip}`);
     else if (!r.reaches) toast(`Отмечено. ${cap(who().partner)} увидит, когда откроет Радовалку`);
@@ -403,6 +403,7 @@ function umbrellaBtn(she) {
 // Після грози — веселка до кінця дня: гроза сьогодні минула, а нової нема
 let stormKey = '';
 let bowTimer = 0;
+let noteOn = false;
 // Погода від настрою: свіжіша з двох сьогоднішніх відміток 🥶/🥵/🤯 — до наступної відмітки того, хто поставив; гроза важливіша.
 // «🥰 Скучаю» — так само: квіти й сердечка, поки той, хто поставив, не відмітиться інакше (з 0.7.254; раніше — до кінця дня)
 const LOVE = '🥰';
@@ -424,6 +425,8 @@ function stormSync() {
   const sky = `${c.mineStorm || ''}|${c.theirsStorm || ''}`;
   const key = `${sky}|${bow ? 1 : ''}|${wx}`;
   document.querySelector('.storm-note')?.replaceWith(stormNote());
+  // Конверт із запискою в букеті — від того, чиї квіти; текст міг прийти й без зміни погоди
+  if (wx === 'love' || noteOn) import('./lovenote.js').then((m) => { noteOn = wx === 'love'; m.loveNoteSync(c, wx); }).catch(() => {});
   if (key === stormKey) return;
   const on = !!(c.mineStorm || c.theirsStorm);
   const was = /[^|]/.test(stormKey);

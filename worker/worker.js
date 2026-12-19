@@ -444,6 +444,7 @@ async function route(req, env, ctx, info = {}) {
   if (m === 'GET' && (path === 'fire18' || path.startsWith('fire18/'))) return fire18Route(env, path.slice(7));
   if (path === 'call' || path.startsWith('call/')) return callRoute(req, env, side, path, notify);
   if (m === 'POST' && path === 'checkin/seen') return checkinSeen(req, env.DB, side);
+  if (m === 'POST' && path === 'checkin/note') return checkinLoveNote(req, env.DB, side, notify);
   if (m === 'POST' && path === 'checkin/ask') return checkinAsk(req, env.DB, side, notify);
   if (m === 'POST' && path === 'checkin/umbrella') return holdUmbrella(env.DB, side);
   if (path === 'sos' || path.startsWith('sos/')) return sosRoute(req, env.DB, side, path, notify);
@@ -4116,6 +4117,8 @@ async function checkinsOf(db, side) {
     mineSeen: !!mine?.at && mine.seen === mine.at,
     theirs: theirs?.at || null,
     theirsMood: theirs?.mood || null,
+    // Записка в букеті «🥰 Скучаю» (шифротекст) — лише другому, лише поки ця відмітка остання
+    theirsNote: theirs?.mood === LOVE_MOOD ? theirs.note || null : null,
     asked,
     // Гроза — з якого часу (null — нема)
     mineStorm: myStorm?.since || null,
@@ -4153,6 +4156,22 @@ async function saveCheckin(db, side, at, mood, notify) {
   if ((mood === STORM) !== !!storm) await bumpPulse(db, [other(side)]).catch(() => {});
   if (push) notify.send(other(side), checkinNote(side, at, now, mood, !!storm && mood !== STORM));
   return json({ at, reaches, sent: push, held });
+}
+
+// «💌 Записка» до щойно поставленої «🥰 Скучаю»: лягає в той самий документ, другий бачить її конвертом у букеті.
+// Нова відмітка перезаписує документ — записка зникає разом зі своїм букетом
+const LOVE_MOOD = '🥰';
+const LOVE_NOTE_MAX = 1200;
+async function checkinLoveNote(req, db, side, notify) {
+  const b = await readJson(req);
+  const doc = await getDoc(db, `checkin:${side}`);
+  if (!doc || doc.at !== Number(b.at) || doc.mood !== LOVE_MOOD) throw fail(409, 'gone');
+  const note = typeof b.note === 'string' && b.note.trim() ? b.note.trim().slice(0, LOVE_NOTE_MAX) : null;
+  await putDoc(db, `checkin:${side}`, { ...doc, note });
+  await bumpPulse(db, [other(side)]).catch(() => {});
+  // Той самий tag, що й у відмітки: сповіщення «скучает» замінюється на «…і записка»
+  if (note && await hasPush(db, other(side))) notify.send(other(side), loveNoteNote(side));
+  return json({ ok: true });
 }
 
 // Гроза минула: листи, що чекали, — на свій справжній час; скільки всього прийшло (листи й мемчики)
@@ -6859,6 +6878,15 @@ function checkinNote(from, at, now, mood, calm = false) {
   return {
     title: `${sender(from, 'Он отметился', 'Она отметилась')} 👌`,
     body: (late ? `В ${time}: всё хорошо` : 'Всё хорошо') + (mood ? ` ${mood}` : ''),
+    tag: 'checkin',
+    go: 'letter',
+  };
+}
+
+export function loveNoteNote(from) {
+  return {
+    title: `🥰 ${sender(from, 'Он скучает', 'Она скучает')}`,
+    body: `И ${sender(from, 'положил', 'положила')} в букет записку 💌`,
     tag: 'checkin',
     go: 'letter',
   };

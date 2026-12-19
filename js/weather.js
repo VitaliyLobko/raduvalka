@@ -1189,6 +1189,8 @@ export function weatherLoveSeason(v = '') {
   lv.flowers = lv.flowers.map(() => newFlower(Math.random, true));
   loveDraw();
 }
+// Записці в букеті (js/lovenote.js): де верх купи над точкою x (null — квітів нема)
+export const weatherLoveTop = (x) => (lv && lv.W ? lv.H * GROUND - surface(x) : null);
 // Для «Отладки» й тестів: порив чи «пуф» зараз і яка погода зараз
 export const weatherGust = () => (kind === 'mind' ? puff() : kind === 'love' ? loveBurst() : gust());
 export const weatherNow = () => kind;
