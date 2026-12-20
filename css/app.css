@@ -7023,6 +7023,7 @@ body.is-calling > .toast.has-act { top: calc(env(safe-area-inset-top, 0px) + 96p
 .call.is-leaving { opacity: 0; transition: opacity .4s ease-in 1s; }
 .call-remote { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: transparent; }
 .call[data-mode="incoming"] .call-remote, .call[data-mode="call"] .call-remote { visibility: hidden; }
+.call.is-screen .call-remote { object-fit: contain; }
 .call-self { position: absolute; z-index: 2; top: calc(14px + env(safe-area-inset-top)); right: 14px; width: 92px; height: 124px; object-fit: cover; border-radius: 16px; background: #24122B; box-shadow: 0 8px 22px -8px rgba(0, 0, 0, .7); border: 2px solid rgba(255, 244, 250, .7); }
 .call-self.is-front { transform: scaleX(-1); }
 .call[data-mode="call"] .call-self { top: auto; bottom: calc(132px + env(safe-area-inset-bottom)); right: 50%; transform: translateX(50%) scaleX(-1); width: 150px; height: 200px; }

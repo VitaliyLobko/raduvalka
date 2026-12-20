@@ -766,7 +766,7 @@ async function imgVersions(db, mascots) {
 // Мітка змін для живого оновлення: відкрита Радовалка раз на 15 с питає її й дотягує свіже, коли змінилась.
 // Ставиться після кожного запису й перед кожним push (так і cron). Підписка на push, ШІ-підказки й розбір
 // посилань нічого спільного не міняють — інакше два відкриті телефони будили б один одного без кінця
-const QUIET = /^(seen|seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/restart|call\/reanswer|call\/usage|clink|duo(\/(move|pick|leave))?)$/;
+const QUIET = /^(seen|seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/offer|call\/restart|call\/reanswer|call\/usage|clink|duo(\/(move|pick|leave))?)$/;
 async function bumpPulse(db, sides) {
   const now = Date.now();
   await Promise.all(sides.map((s) => putDoc(db, `pulse:${s}`, now)));
@@ -7100,13 +7100,16 @@ const CALL_SDP_MAX = 60000;
 
 // Дзвонить другий саме зараз — { id, at }, інакше null
 function ringingFor(doc, side) {
-  return doc?.state === 'ring' && doc.by === other(side) && Date.now() - doc.at < RING_MS ? { id: doc.id, at: doc.at, audio: !!doc.audio } : null;
+  // Опис зʼєднання ще їде (pre) — браузеру показувати рано: відповісти нічим
+  return doc?.state === 'ring' && doc.offer && doc.by === other(side) && Date.now() - doc.at < RING_MS ? { id: doc.id, at: doc.at, audio: !!doc.audio } : null;
 }
 
 function callView(doc, side) {
   if (!doc) return null;
   const { id, by, at, state, reason, audio } = doc;
   return { id, by, at, state, reason: reason || null, audio: !!audio,
+    // Вже дзвонить, а опис зʼєднання ще збирається: «Звонилка» показує вхідний одразу й забирає опис згодом
+    wait: state === 'ring' && by !== side && !doc.offer,
     // Опис зʼєднання — лише тому, кому він потрібен: дзвонять мені — offer, відповіли мені — answer
     offer: by !== side ? doc.offer || null : null, answer: by === side ? doc.answer || null : null,
     // Переподключення посеред розмови: новий опис від того, хто дзвонив, і відповідь на нього
@@ -7194,8 +7197,9 @@ async function callRoute(req, env, side, path, notify) {
   }
   const sdp = (v) => (typeof v === 'string' && v.length <= CALL_SDP_MAX ? v : null);
   if (m === 'POST' && path === 'call') {
+    // pre — подзвонити одразу, а опис зʼєднання дослати (call/offer), щойно телефон збере свої адреси
     const offer = sdp(b.offer);
-    if (!offer) return json({ error: 'offer' }, 400);
+    if (!offer && b.pre !== true) return json({ error: 'offer' }, 400);
     // У другого гроза — не дзвонимо (без call стара Звонилка скаже «Сейчас не получается»)
     const storm = await stormOf(env.DB, other(side));
     if (storm) return json({ storm });
@@ -7212,9 +7216,18 @@ async function callRoute(req, env, side, path, notify) {
   }
   const cur = await liveCall(env, notify);
   const mine = cur && cur.id === Number(b.id) && cur.state !== 'end';
+  if (m === 'POST' && path === 'call/offer') {
+    const offer = sdp(b.offer);
+    if (!offer) return json({ error: 'offer' }, 400);
+    if (!mine || cur.state !== 'ring' || cur.by !== side) return json({ ok: false });
+    // Лише поки дзвонить: відхилений щойно дзвінок не оживає
+    await env.DB.prepare("UPDATE docs SET v = json_set(v, '$.offer', ?), updated = ? WHERE k = 'call' "
+      + "AND json_extract(v, '$.state') = 'ring' AND json_extract(v, '$.id') = ?").bind(offer, Date.now(), cur.id).run();
+    return json({ ok: true });
+  }
   if (m === 'POST' && path === 'call/answer') {
     const answer = sdp(b.answer);
-    if (!mine || cur.state !== 'ring' || cur.by === side || !answer) return json({ call: callView(cur, side), late: true });
+    if (!mine || cur.state !== 'ring' || cur.by === side || !cur.offer || !answer) return json({ call: callView(cur, side), late: true });
     const now = Date.now();
     const doc = { ...cur, state: 'live', answer, liveAt: now, beatAt: now };
     delete doc.offer;

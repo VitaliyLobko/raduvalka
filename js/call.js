@@ -377,7 +377,10 @@ function wire(c, dc) {
     let m = {};
     try { m = JSON.parse(e.data); } catch { return; }
     if (m.bye) end(c, null, 'Звонок завершён', { quiet: true });
-    if ('cam' in m) { c.remoteKnown = true; remoteCam(c, m); }
+    if ('cam' in m) { c.remoteKnown = true; c.remoteCam = m; remoteCam(c, m); }
+    // У другого задзвонив звичайний телефон — розмова чекає; показує екран — увесь, без обрізаних країв
+    if ('hold' in m) { c.held = !!m.hold; if (c.remoteCam) remoteCam(c, c.remoteCam); }
+    if ('screen' in m) c.ui.el.classList.toggle('is-screen', !!m.screen);
   };
   // Щойно канал відкрився — сказати другому, чи є в мене відео (нема — в нього замість чорного екрана коло з іменем)
   const hello = () => tell(c, camState(c));
@@ -395,7 +398,7 @@ function remoteCam(c, m) {
   if (m.cam) delete el.dataset.novideo;
   else el.dataset.novideo = '1';
   ringIc.innerHTML = m.cam || c.voice ? (c.voice ? PHONE_ICON : VIDEO_ICON) : ICONS.camOff;
-  ringText.textContent = m.cam ? '' : c.voice && m.none ? 'Звонок голосом' : m.none ? 'Только звук — камеры нет' : 'Камера выключена';
+  ringText.textContent = c.held ? 'Говорит по телефону, подожди' : m.cam ? '' : c.voice && m.none ? 'Звонок голосом' : m.none ? 'Только звук — камеры нет' : 'Камера выключена';
   if (m.cam) keepAwake(c);
   settle(c);
 }
@@ -641,7 +644,12 @@ async function accept(c) {
   }
   if (c.ended) return;
   let call;
-  try { ({ call } = await get('call')); } catch { end(c, null, 'Нет связи'); return; }
+  // Телефон другого ще збирає адреси (wait) — опис зʼєднання ось-ось буде
+  for (let i = 0; i < 16; i++) {
+    try { ({ call } = await get('call')); } catch { end(c, null, 'Нет связи'); return; }
+    if (c.ended || !call?.wait) break;
+    await new Promise((r) => { setTimeout(r, 500); });
+  }
   if (c.ended) return;
   if (!call || call.id !== c.id || call.state !== 'ring' || !call.offer) { end(c, null, 'Звонок уже закончился', { quiet: true }); return; }
   let offer;
