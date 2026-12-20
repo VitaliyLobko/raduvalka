@@ -216,7 +216,7 @@ export function playTarot(t, onChange = () => {}) {
     // Тлумачення лише вибраної карти (за замовчуванням — останньої відкритої); інші — тапом по карті, щоб усе влізло в екран
     const c = t.cards[full];
     reads.replaceChildren(...(c ? [h('div', { class: 'tr-read' },
-      h('small', {}, `${places[full]} · ${arcName(c.arc)}${c.rev ? ' · перевёрнутая' : ''}`), h('p', {}, c.text))] : []));
+      h('small', {}, `${places[full]} · ${arcName(c.arc)}${c.rev ? ' · перевёрнутая' : ''}`), h('p', { class: c.text.length > 130 ? 'is-long' : null }, c.text))] : []));
     act.replaceChildren(...actions());
   }
   function actions() {
