@@ -6245,6 +6245,14 @@ async function tarotRoute(req, env, side, rest, notify) {
   if (!bank) throw fail(503, 'tarot');
   // «Без запретов» — та сама згода, що в «🎲 Кубиках» (doc dice-xxx): рівень xxx — лише коли обоє ввімкнули
   const consent = (await getDoc(db, 'dice-xxx')) || {};
+  // «📖 Колода»: усі 22 старші аркани з сучасним значенням (суть, порада, питання — як у «Карті дня») і скільки разів
+  // кожна випадала цьому боку картою дня (лише відкриті)
+  if (req.method === 'GET' && rest === '/deck') {
+    const { results } = await db.prepare("SELECT json_extract(mood, '$.arc') arc, count(*) n FROM marks WHERE kind = 'tday' AND side = ? AND json_extract(mood, '$.opened') IS NOT NULL GROUP BY arc")
+      .bind(side).all();
+    const got = Object.fromEntries((results || []).map((r) => [TAROT_ARC[r.arc], r.n]));
+    return json({ cards: TAROT_ARC.map((arc, i) => ({ arc, text: TAROT_DAY[i][0], tip: TAROT_DAY[i][1], ask: TAROT_DAY[i][2], n: got[arc] || 0 })) });
+  }
   if (req.method === 'GET' && !rest) {
     return json({ spreads: bank.spreads.filter((sp) => sp !== 'year' || tarotYearOpen()), levels: bank.levels, xxx: { me: !!consent[side], them: !!consent[other(side)] } });
   }

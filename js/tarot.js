@@ -87,7 +87,9 @@ export async function openTarot() {
     spreadsEl,
     levelLabel,
     levels,
-    go);
+    go,
+    // Довідник: усі карти зі значеннями
+    h('button', { type: 'button', class: 'tr-deck-link', onclick: () => { sh.close(); setTimeout(() => import('./tarotdeck.js').then((m) => m.openDeck()), 250); } }, '📖 Колода: что значит каждая карта'));
   paint();
 }
 
