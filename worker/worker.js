@@ -318,7 +318,7 @@ async function route(req, env, ctx, info = {}) {
   if (!dev && env.LINK_ONLY === '1' && !linkOnlyOk(m, path)) return json({ error: 'link-only', side }, 403);
 
   if (m === 'GET' && path === 'pulse') {
-    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon, seenAt] = await Promise.all([
+    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon, seenAt, clink] = await Promise.all([
       getDoc(env.DB, `pulse:${side}`),
       hasPush(env.DB, other(side)),
       // «Нужна помощь» — окрема мітка: телефон малює її одразу, навіть коли решта оновлення чекає
@@ -340,9 +340,11 @@ async function route(req, env, ctx, info = {}) {
       // «Спокойной ночи» через Луну від другого: мітка часу
       getDoc(env.DB, `moon:${side}`),
       env.DB.prepare('SELECT updated FROM docs WHERE k = ?').bind(`seen:${side}`).first('updated'),
+      // «Чокнуться» наживо: другий відкрив екран із келихами й чекає
+      getDoc(env.DB, `clink:${other(side)}`),
     ]);
     return json({ seenAt: seenAt || 0, v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0,
-      call: ringingFor(call, side), free, duo: duoBrief(duo), place: place || 0, pop: pop || null, moon: moon?.at || 0 });
+      call: ringingFor(call, side), free, duo: duoBrief(duo), place: place || 0, pop: pop || null, moon: moon?.at || 0, clink: clinkCall(clink) });
   }
 
   if (path === 'push-key' || path === 'push' || path === 'push-test' || path === 'push-got' || path === 'push-seen') return pushRoute(req, env, side, path);
@@ -546,6 +548,8 @@ async function route(req, env, ctx, info = {}) {
     if (!(was?.until > now) && await hasPush(env.DB, other(side))) notify.send(other(side), freeNote(side, until));
     return json({ until });
   }
+  // «Чокнуться» наживо: обоє тримають палець на келиху (js/clink.js)
+  if (m === 'POST' && path === 'clink') return json(await clinkBeat(env.DB, side, await readJson(req)));
   // «🔔 Звоночек»: потрусив телефон — у другого відкрита Радовалка дзвенить (bell у pulse), закрита — push; рядок у чаті в обох.
   // bell:<side> — останній дзвінок ДЛЯ цієї сторони; не частіше ніж раз на хвилину
   if (m === 'POST' && path === 'bell') {
@@ -762,7 +766,7 @@ async function imgVersions(db, mascots) {
 // Мітка змін для живого оновлення: відкрита Радовалка раз на 15 с питає її й дотягує свіже, коли змінилась.
 // Ставиться після кожного запису й перед кожним push (так і cron). Підписка на push, ШІ-підказки й розбір
 // посилань нічого спільного не міняють — інакше два відкриті телефони будили б один одного без кінця
-const QUIET = /^(seen|seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/restart|call\/reanswer|call\/usage|duo(\/(move|pick|leave))?)$/;
+const QUIET = /^(seen|seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/restart|call\/reanswer|call\/usage|clink|duo(\/(move|pick|leave))?)$/;
 async function bumpPulse(db, sides) {
   const now = Date.now();
   await Promise.all(sides.map((s) => putDoc(db, `pulse:${s}`, now)));
@@ -2594,6 +2598,46 @@ async function pairUp(db, table, row, side, notify) {
   if (!res.meta?.changes) throw fail(409, 'pair');
   notify.send(other(side), pairNote(side, row.reaction));
   return at;
+}
+// «Чокнуться» наживо: кожен телефон шле «я тут, тримаю» у свій clink:<side>; разом довше за HOLD — пара склалась.
+// Час — лише серверний; hitIn — за скільки мс дзенькнути, щоб в обох збіглось. Push не треба: обоє на екрані
+const CLINK = ['🥂', '🍷', '☕'];
+const CLINK_FRESH = 3500;
+const CLINK_HOLD = 1300;
+const CLINK_LEAD = 900;
+const clinkLive = (d, now, ms = CLINK_FRESH) => (d?.key && now - d.at < ms ? d : null);
+const clinkCall = (d) => {
+  const c = clinkLive(d, Date.now(), 6000);
+  return c && c.here ? { key: c.key, glyph: c.glyph, at: c.since } : null;
+};
+async function clinkBeat(db, side, b) {
+  const [, kind, id] = /^([lm]):([\w-]{1,64})$/.exec(String(b.key || '')) || [];
+  if (!kind) throw fail(400, 'key');
+  const table = kind === 'l' ? 'letters' : 'memes';
+  const now = Date.now();
+  const mineKey = `clink:${side}`;
+  if (b.off) { await putDoc(db, mineKey, { at: 0 }); return { ok: true }; }
+  const [row, prev, theirs] = await Promise.all([
+    db.prepare(`SELECT id, reaction, paired FROM ${table} WHERE id = ?`).bind(id).first(),
+    getDoc(db, mineKey),
+    getDoc(db, `clink:${other(side)}`),
+  ]);
+  if (!row) throw fail(404, 'not found');
+  if (!CLINK.includes(row.reaction)) throw fail(409, 'pair');
+  if (row.paired) return { paired: row.paired, hitIn: Math.max(0, row.paired + CLINK_LEAD - now) };
+  const was = prev?.key === b.key ? clinkLive(prev, now) : null;
+  const me = { key: b.key, glyph: row.reaction, at: now, since: was?.since || now, here: !b.saw, on: b.on ? was?.on || now : 0 };
+  await putDoc(db, mineKey, me);
+  // Плашку побачив, але ще не відкрив — він не «бʼється», тож памʼятаємо довше
+  const live = theirs?.key === b.key ? clinkLive(theirs, now, theirs.here ? CLINK_FRESH : 20000) : null;
+  const them = { here: !!live?.here, saw: !!live, on: !!live?.on };
+  if (!me.on || !live?.on || now - Math.max(me.on, live.on) < CLINK_HOLD) return { them };
+  // Обидва телефони можуть прийти сюди водночас: час пари ставить перший, другий бере його ж
+  await db.prepare(`UPDATE ${table} SET paired = ? WHERE id = ? AND paired IS NULL AND reaction = ?`).bind(now, id, row.reaction).run();
+  const paired = await db.prepare(`SELECT paired FROM ${table} WHERE id = ?`).bind(id).first('paired');
+  if (!paired) throw fail(409, 'pair');
+  await bumpPulse(db, SIDES);
+  return { them, paired, hitIn: Math.max(0, paired + CLINK_LEAD - now) };
 }
 // Для телефона: mine — «я надіслав», без внутрішніх src/dst/img
 function view(r, side) {

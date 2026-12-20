@@ -1,31 +1,21 @@
 // Парні реакції: один поставив 🥂🍷☕🤗, другий відповів тапом по ній — у обох коротка спільна анімація.
-// 🥂 і 🍷 — намальовані келихи чокаються (бризки, іскри, «Дзынь!»), ☕ — чашки, 🤗 — два ведмедики обіймаються
+// 🥂🍷☕ — js/clink.js (наживо чи повтором), 🤗 — два ведмедики обіймаються
 import { h, toast, reduceMotion } from './ui.js';
 import { sfx } from './sound.js';
 
 export const PAIRED = ['🥂', '🍷', '☕', '🤗'];
-
-const GLASS = (tint, wine) => `<svg viewBox="0 0 70 170" aria-hidden="true">
-  <defs><linearGradient id="pf-l-${wine ? 'w' : 'c'}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${wine ? '#C2335A' : '#FFE9A8'}"/><stop offset="1" stop-color="${tint}"/></linearGradient>
-  <clipPath id="pf-c-${wine ? 'w' : 'c'}">${wine ? '<path d="M10 10 Q35 4 60 10 Q66 62 35 82 Q4 62 10 10 Z"/>' : '<path d="M16 8 L54 8 L47 84 Q35 100 23 84 Z"/>'}</clipPath></defs>
-  ${wine ? '<path d="M10 10 Q35 4 60 10 Q66 62 35 82 Q4 62 10 10 Z" fill="rgba(255,255,255,.12)"/>' : '<path d="M16 8 L54 8 L47 84 Q35 100 23 84 Z" fill="rgba(255,255,255,.12)"/>'}
-  <g clip-path="url(#pf-c-${wine ? 'w' : 'c'})"><rect x="0" y="${wine ? 38 : 30}" width="70" height="80" fill="url(#pf-l-${wine ? 'w' : 'c'})"/>
-    ${wine ? '' : '<circle cx="30" cy="70" r="2.2" fill="#fff" opacity=".8"/><circle cx="38" cy="58" r="1.6" fill="#fff" opacity=".8"/><circle cx="33" cy="46" r="1.2" fill="#fff" opacity=".8"/>'}</g>
-  ${wine ? '<path d="M10 10 Q35 4 60 10 Q66 62 35 82 Q4 62 10 10 Z" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="2"/><path d="M35 82 L35 150" stroke="rgba(255,255,255,.9)" stroke-width="3" stroke-linecap="round"/>'
-    : '<path d="M16 8 L54 8 L47 84 Q35 100 23 84 Z" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="2"/><path d="M35 94 L35 150" stroke="rgba(255,255,255,.9)" stroke-width="3" stroke-linecap="round"/>'}
-  <ellipse cx="35" cy="154" rx="19" ry="5" fill="rgba(255,255,255,.25)" stroke="rgba(255,255,255,.9)" stroke-width="2"/></svg>`;
+// Ці чокаються наживо (js/clink.js — тягнемо, лише коли знадобиться)
+export const LIVE = ['🥂', '🍷', '☕'];
 
 // Що летить назустріч: картинка, розмір, нахил при ударі, звук, текст і що сиплеться
 const KINDS = {
-  '🥂': { html: () => GLASS('#F2B33D', false), w: 72, h: 170, tilt: 14, sound: 'clink', word: 'Дзынь!', bits: ['✨', '💛'], drops: '#FFE07A' },
-  '🍷': { html: () => GLASS('#7A1230', true), w: 72, h: 170, tilt: 14, sound: 'clink', word: 'Дзынь!', bits: ['✨', '❤️'], drops: '#E0466E' },
-  '☕': { glyph: '☕', w: 88, h: 88, tilt: 10, sound: 'clink', word: 'Дзынь!', bits: ['☁️', '✨'], drops: '#C89A6A' },
   '🤗': { glyph: '🧸', w: 96, h: 96, tilt: -6, sound: 'chime', word: 'Обнимашки!', bits: ['❤️', '💕', '💗'], hug: true },
 };
 
 let busy = false;
 // Програти анімацію пари; повтор — той самий виклик (тап по золотому значку)
 export function pairFx(glyph) {
+  if (LIVE.includes(glyph)) { import('./clink.js').then((m) => m.clinkFx(glyph)).catch(() => {}); return; }
   const k = KINDS[glyph];
   if (!k) return;
   if (reduceMotion) { sfx(k.sound); toast(`${glyph} ${k.word}`); return; }

@@ -70,7 +70,7 @@ export async function check() {
   last = Date.now();
   try {
     // Мітку питаємо й тоді, коли оновлення чекає, — інакше «Нужна помощь» не дійшла б, поки відкрито лист
-    const { v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon, seenAt } = await get('pulse');
+    const { v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon, seenAt, clink } = await get('pulse');
     // Інший мій пристрій щось уже бачив — врахувати до показу нового; своє бачене — на сервер
     await pullSeen(seenAt);
     pushSeen();
@@ -93,6 +93,10 @@ export async function check() {
     if (pop?.at) import('./bday.js').then((m) => m.popArrived(pop)).catch(() => {});
     // «📹 Видеозвонок» від другого — одразу екран «Ответить / Отклонить»
     if (call) import('./call.js').then((m) => m.incoming(call)).catch(() => {});
+    // «Чокнуться» наживо: другий уже з келихом — плашка; пішов — прибрати (старий сервер поля не має)
+    if (clink || document.getElementById('ck-invite')) {
+      Promise.all([import('./clink.js'), import('./feed.js')]).then(([c, f]) => c.clinkInvite(clink, f.clinkOpts)).catch(() => {});
+    }
     // «Могу говорить» — одразу (у мене й у другого); старий сервер поля не має
     // «🧩 Собираем вместе?» — картка одразу; старий сервер поля не має
     if (duo !== undefined) duoArrived(duo);

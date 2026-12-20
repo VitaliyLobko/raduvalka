@@ -4,7 +4,7 @@
 import { DATA, who } from './data.js';
 import { get, send, save, postAudio } from './api.js';
 import { h, toast, cap, reduceMotion, hhmm, dayMonth, dayMonthYear, dayWord, VIDEO_ICON, PHONE_ICON } from './ui.js';
-import { PAIRED, pairFx } from './pairfx.js';
+import { PAIRED, LIVE, pairFx } from './pairfx.js';
 import { media, memeUrl, REACTIONS, REACT_GROUPS, REACT_TOP, reactFace, freeStyle, gifOver, stickParse, stickImg } from './memes.js';
 import { learned, learn, nudge, hintBar } from './swipehint.js';
 import { mascotImg, petFor, petName, firstPose, letterPose } from './icons.js';
@@ -717,12 +717,31 @@ const DAY_PAIR = 24 * 3600 * 1000;
 const pairSeen = () => { try { return JSON.parse(localStorage.getItem(PAIR_SEEN)) || []; } catch { return []; } };
 const markPair = (key) => { try { localStorage.setItem(PAIR_SEEN, JSON.stringify([key, ...pairSeen().filter((k) => k !== key)].slice(0, 200))); } catch { /* приватне вікно */ } };
 const doubleFace = (g) => h('span', { class: 'pair-face' }, reactFace(g), reactFace(g));
-// Автор: тап по парній реакції другого — чокнутись у відповідь (уже — просто переглянути)
-async function pairBack(it) {
+// Автор: тап по парній реакції другого (уже пара — просто переглянути). Келихи й чашки — екран «тримаємо разом»,
+// 🤗 — обійми одразу
+function pairBack(it) {
   const live = it.type === 'meme' ? liveMeme(it.m) : it.l;
   const glyph = live.reaction;
-  pairFx(glyph);
-  if (live.paired) return;
+  if (live.paired || !LIVE.includes(glyph)) { pairFx(glyph); if (!live.paired) pairNow(it); return; }
+  import('./clink.js').then((m) => m.openClink({ key: it.key, glyph, ...clinkOpts({ key: it.key, glyph }) })).catch(() => toast('Не получилось — нет связи'));
+}
+// Що робити екрану «Чокнуться» з повідомленням key: now — без другого (лише автор), done — обоє дотримали
+export function clinkOpts({ key, glyph }) {
+  const it = items().find((x) => x.key === key);
+  const author = it && (it.type === 'out' || (it.type === 'meme' && it.m.mine));
+  return {
+    now: author ? () => pairNow(it) : null,
+    done: (at) => {
+      markPair(`${key}:${glyph}`);
+      if (!it) return;
+      (it.type === 'meme' ? liveMeme(it.m) : it.l).paired = at;
+      setTimeout(draw, 400);
+    },
+  };
+}
+async function pairNow(it) {
+  const live = it.type === 'meme' ? liveMeme(it.m) : it.l;
+  const glyph = live.reaction;
   live.paired = Date.now();
   markPair(`${it.key}:${glyph}`);
   setTimeout(draw, 400);
