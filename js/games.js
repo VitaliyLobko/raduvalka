@@ -61,7 +61,7 @@ export function openGames() {
     tile('🧩', 'Пазл вместе', 'Картина Радовалки или своё фото кусочками: собираете вдвоём, каждый со своего телефона',
       go(() => import('./surprise.js').then((x) => x.openJigsaw())), 'jig'),
     // «🔮 Таро» — лише «Классика» Уейта, тож не 18+ (з 0.7.151); нема набору на воркері — плитки нема
-    ...(DATA.tarot ? [tile('🔮', 'Таро', 'Гадает Полина — по классическим значениям Уэйта, карты тянут из веера', go(() => import('./tarot.js').then((x) => x.openTarot())), 'tarot')] : []),
+    ...(DATA.tarot ? [tile('🔮', 'Таро', 'Гадает Полина: полная колода из 78 карт, карты тянут из веера', go(() => import('./tarot.js').then((x) => x.openTarot())), 'tarot')] : []),
   );
   get('duel').then((r) => {
     for (const [k, turn] of Object.entries(r.live || {})) {

@@ -8,7 +8,7 @@ import { sfx } from './sound.js';
 import { burst } from './fx.js';
 import { gameSheet } from './games.js';
 import { polinaSays, polinaLine } from './polina.js';
-import { ARCANA, LEVEL, REACT, spreadTitle, faceEl, backEl, placesOf, mySlot, slotPicked, myReact, theirReact } from './tarotart.js';
+import { arcName, LEVEL, REACT, spreadTitle, faceEl, backEl, placesOf, mySlot, slotPicked, myReact, theirReact } from './tarotart.js';
 
 const LEVELS = [['classic', '🃏', 'Классика'], ['fun', '😜', 'Смешно'], ['soft', '💗', 'Нежно'], ['hot', '🔥', 'Горячо'], ['fire', '🌶️', 'Огонь'], ['xxx', '🔞', 'Без запретов']];
 // Розклади для того, хто гадає: «на уме» — його власні думки
@@ -93,14 +93,13 @@ export async function openTarot() {
   paint();
 }
 
-// Віяло з 22 сорочок дугою від спільного центру внизу. Провести пальцем — карта під ним піднімається; тап по піднятій
+// Віяло з сорочок (22 або 78) дугою від спільного центру внизу. Провести пальцем — карта під ним піднімається; тап по піднятій
 // чи «Взять карту» — взяти. Зайняті місця порожні (геометрія віяла не зсувається)
-const FAN_N = 22;
 const FAN_SPAN = 60;
-const FAN_STEP = FAN_SPAN / (FAN_N - 1);
 const FAN_TOP = 34;
 const FAN_PIVOT = 383;
-function fanEl(taken, onLift, onTake) {
+function fanEl(FAN_N, taken, onLift, onTake) {
+  const FAN_STEP = FAN_SPAN / (FAN_N - 1);
   let lifted = -1;
   const free = (i) => !taken().includes(i);
   const cards = Array.from({ length: FAN_N }, (_, i) => {
@@ -179,7 +178,7 @@ export function playTarot(t, onChange = () => {}) {
   let quip = { mood: undefined, text: '' };
   const spreadEl = h('div', { class: `tr-spread is-n${t.n}` });
   const take = h('button', { type: 'button', class: 'btn btn-primary tr-take', disabled: true, onclick: () => pick(fan.lifted()) }, '🔮 Взять карту');
-  const fan = fanEl(() => t.taken, (i) => { take.disabled = busy || i < 0; }, (i) => pick(i));
+  const fan = fanEl(t.size || 22, () => t.taken, (i) => { take.disabled = busy || i < 0; }, (i) => pick(i));
   const hint = h('p', { class: 'tr-hint' }, 'Проведи пальцем по вееру и отпусти на своей карте');
   const reads = h('div', { class: 'tr-reads' });
   const act = h('div', { class: 'tr-act' });
@@ -216,7 +215,7 @@ export function playTarot(t, onChange = () => {}) {
     if (picking()) fan.paint();
     // Тлумачення: найсвіжіше — зверху
     reads.replaceChildren(...t.cards.map((c, i) => h('div', { class: `tr-read${i !== full ? ' is-old' : ''}`, onclick: i !== full ? show(i) : null },
-      h('small', {}, `${places[i]} · ${ARCANA[c.arc]?.[0]} ${ARCANA[c.arc]?.[1]}${c.rev ? ' · перевёрнутая' : ''}`), h('p', {}, c.text))).reverse());
+      h('small', {}, `${places[i]} · ${arcName(c.arc)}${c.rev ? ' · перевёрнутая' : ''}`), h('p', {}, c.text))).reverse());
     act.replaceChildren(...actions());
   }
   function actions() {
