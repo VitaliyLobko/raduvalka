@@ -45,7 +45,7 @@ import { setSwap, swapRow } from './swap.js';
 import { maybeCookie } from './cookie.js';
 import { burst, loadFxLive } from './fx.js';
 import { markFestive, writeDecor, arrowArrived, moonArrived } from './depth.js';
-import { checkNewYear, nyWishMonth, openNyWish } from './newyear.js';
+import { checkNewYear, nyWishMonth, openNyWish, capsuleRow } from './newyear.js';
 import { ask } from './ask.js';
 
 // Небо його половини — під усім, фіксоване; на її половині сховане стилем
@@ -460,6 +460,7 @@ function goTo(go) {
   // «Новый план» — у колоду «Идеи», щоб одразу проголосувати
   // «Встреча 💞» — одразу шторка «Вместе»
   if (go === 'together') { openTogether(); return true; }
+  if (go === 'capsule') { import('./capsule.js').then((m) => m.openCapsule()).catch(() => {}); return true; }
   // «📹 Видеозвонок» — на «Письма» і екран дзвінка, якщо ще дзвонить
   if (go === 'call') { if (tab !== 'letter') selectTab('letter'); import('./call.js').then((m) => m.checkIncoming()).catch(() => {}); return true; }
   // «✊ Спор» — на «Письма» і одразу сам спор
@@ -994,6 +995,11 @@ function openAbout(showNews, warm) {
           close();
           try { (await import('./playlist.js')).openPlaylist(); } catch { toast('Не открылось — обнови Радовалку'); }
         }),
+        // «⏳ Капсула времени»: лист другому, що відкриється через рік (пишуть 25.12–1.01)
+        capsuleRow() ? aboutRow('⏳', 'Капсула времени', `Письмо ${DATA.side === 'vin' ? 'ей' : 'ему'}, которое откроется через год`, async () => {
+          close();
+          try { (await import('./capsule.js')).openCapsule(); } catch { toast('Не открылось — обнови Радовалку'); }
+        }) : null,
         // У грудні — побажання другому на Новий рік (відкриється в його новорічній печеньці опівночі)
         nyWishMonth() ? aboutRow('🎄', `Моё пожелание ${DATA.side === 'vin' ? 'ей' : 'ему'} на Новый год`, `${DATA.side === 'vin' ? 'Она прочтёт' : 'Он прочтёт'} его в новогодней печеньке ровно в полночь`, () => { close(); setTimeout(openNyWish, 300); }) : null),
       // Далі налаштування; довідкове — нижче, вихід — дрібно в самому низу

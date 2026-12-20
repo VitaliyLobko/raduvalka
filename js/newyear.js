@@ -41,6 +41,17 @@ export async function openNyWish() {
   document.addEventListener('keydown', onKey);
   field.focus();
 }
+// «⏳ Капсула времени» (js/capsule.js): рядок у «Наше» — у вікно запису (25.12–1.01) завжди, поза ним — якщо в капсулі
+// щось лежить (знаємо з минулого відкриття капсули)
+const CAPSULE = 'radovalka:capsule';
+export function capsuleOpenNow() {
+  const md = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date()).slice(5);
+  return md >= '12-25' || md === '01-01';
+}
+export function capsuleRemember(data) {
+  try { localStorage.setItem(CAPSULE, data.mine.length || data.theirs.length ? '1' : '0'); } catch { /* приватне вікно */ }
+}
+export const capsuleRow = () => { try { return capsuleOpenNow() || localStorage.getItem(CAPSULE) === '1'; } catch { return capsuleOpenNow(); } };
 const COLORS = ['#FFD24A', '#FF5C7A', '#5CD6A0', '#6FA8FF', '#C98BFF', '#FFFFFF', '#FF9A3C'];
 // Дата й час за Києвом: [місяць, день, секунд від півночі, рік]
 function kyiv() {

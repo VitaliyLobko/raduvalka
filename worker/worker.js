@@ -633,6 +633,8 @@ async function route(req, env, ctx, info = {}) {
     }
   }
 
+  if (path === 'capsule') return capsuleRoute(req, env, side, m, notify);
+
   // Поки писати листи й конверти в застосунку не можна — їх кладе він своїм ключем
   // Увесь запас ідей «Планов» — лише для нього (перегляд у меню «Отладка»)
   if (m === 'GET' && path === 'plan-pool') {
@@ -2069,8 +2071,8 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
   if (m === 'GET' && rest === 'sent') {
     const { results } = await db.prepare(
       "SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, stocked, scratched, edited, media FROM letters WHERE src = ? AND kind NOT IN ('stock', 'tpl') "
-        + 'ORDER BY created DESC LIMIT 60',
-    ).bind(side).all();
+        + "AND NOT (env IS 'capsule' AND at > ?) ORDER BY created DESC LIMIT 60",
+    ).bind(side, Date.now()).all();
     return json(results.map((r) => ({ ...r, opened: !!r.opened, liked: !!r.liked, media: mediaOf(r) })));
   }
 
@@ -2429,7 +2431,8 @@ async function feedPage(db, side, url) {
       + "WHERE dst = ? AND at <= ? AND at < ? AND kind IN ('now', 'morning', 'date') "
       + 'ORDER BY at DESC LIMIT ?').bind(side, Date.now(), before, take).all(),
     db.prepare(`SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, reaction, stocked, scratched, edited, media, ${sentAt} AS t `
-      + `FROM letters WHERE src = ? AND kind NOT IN ('stock', 'tpl') AND ${sentAt} < ? ORDER BY t DESC LIMIT ?`).bind(side, before, take).all(),
+      + `FROM letters WHERE src = ? AND kind NOT IN ('stock', 'tpl') AND NOT (env IS 'capsule' AND at > ?) AND ${sentAt} < ? ORDER BY t DESC LIMIT ?`)
+      .bind(side, Date.now(), before, take).all(),
     db.prepare('SELECT *, created AS t FROM memes WHERE (src = ? OR (dst = ? AND created < ?)) AND created < ? ORDER BY created DESC LIMIT ?')
       .bind(side, side, cut, before, take).all(),
     // Новини в чаті: другий додав хотілку чи план (ідеї від ШІ — не новина)
@@ -7534,6 +7537,56 @@ export const nyCallNote = () => ({
   tag: 'ny-call', go: 'letter', loud: true, ttl: 600,
 });
 
+// ── «⏳ Капсула времени»: лист другому, що відкриється 31.12 наступного року о 12:00 за Києвом. Пишуть з 25.12 по 1.01,
+// по одному від кожного (можна змінити чи прибрати, поки не відкрився). Це звичайний святковий лист (kind date) з env 'capsule':
+// його доставить cronPush; до того другий бачить лише, що лист є, а у відправника його нема в стрічці (висів би вгорі цілий рік)
+const CAPSULE_HOUR_UTC = 10;
+export function capsuleWindow(now = Date.now()) {
+  const [y, md] = (([d]) => [Number(d.slice(0, 4)), d.slice(5)])([new Intl.DateTimeFormat('en-CA', { timeZone: STOCK_TZ }).format(new Date(now))]);
+  if (md >= '12-25') return Date.UTC(y + 1, 11, 31, CAPSULE_HOUR_UTC);
+  if (md === '01-01') return Date.UTC(y, 11, 31, CAPSULE_HOUR_UTC);
+  return null;
+}
+async function capsuleRoute(req, env, side, m, notify) {
+  const db = env.DB;
+  const pending = (who) => db.prepare("SELECT id, text, at, created FROM letters WHERE src = ? AND env = 'capsule' AND kind = 'date' AND at > ? ORDER BY at")
+    .bind(who, Date.now()).all().then((r) => r.results);
+  const open = capsuleWindow();
+  if (m === 'GET') {
+    const [mine, theirs] = await Promise.all([pending(side), pending(other(side))]);
+    return json({ open, mine: mine.map((r) => ({ id: r.id, text: r.text, at: r.at, created: r.created })), theirs: theirs.map((r) => ({ at: r.at, created: r.created })) });
+  }
+  if (!open) throw fail(403, 'closed');
+  const own = (await pending(side)).find((r) => r.at === open);
+  if (m === 'PUT') {
+    const b = await readJson(req);
+    const text = clip(b.text, MAX_LETTER);
+    if (!text) throw fail(400, 'letter');
+    if (own) {
+      await db.prepare('UPDATE letters SET text = ?, edited = ? WHERE id = ?').bind(text, Date.now(), own.id).run();
+      return json({ id: own.id, at: open, created: own.created });
+    }
+    const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+    const now = Date.now();
+    await db.prepare("INSERT INTO letters (id, src, dst, kind, env, text, at, created) VALUES (?, ?, ?, 'date', 'capsule', ?, ?, ?)")
+      .bind(id, side, other(side), text, open, now).run();
+    notify.send(other(side), capsuleNote(side));
+    return json({ id, at: open, created: now }, 201);
+  }
+  if (m === 'DELETE') {
+    if (own) await db.prepare('DELETE FROM letters WHERE id = ?').bind(own.id).run();
+    return json({ ok: true });
+  }
+  throw fail(405, 'method');
+}
+export const capsuleNote = (from) => ({
+  title: '⏳ Капсула времени', body: `${sender(from, 'Он положил', 'Она положила')} в неё письмо тебе — откроется через год. Можно положить и своё`,
+  tag: 'capsule', go: 'capsule',
+});
+export const capsuleOpenNote = (from) => ({
+  title: '⏳ Капсула времени открылась', body: `Письмо, которое ${sender(from, 'он написал', 'она написала')} тебе год назад 💌`, tag: 'letter', go: 'letter',
+});
+
 function giftedNote(from) {
   return { title: 'Сбылось ✨', body: sender(from, 'Он подарил то, что ты хотела', 'Она подарила то, что ты хотел'), tag: 'wish-gifted', go: 'wish' };
 }
@@ -7552,7 +7605,7 @@ async function cronPush(env) {
   await ensureSchema(env.DB);
   const now = Date.now();
   const { results } = await env.DB.prepare(
-    "SELECT id, dst, kind, mascot, quiet FROM letters WHERE kind IN ('morning', 'date') AND pushed IS NULL AND at <= ? AND at > ?",
+    "SELECT id, src, dst, kind, env, mascot, quiet FROM letters WHERE kind IN ('morning', 'date') AND pushed IS NULL AND at <= ? AND at > ?",
   ).bind(now, now - 6 * 3600 * 1000).all();
   if (!results.length) return;
   const mascots = (await getDoc(env.DB, 'mascots')) || {};
@@ -7560,6 +7613,6 @@ async function cronPush(env) {
     // Спершу позначка — щоб два накладені запуски cron не надіслали двічі
     const res = await env.DB.prepare('UPDATE letters SET pushed = ? WHERE id = ? AND pushed IS NULL').bind(now, r.id).run();
     // Тихий лист — позначка є, а push нема
-    if (res.meta?.changes && !r.quiet) await pushSide(env, r.dst, letterNote(r.kind, mascots[r.mascot]));
+    if (res.meta?.changes && !r.quiet) await pushSide(env, r.dst, r.env === 'capsule' ? capsuleOpenNote(r.src) : letterNote(r.kind, mascots[r.mascot]));
   }
 }

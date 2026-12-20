@@ -8240,3 +8240,12 @@ html.is-still .wx-real.is-fog i { animation: none; }
 .wx-panel .btn { min-height: 44px; }
 .wx-credit { margin: 0; font-size: .8125rem; opacity: .7; }
 .wx-credit a { color: inherit; }
+
+/* «⏳ Капсула времени» (js/capsule.js): конверт під сургучем — і її, і його, у світлій і нічній темі однаковий */
+.cap-env { position: relative; display: grid; place-items: center; height: 116px; margin: 8px 0 4px; border-radius: 12px; overflow: hidden; background: linear-gradient(165deg, #F8ECD6, #E6CFA6); box-shadow: 0 10px 22px -14px rgba(74, 37, 69, .6); }
+.cap-env::before { content: ""; position: absolute; inset: 0 0 auto; height: 62%; background: linear-gradient(165deg, #F1DFBF, #DFC394); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.cap-seal { position: relative; display: grid; place-items: center; width: 48px; height: 48px; margin-top: -14px; border-radius: 50%; font-size: 1.25rem; background: radial-gradient(circle at 35% 30%, #D9545E, #8E1F2C 72%); box-shadow: 0 3px 7px rgba(0, 0, 0, .35), inset 0 0 0 3px rgba(255, 255, 255, .14); }
+.cap-env-label { position: absolute; left: 0; right: 0; bottom: 9px; padding: 0 10px; text-align: center; font-size: .875rem; font-weight: 600; color: #6A4A2A; }
+.cap-empty { margin: 8px 0; color: var(--ink-soft); }
+.cap-prompts { flex-wrap: wrap; margin: 6px 0 8px; }
+.cap-field { width: 100%; min-height: 140px; }
