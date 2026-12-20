@@ -213,9 +213,10 @@ export function playTarot(t, onChange = () => {}) {
     fan.el.hidden = !picking();
     hint.hidden = !picking();
     if (picking()) fan.paint();
-    // Тлумачення: найсвіжіше — зверху
-    reads.replaceChildren(...t.cards.map((c, i) => h('div', { class: `tr-read${i !== full ? ' is-old' : ''}`, onclick: i !== full ? show(i) : null },
-      h('small', {}, `${places[i]} · ${arcName(c.arc)}${c.rev ? ' · перевёрнутая' : ''}`), h('p', {}, c.text))).reverse());
+    // Тлумачення лише вибраної карти (за замовчуванням — останньої відкритої); інші — тапом по карті, щоб усе влізло в екран
+    const c = t.cards[full];
+    reads.replaceChildren(...(c ? [h('div', { class: 'tr-read' },
+      h('small', {}, `${places[full]} · ${arcName(c.arc)}${c.rev ? ' · перевёрнутая' : ''}`), h('p', {}, c.text))] : []));
     act.replaceChildren(...actions());
   }
   function actions() {

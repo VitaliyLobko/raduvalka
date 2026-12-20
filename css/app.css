@@ -7579,16 +7579,15 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 /* Тлумачення: найсвіжіше зверху, попередні — тьмяніше */
 .tr-reads { display: grid; gap: 6px; }
 .tr-read { display: grid; gap: 4px; padding: 10px 14px; border: 1px solid rgba(201, 162, 94, .55); border-radius: 16px; background: linear-gradient(rgba(239, 217, 180, .78), rgba(222, 196, 152, .72)); }
-.tr-read.is-old { opacity: .75; cursor: pointer; }
-.tr-read.is-old p { font-size: 1.35rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .tr-spread.is-reading .tr-card, .tr-spread.is-reading .tr-slot { width: 96px; }
+.tr-spread.is-reading.is-n1 .tr-card { width: 92px; }
 .tr-spread.is-reading .tr-place:has(.tr-face), .tr-place.is-next { cursor: pointer; }
 .tr-place.is-next:focus-visible { outline: 2px solid #F3CD85; outline-offset: 3px; border-radius: 12px; }
 .tr-place.is-next:active .tr-card { scale: .96; }
 .tr-place.is-full small { color: #F3CD85; }
 .tr-read small { font: 600 .9375rem/1.2 var(--ui); color: rgba(78, 31, 43, .65); }
 /* Напівпрозорий пергамент: темний почерк на світлому читається краще за світлий на бордо */
-.tr-read p { margin: 0; font: 400 1.7rem/1.4 'Marck Script', cursive; letter-spacing: .4px; word-spacing: 3px; color: #4E1F2B; }
+.tr-read p { margin: 0; font: 400 1.5rem/1.3 'Marck Script', cursive; letter-spacing: .4px; word-spacing: 3px; color: #4E1F2B; }
 .tr-act { display: grid; gap: 8px; }
 .tr-ask, .tr-said { margin: 0; text-align: center; font: 600 1rem/1.3 var(--ui); color: #F3CD85; }
 .tr-reacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }

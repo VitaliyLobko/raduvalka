@@ -6035,14 +6035,14 @@ const TAROT_ARC = ['fool', 'magician', 'priestess', 'empress', 'emperor', 'hiero
 const TAROT_MINOR = ['wands', 'cups', 'swords', 'pentacles'].flatMap((s) =>
   ['ace', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'page', 'knight', 'queen', 'king'].map((r) => `${s}-${r}`));
 // Уся колода 78: індекси 0…21 — старші, як і раніше (marks tday зберігають індекс)
-const TAROT_ALL = [...TAROT_ARC, ...TAROT_MINOR];
+export const TAROT_ALL = [...TAROT_ARC, ...TAROT_MINOR];
 // each — «Друг другу»: місце 0 — карта, яку той, хто почав, тягне для другого; місце 1 — яку другий тягне для нього
 const TAROT_SPREADS = { evening: ['start', 'main', 'end'], mind: ['thoughts', 'desire', 'secret'], day: ['day'], each: ['day', 'day'], year: ['gone', 'comes', 'advice'] };
 // «🎄 Расклад на Новый год» — лише з 25.12 по 14.01 за Києвом; свої світлі тексти (TAROT_YEAR), без перевернутих
 const tarotYearOpen = () => { const md = kyivDay().slice(5); return md >= '12-25' || md <= '01-14'; };
 // «🃏 Классика» — сучасне живе прочитання (не списки Уейта 1911): суть карти й м’яка перевернута — енергія заблокована,
 // пішла всередину чи затримується, без лякалок. Порядок TAROT_ARC. Лише тут карта може лягти перевернутою
-const TAROT_CLASSIC = {
+export const TAROT_CLASSIC = {
   up: [
     'Новое начало, лёгкость и доверие к жизни. Шаг в неизвестное без лишних раздумий',
     'Воля и умение. Всё нужное под рукой, остаётся взять и сделать',
