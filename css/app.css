@@ -8281,7 +8281,7 @@ html.is-still .wx-real.is-fog i { animation: none; }
 .rc-line { margin: 0; font: 700 1.2rem/1.3 var(--ui); }
 .rc-sub { margin: 0; font: 400 .95rem/1.35 var(--ui); opacity: .85; }
 .rc-bars { display: grid; gap: 10px; width: 100%; margin: 6px 0; }
-.rc-bar { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 10px; font: 600 .95rem/1 var(--ui); }
+.rc-bar { display: grid; grid-template-columns: 78px 1fr auto; align-items: center; gap: 10px; font: 600 .95rem/1 var(--ui); }
 .rc-bar-name { text-align: left; }
 .rc-bar-track { height: 14px; border-radius: 7px; background: rgba(255, 243, 214, .14); overflow: hidden; }
 .rc-bar-track i { display: block; height: 100%; width: var(--w); border-radius: 7px; background: rgba(255, 243, 214, .55); animation: rc-grow .9s ease-out; }
@@ -8289,6 +8289,18 @@ html.is-still .wx-real.is-fog i { animation: none; }
 .rc-bar.is-win b { color: #F3CD85; }
 @keyframes rc-grow { from { width: 0; } }
 .rc-pet { width: 132px; height: 132px; object-fit: cover; border-radius: 50%; border: 3px solid #F3CD85; }
+.rc-pet.is-small { width: 64px; height: 64px; border-width: 2px; }
+.rc-runners { display: flex; justify-content: center; gap: 22px; }
+.rc-runners figure { display: grid; justify-items: center; gap: 4px; margin: 0; }
+.rc-runners figcaption { display: grid; font: 600 .85rem/1.2 var(--ui); }
+.rc-runners small { opacity: .75; font-weight: 400; }
+.rc-ava { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(255, 243, 214, .7); background: rgba(255, 243, 214, .18); font: 700 .75rem/1 var(--ui); }
+.rc-ava.is-big { width: 84px; height: 84px; border: 3px solid #F3CD85; font-size: 2rem; }
+.rc-ava.is-tiny { width: 20px; height: 20px; margin-right: 4px; vertical-align: -5px; }
+.rc-bar-name { display: flex; align-items: center; gap: 6px; }
+.rc-pair, .rc-score { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.rc-pair .rc-ava + span { font-size: 1.6rem; }
+.rc-score b { font: 800 2.4rem/1 var(--ui); font-variant-numeric: tabular-nums; }
 .rc-cards { display: flex; justify-content: center; gap: 18px; }
 .rc-cards figure { display: grid; justify-items: center; gap: 6px; margin: 0; max-width: 130px; font: 400 .85rem/1.25 var(--ui); }
 .rc-cards .tr-card { width: 96px; }

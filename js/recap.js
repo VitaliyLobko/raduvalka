@@ -7,6 +7,18 @@ import { sfx } from './sound.js';
 import { petSrc, petName, firstPose, petsReady } from './icons.js';
 import { faceEl, arcName } from './tarotart.js';
 import { RECAP_SEEN } from './newyear.js';
+import { AVIN, AVONA, avatarOf } from './usphoto.js';
+
+// Аватарка половини (або перша літера, якщо фото нема); фото улюбленця — поза «радий», не докачана — головна
+const face = (sd, cls = '') => {
+  const url = avatarOf(sd);
+  return url ? h('img', { class: `rc-ava ${cls}`.trim(), src: url, alt: '' })
+    : h('span', { class: `rc-ava is-letter ${cls}`.trim(), 'aria-hidden': 'true' }, sd === DATA.side ? 'Я' : cap(who().partner)[0]);
+};
+const petPic = (k, cls = '') => {
+  const src = petSrc(k, firstPose(k, 'happy', 'festive', 'party')) || petSrc(k);
+  return src ? h('img', { class: `rc-pet ${cls}`.trim(), src, alt: '' }) : '';
+};
 
 const SLIDE_MS = 7000;
 const plural = (n, [one, few, many]) => {
@@ -45,7 +57,7 @@ function slides(r) {
       icon, title, big: a + b,
       body: [
         h('div', { class: 'rc-bars' }, ...[[me, a], [them, b]].map(([sd, n]) => h('div', { class: `rc-bar${sd === win ? ' is-win' : ''}` },
-          h('span', { class: 'rc-bar-name' }, name(sd)),
+          h('span', { class: 'rc-bar-name' }, face(sd), name(sd)),
           h('span', { class: 'rc-bar-track' }, h('i', { style: `--w:${top ? Math.max(4, (n / top) * 100) : 0}%` })),
           h('b', {}, n.toLocaleString('ru-RU'))))),
         h('p', { class: 'rc-line' }, win ? line(name(win), fem(win)) : tie),
@@ -61,6 +73,7 @@ function slides(r) {
   out.push({
     icon: '🎄', cover: true, title: `Наш ${r.year}`,
     body: [
+      h('div', { class: 'rc-pair' }, face(them, 'is-big'), h('span', { 'aria-hidden': 'true' }, '❤️'), face(me, 'is-big')),
       years > 0 ? h('p', { class: 'rc-line' }, `Вместе уже ${num(years, ['год', 'года', 'лет'])}`) : '',
       days ? h('p', { class: 'rc-sub' }, `И ${num(days, ['день', 'дня', 'дней'])} с Радовалкой. Посмотрим, как ${days < 60 ? 'они прошли' : 'прошёл этот год'}`) : '',
     ],
@@ -79,13 +92,14 @@ function slides(r) {
   const pets = (r.couriers || []).filter((x) => DATA.mascots?.[x.k]);
   if (pets.length) {
     const [k, n] = [pets[0].k, pets[0].n];
-    const pic = petSrc(k, firstPose(k, 'happy', 'festive', 'party'));
     out.push({
       icon: '🐾', title: 'Кто принёс больше писем',
       body: [
-        pic ? h('img', { class: 'rc-pet', src: pic, alt: '' }) : '',
+        petPic(k),
         h('p', { class: 'rc-line' }, `${petName(k)} — ${DATA.mascots[k].g === 'f' ? 'лучшая почтальонка' : 'лучший почтальон'} года`),
-        h('p', { class: 'rc-sub' }, `${num(n, ['письмо', 'письма', 'писем'])} и картинок${pets.length > 1 ? `. Следом ${pets.slice(1).map((x) => `${petName(x.k)} (${x.n})`).join(' и ')}` : ''}`),
+        h('p', { class: 'rc-sub' }, `${num(n, ['письмо', 'письма', 'писем'])} и картинок`),
+        pets.length > 1 ? h('div', { class: 'rc-runners' }, ...pets.slice(1).map((x, j) => h('figure', {}, petPic(x.k, 'is-small'),
+          h('figcaption', {}, `${j + 2}. ${petName(x.k)}`, h('small', {}, String(x.n)))))) : '',
       ],
     });
   }
@@ -98,7 +112,7 @@ function slides(r) {
       icon: '🔮', title: 'Карта года',
       body: [
         h('div', { class: 'rc-cards' }, ...cards.map(([sd, whose]) => h('figure', {}, faceEl(r.tday[sd].arc, 'is-mini'),
-          h('figcaption', {}, h('b', {}, whose), h('span', {}, arcName(r.tday[sd].arc)), h('small', {}, num(r.tday[sd].n, ['раз', 'раза', 'раз'])))))),
+          h('figcaption', {}, h('b', {}, face(sd, 'is-tiny'), whose), h('span', {}, arcName(r.tday[sd].arc)), h('small', {}, num(r.tday[sd].n, ['раз', 'раза', 'раз'])))))),
         h('p', { class: 'rc-sub' }, 'Чаще всего выпадала в «Карте дня»'),
       ],
     });
@@ -108,7 +122,8 @@ function slides(r) {
   out.push({
     icon: '🥂', final: true, title: `С Новым ${r.year + 1}!`,
     body: [
-      a + b ? h('p', { class: 'rc-line' }, `Счёт года: ты ${a} — ${b} ${who().partner}`) : '',
+      a + b ? h('div', { class: 'rc-score' }, face(me, 'is-big'), h('b', {}, `${a} : ${b}`), face(them, 'is-big')) : '',
+      a + b ? h('p', { class: 'rc-line' }, `Счёт года: ты ${a}, ${who().partner} ${b}`) : '',
       h('p', { class: 'rc-sub' }, a === b ? 'Ничья, как и положено паре' : 'Посмотрим, кто отыграется в следующем году'),
     ],
   });
@@ -126,7 +141,9 @@ export async function openRecap({ auto = false } = {}) {
   document.body.append(box);
   box.focus();
   let r;
-  try { [r] = await Promise.all([get('recap'), petsReady()]); } catch { toast('Не получилось посчитать — нет связи'); close(); return; }
+  // Фото улюбленців і аватарки — не довше 3 с: без них слайди однаково покажуться
+  const soon = (pr) => Promise.race([pr.catch(() => {}), new Promise((ok) => { setTimeout(ok, 3000); })]);
+  try { [r] = await Promise.all([get('recap'), soon(petsReady()), soon(AVIN.ready()), soon(AVONA.ready())]); } catch { toast('Не получилось посчитать — нет связи'); close(); return; }
   if (!box.isConnected) return;
   if (auto) { try { localStorage.setItem(RECAP_SEEN, String(r.year)); } catch { /* приватне вікно */ } }
   const list = slides(r);
