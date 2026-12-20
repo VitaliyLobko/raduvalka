@@ -634,6 +634,7 @@ async function route(req, env, ctx, info = {}) {
   }
 
   if (path === 'capsule') return capsuleRoute(req, env, side, m, notify);
+  if (path === 'recap' && req.method === 'GET') return json(await recapStats(env.DB));
 
   // Поки писати листи й конверти в застосунку не можна — їх кладе він своїм ключем
   // Увесь запас ідей «Планов» — лише для нього (перегляд у меню «Отладка»)
@@ -7622,6 +7623,50 @@ export const nyCallNote = () => ({
 // ── «⏳ Капсула времени»: лист другому, що відкриється 31.12 наступного року о 12:00 за Києвом. Пишуть з 25.12 по 1.01,
 // по одному від кожного (можна змінити чи прибрати, поки не відкрився). Це звичайний святковий лист (kind date) з env 'capsule':
 // його доставить cronPush; до того другий бачить лише, що лист є, а у відправника його нема в стрічці (висів би вгорі цілий рік)
+// «📊 Наш <рік>»: підсумки року історіями (js/recap.js) — лише кількості, тексти запечатані й серверу не видні.
+// Рік — той, що закінчується: до 31.12 включно поточний, у січні — минулий. Межі року за Києвом (узимку UTC+2);
+// година й день для «полуночника» та «найбалакучішого дня» — теж за зимовим часом: дані року з кінця листопада
+const RECAP_TZ_MS = 2 * 3600 * 1000;
+export function recapYear(now = Date.now()) {
+  const d = new Intl.DateTimeFormat('en-CA', { timeZone: STOCK_TZ }).format(new Date(now));
+  const y = Number(d.slice(0, 4));
+  return d.slice(5, 7) === '01' ? y - 1 : y;
+}
+export async function recapStats(db, now = Date.now()) {
+  const year = recapYear(now);
+  const from = Date.UTC(year, 0, 1) - RECAP_TZ_MS;
+  const to = Math.min(now, Date.UTC(year + 1, 0, 1) - RECAP_TZ_MS);
+  const all = (sql, ...args) => db.prepare(sql).bind(...args).all().then((r) => r.results || []);
+  const pair = (rows, key = 'src') => Object.fromEntries(SIDES.map((sd) => [sd, rows.find((r) => r[key] === sd)?.n || 0]));
+  // Листи: чат (now), конверти (env), «на ранок» (date) — без заготовок і капсул; ще не показані (at у майбутньому) — не рахуємо
+  const LET = "created >= ? AND created < ? AND at <= ? AND kind IN ('now', 'env', 'date') AND env IS NOT 'capsule'";
+  const [chat, envs, calls, marks, memes, gifts, tday, top, night, couriers, first] = await Promise.all([
+    all(`SELECT src, count(*) n FROM letters WHERE ${LET} AND kind = 'now' GROUP BY src`, from, to, now),
+    all(`SELECT count(*) n FROM letters WHERE ${LET} AND kind = 'env'`, from, to, now),
+    all("SELECT side, count(*) n, sum(json_extract(mood, '$.dur')) dur, max(json_extract(mood, '$.dur')) top FROM marks WHERE kind = 'call' AND at >= ? AND at < ? AND json_extract(mood, '$.dur') IS NOT NULL GROUP BY side", from, to),
+    all("SELECT kind, side, count(*) n FROM marks WHERE kind IN ('heart', 'ok', 'ask') AND at >= ? AND at < ? GROUP BY kind, side", from, to),
+    all('SELECT src, count(*) n FROM memes WHERE created >= ? AND created < ? GROUP BY src', from, to),
+    all('SELECT count(*) n FROM wishes WHERE gifted >= ? AND gifted < ?', from, to),
+    all("SELECT side, json_extract(mood, '$.arc') arc, count(*) n, max(at) last FROM marks WHERE kind = 'tday' AND json_extract(mood, '$.opened') IS NOT NULL AND at >= ? AND at < ? GROUP BY side, arc ORDER BY n DESC, last DESC", from, to),
+    all(`SELECT date((created + ${RECAP_TZ_MS}) / 1000, 'unixepoch') d, count(*) n FROM letters WHERE ${LET} AND kind = 'now' GROUP BY d ORDER BY n DESC, d DESC LIMIT 1`, from, to, now),
+    all(`SELECT src, count(*) n FROM letters WHERE ${LET} AND kind = 'now' AND CAST(strftime('%H', (created + ${RECAP_TZ_MS}) / 1000, 'unixepoch') AS INTEGER) < 5 GROUP BY src`, from, to, now),
+    // Хто з улюбленців приніс більше: листи й фото/гифки разом
+    all(`SELECT mascot k, count(*) n FROM (SELECT mascot FROM letters WHERE ${LET} UNION ALL SELECT mascot FROM memes WHERE created >= ? AND created < ?) WHERE mascot IS NOT NULL GROUP BY mascot ORDER BY n DESC`, from, to, now, from, to),
+    all("SELECT min(created) n FROM letters WHERE kind IN ('now', 'env', 'date')"),
+  ]);
+  const kind = (k) => pair(marks.filter((r) => r.kind === k), 'side');
+  const card = (sd) => { const r = tday.find((x) => x.side === sd); return r ? { arc: TAROT_ARC[r.arc], n: r.n } : null; };
+  return {
+    year, first: first[0]?.n || null,
+    chat: pair(chat), envelopes: envs[0]?.n || 0,
+    calls: { ...pair(calls, 'side'), dur: calls.reduce((a, r) => a + (r.dur || 0), 0), top: Math.max(0, ...calls.map((r) => r.top || 0)) },
+    heart: kind('heart'), ok: kind('ok'), ask: kind('ask'),
+    memes: pair(memes), gifts: gifts[0]?.n || 0,
+    tday: { vin: card('vin'), vona: card('vona') },
+    top: top[0] ? { date: top[0].d, n: top[0].n } : null,
+    night: pair(night), couriers: couriers.slice(0, 3),
+  };
+}
 const CAPSULE_HOUR_UTC = 10;
 export function capsuleWindow(now = Date.now()) {
   const [y, md] = (([d]) => [Number(d.slice(0, 4)), d.slice(5)])([new Intl.DateTimeFormat('en-CA', { timeZone: STOCK_TZ }).format(new Date(now))]);

@@ -45,7 +45,7 @@ import { setSwap, swapRow } from './swap.js';
 import { maybeCookie } from './cookie.js';
 import { burst, loadFxLive } from './fx.js';
 import { markFestive, writeDecor, arrowArrived, moonArrived } from './depth.js';
-import { checkNewYear, nyWishMonth, openNyWish, capsuleRow } from './newyear.js';
+import { checkNewYear, nyWishMonth, openNyWish, capsuleRow, recapOpenNow, recapDue, recapYear } from './newyear.js';
 import { ask } from './ask.js';
 
 // Небо його половини — під усім, фіксоване; на її половині сховане стилем
@@ -698,6 +698,7 @@ function refreshAll() {
   checkUpdate();
   markFestive();
   checkNewYear();
+  showRecap();
   setTimeout(maybeCookie, 1500);
   refreshLetter();
   loadSos();
@@ -752,6 +753,11 @@ function setupCycle() {
   }).catch(() => {});
 }
 
+// «📊 Наш <рік>» 31.12 — сам при першому заході (карта дня тоді лишається в чаті)
+function showRecap() {
+  if (!recapDue() || document.querySelector('.welcome, .tour')) return;
+  import('./recap.js').then((m) => m.openRecap({ auto: true })).catch(() => {});
+}
 // «☀️ Карта дня»: раз на добу завести свою (сервер вдруге нічого не змінює) — у чаті з'явиться сорочкою догори
 function tarotToday() {
   if (!DATA.tarot) return;
@@ -766,7 +772,7 @@ function tarotToday() {
     // У день народження будь-кого з двох — теж лише в чаті: в іменинника першим сам з'являється торт, у другого — шарики
     if (!r.tday.opened && !bdayToday()) {
       setTimeout(() => {
-        if (document.querySelector('.sheet, .ask, .welcome, .tour')) return;
+        if (document.querySelector('.sheet, .ask, .welcome, .tour, .recap')) return;
         import('./tarotday.js').then((m) => m.tdayPop(r.tday)).catch(() => {});
       }, 1200);
     }
@@ -995,6 +1001,11 @@ function openAbout(showNews, warm) {
           close();
           try { (await import('./playlist.js')).openPlaylist(); } catch { toast('Не открылось — обнови Радовалку'); }
         }),
+        // «📊 Наш <рік>»: підсумки року історіями — з 31.12 по 14.01
+        recapOpenNow() ? aboutRow('📊', `Наш ${recapYear()}`, 'Итоги года историями: кто больше писал, звонил и слал сердечки', async () => {
+          close();
+          try { (await import('./recap.js')).openRecap(); } catch { toast('Не открылось — обнови Радовалку'); }
+        }) : null,
         // «⏳ Капсула времени»: лист другому, що відкриється через рік (пишуть 25.12–1.01)
         capsuleRow() ? aboutRow('⏳', 'Капсула времени', `Письмо ${DATA.side === 'vin' ? 'ей' : 'ему'}, которое откроется через год`, async () => {
           close();
@@ -1261,6 +1272,7 @@ async function start() {
   checkUpdate();
   markFestive();
   checkNewYear();
+  showRecap();
   // У «печенькин день» — печенька з передбаченням, трохи згодом після входу
   setTimeout(maybeCookie, 1500);
   // Інші пози улюбленців і оболонка в кеш — коли перший екран уже показано і його запити пішли

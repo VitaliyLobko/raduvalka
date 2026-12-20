@@ -52,6 +52,21 @@ export function capsuleRemember(data) {
   try { localStorage.setItem(CAPSULE, data.mine.length || data.theirs.length ? '1' : '0'); } catch { /* приватне вікно */ }
 }
 export const capsuleRow = () => { try { return capsuleOpenNow() || localStorage.getItem(CAPSULE) === '1'; } catch { return capsuleOpenNow(); } };
+// «📊 Наш <рік>» (js/recap.js): вікно показу — 31.12 і до 14.01 включно (за Києвом); рік — той, що закінчується
+export const recapYear = (now = new Date()) => { const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(now); return Number(d.slice(0, 4)) - (d.slice(5, 7) === '01' ? 1 : 0); };
+export function recapOpenNow(now = new Date()) {
+  const md = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(now).slice(5);
+  return md === '12-31' || (md.startsWith('01-') && md <= '01-14');
+}
+export const RECAP_SEEN = 'radovalka:recap-seen';
+// 31.12 перший захід (до 23:00 — далі вже новорічна ніч) — показати самому, раз на рік на цьому телефоні
+export function recapDue(now = new Date()) {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+    .formatToParts(now).reduce((o, x) => ({ ...o, [x.type]: x.value }), {});
+  if (`${p.month}-${p.day}` !== '12-31' || Number(p.hour) >= 23) return false;
+  try { return localStorage.getItem(RECAP_SEEN) !== p.year; } catch { return false; }
+}
+
 const COLORS = ['#FFD24A', '#FF5C7A', '#5CD6A0', '#6FA8FF', '#C98BFF', '#FFFFFF', '#FF9A3C'];
 // Дата й час за Києвом: [місяць, день, секунд від півночі, рік]
 function kyiv() {
