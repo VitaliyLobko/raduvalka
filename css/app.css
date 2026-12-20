@@ -7568,6 +7568,7 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .tr-ribbon { fill: #E8C06A; }
 .tr-ribbon-line { stroke: #3A0A1F; }
 .tr-num { font: 700 7.2px 'Playfair Display', serif; letter-spacing: .6px; fill: #F3CD85; text-anchor: middle; }
+.tr-num.is-long { font-size: 5.6px; letter-spacing: .2px; }
 .tr-name { font: 400 10.5px 'Marck Script', cursive; fill: #3A0A1F; text-anchor: middle; }
 /* Віяло: 22 сорочки дугою від спільного центру внизу; палець веде — карта під ним піднімається */
 .tr-fan { position: relative; height: 190px; margin: 4px -16px -6px; overflow: hidden; touch-action: none; cursor: pointer; }
@@ -8325,6 +8326,9 @@ html.is-still .wx-real.is-fog i { animation: none; }
 
 /* «📖 Колода» (js/tarotdeck.js): сітка 6 у ряд на один екран; карта крупно зі значенням */
 .tr-deck-link { justify-self: center; margin-top: 2px; padding: 8px 12px; border: 0; border-radius: 999px; background: none; color: #F3CD85; font: 600 .9375rem/1.2 var(--ui); text-decoration: underline; text-underline-offset: 3px; }
+.tr-deck-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .07); }
+.tr-deck-tab { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 2px; border: 0; border-radius: 999px; background: none; color: inherit; opacity: .75; font: 500 .8125rem/1 var(--ui); }
+.tr-deck-tab[aria-selected="true"] { background: #F3CD85; color: #3A2205; opacity: 1; font-weight: 700; }
 .tr-deck { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 6px; }
 .tr-deck-cell { position: relative; padding: 0; border: 0; background: none; border-radius: 6px; }
 .tr-deck-cell .tr-card.is-deck { width: 100%; border-radius: 5px; }

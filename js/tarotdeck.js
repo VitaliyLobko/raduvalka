@@ -1,10 +1,19 @@
-// «📖 Колода»: довідник 22 старших арканів. Сітка на один екран; тап — карта крупно з сучасним значенням (суть, порада,
-// питання дня) і скільки разів випадала тобі картою дня; листати — стрілками, свайпом чи клавішами
+// «📖 Колода»: довідник усіх 78 карт — вкладки «Старшие» і чотири масті, сітка вкладки на один екран; тап — карта
+// крупно з сучасним значенням (суть, порада, питання дня) і скільки разів випадала тобі картою дня; листати в межах
+// вкладки — стрілками, свайпом чи клавішами
 import { get } from './api.js';
 import { h } from './ui.js';
 import { faceEl, arcName } from './tarotart.js';
 
-const times = (n) => `${n} ${n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'раза' : 'раз'}`;
+const times = (n) => `${n} ${n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'раза' : 'раз'}`;
+const GROUPS = [
+  ['major', 'Старшие', '22 старших аркана — большие темы и повороты'],
+  ['wands', 'Жезлы', 'Огонь: желания, планы, смелость'],
+  ['cups', 'Кубки', 'Вода: чувства, нежность, отношения'],
+  ['swords', 'Мечи', 'Воздух: мысли, слова, решения'],
+  ['pentacles', 'Пентакли', 'Земля: деньги, дом, тело, дела'],
+];
+const groupOf = (arc) => (arc.includes('-') ? arc.split('-')[0] : 'major');
 
 export async function openDeck() {
   const { gameSheet } = await import('./games.js');
@@ -12,11 +21,22 @@ export async function openDeck() {
   let cards;
   try { cards = (await get('tarot/deck')).cards; } catch { sh.body.replaceChildren(h('p', { class: 'tr-sub' }, 'Нет связи — попробуй позже')); return; }
   if (!sh.body.isConnected) return;
-  sh.body.replaceChildren(
-    h('p', { class: 'tr-sub' }, '22 старших аркана. Тапни по карте — что она значит'),
-    h('div', { class: 'tr-deck' }, ...cards.map((c, i) => h('button', {
-      type: 'button', class: 'tr-deck-cell', 'aria-label': arcName(c.arc), onclick: () => view(cards, i),
-    }, faceEl(c.arc, 'is-deck'), c.n ? h('span', { class: 'tr-deck-n', 'aria-label': `выпадала ${times(c.n)}` }, `×${c.n}`) : null))));
+  // Вкладки — лише ті групи, що прийшли з сервера (до молодших — одна «Старшие», без смужки вкладок)
+  const groups = GROUPS.map(([key, label, sub]) => ({ key, label, sub, cards: cards.filter((c) => groupOf(c.arc) === key) }))
+    .filter((g) => g.cards.length);
+  const sub = h('p', { class: 'tr-sub' });
+  const grid = h('div', { class: 'tr-deck' });
+  const tabs = h('div', { class: 'tr-deck-tabs', role: 'tablist', 'aria-label': 'Части колоды', hidden: groups.length < 2 },
+    ...groups.map((g) => h('button', { type: 'button', role: 'tab', class: 'tr-deck-tab', 'data-k': g.key, onclick: () => show(g) }, g.label)));
+  function show(g) {
+    for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.k === g.key));
+    sub.textContent = `${g.sub}. Тапни по карте — что она значит`;
+    grid.replaceChildren(...g.cards.map((c, i) => h('button', {
+      type: 'button', class: 'tr-deck-cell', 'aria-label': arcName(c.arc), onclick: () => view(g.cards, i),
+    }, faceEl(c.arc, 'is-deck'), c.n ? h('span', { class: 'tr-deck-n', 'aria-label': `выпадала ${times(c.n)}` }, `×${c.n}`) : null)));
+  }
+  sh.body.replaceChildren(tabs, sub, grid);
+  show(groups[0]);
 }
 
 // Карта крупно поверх усього; ✕ чи Escape — назад до сітки

@@ -37,7 +37,13 @@ export const ARCANA = {
   death: ['XIII', 'Перемена'], temperance: ['XIV', 'Умеренность'], devil: ['XV', 'Искушение'], tower: ['XVI', 'Башня'],
   star: ['XVII', 'Звезда'], moon: ['XVIII', 'Луна'], sun: ['XIX', 'Солнце'], judgement: ['XX', 'Суд'], world: ['XXI', 'Мир'],
 };
-export const arcName = (arc) => (ARCANA[arc] ? `${ARCANA[arc][0]} ${ARCANA[arc][1]}` : '');
+// Молодші аркани: у картуші — ранг, на стрічці — масть, повна назва — третім ([num, стрічка, «Десятка Кубков»])
+const SUITS = { wands: 'Жезлов', cups: 'Кубков', swords: 'Мечей', pentacles: 'Пентаклей' };
+const RANKS = [['ace', 'Туз', 'Туз'], ['2', 'II', 'Двойка'], ['3', 'III', 'Тройка'], ['4', 'IV', 'Четвёрка'], ['5', 'V', 'Пятёрка'],
+  ['6', 'VI', 'Шестёрка'], ['7', 'VII', 'Семёрка'], ['8', 'VIII', 'Восьмёрка'], ['9', 'IX', 'Девятка'], ['10', 'X', 'Десятка'],
+  ['page', 'Паж', 'Паж'], ['knight', 'Рыцарь', 'Рыцарь'], ['queen', 'Королева', 'Королева'], ['king', 'Король', 'Король']];
+for (const [s, suit] of Object.entries(SUITS)) for (const [r, num, word] of RANKS) ARCANA[`${s}-${r}`] = [num, suit, `${word} ${suit}`];
+export const arcName = (arc) => (ARCANA[arc] ? ARCANA[arc][2] || `${ARCANA[arc][0]} ${ARCANA[arc][1]}` : '');
 
 // Рамка у координатах карти 90×150 (3:5): дві лінії, кути-завитки, картуш із цифрою вгорі, золота стрічка з імʼям унизу
 const corner = (t) => `<g transform="${t}"><path class="tr-g" d="M7 20V12Q7 7 12 7H20"/><path class="tr-g tr-gt" d="M10 17q0-7 7-7"/><circle class="tr-gs" cx="12" cy="12" r=".9"/><path class="tr-g tr-gt" d="M7 24v2M24 7h2"/></g>`;
@@ -52,9 +58,11 @@ export function faceEl(arc, cls = '', rev = false) {
   const [num, name] = ARCANA[arc] || ['', ''];
   if (rev) cls = `${cls} is-rev`.trim();
   const fit = name.length > 9 ? ' textLength="52" lengthAdjust="spacingAndGlyphs"' : '';
+  // Довгий ранг молодших («Королева», «Рыцарь») — дрібнішим шрифтом, у межах картуша
+  const numFit = num.length > 4 ? ' class="tr-num is-long" textLength="27" lengthAdjust="spacingAndGlyphs"' : ' class="tr-num"';
   return h('div', {
-    class: `tr-card tr-face ${cls}`.trim(), role: 'img', 'aria-label': `${num} ${name}${rev ? ', перевёрнутая' : ''}`,
-    html: `<img class="tr-pic" src="art/tarot/${arc}.webp" alt="" decoding="async"><svg class="tr-frame" viewBox="0 0 90 150" aria-hidden="true">${FRAME}<text class="tr-num" x="45" y="18">${num}</text><text class="tr-name" x="45" y="139"${fit}>${name}</text></svg>`,
+    class: `tr-card tr-face ${cls}`.trim(), role: 'img', 'aria-label': `${arcName(arc)}${rev ? ', перевёрнутая' : ''}`,
+    html: `<img class="tr-pic" src="art/tarot/${arc}.webp" alt="" decoding="async"><svg class="tr-frame" viewBox="0 0 90 150" aria-hidden="true">${FRAME}<text${numFit} x="45" y="18">${num}</text><text class="tr-name" x="45" y="139"${fit}>${name}</text></svg>`,
   });
 }
 
