@@ -4,6 +4,7 @@
 import { DATA, who } from './data.js';
 import { get, send, save, postAudio } from './api.js';
 import { h, toast, cap, reduceMotion, hhmm, dayMonth, dayMonthYear, dayWord, VIDEO_ICON, PHONE_ICON } from './ui.js';
+import { PAIRED, pairFx } from './pairfx.js';
 import { media, memeUrl, REACTIONS, REACT_GROUPS, REACT_TOP, reactFace, freeStyle, gifOver, stickParse, stickImg } from './memes.js';
 import { learned, learn, nudge, hintBar } from './swipehint.js';
 import { mascotImg, petFor, petName, firstPose, letterPose } from './icons.js';
@@ -709,6 +710,39 @@ function callRow(n) {
 // Реакції: довге натискання на чуже повідомлення — рядок значків над ним; тап — поставити, ще тап — зняти
 const canReact = (it) => (it.type === 'in' && !it.l.tpl) || (it.type === 'meme' && !it.m.mine);
 const reactionOf = (it) => (it.type === 'meme' ? it.m.reaction : it.l?.reaction) || null;
+// Парні реакції (js/pairfx.js): автор відповідає тапом по 🥂🍷☕🤗 — paired, коли це сталось
+const pairedOf = (it) => (it.type === 'meme' ? it.m.paired : it.l?.paired) || null;
+const PAIR_SEEN = 'radovalka:pair-seen';
+const DAY_PAIR = 24 * 3600 * 1000;
+const pairSeen = () => { try { return JSON.parse(localStorage.getItem(PAIR_SEEN)) || []; } catch { return []; } };
+const markPair = (key) => { try { localStorage.setItem(PAIR_SEEN, JSON.stringify([key, ...pairSeen().filter((k) => k !== key)].slice(0, 200))); } catch { /* приватне вікно */ } };
+const doubleFace = (g) => h('span', { class: 'pair-face' }, reactFace(g), reactFace(g));
+// Автор: тап по парній реакції другого — чокнутись у відповідь (уже — просто переглянути)
+async function pairBack(it) {
+  const live = it.type === 'meme' ? liveMeme(it.m) : it.l;
+  const glyph = live.reaction;
+  pairFx(glyph);
+  if (live.paired) return;
+  live.paired = Date.now();
+  markPair(`${it.key}:${glyph}`);
+  setTimeout(draw, 400);
+  try {
+    await send(it.type === 'meme' ? `memes/${live.id}` : `letters/${live.id}?pair=1`, 'PUT', { pair: true });
+  } catch {
+    live.paired = null;
+    draw();
+    toast('Не получилось — нет связи');
+  }
+}
+// Той, хто поставив: другий відповів, поки мене не було — анімація раз, коли повідомлення на екрані (свіже, до тижня)
+const pairIo = 'IntersectionObserver' in self ? new IntersectionObserver((list) => list.forEach((e) => {
+  if (!e.isIntersecting) return;
+  pairIo.unobserve(e.target);
+  const { pairKey, pairGlyph } = e.target.dataset;
+  if (!pairKey || pairSeen().includes(pairKey)) return;
+  markPair(pairKey);
+  setTimeout(() => pairFx(pairGlyph), 300);
+}), { threshold: 0.6 }) : null;
 function holdToReact(bubble, it, open = openReactions) {
   let timer = 0;
   let x0 = 0;
@@ -868,21 +902,37 @@ function row(it) {
   // Тап по своєму смайлику на чужому повідомленні — змінити чи прибрати
   // Свій смайлик на чужому — прямо на кнопці 🤍 (тап — змінити), окремого рядка не треба
   const heart = reaction && !closed && canReact(it) ? bubble.querySelector('.feed-acts .feed-act[aria-label="Сердечко"]') : null;
+  const paired = PAIRED.includes(reaction) ? pairedOf(it) : null;
   if (heart) {
-    heart.replaceChildren(reactFace(reaction));
+    heart.replaceChildren(paired ? doubleFace(reaction) : reactFace(reaction));
     heart.classList.add('is-reacted');
     heart.setAttribute('aria-label', `Реакция: ${reaction}. Тап — поменять`);
+    // Пара склалась: тап — переглянути анімацію (змінити реакцію — довгим натисканням на повідомлення)
+    if (paired) {
+      heart.classList.add('is-paired');
+      heart.setAttribute('aria-label', `${reaction} вместе. Тап — ещё раз`);
+      heart.addEventListener('click', (e) => { e.stopImmediatePropagation(); e.preventDefault(); pairFx(reaction); }, true);
+    }
   } else if (reaction) {
     bubble.classList.add('has-react');
     const own = !closed && canReact(it);
+    // На моєму — парна реакція другого: блимає й чекає тапу, після — золота подвійна
+    const pairable = !own && mine && PAIRED.includes(reaction);
     bubble.append(h('span', {
-      class: `feed-react${own ? ' is-tap' : ''}`, 'aria-label': `Реакция: ${reaction}`,
-      onclick: own ? (e) => { e.stopPropagation(); openReactions(bubble, it); } : null,
-    }, reactFace(reaction)));
+      class: `feed-react${own || pairable ? ' is-tap' : ''}${pairable ? (paired ? ' is-paired' : ' is-pair-wait') : ''}`,
+      'aria-label': pairable ? (paired ? `${reaction} вместе. Тап — ещё раз` : `${reaction} — тапни, чтобы ответить`) : `Реакция: ${reaction}`,
+      onclick: own ? (e) => { e.stopPropagation(); openReactions(bubble, it); } : pairable ? (e) => { e.stopPropagation(); pairBack(it); } : null,
+    }, paired && pairable ? doubleFace(reaction) : reactFace(reaction)));
   }
   if (!closed && canReact(it)) holdToReact(bubble, it);
   else if (canEdit(it)) holdToReact(bubble, it, openOwnMenu);
   const li = h('li', { class: `feed-row ${mine ? 'is-mine' : 'is-theirs'}${it.type === 'meme' ? ' is-meme' : ''}${closed ? ' is-sealed' : ''}`, 'data-key': it.key }, bubble);
+  // Моя парна реакція, на яку відповіли: показати пару, коли повідомлення вперше на екрані
+  if (paired && heart && pairIo && Date.now() - paired < 7 * DAY_PAIR && !pairSeen().includes(`${it.key}:${reaction}`)) {
+    li.dataset.pairKey = `${it.key}:${reaction}`;
+    li.dataset.pairGlyph = reaction;
+    requestAnimationFrame(() => { if (li.isConnected) pairIo.observe(li); });
+  }
   // Реакція другого на моє: при першому погляді — її анімація (reactIo у watchFresh)
   if (reaction && mine) {
     li.classList.add('has-their-react');

@@ -75,7 +75,9 @@ const VOICE_PER_DAY = 200;
 const FILES_BYTES_PER_DAY = 1024 ** 3;
 const DAY_MS = 24 * 3600 * 1000;
 // Реакції на лист і фото (ставить отримувач; старі 😂 і ❤️ мемчиків — серед них)
-const REACTIONS = ['❤️', '😍', '😂', '🥺', '🍓', '🫦', '🙏', '😎', '🫡', '🤯', '🤷', '🔥', '😴', '🤗', '😢', '🙃', '🍀', '💯', '😘', '🫶', '👏', '🎉', '💪', '🙈', '👀', '😱', '🤔', '🌹', '☕', '😇', '👍', '☀️', '🌙', '🍷', '🍕', '🥶', '🥵', '🤒', '🌈', '😏', '🪐', '🏹', '🐾', '🧸', '🤣', '🫣', '🌸', '⭐', '🎖️', '🛡️', '🚀', '🍿', '💊', '🤮', '🌌', '😉', '🍒', '🪖', '🎁', '👌', '✅', '❌', '👎', '🤝', '⏳', '🤞', '🙅', '🤪'];
+const REACTIONS = ['🥂', '❤️', '😍', '😂', '🥺', '🍓', '🫦', '🙏', '😎', '🫡', '🤯', '🤷', '🔥', '😴', '🤗', '😢', '🙃', '🍀', '💯', '😘', '🫶', '👏', '🎉', '💪', '🙈', '👀', '😱', '🤔', '🌹', '☕', '😇', '👍', '☀️', '🌙', '🍷', '🍕', '🥶', '🥵', '🤒', '🌈', '😏', '🪐', '🏹', '🐾', '🧸', '🤣', '🫣', '🌸', '⭐', '🎖️', '🛡️', '🚀', '🍿', '💊', '🤮', '🌌', '😉', '🍒', '🪖', '🎁', '👌', '✅', '❌', '👎', '🤝', '⏳', '🤞', '🙅', '🤪'];
+// Парні реакції: отримувач ставить, автор відповідає тапом по ній — у обох анімація (🥂🍷☕ чокнутися, 🤗 обійми)
+const PAIRED = ['🥂', '🍷', '☕', '🤗'];
 // stock — «в запас»: без дати; утром, коли листа на сьогодні нема, cron робить із найстарішого «На утро»
 const LETTER_KINDS = ['now', 'morning', 'env', 'date', 'stock'];
 // Ранок як у «На утро» на телефоні (js/write.js MORNING_HOUR); пояс — якщо отримувач ще не дав сповіщень
@@ -139,6 +141,9 @@ const MIGRATIONS = [
   'ALTER TABLE memes ADD COLUMN gone INTEGER',
   // Реакція отримувача на лист (з REACTIONS) — відправник бачить її значком на своєму повідомленні
   'ALTER TABLE letters ADD COLUMN reaction TEXT',
+  // Парна реакція (PAIRED): автор відповів тією ж — коли; знята чи змінена реакція скидає
+  'ALTER TABLE letters ADD COLUMN paired INTEGER',
+  'ALTER TABLE memes ADD COLUMN paired INTEGER',
   // Файл «як файл» (R2): JSON { n — назва (e1.), t — тип, s — розмір }
   'ALTER TABLE memes ADD COLUMN file TEXT',
   // Вкладення листа в конверт (JSON): k — photo | voice | song (байти в R2 l-<id>: t — тип, s — розмір, d — секунди голосу,
@@ -907,10 +912,14 @@ async function memesRoute(req, db, side, rest, notify, files) {
   }
 
   // Реакцію й відповідь ставить лише отримувач; null — зняти. Лише поля із запиту:
-  // відповідь без reaction не має стерти реакцію
+  // відповідь без reaction не має стерти реакцію. Автор може лише відповісти на парну реакцію ({ pair: true })
   if (m === 'PUT' && !sub) {
-    if (meme.dst !== side) throw fail(403, 'forbidden');
     const b = await readJson(req);
+    if (meme.src === side && b.pair) {
+      const at = await pairUp(db, 'memes', meme, side, notify);
+      return json(view({ ...meme, paired: at }, side));
+    }
+    if (meme.dst !== side) throw fail(403, 'forbidden');
     const next = { ...meme };
     if ('reaction' in b) {
       if (b.reaction !== null && !REACTIONS.includes(b.reaction)) throw fail(400, 'reaction');
@@ -920,8 +929,13 @@ async function memesRoute(req, db, side, rest, notify, files) {
       next.reply = clip(b.reply, MAX_LETTER) || null;
       next.replied = next.reply ? Date.now() : null;
     }
-    await db.prepare('UPDATE memes SET reaction = ?, reply = ?, replied = ? WHERE id = ?')
-      .bind(next.reaction ?? null, next.reply ?? null, next.replied ?? null, id).run();
+    // Інша реакція — парність скидається; нова парна — автору запрошення
+    if ((next.reaction ?? null) !== (meme.reaction ?? null)) {
+      next.paired = null;
+      if (PAIRED.includes(next.reaction)) notify.send(meme.src, pairAskNote(side, next.reaction));
+    }
+    await db.prepare('UPDATE memes SET reaction = ?, reply = ?, replied = ?, paired = ? WHERE id = ?')
+      .bind(next.reaction ?? null, next.reply ?? null, next.replied ?? null, next.paired ?? null, id).run();
     if (next.reply && next.reply !== meme.reply) notify.send(meme.src, replyNote(side, meme.url ? 'gif' : meme.file ? 'file' : 'photo'));
     return json(view(next, side));
   }
@@ -2203,6 +2217,10 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
   if (m === 'DELETE' && sub === 'media') return dropItem(db, side, files, r, Number(arg));
   if (sub) throw fail(404, 'not found');
 
+  // Автор відповідає на парну реакцію другого (?pair=1) — раніше за правку тексту
+  if (m === 'PUT' && r.src === side && new URL(req.url).searchParams.get('pair') === '1') {
+    return json({ ok: true, paired: await pairUp(db, 'letters', r, side, notify) });
+  }
   // Звичайний лист у чаті — виправити текст до доби після відправки, навіть прочитаний: у обох «изменено»
   // (ще не прийшов «Ко времени» — без позначки). Без push: виправлення — не нове повідомлення
   if (m === 'PUT' && r.src === side && (r.kind === 'now' || r.kind === 'morning')) {
@@ -2243,10 +2261,10 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
     return json({ ok: true });
   }
 
-  // Отримувач: відкрив, ❤️, відповідь
+  // Отримувач: відкрив, ❤️, відповідь. Автор — лише відповісти на парну реакцію ({ pair: true })
   if (m === 'PUT') {
-    if (r.dst !== side) throw fail(403, 'forbidden');
     const b = await readJson(req);
+    if (r.dst !== side) throw fail(403, 'forbidden');
     // Лише поля із запиту: «відкрив» і ❤️ можуть летіти одночасно, і старе прочитане не має затерти нове
     const sets = [];
     const args = [];
@@ -2258,6 +2276,10 @@ async function lettersRoute(req, db, side, rest, notify, files, hard) {
       if (b.reaction !== null && !REACTIONS.includes(b.reaction)) throw fail(400, 'reaction');
       sets.push('reaction = ?');
       args.push(b.reaction);
+      if (b.reaction !== (r.reaction ?? null)) {
+        sets.push('paired = NULL');
+        if (PAIRED.includes(b.reaction)) notify.send(r.src, pairAskNote(side, b.reaction));
+      }
     }
     // ❤️ — відправнику push, але раз на лист: зняла й поставила знову — без повтору
     if (b.liked && !r.liked && !(await getDoc(db, `likepush:${r.id}`))) {
@@ -2428,10 +2450,10 @@ async function feedPage(db, side, url) {
   const sentAt = "CASE WHEN kind = 'env' THEN created ELSE at END";
   const cut = await stormCut(db, side);
   const [inbox, sent, memes, news, marks, gifted, aiIdeas] = await Promise.all([
-    db.prepare('SELECT id, kind, text, quote, at, mascot, opened, liked, reply, reaction, scratched, edited, media, quiet, at AS t FROM letters '
+    db.prepare('SELECT id, kind, text, quote, at, mascot, opened, liked, reply, reaction, paired, scratched, edited, media, quiet, at AS t FROM letters '
       + "WHERE dst = ? AND at <= ? AND at < ? AND kind IN ('now', 'morning', 'date') "
       + 'ORDER BY at DESC LIMIT ?').bind(side, Date.now(), before, take).all(),
-    db.prepare(`SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, reaction, stocked, scratched, edited, media, ${sentAt} AS t `
+    db.prepare(`SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, reaction, paired, stocked, scratched, edited, media, ${sentAt} AS t `
       + `FROM letters WHERE src = ? AND kind NOT IN ('stock', 'tpl') AND NOT (env IS 'capsule' AND at > ?) AND ${sentAt} < ? ORDER BY t DESC LIMIT ?`)
       .bind(side, Date.now(), before, take).all(),
     db.prepare('SELECT *, created AS t FROM memes WHERE (src = ? OR (dst = ? AND created < ?)) AND created < ? ORDER BY created DESC LIMIT ?')
@@ -2528,7 +2550,7 @@ async function feedPage(db, side, url) {
   return {
     inbox: of('in').map((r) => ({
       id: r.id, kind: r.kind, text: r.text, quote: r.quote || null, at: r.at, mascot: r.mascot,
-      opened: !!r.opened, liked: !!r.liked, reply: r.reply, reaction: r.reaction || null, scratched: r.scratched || null, edited: r.edited || null, media: mediaOf(r),
+      opened: !!r.opened, liked: !!r.liked, reply: r.reply, reaction: r.reaction || null, paired: r.paired || null, scratched: r.scratched || null, edited: r.edited || null, media: mediaOf(r),
       // «🤫 Тихо» — у неї і в застосунку без вібрації від смайла
       ...(r.quiet ? { quiet: true } : {}),
     })),
@@ -2563,11 +2585,21 @@ async function feedPage(db, side, url) {
   };
 }
 
+// Автор відповідає на парну реакцію: лише раз (повторний тап — те саме), другому — «Дзынь!»
+async function pairUp(db, table, row, side, notify) {
+  if (!PAIRED.includes(row.reaction)) throw fail(409, 'pair');
+  if (row.paired) return row.paired;
+  const at = Date.now();
+  const res = await db.prepare(`UPDATE ${table} SET paired = ? WHERE id = ? AND paired IS NULL AND reaction = ?`).bind(at, row.id, row.reaction).run();
+  if (!res.meta?.changes) throw fail(409, 'pair');
+  notify.send(other(side), pairNote(side, row.reaction));
+  return at;
+}
 // Для телефона: mine — «я надіслав», без внутрішніх src/dst/img
 function view(r, side) {
   return {
     id: r.id, mine: r.src === side, url: r.url || null, caption: r.caption, style: r.style || null, quote: r.quote || null,
-    created: r.created, reaction: r.reaction,
+    created: r.created, reaction: r.reaction, paired: r.paired || null,
     reply: r.reply || null, replied: r.replied || null, gone: r.gone || null, stick: r.stick || null, mascot: r.mascot || null,
     wrap: r.wrap || null, solved: r.solved || null, duo: r.duo ? 1 : null,
     ...(r.file ? { file: JSON.parse(r.file) } : {}),
@@ -3951,7 +3983,7 @@ async function pushSeen(env, side) {
 // Що треба отримати одразу — висока терміновість: Android у сплячому режимі не притримує такі push пачкою.
 // Листи, фото й гифки, відповіді, дзвоночок і відповідь на нього, «Как ты?», «Я в порядке», сердечко, «Да, капитан», ходи в іграх
 // (і 18+: кубики, «Клубничка», «Совпадёт? 🔥»). Хотілки, плани, ❤️ на лист і конверти — звичайні, не горять
-const HIGH_TAGS = /^(letter|meme|reply|bell|bell-answer|ask|checkin|heart|captain|duel|same|hot|berry|gwish|ticket|safe|tarot|call|ny-call)/;
+const HIGH_TAGS = /^(letter|meme|reply|bell|bell-answer|ask|checkin|heart|captain|duel|same|hot|berry|gwish|ticket|safe|tarot|call|ny-call|pair)/;
 function pusher(req, env, ctx) {
   const on = !!env.VAPID_PRIVATE && req.headers.get('x-no-push') !== '1';
   return {
@@ -7240,6 +7272,22 @@ function dicePickNote(from) {
   return { tag: 'gwish', go: 'letter', title: '🃏 Джокер в купоне', body: sender(from, 'Он выбрал, как именно — посмотри', 'Она выбрала, как именно — посмотри') };
 }
 // «🎫 Лотерея желаний»: без текстів желаний — їх видно лише в чаті
+// Парні реакції: запрошення автору й «Дзынь!» тому, хто поставив
+export function pairAskNote(from, glyph) {
+  const body = {
+    '🥂': sender(from, 'Он поднял бокал за твоё сообщение — чокнись в ответ', 'Она подняла бокал за твоё сообщение — чокнись в ответ'),
+    '🍷': sender(from, 'Он поднял бокал вина за твоё сообщение — чокнись в ответ', 'Она подняла бокал вина за твоё сообщение — чокнись в ответ'),
+    '☕': sender(from, 'Он зовёт на кофе вдвоём — чокнись чашкой', 'Она зовёт на кофе вдвоём — чокнись чашкой'),
+    '🤗': sender(from, 'Он тянется обнять — обними в ответ', 'Она тянется обнять — обними в ответ'),
+  }[glyph];
+  return { tag: 'pair', go: 'letter', title: `${glyph} Ждёт ответа`, body };
+}
+export function pairNote(from, glyph) {
+  const body = glyph === '🤗' ? sender(from, 'Он обнял тебя в ответ', 'Она обняла тебя в ответ')
+    : glyph === '☕' ? sender(from, 'Он чокнулся с тобой чашкой', 'Она чокнулась с тобой чашкой')
+      : sender(from, 'Он чокнулся с тобой', 'Она чокнулась с тобой');
+  return { tag: 'pair', go: 'letter', title: glyph === '🤗' ? '🤗 Обнимашки!' : `${glyph} Дзынь!`, body };
+}
 function tarotNote(from, what) {
   if (what === 'new') return { tag: 'tarot', go: 'letter', title: '🔮 Таро', body: sender(from, 'Полина принесла тебе карты от него — вытяни свои', 'Полина принесла тебе карты от неё — вытяни свои') };
   if (what === 'year') return { tag: 'tarot', go: 'letter', title: '🎄 Таро на Новый год', body: sender(from, 'Полина принесла тебе новогодний расклад от него — вытяни три карты', 'Полина принесла тебе новогодний расклад от неё — вытяни три карты') };
