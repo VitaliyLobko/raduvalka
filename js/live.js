@@ -94,7 +94,7 @@ export async function check() {
     // «📹 Видеозвонок» від другого — одразу екран «Ответить / Отклонить»
     if (call) import('./call.js').then((m) => m.incoming(call)).catch(() => {});
     // «Чокнуться» наживо: другий уже з келихом — плашка; пішов — прибрати (старий сервер поля не має)
-    if (clink || document.getElementById('ck-invite')) {
+    if (clink || document.getElementById('clk-invite')) {
       Promise.all([import('./clink.js'), import('./feed.js')]).then(([c, f]) => c.clinkInvite(clink, f.clinkOpts)).catch(() => {});
     }
     // «Могу говорить» — одразу (у мене й у другого); старий сервер поля не має

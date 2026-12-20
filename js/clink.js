@@ -28,14 +28,14 @@ const load = (name) => h('img', { src: `${ART}${name}.webp`, alt: '', draggable:
 function scene(glyph) {
   const k = KINDS[glyph];
   const w = k.h * k.ratio;
-  const title = h('p', { class: 'ck-title' }, '');
-  const sub = h('p', { class: 'ck-sub', 'aria-live': 'polite' }, '');
-  const canvas = h('canvas', { class: 'ck-fx', 'aria-hidden': 'true' });
-  const item = (side) => h('div', { class: `ck-item${side > 0 ? ' is-them' : ''}`, style: `width:${w}px;height:${k.h}px;left:${STAGE_W / 2}px;top:${BASE_Y - k.h}px` }, load(side > 0 ? k.them : k.me));
+  const title = h('p', { class: 'clk-title' }, '');
+  const sub = h('p', { class: 'clk-sub', 'aria-live': 'polite' }, '');
+  const canvas = h('canvas', { class: 'clk-fx', 'aria-hidden': 'true' });
+  const item = (side) => h('div', { class: `clk-item${side > 0 ? ' is-them' : ''}`, style: `width:${w}px;height:${k.h}px;left:${STAGE_W / 2}px;top:${BASE_Y - k.h}px` }, load(side > 0 ? k.them : k.me));
   const me = item(-1);
   const them = item(1);
-  const stage = h('div', { class: 'ck-stage' }, me, them, canvas);
-  const layer = h('div', { class: 'pf-layer ck', style: 'pointer-events:auto' }, title, stage, sub);
+  const stage = h('div', { class: 'clk-stage' }, me, them, canvas);
+  const layer = h('div', { class: 'pf-layer clk', style: 'pointer-events:auto' }, title, stage, sub);
   const ctx = canvas.getContext('2d');
   // Стан: near 0…1 — зближення; meOn/themOn — світіння; ring — поділка кільця; link — нитка; hit — час удару
   const st = { meOn: 0, themOn: 0, wantMe: 0, wantThem: 0, seen: 0.34, wantSeen: 0.34, link: 0, hit: 0, near: 0, bits: [], puffs: [], t0: performance.now() };
@@ -236,10 +236,10 @@ export function openClink({ key, glyph, now = null, done }) {
   let dirty = false;
   let them = {};
   let idle = Date.now();
-  const x = h('button', { type: 'button', class: 'sheet-close ck-x', 'aria-label': 'Закрыть', onclick: () => close() }, '✕');
-  const nowBtn = now ? h('button', { type: 'button', class: 'ck-now', onclick: () => ring(null) }, 'Чокнуться сейчас') : null;
-  const pad = h('button', { type: 'button', class: 'ck-pad', 'aria-label': glyph === '☕' ? 'Держи палец на своей чашке' : 'Держи палец на своём бокале' });
-  s.stage.append(pad, h('span', { class: 'ck-who is-me' }, 'ты'), h('span', { class: 'ck-who is-them' }, partner));
+  const x = h('button', { type: 'button', class: 'sheet-close clk-x', 'aria-label': 'Закрыть', onclick: () => close() }, '✕');
+  const nowBtn = now ? h('button', { type: 'button', class: 'clk-now', onclick: () => ring(null) }, 'Чокнуться сейчас') : null;
+  const pad = h('button', { type: 'button', class: 'clk-pad', 'aria-label': glyph === '☕' ? 'Держи палец на своей чашке' : 'Держи палец на своём бокале' });
+  s.stage.append(pad, h('span', { class: 'clk-who is-me' }, 'ты'), h('span', { class: 'clk-who is-them' }, partner));
   s.layer.setAttribute('role', 'dialog');
   s.layer.setAttribute('aria-label', 'Чокнуться');
   s.layer.append(x);
@@ -322,7 +322,7 @@ export function openClink({ key, glyph, now = null, done }) {
   document.addEventListener('visibilitychange', onShow);
   document.addEventListener('keydown', onKey);
   addEventListener('blur', release);
-  document.getElementById('ck-invite')?.remove();
+  document.getElementById('clk-invite')?.remove();
   open = { key };
   document.body.append(s.layer);
   paint();
@@ -333,7 +333,7 @@ export function openClink({ key, glyph, now = null, done }) {
 // Мітка з live.js: другий відкрив екран і чекає — плашка вгорі; тап — той самий екран тут
 let shown = '';
 export function clinkInvite(c, opts) {
-  const old = document.getElementById('ck-invite');
+  const old = document.getElementById('clk-invite');
   if (!c) { old?.remove(); return; }
   if (open || !KINDS[c.glyph] || document.querySelector('.lock, .welcome') || document.body.classList.contains('is-calling')) return;
   const id = `${c.key}:${c.at}`;
@@ -341,11 +341,11 @@ export function clinkInvite(c, opts) {
   shown = id;
   old?.remove();
   send('clink', 'POST', { key: c.key, on: false, saw: true }).catch(() => {});
-  const pill = h('div', { id: 'ck-invite', class: 'ck-invite', role: 'status' },
+  const pill = h('div', { id: 'clk-invite', class: 'clk-invite', role: 'status' },
     h('img', { src: `${ART}${KINDS[c.glyph].them}.webp`, alt: '' }),
     h('span', {}, `${cap(who().partner)} ${KINDS[c.glyph].up}`),
-    h('button', { type: 'button', class: 'ck-go', onclick: () => { pill.remove(); openClink({ key: c.key, glyph: c.glyph, ...opts(c) }); } }, 'Чокнуться'),
-    h('button', { type: 'button', class: 'ck-no', 'aria-label': 'Закрыть', onclick: () => pill.remove() }, '✕'));
+    h('button', { type: 'button', class: 'clk-go', onclick: () => { pill.remove(); openClink({ key: c.key, glyph: c.glyph, ...opts(c) }); } }, 'Чокнуться'),
+    h('button', { type: 'button', class: 'clk-no', 'aria-label': 'Закрыть', onclick: () => pill.remove() }, '✕'));
   document.body.append(pill);
   navigator.vibrate?.(30);
 }
