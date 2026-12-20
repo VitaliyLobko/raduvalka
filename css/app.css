@@ -7755,6 +7755,10 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .tr-day-text { display: grid; gap: 2px; text-align: center; }
 .tr-day-text b { font: 600 .9375rem/1.2 var(--ui); }
 .tr-day-text span { font: 400 1.375rem/1.2 'Marck Script', cursive; }
+.tr-day-tip, .tr-day-ask { margin: 4px 0 0; font: 400 .875rem/1.3 var(--ui); opacity: .9; }
+.tr-day-tip i, .tr-day-ask i { font-style: normal; font-weight: 700; }
+.tr-sheet .tr-day-tip i, .tr-sheet .tr-day-ask i { color: #F3CD85; }
+.tr-day-ask { font-style: italic; }
 /* Одна-дві карти — місця вдосталь; карта дня в чаті — одна, тож більша */
 .tr-spread.is-n1 .tr-card, .tr-spread.is-n1 .tr-slot, .tr-spread.is-n2 .tr-card, .tr-spread.is-n2 .tr-slot { width: 120px; }
 .tr-day .tr-card.is-mini { width: 84px; }
@@ -7774,6 +7778,8 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 /* Вікно карти дня: велика карта по центру */
 .tr-day-big { display: grid; justify-items: center; margin: 8px 0; }
 .tr-day-big .tr-card { width: 150px; }
+.tr-day-big.is-open { margin: 2px 0; }
+.tr-day-big.is-open .tr-card { width: 122px; }
 .tr-day-flip { cursor: pointer; border-radius: 12px; }
 .tr-day-flip:focus-visible { outline: 2px solid #F3CD85; outline-offset: 4px; }
 /* Відкрита карта — тап відкриває її крупно (zoomCard); вікно фото, але картинка всередині — карта, не фото */

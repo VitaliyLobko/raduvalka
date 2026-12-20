@@ -1,4 +1,5 @@
-// «☀️ Карта дня» в чаті: своя — сорочкою, «Открыть» — лице й світлі слова Уейта; чужа приходить, лише коли відкрита.
+// «☀️ Карта дня» в чаті: своя — сорочкою, «Открыть» — лице, суть карти й порада (у вікні — ще й питання дня); чужа — лише суть,
+// приходить, лише коли відкрита.
 // Першого за день відкриття — вікно на весь екран: Поліна з картою, тап перевертає
 import { who } from './data.js';
 import { h, toast } from './ui.js';
@@ -13,7 +14,10 @@ const openDay = async (n) => {
   if (r?.tday) Object.assign(n, r.tday);
   document.dispatchEvent(new CustomEvent('radovalka:marked'));
 };
-const opened = (n) => h('p', { class: 'tk-status tr-day-text' }, h('b', {}, arcName(n.arc)), h('span', {}, n.text));
+// Порада й питання — лише своєї карти (старий воркер їх не дає)
+const opened = (n, ask = false) => h('div', { class: 'tk-status tr-day-text' }, h('b', {}, arcName(n.arc)), h('span', {}, n.text),
+  n.mine && n.tip ? h('p', { class: 'tr-day-tip' }, h('i', {}, 'Совет: '), n.tip) : '',
+  ask && n.mine && n.ask ? h('p', { class: 'tr-day-ask' }, h('i', {}, 'Вопрос дня: '), n.ask) : '');
 
 export function tdayCard(n) {
   const card = h('div', { class: 'duel-card tk-card tr-feed tr-day' });
@@ -52,11 +56,13 @@ export async function tdayPop(n) {
     try { await openDay(n); paint(); } catch { toast('Не открылось — нет связи'); } finally { busy = false; }
   }
   function paint() {
+    // Відкрита — трохи менша: під нею ще порада й питання дня, а все має влізти в екран
+    slot.classList.toggle('is-open', !!n.opened);
     slot.replaceChildren(n.opened ? zoomable(faceEl(n.arc), n.arc, n.text) : h('div', {
       class: 'tr-day-flip', role: 'button', tabindex: '0', 'aria-label': 'Перевернуть карту', onclick: flip,
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } },
     }, backEl('is-glow')));
-    if (n.opened) tip.replaceWith(opened(n), h('p', { class: 'tr-hint' }, 'Нажми на карту, чтобы рассмотреть'));
+    if (n.opened) tip.replaceWith(opened(n, true), h('p', { class: 'tr-hint' }, 'Нажми на карту, чтобы рассмотреть'));
   }
   sh.body.append(polinaSays(h('p', { class: 'tr-sub' }, polinaLine('day', daySeed(n.date)))), slot, tip, done);
   paint();
