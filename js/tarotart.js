@@ -3,8 +3,8 @@ import { h } from './ui.js';
 import { who } from './data.js';
 import { polinaDeck } from './polina.js';
 
-export const LEVEL = { classic: '🃏 Классика', fun: '😜 Смешно', soft: '💗 Нежно', hot: '🔥 Горячо', fire: '🌶️ Огонь', xxx: '🔞 Без запретов' };
-export const PLACES = { evening: ['Начало', 'Главное', 'Финал'], mind: ['Мысли', 'Желание', 'Тайна'], day: ['Карта дня'] };
+export const LEVEL = { year: '🎄', classic: '🃏 Классика', fun: '😜 Смешно', soft: '💗 Нежно', hot: '🔥 Горячо', fire: '🌶️ Огонь', xxx: '🔞 Без запретов' };
+export const PLACES = { evening: ['Начало', 'Главное', 'Финал'], mind: ['Мысли', 'Желание', 'Тайна'], day: ['Карта дня'], year: ['Что уходит со старым годом', 'Что принесёт новый', 'Совет на год'] };
 // «Классика»: вечірній розклад — звичні три карти
 export const placesOf = (t) => {
   // «Друг другу»: місце 0 — карта від того, хто почав, для другого; місце 1 — від другого для нього
@@ -21,6 +21,7 @@ export const REACT = { yes: '🔮 Сбудется', maybe: '😏 Посмотр
 export function spreadTitle(t) {
   if (t.spread === 'mind') return t.mine ? 'Что у меня на уме' : `Что у ${who().partner === 'она' ? 'неё' : 'него'} на уме`;
   if (t.spread === 'day') return 'Карта дня';
+  if (t.spread === 'year') return 'Расклад на Новый год';
   if (t.spread === 'each') return 'Друг другу';
   return t.level === 'classic' ? 'Три карты' : 'Расклад на вечер';
 }
