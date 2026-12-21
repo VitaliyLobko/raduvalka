@@ -2256,6 +2256,7 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 
 /* Тост — по ширині тексту, а не пів екрана */
 .toast { width: max-content; text-align: center; }
+.toast.is-multi { white-space: pre-line; text-align: left; line-height: 1.45; border-radius: 18px; padding: 10px 16px 9px; }
 
 /* «Вместе»: кнопка «Планы» в межах екрана; календар видно на його половині */
 .sheet-together .meet-row { margin-top: 8px; }

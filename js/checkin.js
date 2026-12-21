@@ -7,7 +7,7 @@ import { send, mineInlineOn } from './api.js';
 import { burst } from './fx.js';
 import { sosSlider, sosShown } from './sos.js';
 import { stormKp } from './theme.js';
-import { wxNow } from './realwx.js';
+import { wxNow, wxDays } from './realwx.js';
 
 const FRESH = 48 * 3600 * 1000;
 const isToday = (ms) => new Date(ms).toDateString() === new Date().toDateString();
@@ -85,13 +85,17 @@ function geoChip() {
     onclick: () => toast(`🧲 Магнитная буря: ${n} из 9 — ${GEO_WORDS[n]}. Чем сильнее, тем ярче сияние`),
   }, `🧲 ${n}`);
 }
-// Своя погода за вікном — «☁️ +3°»; тап — де й що (своє місто, щоб не сплутати з відміткою другого поруч)
+// Своя погода за вікном — «☁️ +3°»; тап — де й що (своє місто, щоб не сплутати з відміткою другого поруч) і прогноз на три дні
 function wxChip() {
   const w = wxNow();
   if (!w) return null;
   return h('button', {
     type: 'button', class: 'checkin-wx', 'aria-label': `У тебя ${w.temp}, ${w.word}`,
-    onclick: () => toast(`${w.icon} ${w.name ? `${w.name}: ` : 'У тебя '}${w.temp}, ${w.word}${w.feels && w.feels !== w.temp ? `, ощущается как ${w.feels}` : ''}. Погода — Open-Meteo.com`),
+    onclick: () => {
+      const days = wxDays();
+      const now = `${w.icon} ${w.name ? `${w.name}: ` : 'У тебя '}${w.temp}, ${w.word}${w.feels && w.feels !== w.temp ? `, ощущается как ${w.feels}` : ''}`;
+      toast(days.length ? [now, ...days, 'Погода — Open-Meteo.com'].join('\n') : `${now}. Погода — Open-Meteo.com`, null, days.length ? 7000 : 0);
+    },
   }, `${w.icon} ${w.temp}`);
 }
 function statusLine() {

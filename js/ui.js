@@ -16,6 +16,8 @@ let toastTimer;
 // ms — скільки тримати (довга підказка); без нього — як завжди
 export function toast(text, act = null, ms = 0) {
   toastEl.textContent = text;
+  // Кілька рядків (прогноз погоди) — не пігулкою, а карткою
+  toastEl.classList.toggle('is-multi', String(text).includes('\n'));
   toastEl.classList.toggle('has-act', !!act);
   if (act) {
     toastEl.append(h('button', { type: 'button', class: 'toast-act', onclick: () => { toastEl.classList.remove('is-shown'); act.run(); } }, act.label));
