@@ -123,9 +123,24 @@ self.addEventListener('push', (event) => {
   } catch { /* лишаємо загальний текст */ }
   event.waitUntil(noteLog({ tag: note.tag }));
   const scope = self.registration.scope;
-  // Відкрита Радовалка дотягує свіже одразу, не чекаючи перевірки за таймером
-  self.clients.matchAll({ type: 'window' }).then((wins) => wins.forEach((w) => w.postMessage({ refresh: true }))).catch(() => {});
-  event.waitUntil(self.registration.showNotification(note.title || 'Радовалка', {
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window' }).catch(() => []);
+    // Відкрита Радовалка дотягує свіже одразу, не чекаючи перевірки за таймером
+    wins.forEach((w) => w.postMessage({ refresh: true }));
+    // Як у WhatsApp: Радовалка на екрані — без сповіщення (тож і без годинника), лише плашка й звук у ній.
+    // SOS, «Звоночек» і дзвінки — завжди сповіщенням
+    const open = wins.filter((w) => w.visibilityState === 'visible');
+    const always = note.urgent || note.buzz || /^(sos|call|ny-call|test)/.test(note.tag || '');
+    if (open.length && !always) {
+      open.forEach((w) => w.postMessage({ note: { title: note.title || '', body: note.body || '', go: note.go || 'letter', tag: note.tag || '', silent: !!note.silent } }));
+      return;
+    }
+    await showNote(note, scope);
+  })());
+});
+
+function showNote(note, scope) {
+  return self.registration.showNotification(note.title || 'Радовалка', {
     body: note.body || 'Тебе что-то принесли 💌',
     tag: note.tag || 'radovalka',
     renotify: true,
@@ -140,8 +155,8 @@ self.addEventListener('push', (event) => {
     // «Как ты?»: кнопка «👌 Я в порядке» прямо в сповіщенні (Android); ok — адреса й разовий токен замість ключа
     ...(Array.isArray(note.actions) ? { actions: note.actions.slice(0, 2) } : {}),
     data: { url: scope, go: note.go || 'letter', ok: note.ok || null },
-  }));
-});
+  });
+}
 
 // Відповідь із кнопки сповіщення: застосунок не відкриваємо, лише коротко підтверджуємо
 function answerOk(ok) {

@@ -485,10 +485,19 @@ function goTo(go) {
   else if (go === 'plans' || go === 'wish') render();
   return true;
 }
+// Push, поки Радовалка на екрані: замість сповіщення — плашка й тихий звук (листи в «Письмах» дзвенять самі в стрічці)
+function inAppNote(n) {
+  const letters = n.go === 'letter' && tab === 'letter';
+  if (letters || n.silent) return;
+  sfx('chime');
+  const text = [n.title, n.body].filter(Boolean).join(' · ') || 'Тебе что-то принесли 💌';
+  toast(text, n.go && n.go !== tab ? { label: 'Открыть', run: () => { if (goTo(n.go)) refreshAll(); } } : null, 6000);
+}
 navigator.serviceWorker?.addEventListener('message', (e) => {
   if (document.body.classList.contains('is-booting')) return;
   // Прийшов push при відкритій Радовалці — свіже одразу, не чекаючи перевірки за таймером
   if (e.data?.refresh) { checkLive(); return; }
+  if (e.data?.note) { inAppNote(e.data.note); return; }
   if (goTo(e.data?.go)) refreshAll();
 });
 // Стрічка дізналась про нове або його побачили — оновити крапку на марці
