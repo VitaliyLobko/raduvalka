@@ -460,6 +460,14 @@ function goTo(go) {
   // «Новый план» — у колоду «Идеи», щоб одразу проголосувати
   // «Встреча 💞» — одразу шторка «Вместе»
   if (go === 'together') { openTogether(); return true; }
+  // «🎲 Играть» зі Звонилки посеред розмови (games:call — обрана гра кличе другого) і запрошення «Зовёт: …»
+  if (go === 'games' || go === 'games:call') {
+    if (tab !== 'letter') selectTab('letter');
+    import('./games.js').then((m) => { if (go === 'games:call') m.markInCall(); m.openGames(); }).catch(() => {});
+    return true;
+  }
+  if (go === 'jig') { if (tab !== 'letter') selectTab('letter'); import('./surprise.js').then((m) => m.openJigsaw()).catch(() => {}); return true; }
+  if (go === 'tarot') { if (tab !== 'letter') selectTab('letter'); import('./tarot.js').then((m) => m.openTarot()).catch(() => {}); return true; }
   if (go === 'capsule') { import('./capsule.js').then((m) => m.openCapsule()).catch(() => {}); return true; }
   // «📹 Видеозвонок» — на «Письма» і екран дзвінка, якщо ще дзвонить
   if (go === 'call') { if (tab !== 'letter') selectTab('letter'); import('./call.js').then((m) => m.checkIncoming()).catch(() => {}); return true; }

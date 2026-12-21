@@ -766,7 +766,7 @@ async function imgVersions(db, mascots) {
 // Мітка змін для живого оновлення: відкрита Радовалка раз на 15 с питає її й дотягує свіже, коли змінилась.
 // Ставиться після кожного запису й перед кожним push (так і cron). Підписка на push, ШІ-підказки й розбір
 // посилань нічого спільного не міняють — інакше два відкриті телефони будили б один одного без кінця
-const QUIET = /^(seen|seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/offer|call\/restart|call\/reanswer|call\/kick|call\/usage|clink|duo(\/(move|pick|leave))?)$/;
+const QUIET = /^(seen|seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/offer|call\/restart|call\/reanswer|call\/kick|call\/game|call\/usage|clink|duo(\/(move|pick|leave))?)$/;
 async function bumpPulse(db, sides) {
   const now = Date.now();
   await Promise.all(sides.map((s) => putDoc(db, `pulse:${s}`, now)));
@@ -7104,6 +7104,20 @@ function ringingFor(doc, side) {
   return doc?.state === 'ring' && doc.offer && doc.by === other(side) && Date.now() - doc.at < RING_MS ? { id: doc.id, at: doc.at, audio: !!doc.audio } : null;
 }
 
+// Гра посеред розмови: хто обрав — кличе другого (Звонилка показує «Зовёт: …» і відкриває ту саму гру)
+const CALL_GAMES = {
+  rps: ['Камень-ножницы', 'duel:rps'], ttt: ['Крестики-нолики', 'duel:ttt'], c4: ['Четыре в ряд', 'duel:c4'],
+  bs: ['Морской бой', 'duel:bs'], db: ['Точки и квадраты', 'duel:db'], mm: ['Найди пару', 'duel:mm'],
+  jig: ['Пазл вместе', 'jig'], tarot: ['Таро', 'tarot'], same: ['Совпадёт?', 'same'],
+};
+const CALL_GAME_MS = 10 * 60e3;
+function callGame(doc, side) {
+  const g = doc.game;
+  if (!g || g.by === side || Date.now() - g.at > CALL_GAME_MS || !CALL_GAMES[g.key]) return null;
+  const [name, go] = CALL_GAMES[g.key];
+  return { key: g.key, name, go, at: g.at };
+}
+
 function callView(doc, side) {
   if (!doc) return null;
   const { id, by, at, state, reason, audio } = doc;
@@ -7115,7 +7129,8 @@ function callView(doc, side) {
     // Переподключення посеред розмови: новий опис від того, хто дзвонив, і відповідь на нього
     reoffer: by !== side ? doc.reoffer || null : null, reanswer: by === side ? doc.reanswer || null : null,
     // У того, кому дзвонили, змінилась мережа — тому, хто дзвонив, час починати новий обмін
-    kick: by === side ? doc.kick || 0 : 0 };
+    kick: by === side ? doc.kick || 0 : 0,
+    game: callGame(doc, side) };
 }
 
 // Запис у живий дзвінок лише поки він живий: покладений щойно другим телефоном не оживає
@@ -7218,6 +7233,12 @@ async function callRoute(req, env, side, path, notify) {
   }
   const cur = await liveCall(env, notify);
   const mine = cur && cur.id === Number(b.id) && cur.state !== 'end';
+  // Обрав гру посеред розмови — покликати другого. Номер дзвінка не потрібен: лише в живий, той, що йде
+  if (m === 'POST' && path === 'call/game') {
+    if (!CALL_GAMES[b.game] || cur?.state !== 'live') return json({ ok: false });
+    await putLiveCall(env.DB, { ...cur, game: { by: side, key: b.game, at: Date.now() } });
+    return json({ ok: true });
+  }
   if (m === 'POST' && path === 'call/offer') {
     const offer = sdp(b.offer);
     if (!offer) return json({ error: 'offer' }, 400);

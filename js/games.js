@@ -1,7 +1,7 @@
 // «🎲 Игры»: вибір гри для двох (ставка — вже всередині гри); і спільна шторка для ігор
 import { h } from './ui.js';
 import { openDuel } from './duelfeed.js';
-import { get } from './api.js';
+import { get, send } from './api.js';
 import { DATA, who } from './data.js';
 import { openSame } from './samefeed.js';
 import { openHot } from './hotfeed.js';
@@ -46,10 +46,19 @@ const adultGames = (go) => [
   DATA.safe ? ['🔐', 'Сейф', 'Желание за кодом из 4 картинок: откроешь вовремя?', go(() => import('./safe.js').then((x) => x.openSafe())), 'safe'] : null,
 ].filter(Boolean);
 
+// Гра посеред розмови: Радовалку відкрила Звонилка (?go=games:call) — обрана плитка кличе другого (у нього «Зовёт: …»)
+const INCALL = 'radovalka:incall';
+const CALL_GAMES = new Set(['rps', 'ttt', 'c4', 'bs', 'db', 'mm', 'jig', 'tarot', 'same']);
+export function markInCall() { try { sessionStorage.setItem(INCALL, String(Date.now())); } catch { /* приватне вікно */ } }
+const inCall = () => { try { return Date.now() - Number(sessionStorage.getItem(INCALL) || 0) < 3 * 3600e3; } catch { return false; } };
+function inviteToGame(kind) {
+  if (CALL_GAMES.has(kind) && inCall()) send('call/game', 'POST', { game: kind }).catch(() => {});
+}
+
 export function openGames() {
   const go = (open) => () => { sh.close(); open(); };
   const live = {};
-  const tile = (...a) => gameTile(live, ...a);
+  const tile = (icon, name, about, onclick, kind, ...rest) => gameTile(live, icon, name, about, () => { inviteToGame(kind || 'same'); onclick(); }, kind, ...rest);
   const sh = gameSheet({ icon: '🎲', title: 'Игры', cls: 'games-sheet' });
   sh.body.append(
     tile('✊', 'Камень-ножницы', 'До двух побед, руки открываются одновременно', go(() => openDuel({ game: 'rps' })), 'rps'),
