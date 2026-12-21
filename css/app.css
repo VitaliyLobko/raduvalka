@@ -6171,10 +6171,62 @@ html[data-side="vin"].is-forest .fr-fx { display: block; }
 @keyframes fr-blink { 0%, 22%, 58%, 100% { transform: none; } 20%, 56% { transform: scaleY(.1); } }
 .fr-fly { position: absolute; display: none; width: 21px; height: 21px; background: radial-gradient(circle, #FFF8C8 0 2px, rgba(255, 236, 140, .55) 3px, rgba(255, 220, 110, .16) 6px, transparent 10px); animation: firefly var(--d, 12s) ease-in-out infinite alternate var(--delay, 0s); }
 .fr-fx.is-summer .fr-fly { display: block; }
+/* Дим від вогнища: м'які плями, що здіймаються й розходяться */
+.fr-smoke { position: absolute; left: 0; bottom: calc(var(--ih) * .05); }
+.fr-smoke i { position: absolute; left: calc(var(--ih) * -.025); bottom: 0; width: calc(var(--ih) * .05); height: calc(var(--ih) * .05); border-radius: 50%; background: radial-gradient(circle, rgba(190, 180, 168, .34), rgba(190, 180, 168, .12) 40%, rgba(190, 180, 168, 0) 68%); opacity: 0; will-change: transform, opacity; animation: fr-smoke 8s linear infinite; }
+.fr-smoke i:nth-child(2) { animation-delay: -2s; }
+.fr-smoke i:nth-child(3) { animation-delay: -4s; }
+.fr-smoke i:nth-child(4) { animation-delay: -6s; }
+@keyframes fr-smoke { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 15% { opacity: .9; } 100% { opacity: 0; transform: translate(calc(var(--ih) * .045), calc(var(--ih) * -.24)) scale(2.6); } }
+/* Місячна доріжка: штрихи світла на брижах під Місяцем (left і opacity — з js/forest.js) */
+.fr-moonpath { position: absolute; bottom: 27%; height: 19%; width: calc(var(--ih) * .04); margin-left: calc(var(--ih) * -.02); opacity: 0; transition: opacity 1s;
+  background: repeating-linear-gradient(0deg, rgba(255, 240, 205, .6) 0 1px, rgba(255, 240, 205, 0) 1px 6px);
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 30%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 30%, transparent 100%);
+  will-change: transform; animation: fr-shimmer 2.6s ease-in-out infinite alternate; }
+@media (min-aspect-ratio: 1/1) { .fr-moonpath { bottom: 26%; height: 23%; } }
+@keyframes fr-shimmer { 0% { transform: scaleX(.8); } 50% { transform: scaleX(1.12) translateY(1px); } 100% { transform: scaleX(.92); } }
+/* Вхід у намет: ліхтарик мерехтить; погашений — темно всередині. Кути — з dev/shaders/forest.frag (TENT) */
+.fr-door { position: absolute; inset: 0; clip-path: polygon(18.03% 78.8%, 28.8% 78.8%, 23.77% 73.1%); }
+.fr-door.is-wide { display: none; clip-path: polygon(11.15% 79.5%, 14.08% 79.5%, 12.71% 73.8%); }
+@media (min-aspect-ratio: 1/1) { .fr-door { display: none; } .fr-door.is-wide { display: block; } }
+.fr-door::before, .fr-door::after { content: ''; position: absolute; inset: 0; }
+.fr-door::before { background: #140A05; opacity: 0; transition: opacity .5s; }
+.fr-door::after { background: rgba(255, 196, 110, .32); mix-blend-mode: screen; will-change: opacity; animation: fr-lamp 4.3s linear infinite; }
+@keyframes fr-lamp { 0%, 100% { opacity: .55; } 20% { opacity: .8; } 35% { opacity: .6; } 52% { opacity: .9; } 70% { opacity: .65; } 86% { opacity: .78; } }
+.fr-fx.is-lamp-off .fr-door::before { opacity: .9; }
+.fr-fx.is-lamp-off .fr-door::after { opacity: 0; animation: none; }
+/* Сполохана сова летить геть */
+.fr-fx.is-owl-off .fr-owl { animation: fr-owl-off 1.5s ease-in forwards; }
+@keyframes fr-owl-off { 0% { opacity: 1; transform: none; } 30% { transform: translate(20%, -30%) scale(1.1, .8); } 100% { opacity: 0; transform: translate(260%, -320%) scale(.6); } }
+/* Кола на воді від тапа */
+.fr-wring { position: absolute; width: calc(var(--ih) * .06); height: calc(var(--ih) * .016); margin: 0 0 calc(var(--ih) * -.008) calc(var(--ih) * -.03); border-radius: 50%; border: 1px solid rgba(220, 230, 240, .55); opacity: 0; animation: fr-wring 1.8s ease-out forwards; }
+@keyframes fr-wring { 0% { opacity: .9; transform: scale(.2); } 100% { opacity: 0; transform: scale(1.8); } }
+/* Зима (html.is-frost): засніжена картина, замість довгої вудки — коротка зимова біля лунки, падає сніг, доріжка на льоду тьмяна й без брижів */
+html[data-side="vin"].is-forest.is-frost .ds-pic { background-image: url("../art/season/his-forest-winter.webp"); }
+html.is-frost .fr-lit { background-image: url("../art/season/his-forest-winter-lit.webp"); }
+@media (min-aspect-ratio: 1/1) {
+  html[data-side="vin"].is-forest.is-frost .ds-pic { background-image: url("../art/season/his-forest-winter-wide.webp"); }
+  html.is-frost .fr-lit { background-image: url("../art/season/his-forest-winter-wide-lit.webp"); }
+}
+html.is-frost .fr-rods { display: none; }
+html.is-frost .fr-float::before { content: ""; position: absolute; left: 0; bottom: calc(var(--ih) * .013); width: calc(var(--ih) * .037); height: 2px; margin-top: -1px; border-radius: 1px; background: linear-gradient(90deg, #C9B79A, #5A3A22 60%, #2A1A10); transform-origin: 0 50%; transform: rotate(20deg); }
+html.is-frost .fr-float::after { content: ""; position: absolute; left: 0; bottom: 4px; width: 1px; height: calc(var(--ih) * .013 - 4px); background: rgba(225, 230, 235, .55); }
+html.is-frost .fr-moonpath { bottom: 31%; height: 9%; width: calc(var(--ih) * .12); margin-left: calc(var(--ih) * -.06); background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(215, 228, 255, .22), transparent 75%); animation: none; }
+.fr-snow { position: absolute; inset: 0; display: none; overflow: hidden; }
+html.is-frost .fr-snow { display: block; }
+.fr-snow::before, .fr-snow::after { content: ""; position: absolute; left: 0; right: 0; top: -410px; bottom: 0; will-change: transform; animation: fr-snow 24s linear infinite;
+  background-image: radial-gradient(circle at 22px 34px, rgba(236, 242, 255, 0.85) 0 1.4px, transparent 2.1px), radial-gradient(circle at 171px 61px, rgba(236, 242, 255, 0.7) 0 1.1px, transparent 1.8px), radial-gradient(circle at 97px 142px, rgba(236, 242, 255, 0.8) 0 1.3px, transparent 2.0px), radial-gradient(circle at 203px 188px, rgba(236, 242, 255, 0.6) 0 1px, transparent 1.7px), radial-gradient(circle at 41px 251px, rgba(236, 242, 255, 0.75) 0 1.2px, transparent 1.9px), radial-gradient(circle at 139px 297px, rgba(236, 242, 255, 0.85) 0 1.5px, transparent 2.2px), radial-gradient(circle at 229px 329px, rgba(236, 242, 255, 0.55) 0 1px, transparent 1.7px), radial-gradient(circle at 66px 381px, rgba(236, 242, 255, 0.7) 0 1.1px, transparent 1.8px);
+  background-size: 247px 410px; }
+.fr-snow::after { top: -283px; background-image: radial-gradient(circle at 17px 23px, rgba(236, 242, 255, 0.7) 0 1px, transparent 1.7px), radial-gradient(circle at 121px 77px, rgba(236, 242, 255, 0.8) 0 1.2px, transparent 1.9px), radial-gradient(circle at 64px 149px, rgba(236, 242, 255, 0.6) 0 0.9px, transparent 1.6px), radial-gradient(circle at 158px 204px, rgba(236, 242, 255, 0.7) 0 1.1px, transparent 1.8px), radial-gradient(circle at 33px 262px, rgba(236, 242, 255, 0.65) 0 1px, transparent 1.7px); background-size: 181px 283px; opacity: .55; animation-name: fr-snow-b; animation-duration: 31s; }
+@keyframes fr-snow { to { transform: translateY(410px); } }
+@keyframes fr-snow-b { to { transform: translateY(283px); } }
 html.is-covered .fr-fx * { animation-play-state: paused; }
-html.is-still .fr-fx :is(.fr-flame, .fr-glow, .fr-lit, .fr-bob svg) { animation: none; }
-html.is-still .fr-fx :is(.fr-sparks, .fr-fly) { display: none; }
-@media (prefers-reduced-motion: reduce) { .fr-fx :is(.fr-flame, .fr-glow, .fr-lit, .fr-bob svg) { animation: none; } .fr-fx :is(.fr-sparks, .fr-fly) { display: none; } }
+html.is-covered .fr-snow::before, html.is-covered .fr-snow::after { animation-play-state: paused; }
+html.is-still .fr-snow, html.is-still.is-frost .fr-snow { display: none; }
+html.is-still .fr-fx :is(.fr-flame, .fr-glow, .fr-lit, .fr-bob svg, .fr-moonpath) { animation: none; }
+html.is-still .fr-door::after { animation: none; }
+html.is-still .fr-fx :is(.fr-sparks, .fr-fly, .fr-smoke) { display: none; }
+@media (prefers-reduced-motion: reduce) { .fr-fx :is(.fr-flame, .fr-glow, .fr-lit, .fr-bob svg, .fr-moonpath) { animation: none; } .fr-door::after { animation: none; } .fr-fx :is(.fr-sparks, .fr-fly, .fr-smoke, .fr-snow) { display: none; } html.is-frost .fr-snow { display: none; } }
 .sky-link { position: absolute; left: 50%; bottom: 0; width: var(--ih); height: var(--ih); margin-left: calc(var(--ih) / -2); }
 .sky-link svg { display: block; width: 100%; height: 100%; }
 .sky-link path { fill: none; stroke: #FFD27A; stroke-linecap: round; }

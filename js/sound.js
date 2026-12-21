@@ -710,14 +710,17 @@ let crack = null;
 export function crackleStop() {
   if (!crack || !ctx) return;
   clearTimeout(crack.timer);
+  clearTimeout(crack.lap);
+  clearTimeout(crack.cri);
   const t = ctx.currentTime;
   crack.g.gain.setTargetAtTime(0, t, 0.08);
   crack.s.stop(t + 0.5);
   crack = null;
 }
-export function crackle(want) {
+// summer — ще й цвіркуни; поверх тріску — тихий плескіт хвилі об берег; winter — озеро замерзло: замість хвилі зрідка «співає» лід
+export function crackle(want, summer = false, winter = false) {
   if (!want || !soundOn() || document.visibilityState !== 'visible') { crackleStop(); return; }
-  if (crack) return;
+  if (crack) { crack.summer = summer; crack.winter = winter; return; }
   try {
     if (!audio()) return;
     const t = ctx.currentTime;
@@ -735,7 +738,7 @@ export function crackle(want) {
     hum.gain.value = 0.03;
     s.connect(lp).connect(hum).connect(g);
     s.start(t);
-    crack = { s, g, timer: 0 };
+    crack = { s, g, timer: 0, lap: 0, cri: 0, summer, winter };
     const pop = () => {
       if (!crack) return;
       const at = ctx.currentTime + 0.01;
@@ -748,11 +751,70 @@ export function crackle(want) {
       crack.timer = setTimeout(pop, 140 + Math.random() * 1100);
     };
     pop();
+    // Хвиля набігає й відходить: шум крізь фільтр, що закривається
+    const lap = () => {
+      if (!crack) return;
+      if (crack.winter) {
+        // Лід тріщить: дзвінкий свист, що ковзає вниз, і глухий відгук
+        if (Math.random() < 0.3) {
+          const at = ctx.currentTime + 0.02;
+          osc('sine', 1500 + Math.random() * 600, at, 0.012, 0.45, { attack: 0.003, to: 260, dest: g });
+          noise(at, 0.08, 180, 90, { v: 0.05, q: 0.8, attack: 0.002, dest: g });
+        }
+        crack.lap = setTimeout(lap, 4000 + Math.random() * 6000);
+        return;
+      }
+      const t0 = ctx.currentTime + 0.02;
+      const len = 1.3 + Math.random() * 1.1;
+      const w = ctx.createBufferSource();
+      w.buffer = noiseBuf;
+      w.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(700, t0);
+      f.frequency.exponentialRampToValueAtTime(260, t0 + len);
+      const lg = ctx.createGain();
+      lg.gain.setValueAtTime(0.0001, t0);
+      lg.gain.exponentialRampToValueAtTime(0.05 + Math.random() * 0.03, t0 + len * 0.35);
+      lg.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+      w.connect(f).connect(lg).connect(g);
+      w.start(t0, Math.random() * 0.5);
+      w.stop(t0 + len + 0.05);
+      crack.lap = setTimeout(lap, 2400 + Math.random() * 3600);
+    };
+    crack.lap = setTimeout(lap, 900);
+    // Цвіркун: три короткі ціви, тихо
+    const chirp = () => {
+      if (!crack) return;
+      if (crack.summer) {
+        const at = ctx.currentTime + 0.02;
+        const f0 = 4300 + Math.random() * 250;
+        for (let i = 0; i < 3; i += 1) osc('sine', f0, at + i * 0.05, 0.007, 0.03, { attack: 0.004, dest: g });
+      }
+      crack.cri = setTimeout(chirp, 650 + Math.random() * 1100);
+    };
+    chirp();
   } catch {
     crack = null;
   }
 }
 export const crackleOn = () => !!crack;
+
+// Сова: «у-ху… ху-ху-у» — низький свист із ковзанням униз
+export function hoot() {
+  if (!soundOn() || document.visibilityState !== 'visible') return;
+  try {
+    if (!audio()) return;
+    const t = ctx.currentTime + 0.05;
+    const one = (at, len, v = 0.06) => {
+      osc('sine', 420, at, v, len, { attack: 0.07, to: 365 });
+      osc('sine', 840, at, v * 0.15, len * 0.7, { attack: 0.07, to: 730 });
+    };
+    one(t, 0.42);
+    one(t + 0.62, 0.2, 0.045);
+    one(t + 0.9, 0.62);
+  } catch { /* без звуку */ }
+}
 
 // Послухати інструмент: лише «лист» (три ноти) — так другий чує мої листи; без стуків і шурхотів
 export function preview(instrument) {

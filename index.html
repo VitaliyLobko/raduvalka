@@ -63,8 +63,9 @@
       // Дні народження з «Вместе» (їх кладе js/depth.js): святкова картина в обох
       var bday = season === 'auto' ? (localStorage.getItem('radovalka:bdays') || '').split(',').indexOf(month + '-' + day) : -1;
       if (bday >= 0) season = 'bday';
-      // У нього взимку гори, влітку ліс біля озера, восени океан; над горами сяйво, коли свіжий Kp ≥ 5 (як stormNow у js/theme.js)
-      if (season === 'auto' && side === 'vin') season = month === 12 || month <= 2 ? 'milky' : month >= 6 && month <= 8 ? 'forest' : month >= 9 && month <= 11 ? 'ocean' : 'stars';
+      // У нього з грудня до 14 січня й улітку ліс біля озера, з 15 січня до кінця лютого гори, восени океан (як bySeason у js/theme.js);
+      // над горами сяйво, коли свіжий Kp ≥ 5 (як stormNow у js/theme.js)
+      if (season === 'auto' && side === 'vin') season = month === 12 || (month === 1 && day <= 14) || (month >= 6 && month <= 8) ? 'forest' : month <= 2 ? 'milky' : month >= 9 && month <= 11 ? 'ocean' : 'stars';
       // Сила бури (data-storm 1–4, як stormLevel у js/theme.js); у неї в бурю — сяйво поверх фону (is-storm)
       var geo = JSON.parse(localStorage.getItem('radovalka:geomag') || 'null');
       var kp = geo && Date.now() - geo.at < 4 * 3600e3 ? geo.kp : 0;
@@ -74,6 +75,8 @@
       if (season === 'auto') season = (month === 12 && day >= 25) || (month === 1 && day <= 14) ? 'newyear' : month === 12 || month <= 2 ? 'winter' : month === 6 ? 'lavender' : month >= 7 && month <= 8 ? 'summer' : month >= 9 && month <= 11 ? 'autumn' : 'spring';
       if (season === 'aurora' || season === 'milky' || season === 'ocean' || season === 'forest' || season === 'summer' || season === 'lavender' || season === 'autumn') document.documentElement.classList.add('is-' + season);
       if (season === 'autumn' && month === 10 && day === 31) document.documentElement.classList.add('is-halloween');
+      // Ліс узимку засніжений — одразу, щоб не блимнула літня картина
+      if (season === 'forest' && (month === 12 || month <= 2)) document.documentElement.classList.add('is-frost');
       if (season === 'winter' || season === 'newyear') document.documentElement.classList.add('is-winter');
       if (season === 'newyear') document.documentElement.classList.add('is-newyear');
       if (season === 'love') { document.documentElement.classList.add('is-love'); document.documentElement.setAttribute('data-dark', ''); document.querySelector('meta[name="theme-color"]').content = '#120818'; }

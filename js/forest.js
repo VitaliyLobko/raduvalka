@@ -1,8 +1,8 @@
-// Його «Лес» (html.is-forest): живе поверх картини art/season/his-forest*.webp — полум'я й іскри, відсвіт вогнища
+// Його «Лес» (html.is-forest): живе поверх картини art/season/his-forest*.webp — полум'я, іскри й дим, місячна доріжка, ліхтарик у наметі, відсвіт вогнища
 // (та сама картина, освітлена сильніше, мерехтить прозорістю), вудка з поплавком, зрідка сова, влітку світлячки, тихий тріск.
 // Положення вогнища, поплавка й гілки сови — з dev/shaders/forest.frag (CSS-змінні в .fr-fx), міняти разом
 import { h, reduceMotion, toast } from './ui.js';
-import { crackle } from './sound.js';
+import { crackle, hoot } from './sound.js';
 
 const html = document.documentElement;
 export const isForest = () => html.dataset.side === 'vin' && html.classList.contains('is-forest');
@@ -20,6 +20,11 @@ const ROD = (b, f, t, p) => `<svg class="fr-rod" viewBox="0 0 1000 1000" preserv
 
 const vars = (el, o) => { for (const [k, v] of Object.entries(o)) el.style.setProperty(k, v); return el; };
 const summer = () => [5, 6, 7].includes(new Date().getMonth());
+// Зимовий ліс (html.is-frost ставить js/theme.js): озеро замерзло, падає сніг
+const frost = () => html.classList.contains('is-frost');
+// Ліхтарик у наметі: тап вмикає й гасить, памʼятається
+const LAMP = 'radovalka:forest-lamp';
+const lampOff = () => { try { return localStorage.getItem(LAMP) === '0'; } catch { return false; } };
 
 // Шар у .ds-pic: відсвіт, вогнище з іскрами, вудка, поплавок, місце для сови, світлячки
 export function forestLayer() {
@@ -33,10 +38,13 @@ export function forestLayer() {
   }));
   const fx = h('span', { class: 'fr-fx' },
     h('span', { class: 'fr-lit' }),
+    h('span', { class: 'fr-moonpath' }),
+    h('span', { class: 'fr-door' }), h('span', { class: 'fr-door is-wide' }),
     h('span', { class: 'fr-rods', html: ROD([930, 165], [850, 247], [720, 360], [700, 300]) + ROD([940, 165], [880, 250], [790, 360], [775, 300]).replace('fr-rod', 'fr-rod is-wide') }),
     h('span', { class: 'fr-float' }, h('span', { class: 'fr-bob', html: FLOAT }), h('i', { class: 'fr-ring' })),
     h('span', { class: 'fr-fire' },
       h('span', { class: 'fr-glow' }),
+      h('span', { class: 'fr-smoke' }, h('i'), h('i'), h('i'), h('i')),
       h('span', { class: 'fr-flame is-d', html: FLAME('fr-g4', '#A8220C', '#E8500F', '#FF8A2A') }),
       h('span', { class: 'fr-flame is-e', html: FLAME('fr-g5', '#A8220C', '#E8500F', '#FF8A2A') }),
       h('span', { class: 'fr-flame is-a', html: FLAME('fr-g1', '#B8260C', '#F05A12', '#FF9A2E') }),
@@ -44,10 +52,30 @@ export function forestLayer() {
       h('span', { class: 'fr-flame is-c', html: FLAME('fr-g3', '#FFB43A', '#FFE08A', '#FFF8DA') }),
       h('span', { class: 'fr-sparks' }, ...sparks)),
     h('span', { class: 'fr-owl', html: OWL }),
-    ...flies);
+    ...flies,
+    h('span', { class: 'fr-snow' }));
   fx.classList.toggle('is-summer', summer());
+  fx.classList.toggle('is-lamp-off', lampOff());
+  requestAnimationFrame(moonPath);
   return fx;
 }
+
+// Місячна доріжка на воді — під Місяцем застосунку; яскравість — за освітленою часткою (у молодик нема)
+export function moonPath() {
+  const box = fx();
+  const path = box?.querySelector('.fr-moonpath');
+  const m = document.querySelector('.depth-vin .ds-moon-box');
+  if (!path || !m || !isForest()) return;
+  const r = box.getBoundingClientRect();
+  const mr = m.getBoundingClientRect();
+  if (!r.width || !mr.width) return;
+  const u = (mr.left + mr.width / 2 - r.left) / r.width;
+  const p = Number(m.dataset.phase) || 0;
+  const lit = (1 - Math.cos(2 * Math.PI * p)) / 2;
+  path.style.left = `${(u * 100).toFixed(2)}%`;
+  path.style.opacity = u > 0.05 && u < 0.97 ? (0.15 + 0.6 * lit).toFixed(2) : '0';
+}
+addEventListener('resize', () => requestAnimationFrame(moonPath));
 
 const fx = () => document.querySelector('.depth-vin .fr-fx');
 const near = (el, x, y, pad) => { const r = el?.getBoundingClientRect(); return r && r.width && x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad; };
@@ -59,6 +87,10 @@ export function tapForest(x, y) {
   if (!isForest()) return false;
   const box = fx();
   if (!box) return false;
+  // Сова на гілці — ухнула й полетіла
+  const owlEl = box.classList.contains('has-owl') && !box.classList.contains('is-owl-off') && box.querySelector('.fr-owl');
+  if (owlEl && near(owlEl, x, y, 24)) { owlAway(box); return true; }
+  if (inTent(box, x, y)) { lamp(box); return true; }
   const float = box.querySelector('.fr-bob');
   if (near(float, x, y, 22)) {
     if (bite) { catchFish(box); return true; }
@@ -66,7 +98,7 @@ export function tapForest(x, y) {
     return true;
   }
   const fire = box.querySelector('.fr-fire');
-  if (!near(fire.querySelector('.fr-flame.is-a'), x, y, 34)) return false;
+  if (!near(fire.querySelector('.fr-flame.is-a'), x, y, 34)) return splash(box, x, y);
   box.classList.add('is-stoked');
   clearTimeout(stokeTimer);
   stokeTimer = setTimeout(() => box.classList.remove('is-stoked'), 60000);
@@ -99,6 +131,41 @@ function ripple(box) {
   ring.classList.remove('is-on');
   void ring.offsetWidth;
   ring.classList.add('is-on');
+}
+
+// Тап по воді — кола від місця дотику
+function splash(box, x, y) {
+  const r = box.getBoundingClientRect();
+  const u = (x - r.left) / r.width;
+  const v = 1 - (y - r.top) / r.height;
+  const wide = r.width > r.height;
+  if (frost() || v < (wide ? 0.26 : 0.27) || v > (wide ? 0.49 : 0.46) || u < 0 || u > 1) return false;
+  if (quiet()) return true;
+  for (let i = 0; i < 2; i += 1) {
+    const ring = h('i', { class: 'fr-wring' });
+    ring.style.left = `${(u * 100).toFixed(2)}%`;
+    ring.style.bottom = `${(v * 100).toFixed(2)}%`;
+    ring.style.animationDelay = `${i * 0.35}s`;
+    box.append(ring);
+    setTimeout(() => ring.remove(), 2200);
+  }
+  return true;
+}
+
+// Намет у кадрі (u — частка ширини, v — знизу): передній торець, з dev/shaders/forest.frag (TENT)
+function inTent(box, x, y) {
+  const r = box.getBoundingClientRect();
+  const u = (x - r.left) / r.width;
+  const v = 1 - (y - r.top) / r.height;
+  const [u0, u1] = r.width > r.height ? [0.09, 0.16] : [0.12, 0.34];
+  return u >= u0 && u <= u1 && v >= 0.2 && v <= 0.3;
+}
+
+// Ліхтарик у наметі
+function lamp(box) {
+  const off = !box.classList.contains('is-lamp-off');
+  box.classList.toggle('is-lamp-off', off);
+  try { localStorage.setItem(LAMP, off ? '0' : '1'); } catch { /* приватний режим */ }
 }
 
 // Клює: поплавок смикається й пірнає; за 2,4 с не підсік — зійшла
@@ -135,17 +202,28 @@ export function owl() {
   if (!isForest() || quiet() || owlOn || !box) return;
   owlOn = true;
   box.classList.add('has-owl');
-  setTimeout(() => { box.classList.remove('has-owl'); owlOn = false; }, 14000);
+  setTimeout(hoot, 1500);
+  owlTimer = setTimeout(() => { box.classList.remove('has-owl', 'is-owl-off'); owlOn = false; }, 14000);
+}
+let owlTimer = 0;
+// Сполохали: ухає й летить геть угору-праворуч
+function owlAway(box) {
+  hoot();
+  box.classList.add('is-owl-off');
+  clearTimeout(owlTimer);
+  owlTimer = setTimeout(() => { box.classList.remove('has-owl', 'is-owl-off'); owlOn = false; }, 1600);
 }
 
 // Тріск — коли видно вогнище і нічого не звучить: голосове, кружок, дзвінок, погода настрою з вітром
 const busy = () => document.body.classList.contains('is-recording') || document.body.classList.contains('is-calling')
   || !!document.querySelector('.is-playing, .is-rec') || /\bis-(snowstorm|storm-me|storm-them)\b/.test(html.className);
 export function forestSound() {
-  crackle(isForest() && !document.hidden && !html.classList.contains('is-covered') && !busy());
+  // Місяць застосунку з'являється пізніше за шар і рухається з фазою — доріжку підтягуємо тут же, раз на 1,5 с
+  if (isForest() && !document.hidden) moonPath();
+  crackle(isForest() && !document.hidden && !html.classList.contains('is-covered') && !busy(), summer(), frost());
 }
 document.addEventListener('visibilitychange', () => {
   forestSound();
   const box = fx();
-  if (box && !document.hidden) box.classList.toggle('is-summer', summer());
+  if (box && !document.hidden) { box.classList.toggle('is-summer', summer()); moonPath(); }
 });
