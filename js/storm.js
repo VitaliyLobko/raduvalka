@@ -180,12 +180,13 @@ export function storm(on) {
     // Тучі розходяться: небо гасне за 2,5 с (без руху — одразу)
     const old = sky;
     sky = null;
-    html.classList.remove('is-storm');
+    html.classList.remove('is-thunder');
     if (old && !reduceMotion) old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 2500, easing: 'ease-in', fill: 'forwards' }).onfinish = () => old.remove();
     else old?.remove();
     return;
   }
-  html.classList.add('is-storm');
+  // Гроза — is-thunder; is-storm зайнятий її північним сяйвом у магнітну бурю (js/theme.js)
+  html.classList.add('is-thunder');
   if (sky) return;
   sky = h('div', { class: 'storm-sky', 'aria-hidden': 'true' },
     h('i', { class: 'st-dark' }), h('i', { class: 'st-flash' }), h('i', { class: 'st-clouds', html: CLOUDS.map(cloudSvg).join('') }), h('i', { class: 'st-glow' }),
