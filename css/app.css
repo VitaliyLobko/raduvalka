@@ -1894,15 +1894,16 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 .want-groups > .want-group:first-child { margin-top: 4px; }
 .want-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: .95rem; font-weight: 600; color: var(--ink); }
 .want-group-sub { flex: none; font-size: .8125rem; font-weight: 400; color: var(--ink-soft); }
-.want-wait { padding: 10px 10px 12px; border-radius: 16px; background: linear-gradient(rgba(var(--star-rgb), .16), rgba(var(--star-rgb), .16)), var(--paper); box-shadow: inset 0 0 0 1px rgba(var(--star-rgb), .35); }
-[data-dark] .want-wait { background: linear-gradient(rgba(var(--star-rgb), .12), rgba(var(--star-rgb), .12)), var(--dk-deep, var(--night)); }
+.want-wait, .want-gone { padding: 10px 10px 12px; border-radius: 16px; background: linear-gradient(rgba(var(--star-rgb), .16), rgba(var(--star-rgb), .16)), var(--paper); box-shadow: inset 0 0 0 1px rgba(var(--star-rgb), .35); }
+[data-dark] :is(.want-wait, .want-gone) { background: linear-gradient(rgba(var(--star-rgb), .12), rgba(var(--star-rgb), .12)), var(--dk-deep, var(--night)); }
 .want-wait-box:empty { display: none; }
 .want-wait-box .want-wait { margin: 4px 0 14px; }
-.want-wait > summary { margin: 0; cursor: pointer; list-style: none; }
-.want-wait > summary::-webkit-details-marker { display: none; }
-.want-wait > summary::after { content: "˅"; flex: none; font-weight: 400; color: var(--ink-soft); transition: transform .2s; }
-.want-wait[open] > summary { margin-bottom: 8px; }
-.want-wait[open] > summary::after { transform: rotate(180deg); }
+.want-fold.want-gone > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0; font-size: .95rem; font-weight: 600; }
+:is(.want-wait, .want-gone) > summary { margin: 0; cursor: pointer; list-style: none; }
+.want-wait > summary::-webkit-details-marker, .want-gone > summary::-webkit-details-marker { display: none; }
+:is(.want-wait, .want-gone) > summary::after { content: "˅"; flex: none; font-weight: 400; color: var(--ink-soft); transition: transform .2s; }
+:is(.want-wait, .want-gone)[open] > summary { margin-bottom: 8px; }
+:is(.want-wait, .want-gone)[open] > summary::after { transform: rotate(180deg); }
 .want-wait .want.is-bought .want-body { opacity: 1; }
 .want-wait .want.is-bought .want-title { text-decoration: none; }
 .want-fold > summary { padding: 8px 0; font-weight: 500; color: var(--ink); cursor: pointer; }

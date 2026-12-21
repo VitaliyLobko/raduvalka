@@ -263,46 +263,57 @@ export function renderWishes(screen) {
     const listBox = h('div', { class: 'want-theirs' });
     // «Ждёт вручения» — над бюджетом: повзунок його не фільтрує
     const waitBox = h('div', { class: 'want-wait-box' });
-    let shelfPick = null; // відкрита плитка полиці «Ждёт вручения»
-    const drawList = () => {
-      // Куплене, ще не вручене, — угорі «Ждёт вручения» (до найближчої дати); вручене — внизу згорнутим «Подарено»
-      const all = byDue(data.theirs);
-      const left = all.filter((w) => !w.gifted && w.mark !== 'bought');
-      const wait = all.filter((w) => !w.gifted && w.mark === 'bought').sort((a, b) => soon(a) - soon(b));
-      const gone = all.filter((w) => w.gifted).sort((a, b) => b.gifted - a.gifted);
-      const list = left.filter((w) => fitsBudget(w, budget));
-      const card = (w, grouped) => {
-        // Купив, а вона прибрала, відмітила «Уже есть» чи змінила — пометка і «Убрать»/«Понятно» замість «куплено»
-        const flag = !w.gifted && w.mark === 'bought' ? boughtFlag(w) : null;
-        return wishCard(w, {
-          open: true,
-          noDue: grouped,
-          fresh: freshFrom != null && w.created > freshFrom,
-          flag: flag?.text,
-          actions: h('span', { class: 'want-marks' },
-            w.mark === 'bought' || w.gifted ? null : markBtn(screen, w, 'eye', `🤫 ${iMark}`),
-            w.gifted ? h('span', { class: 'want-came' }, `🎁 ${dayMonth(w.gifted)}`)
-              : flag ? ackBtn(screen, w, flag.ack) : markBtn(screen, w, 'bought', '✓ куплено'),
-            w.mark === 'bought' || w.gifted ? giftBtn(screen, w) : null),
-        });
-      };
-      // Полиця: куплене — плитками з фото в ряд (гортається вбік); тап — під полицею вся картка з кнопками.
-      // З пометкою (прибрала, «Уже есть», змінила) — знак «!» і відкрита першою
-      if (!wait.some((w) => w.id === shelfPick)) shelfPick = wait.find((w) => boughtFlag(w))?.id || null;
-      const tile = (w) => h('button', {
-        type: 'button', class: `want-tile${w.id === shelfPick ? ' is-picked' : ''}${boughtFlag(w) ? ' is-flagged' : ''}`,
-        'aria-pressed': String(w.id === shelfPick), 'data-id': w.id,
-        onclick: () => { shelfPick = shelfPick === w.id ? null : w.id; drawList(); },
+    const goneBox = h('div', { class: 'want-gone-box' });
+    const picks = { wait: null, gone: null }; // відкрита плитка на полицях «Ждёт вручения» і «Подарено»
+    // Куплене, ще не вручене, — угорі «Ждёт вручения» (до найближчої дати); вручене — внизу згорнутим «Подарено»
+    const all = byDue(data.theirs);
+    const left = all.filter((w) => !w.gifted && w.mark !== 'bought');
+    const wait = all.filter((w) => !w.gifted && w.mark === 'bought').sort((a, b) => soon(a) - soon(b));
+    const gone = all.filter((w) => w.gifted).sort((a, b) => b.gifted - a.gifted);
+    const card = (w, grouped) => {
+      // Купив, а вона прибрала, відмітила «Уже есть» чи змінила — пометка і «Убрать»/«Понятно» замість «куплено»
+      const flag = !w.gifted && w.mark === 'bought' ? boughtFlag(w) : null;
+      return wishCard(w, {
+        open: true,
+        noDue: grouped,
+        fresh: freshFrom != null && w.created > freshFrom,
+        flag: flag?.text,
+        actions: h('span', { class: 'want-marks' },
+          w.mark === 'bought' || w.gifted ? null : markBtn(screen, w, 'eye', `🤫 ${iMark}`),
+          w.gifted ? h('span', { class: 'want-came' }, `🎁 ${dayMonth(w.gifted)}`)
+            : flag ? ackBtn(screen, w, flag.ack) : markBtn(screen, w, 'bought', '✓ куплено'),
+          w.mark === 'bought' || w.gifted ? giftBtn(screen, w) : null),
+      });
+    };
+    // Полиця: плитки з фото в ряд (гортається вбік); тап — під полицею вся картка з кнопками.
+    // Малюється один раз: тап міняє лише підсвітку і картку під полицею, фото не перестворюються
+    const shelf = (items, key, sub) => {
+      const slot = h('div', { class: 'want-shelf-slot' });
+      const tiles = items.map((w) => h('button', {
+        type: 'button', class: `want-tile${key === 'wait' && boughtFlag(w) ? ' is-flagged' : ''}`, 'data-id': w.id,
+        onclick: () => pick(w.id === picks[key] ? null : w.id),
       },
       h('span', { class: 'want-tile-pic' }, w.img ? photo(w.img, w.title) : h('span', { class: 'want-tile-gift', 'aria-hidden': 'true' }, '🎁')),
       h('span', { class: 'want-tile-title' }, w.title),
-      h('span', { class: 'want-tile-price' }, w.price ? money(w.price) : '—'));
-      const picked = wait.find((w) => w.id === shelfPick);
-      const was = waitBox.querySelector('.want-shelf')?.scrollLeft || 0;
-      // Згортається; за замовчуванням розгорнуте — це те, що треба зробити; згорнув — так і лишається
+      h('span', { class: 'want-tile-price' }, sub(w))));
+      const pick = (id) => {
+        picks[key] = id;
+        tiles.forEach((t, i) => {
+          t.classList.toggle('is-picked', items[i].id === id);
+          t.setAttribute('aria-pressed', String(items[i].id === id));
+        });
+        const picked = items.find((w) => w.id === id);
+        slot.replaceChildren(picked ? h('ul', { class: 'want-list want-shelf-open' }, card(picked, false)) : '');
+      };
+      pick(picks[key]);
+      return [h('div', { class: 'want-shelf', 'data-shelf': key }, ...tiles), slot];
+    };
+    // З пометкою (прибрала, «Уже есть», змінила) — знак «!» і відкрита першою
+    picks.wait = wait.find((w) => boughtFlag(w))?.id || null;
+    // Згортається; за замовчуванням розгорнуте — це те, що треба зробити; згорнув — так і лишається
+    const drawShelves = () => {
       const box = wait.length ? h('details', { class: 'want-wait' }, h('summary', { class: 'want-group-head' }, h('span', {}, `🎁 Ждёт вручения · ${wait.length}`)),
-        h('div', { class: 'want-shelf' }, ...wait.map(tile)),
-        picked ? h('ul', { class: 'want-list want-shelf-open' }, card(picked, false)) : null) : null;
+        ...shelf(wait, 'wait', (w) => (w.price ? money(w.price) : '—'))) : null;
       if (box) {
         // Є пометка (прибрала, «Уже есть», змінила) — відкрите, навіть якщо згорнув: інакше не побачить
         const forced = waitFolded() && wait.some((w) => boughtFlag(w));
@@ -315,27 +326,37 @@ export function renderWishes(screen) {
         });
       }
       waitBox.replaceChildren(box || '');
-      // Перемалювали (тап по плитці, повзунок) — полиця лишається, де її прогорнули
-      if (was) { const s = waitBox.querySelector('.want-shelf'); if (s) s.scrollLeft = was; }
+      // «Подарено» — такою ж полицею в рамці; поки згорнуте, плитки не будуються зовсім
+      if (!gone.length) return;
+      const fold = wantFold('gifted', `🎁 Подарено · ${gone.length}`);
+      fold.classList.add('want-gone');
+      const fill = () => { if (fold.open && fold.children.length < 2) fold.append(...shelf(gone, 'gone', (w) => `🎁 ${dayMonth(w.gifted)}`)); };
+      fold.addEventListener('toggle', fill);
+      fill();
+      goneBox.replaceChildren(fold);
+    };
+    // Повзунок перемальовує лише список під собою: полиці від бюджету не залежать
+    const drawList = () => {
+      const list = left.filter((w) => fitsBudget(w, budget));
       listBox.replaceChildren(
         list.length ? byOccasion(list, card)
           : h('p', { class: 'mk-wait' }, left.length ? 'В этот бюджет ничего — сдвинь бегунки.'
             : wait.length || gone.length ? 'Всё уже куплено 🎉'
-            : `${cap(me.partner)} пока ничего не ${me.partner === 'она' ? 'добавила' : 'добавил'}.`),
-        gone.length ? wantFold('gifted', `Подарено · ${gone.length}`, h('ul', { class: 'want-list' }, ...gone.map((w) => card(w, false)))) : '');
+            : `${cap(me.partner)} пока ничего не ${me.partner === 'она' ? 'добавила' : 'добавил'}.`));
     };
     // Намекнули на хотілку, якої не видно (поза бюджетом чи в згорнутому «Подарено»), — показуємо її
     const focus = focusId && data.theirs.find((w) => w.id === focusId);
     if (focus && !fitsBudget(focus, budget)) budget = ANY_BUDGET;
-    if (focus?.gifted) unfolded.add('gifted');
+    if (focus?.gifted) { unfolded.add('gifted'); picks.gone = focus.id; }
     if (focus && focus.mark === 'bought' && !focus.gifted) {
-      shelfPick = focus.id;
+      picks.wait = focus.id;
       try { localStorage.setItem(WAIT_FOLD, '0'); } catch { /* приватний режим */ }
     }
     // Повзунок — до першого малювання: застарілий бюджет він сам поправить, а без повзунка фільтра немає
     const slider = budgetSlider(data.theirs.map((w) => w.price), budget, (b) => { budget = b; });
     if (!slider) budget = ANY_BUDGET;
     slider?.addEventListener('input', drawList);
+    drawShelves();
     drawList();
     if (focus) {
       focusId = null;
@@ -351,6 +372,7 @@ export function renderWishes(screen) {
       waitBox,
       slider,
       listBox,
+      goneBox,
       h('p', { class: 'hint' }, `Твои отметки ${me.partner} не видит.`),
     ].filter(Boolean);
   }
