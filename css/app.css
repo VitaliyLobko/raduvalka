@@ -1837,6 +1837,28 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 }
 
 .want-title { font: 700 1.35rem/1.1 var(--hand); }
+
+/* «🎁 Ждёт вручения» полицею (js/wishes.js): плитки з фото в ряд, гортаються вбік; тап — під полицею вся картка */
+.want-shelf { display: flex; gap: 10px; overflow-x: auto; margin: 0 -4px; padding: 4px 4px 10px; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
+.want-shelf::-webkit-scrollbar { display: none; }
+.want-tile {
+  flex: none; display: grid; align-content: start; gap: 3px; width: 108px; padding: 6px 6px 8px; border: 0; border-radius: 16px;
+  background: color-mix(in srgb, currentColor 7%, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--wax) 30%, transparent); scroll-snap-align: start;
+}
+.want-tile.is-picked { box-shadow: inset 0 0 0 2.5px var(--wax), 0 8px 18px -12px rgba(0, 0, 0, .6); }
+.want-tile:focus-visible { outline: 3px solid var(--wax); outline-offset: 2px; }
+.want-tile-pic { position: relative; display: grid; place-items: center; width: 96px; height: 96px; border-radius: 12px; background: var(--field); overflow: hidden; }
+.want-tile .want-img { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+.want-tile-pic:has(.want-tile-gift) { background: color-mix(in srgb, currentColor 6%, transparent); }
+.want-tile-gift { font-size: 2.6rem; }
+.want-tile.is-flagged .want-tile-pic::after {
+  content: '!'; position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--wax); color: #fff; font: 800 .875rem/22px var(--ui); text-align: center;
+}
+.want-tile-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: 700 1.05rem/1.1 var(--hand); }
+.want-tile-price { font-size: .8125rem; opacity: .75; }
+.want-shelf-open { margin-top: 2px; }
 .want-meta { font-size: .875rem; color: var(--ink-soft); }
 .want-note { font-size: .9375rem; }
 

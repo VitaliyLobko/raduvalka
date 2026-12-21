@@ -319,10 +319,10 @@ export async function save(path, plain) {
 const IMG_CACHE = 'img-radovalka';
 const imgKey = (name, v) => `${API}/api/img/${name}?v=${v}`;
 
-export async function imageUrl(name, v) {
+export async function imageUrl(name, v, store = IMG_CACHE) {
   // У кеші — як прийшло (зашифроване); розшифровуємо лише для показу
   if (!v || !self.caches) return URL.createObjectURL(await openBlob(await (await request(`img/${name}`)).blob()));
-  const cache = await caches.open(IMG_CACHE).catch(() => null);
+  const cache = await caches.open(store).catch(() => null);
   const hit = await cache?.match(imgKey(name, v)).catch(() => null);
   if (hit) return URL.createObjectURL(await openBlob(await hit.blob()));
   const blob = await (await request(`img/${name}?v=${v}`)).blob();
@@ -346,6 +346,18 @@ export async function dropStaleImages(keep) {
   try {
     const want = new Set(keep.filter(([, v]) => v).map(([n, v]) => imgKey(n, v)));
     const cache = await caches.open(IMG_CACHE);
+    for (const req of await cache.keys()) if (!want.has(req.url)) await cache.delete(req);
+  } catch { /* кеш недоступний — нічого прибирати */ }
+}
+
+// Фото хотілок — свій кеш (dropStaleImages їх не знає): назва нова на кожну заливку, тож версія не потрібна
+const WISH_CACHE = 'wish-img-radovalka';
+export const wishImageUrl = (name) => imageUrl(name, 1, WISH_CACHE);
+// Прибрати фото хотілок, яких уже нема
+export async function dropWishImages(names) {
+  try {
+    const want = new Set(names.filter(Boolean).map((n) => imgKey(n, 1)));
+    const cache = await caches.open(WISH_CACHE);
     for (const req of await cache.keys()) if (!want.has(req.url)) await cache.delete(req);
   } catch { /* кеш недоступний — нічого прибирати */ }
 }
