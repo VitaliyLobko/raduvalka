@@ -7892,6 +7892,15 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .tab.is-ph-pms { --ph: var(--cy-pms-ink); }
 .tab.is-ph-ovu { --ph: color-mix(in srgb, var(--cy-ovu) 80%, var(--ink)); }
 .tab.is-ph-late { --ph: var(--cy-per); }
+/* Йому в окно зачатия: марка кольору «увага» і «!» у куті; у дні високого шансу — насиченіше */
+:root { --cy-care: #E0582F; }
+[data-dark] { --cy-care: #FF8A5C; }
+.tab.is-care { --ph: var(--cy-care); }
+.tab.is-care .stamp { --stamp-bg: color-mix(in srgb, var(--cy-care) 16%, var(--stamp-off)); color: var(--cy-care); }
+.tab.is-care-hi .stamp { --stamp-bg: color-mix(in srgb, var(--cy-care) 30%, var(--stamp-off)); }
+.cy-tab-care { position: absolute; top: -3px; left: calc(50% - 32px); z-index: 2; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--cy-care); color: #fff; font: 800 .7rem/1 var(--ui); box-shadow: 0 0 0 2px var(--paper); pointer-events: none; }
+[data-dark] .cy-tab-care { box-shadow: 0 0 0 2px var(--night); }
+.tab.is-care-lo .cy-tab-care { opacity: .8; }
 
 .cy-screen { display: grid; gap: 12px; padding-bottom: 12px; }
 .cy-head { display: flex; align-items: center; justify-content: space-between; }

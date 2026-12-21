@@ -560,8 +560,8 @@ export function paintCycleTab(tab) {
   const m = cycleModel();
   const svg = tab.querySelector('.stamp svg');
   tabPlain ??= svg.innerHTML;
-  tab.querySelectorAll('.cy-tab-num').forEach((x) => x.remove());
-  tab.className = tab.className.replace(/\s*is-ph-\w+/g, '');
+  tab.querySelectorAll('.cy-tab-num, .cy-tab-care').forEach((x) => x.remove());
+  tab.className = tab.className.replace(/\s*is-(ph|care)-?\w*/g, '');
   tab.classList.toggle('has-day', !!m);
   if (!m) { svg.innerHTML = tabPlain; tab.setAttribute('aria-label', 'Цикл'); return; }
   const p = m.phase;
@@ -570,7 +570,13 @@ export function paintCycleTab(tab) {
   if (icon) tab.classList.add(`is-ph-${p}`);
   else tab.querySelector('.stamp').append(h('span', { class: 'cy-tab-num', 'aria-hidden': 'true' }, String(m.day)));
   const title = p === 'late' && m.late <= 2 ? (her() ? 'ожидаются со дня на день' : 'у неё со дня на день') : TITLE[her() ? 'her' : 'him'][p].toLowerCase();
-  tab.setAttribute('aria-label', `Цикл: ${title}, ${m.day}-й день`);
+  // Йому в окно зачатия — «!» і колір «увага» на марці: дітей поки не планують, тож обережніше
+  const ch = her() ? '' : chanceOf(m, m.now);
+  if (ch) {
+    tab.classList.add('is-care', `is-care-${ch}`);
+    tab.append(h('span', { class: 'cy-tab-care', 'aria-hidden': 'true' }, '!'));
+  }
+  tab.setAttribute('aria-label', `Цикл: ${title}, ${m.day}-й день${ch ? `, шанс забеременеть ${CHANCE_WORD[ch]}` : ''}`);
 }
 
 // Перше за день відкриття в «теплі» фази — тост зі словами фази (раз на добу на половину)
