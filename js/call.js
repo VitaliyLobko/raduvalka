@@ -381,6 +381,7 @@ function wire(c, dc) {
     // У другого задзвонив звичайний телефон — розмова чекає; показує екран — увесь, без обрізаних країв
     if ('hold' in m) { c.held = !!m.hold; if (c.remoteCam) remoteCam(c, c.remoteCam); }
     if ('screen' in m) c.ui.el.classList.toggle('is-screen', !!m.screen);
+    if (m.kick) kicked(c);
   };
   // Щойно канал відкрився — сказати другому, чи є в мене відео (нема — в нього замість чорного екрана коло з іменем)
   const hello = () => tell(c, camState(c));
@@ -420,6 +421,7 @@ function onState(c) {
       setStatus(c, clock(0));
       every(c, () => { if (!c.downAt) setStatus(c, clock(Date.now() - c.liveAt)); }, 1000);
       every(c, () => send('call/beat', 'POST', { id: c.id }).catch(() => {}), BEAT_MS);
+      if (c.role === 'callee') netWatch(c);
     } else {
       setStatus(c, clock(Date.now() - c.liveAt));
       if (c.downAt) { c.downAt = 0; watch(c, 4000); navigator.vibrate?.(40); }
@@ -453,8 +455,8 @@ function restartSoon(c, ms) {
 }
 
 // Переподключення (той, хто дзвонив): адреси наново → новий опис → сервер; відповідь забере watch
-async function restart(c) {
-  if (c.ended || !c.downAt || c.restarting) return;
+async function restart(c, now = false) {
+  if (c.ended || (!c.downAt && !now) || c.restarting) return;
   c.restarting = true;
   c.n += 1;
   const n = c.n;
@@ -463,10 +465,31 @@ async function restart(c) {
     if (pc.signalingState !== 'stable') await pc.setLocalDescription({ type: 'rollback' });
     await pc.setLocalDescription(await pc.createOffer({ iceRestart: true }));
     await gathered(c, true);
-    if (!c.ended && c.downAt && c.n === n) await send('call/restart', 'POST', { id: c.id, n, offer: JSON.stringify(pc.localDescription) });
+    if (!c.ended && (c.downAt || now) && c.n === n) await send('call/restart', 'POST', { id: c.id, n, offer: JSON.stringify(pc.localDescription) });
   } catch { /* мережі ще нема — наступна спроба */ }
   c.restarting = false;
   if (!c.ended && c.downAt) restartSoon(c, RESTART_EVERY_MS);
+}
+
+// У другого змінилась мережа (Wi-Fi ↔ мобільний): нову дорогу шукаємо одразу, не чекаючи обриву
+function kicked(c) {
+  if (c.role !== 'caller' || !c.liveAt || c.ended || Date.now() - (c.kickAt || 0) < 3000) return;
+  c.kickAt = Date.now();
+  // Відповідь на новий опис забрати швидше; не прийшла за 10 с — звичайний темп
+  if (!c.downAt) { watch(c, 1000); later(c, () => { if (!c.ended && !c.downAt) watch(c, 4000); }, 10e3); }
+  restart(c, true);
+}
+// Своя мережа змінилась у того, кому дзвонили: сказати тому, хто дзвонив, — каналом, якщо ще живий, і через сервер
+function netWatch(c) {
+  const moved = () => {
+    if (c.ended || !c.liveAt) return;
+    tell(c, { kick: true }); // «Звонилка» читає optBoolean — саме true, не 1
+    send('call/kick', 'POST', { id: c.id }).catch(() => {});
+  };
+  const nc = navigator.connection;
+  nc?.addEventListener?.('change', moved);
+  window.addEventListener('online', moved);
+  c.unnet = () => { nc?.removeEventListener?.('change', moved); window.removeEventListener('online', moved); };
 }
 
 // Той, кому дзвонили: прийшов новий опис — відповідаємо на нього
@@ -504,8 +527,10 @@ function watch(c, ms) {
         await c.pc.setRemoteDescription(JSON.parse(call.reanswer.sdp)).catch(() => { c.applied = 0; });
         // Зʼєднання й не встигло впасти до «failed» — стан не зміниться, тож «відновилось» кажемо самі
         if (c.pc.connectionState === 'connected') onState(c);
+        if (!c.downAt) watch(c, 4000);
       }
       if (c.role === 'callee' && c.answered && call.reoffer?.n > c.handled) await reanswer(c, call.reoffer);
+      if (c.role === 'caller' && call.kick > (c.kickSeen || 0)) { c.kickSeen = call.kick; kicked(c); }
     } catch { /* нема зв'язку — наступного разу */ } finally { c.busy = false; }
   }, ms);
 }
@@ -805,6 +830,7 @@ function end(c, reason, text, { quiet = false, keepalive = false } = {}) {
   c.ended = true;
   stopRinging(c);
   clearAll(c);
+  c.unnet?.();
   clearTimeout(c.lostTimer);
   if (c.role === 'callee') closeRingNote();
   const bye = reason === 'hangup' || reason === 'cancel';

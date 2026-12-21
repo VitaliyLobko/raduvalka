@@ -766,7 +766,7 @@ async function imgVersions(db, mascots) {
 // Мітка змін для живого оновлення: відкрита Радовалка раз на 15 с питає її й дотягує свіже, коли змінилась.
 // Ставиться після кожного запису й перед кожним push (так і cron). Підписка на push, ШІ-підказки й розбір
 // посилань нічого спільного не міняють — інакше два відкриті телефони будили б один одного без кінця
-const QUIET = /^(seen|seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/offer|call\/restart|call\/reanswer|call\/usage|clink|duo(\/(move|pick|leave))?)$/;
+const QUIET = /^(seen|seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/offer|call\/restart|call\/reanswer|call\/kick|call\/usage|clink|duo(\/(move|pick|leave))?)$/;
 async function bumpPulse(db, sides) {
   const now = Date.now();
   await Promise.all(sides.map((s) => putDoc(db, `pulse:${s}`, now)));
@@ -7113,7 +7113,9 @@ function callView(doc, side) {
     // Опис зʼєднання — лише тому, кому він потрібен: дзвонять мені — offer, відповіли мені — answer
     offer: by !== side ? doc.offer || null : null, answer: by === side ? doc.answer || null : null,
     // Переподключення посеред розмови: новий опис від того, хто дзвонив, і відповідь на нього
-    reoffer: by !== side ? doc.reoffer || null : null, reanswer: by === side ? doc.reanswer || null : null };
+    reoffer: by !== side ? doc.reoffer || null : null, reanswer: by === side ? doc.reanswer || null : null,
+    // У того, кому дзвонили, змінилась мережа — тому, хто дзвонив, час починати новий обмін
+    kick: by === side ? doc.kick || 0 : 0 };
 }
 
 // Запис у живий дзвінок лише поки він живий: покладений щойно другим телефоном не оживає
@@ -7241,6 +7243,12 @@ async function callRoute(req, env, side, path, notify) {
     const n = Number(b.n);
     if (!mine || cur.state !== 'live' || cur.by !== side || !offer || !(n > 0)) return json({ ok: false });
     await putLiveCall(env.DB, { ...cur, reoffer: { n, sdp: offer }, reanswer: null, beatAt: Date.now() });
+    return json({ ok: true });
+  }
+  // Мережа змінилась у того, кому дзвонили: новий обмін починає той, хто дзвонив, — сказати йому одразу
+  if (m === 'POST' && path === 'call/kick') {
+    if (!mine || cur.state !== 'live' || cur.by === side) return json({ ok: false });
+    await putLiveCall(env.DB, { ...cur, kick: Date.now() });
     return json({ ok: true });
   }
   if (m === 'POST' && path === 'call/reanswer') {
