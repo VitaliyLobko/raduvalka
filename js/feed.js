@@ -413,7 +413,8 @@ function draw(force = false, older = false) {
 
   head.replaceChildren(...[more, shown.length ? back : null].filter(Boolean));
   foot.replaceChildren(...[
-    shown.length ? null : h('p', { class: 'mk-wait' }, c ? 'Чат очищен. Новые письма появятся здесь.' : emptyText()),
+    // Очищений чат — порожньо без напису; лишається «Вернуть историю»
+    shown.length || c ? null : h('p', { class: 'mk-wait' }, emptyText()),
     shown.length ? null : back,
     // Підказка про свайп — лише коли є що гортати: запечатаний конверт тільки відкривають
     shown.some((it) => !(it.type === 'in' && sealed(it.l))) && !learned('feed') ? hintBar('feed-swipe-hint', null, 'ответить') : null,
