@@ -7221,7 +7221,7 @@ async function callRoute(req, env, side, path, notify) {
     const row = { at: Date.now(), id: num(b.id, 1e14), side, role: word(b.role, ['caller', 'callee']),
       reason: word(b.reason, ['hangup', 'decline', 'cancel', 'timeout', 'lost', 'fail', 'peer']),
       dur: num(b.dur, 6 * 3600), drops: num(b.drops, 999), down: num(b.down, 6 * 3600), restarts: num(b.restarts, 999),
-      loss: num(b.loss, 100), rtt: num(b.rtt, 60e3), relay: b.relay === true, nets, vpause: num(b.vpause, 6 * 3600),
+      loss: num(b.loss, 100), rtt: num(b.rtt, 60e3), relay: b.relay === true, tcp: b.tcp === true, nets, vpause: num(b.vpause, 6 * 3600),
       video: b.video === true, app: String(b.app || '').slice(0, 20) };
     const cur = await getDoc(env.DB, 'call-log');
     await putDoc(env.DB, 'call-log', { list: [row, ...(cur?.list || [])].slice(0, CALL_LOG_MAX) });
@@ -7278,7 +7278,8 @@ async function callRoute(req, env, side, path, notify) {
     const offer = sdp(b.offer);
     const n = Number(b.n);
     if (!mine || cur.state !== 'live' || cur.by !== side || !offer || !(n > 0)) return json({ ok: false });
-    await putLiveCall(env.DB, { ...cur, reoffer: { n, sdp: offer }, reanswer: null, beatAt: Date.now() });
+    // tcp — той, хто дзвонив, пішов лише через ретранслятор по TCP (443): другий робить так само
+    await putLiveCall(env.DB, { ...cur, reoffer: { n, sdp: offer, tcp: b.tcp === true }, reanswer: null, beatAt: Date.now() });
     return json({ ok: true });
   }
   // Мережа змінилась у того, кому дзвонили: новий обмін починає той, хто дзвонив, — сказати йому одразу

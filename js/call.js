@@ -498,10 +498,22 @@ function netWatch(c) {
   c.unnet = () => { nc?.removeEventListener?.('change', moved); window.removeEventListener('online', moved); };
 }
 
+// Той, хто дзвонив, пішов лише через ретранслятор по TCP (спершу 443) — і ми, до кінця розмови
+function tcpOnly(c) {
+  if (c.tcp) return;
+  const cfg = c.pc.getConfiguration();
+  const iceServers = (cfg.iceServers || []).map((s) => ({ ...s, urls: [].concat(s.urls || [])
+    .filter((u) => u.startsWith('turns:') || (u.startsWith('turn:') && u.includes('transport=tcp')))
+    .sort((a, b) => (a.includes(':443') ? 0 : 1) - (b.includes(':443') ? 0 : 1)) })).filter((s) => s.urls.length);
+  if (!iceServers.length) return;
+  try { c.pc.setConfiguration({ ...cfg, iceServers, iceTransportPolicy: 'relay' }); c.tcp = true; } catch { /* лишаємо як було */ }
+}
+
 // Той, кому дзвонили: прийшов новий опис — відповідаємо на нього
 async function reanswer(c, ro) {
   c.handled = ro.n;
   try {
+    if (ro.tcp) tcpOnly(c);
     await c.pc.setRemoteDescription(JSON.parse(ro.sdp));
     await c.pc.setLocalDescription(await c.pc.createAnswer());
     await gathered(c, true);

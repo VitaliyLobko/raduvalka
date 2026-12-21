@@ -132,6 +132,7 @@ function statusLine() {
     }, '🔕') : null,
     geoChip(),
     wxChip(),
+    loveOffChip(),
     mineShort,
     // Спитали «как ты?» — відповісти одним тапом смайликом (це й відмітка «в порядке» з настроєм)
     c.asked ? h('span', { class: 'checkin-asked' }, `💬 ${she ? 'Она' : 'Он'} спрашивает, как ты:`, answerRow()) : null,
@@ -432,12 +433,31 @@ let noteOn = false;
 // «🥰 Скучаю» — так само: квіти й сердечка, поки той, хто поставив, не відмітиться інакше (з 0.7.254; раніше — до кінця дня)
 const LOVE = '🥰';
 const WEATHER = { '🥶': 'snow', '🥵': 'heat', '🤯': 'mind', [LOVE]: 'love' };
+// Квіти, прибрані кнопкою «💐 ✕», — час тієї відмітки «🥰»: нова «🥰» знову з квітами
+const LOVE_OFF = 'radovalka:love-off';
+const loveOff = () => { try { return localStorage.getItem(LOVE_OFF) || ''; } catch { return ''; } };
+const weatherMarks = (c) => [[c.mine, c.mineMood], [c.theirs, c.theirsMood]]
+  .filter(([at, mood]) => at && WEATHER[mood] && isToday(at)).sort((a, b) => b[0] - a[0]);
 const weatherOf = (c) => {
   if (c.mineStorm || c.theirsStorm) return '';
-  const [top] = [[c.mine, c.mineMood], [c.theirs, c.theirsMood]]
-    .filter(([at, mood]) => at && WEATHER[mood] && isToday(at)).sort((a, b) => b[0] - a[0]);
+  const off = loveOff();
+  const [top] = weatherMarks(c).filter(([at, mood]) => !(mood === LOVE && String(at) === off));
   return top ? WEATHER[top[1]] : '';
 };
+function loveOffNow() {
+  const [top] = weatherMarks(DATA.checkins || {});
+  if (top?.[1] !== LOVE) return;
+  try { localStorage.setItem(LOVE_OFF, String(top[0])); } catch { /* приватне вікно */ }
+  stormSync();
+}
+// «💐 ✕» за пігулкою, поки йдуть квіти: прибрати їх у себе до наступної «🥰»
+function loveOffChip() {
+  if (weatherOf(DATA.checkins || {}) !== 'love') return null;
+  return h('button', {
+    type: 'button', class: 'checkin-loveoff', title: 'Убрать цветы', 'aria-label': 'Убрать цветы',
+    onclick: () => { document.querySelectorAll('.checkin-loveoff').forEach((b) => b.remove()); loveOffNow(); },
+  }, '💐✕');
+}
 const bowOn = (c) => !c.mineStorm && !c.theirsStorm && !!c.rainbow && isToday(c.rainbow.at) && !weatherOf(c);
 function stormSync() {
   const c = DATA.checkins || {};

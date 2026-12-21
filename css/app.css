@@ -7749,8 +7749,11 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .checkin-nopush.is-icon:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; }
 /* «🧲 7» — магнітна буря зараз (js/checkin.js geoChip); «☁️ +3°» — своя погода (wxChip) */
 .checkin-row .checkin-status > .checkin-wx { flex-basis: auto; }
-.checkin-wx { display: inline-flex; align-items: center; min-height: 32px; margin: -6px 0; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
 .checkin-wx:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; border-radius: 8px; }
+.checkin-row .checkin-status > .checkin-loveoff { flex-basis: auto; }
+.checkin-wx, .checkin-loveoff { display: inline-flex; align-items: center; gap: 2px; min-height: 30px; margin: -5px 0; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--beat) 35%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--paper) 82%, transparent); color: var(--ink); font: 600 .875rem/1 var(--ui); white-space: nowrap; cursor: pointer; }
+[data-dark] :is(.checkin-wx, .checkin-loveoff) { background: color-mix(in srgb, var(--night) 78%, transparent); }
+.checkin-loveoff:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; border-radius: 8px; }
 .checkin-row .checkin-status > .checkin-geo { flex-basis: auto; }
 .checkin-geo { display: inline-flex; align-items: center; min-height: 32px; margin: -6px 0; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .checkin-geo:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; border-radius: 8px; }

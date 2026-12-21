@@ -116,7 +116,7 @@ function callLine(r) {
     r.drops ? `обрывов ${r.drops} (${r.down} с)` : 'без обрывов',
     r.loss ? `потери до ${r.loss}%` : null,
     r.rtt >= 300 ? `задержка до ${r.rtt} мс` : null,
-    r.relay ? 'через ретранслятор' : null,
+    r.tcp ? 'через ретранслятор по 443' : r.relay ? 'через ретранслятор' : null,
     r.vpause ? `видео на паузе ${r.vpause} с` : null,
     ENDS[r.reason] || null,
   ].filter(Boolean).join(' · ');
