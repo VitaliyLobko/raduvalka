@@ -766,7 +766,7 @@ async function imgVersions(db, mascots) {
 // Мітка змін для живого оновлення: відкрита Радовалка раз на 15 с питає її й дотягує свіже, коли змінилась.
 // Ставиться після кожного запису й перед кожним push (так і cron). Підписка на push, ШІ-підказки й розбір
 // посилань нічого спільного не міняють — інакше два відкриті телефони будили б один одного без кінця
-const QUIET = /^(seen|seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/offer|call\/restart|call\/reanswer|call\/kick|call\/game|call\/usage|clink|duo(\/(move|pick|leave))?)$/;
+const QUIET = /^(seen|seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/offer|call\/restart|call\/reanswer|call\/kick|call\/game|call\/log|call\/usage|clink|duo(\/(move|pick|leave))?)$/;
 async function bumpPulse(db, sides) {
   const now = Date.now();
   await Promise.all(sides.map((s) => putDoc(db, `pulse:${s}`, now)));
@@ -7096,6 +7096,7 @@ async function sendPop(db, side, n) {
 const RING_MS = 45e3;
 // Розмова без «я тут» від жодного телефону довше — зʼєднання втрачене, дзвінок закриваємо
 const CALL_BEAT_MS = 90e3;
+const CALL_LOG_MAX = 30;
 const CALL_SDP_MAX = 60000;
 
 // Дзвонить другий саме зараз — { id, at }, інакше null
@@ -7210,6 +7211,20 @@ async function callRoute(req, env, side, path, notify) {
     await bumpMonth(env.DB, `turn:${side}`, b.relay ? { calls: 1, secs, relayCalls: 1, relaySecs: secs, rx } : { calls: 1, secs });
     // call/usage шле лише дзвінок у браузері (Звонилка — ні): коли він був востаннє — у «⚙️ Техническое»
     await putDoc(env.DB, `call-web:${side}`, { at: Date.now(), secs });
+    return json({ ok: true });
+  }
+  // Звонилка наприкінці розмови: що було зі звʼязком — у «⚙️ Техническое» (останні CALL_LOG_MAX, обидва боки)
+  if (m === 'POST' && path === 'call/log') {
+    const num = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v)) || 0));
+    const word = (v, ok) => (ok.includes(v) ? v : null);
+    const nets = String(b.nets || '').split('>').filter((x) => x === 'wifi' || x === 'cell').slice(-8).join('>');
+    const row = { at: Date.now(), id: num(b.id, 1e14), side, role: word(b.role, ['caller', 'callee']),
+      reason: word(b.reason, ['hangup', 'decline', 'cancel', 'timeout', 'lost', 'fail', 'peer']),
+      dur: num(b.dur, 6 * 3600), drops: num(b.drops, 999), down: num(b.down, 6 * 3600), restarts: num(b.restarts, 999),
+      loss: num(b.loss, 100), rtt: num(b.rtt, 60e3), relay: b.relay === true, nets, vpause: num(b.vpause, 6 * 3600),
+      video: b.video === true, app: String(b.app || '').slice(0, 20) };
+    const cur = await getDoc(env.DB, 'call-log');
+    await putDoc(env.DB, 'call-log', { list: [row, ...(cur?.list || [])].slice(0, CALL_LOG_MAX) });
     return json({ ok: true });
   }
   const sdp = (v) => (typeof v === 'string' && v.length <= CALL_SDP_MAX ? v : null);
@@ -7783,7 +7798,7 @@ async function noteError(env, where, e) {
   } catch { /* база недоступна — лишається console.error */ }
 }
 
-const HEALTH_DOCS = ['cron-at', 'errors', 'ai-day', 'turn:vin', 'turn:vona', 'push-last:vin', 'push-last:vona', 'gif-fail:g', 'gif-fail:k', 'call-web:vin', 'call-web:vona'];
+const HEALTH_DOCS = ['cron-at', 'errors', 'ai-day', 'turn:vin', 'turn:vona', 'push-last:vin', 'push-last:vona', 'gif-fail:g', 'gif-fail:k', 'call-web:vin', 'call-web:vona', 'call-log'];
 async function techHealth(env, now) {
   const db = env.DB;
   const hour = now - 3600e3;
@@ -7802,6 +7817,7 @@ async function techHealth(env, now) {
     ai: { ...cur(doc['ai-day'], dayKey(now)), claudeKey: !!env.ANTHROPIC_KEY },
     turn: { vin: cur(doc['turn:vin'], monthKey(now)), vona: cur(doc['turn:vona'], monthKey(now)), on: !!env.TURN_KEY_ID },
     web: { vin: doc['call-web:vin']?.at || null, vona: doc['call-web:vona']?.at || null },
+    calls: doc['call-log']?.list || [],
     push: Object.fromEntries(SIDES.map((s) => [s, { subs: subs.results.find((r) => r.side === s)?.n || 0, last: doc[`push-last:${s}`] || null }])),
     gif: { giphy: gif.g, klipy: gif.k, giphyCap: 100, giphyOn: !!env.GIPHY_KEY, klipyOn: !!env.KLIPY_KEY, fail: { giphy: doc['gif-fail:g'] || null, klipy: doc['gif-fail:k'] || null } },
   };

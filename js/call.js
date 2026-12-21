@@ -23,8 +23,8 @@ const LOST_MS = 15e3;
 // Посеред розмови: стільки пробуємо переподключитись, потім «Связь оборвалась»
 const RECONNECT_MS = 40e3;
 // Перша спроба переподключення — трохи згодом (коротке «прерывается» часто минає саме), далі — кожні 10 с
-const RESTART_FIRST_MS = 2500;
-const RESTART_EVERY_MS = 10e3;
+const RESTART_FIRST_MS = 800;
+const RESTART_EVERY_MS = 6e3;
 // «Я тут» серверу: без нього завислий дзвінок закриється сам
 const BEAT_MS = 20e3;
 // Стільки розмови без дотиків — і кнопки ховаються, на екрані лише обличчя
@@ -382,6 +382,7 @@ function wire(c, dc) {
     if ('hold' in m) { c.held = !!m.hold; if (c.remoteCam) remoteCam(c, c.remoteCam); }
     if ('screen' in m) c.ui.el.classList.toggle('is-screen', !!m.screen);
     if (m.kick) kicked(c);
+    if ('vpause' in m) { c.vpaused = !!m.vpause; if (c.remoteCam) remoteCam(c, c.remoteCam); }
   };
   // Щойно канал відкрився — сказати другому, чи є в мене відео (нема — в нього замість чорного екрана коло з іменем)
   const hello = () => tell(c, camState(c));
@@ -396,11 +397,14 @@ const tell = (c, m) => { try { if (c.dc?.readyState === 'open') c.dc.send(JSON.s
 
 function remoteCam(c, m) {
   const { el, ringText, ringIc } = c.ui;
-  if (m.cam) delete el.dataset.novideo;
+  // Слабкий звʼязок: другий не шле відео, щоб вистачило голосу, — коло з імʼям замість застиглого кадру
+  const cam = m.cam && !c.vpaused;
+  if (cam) delete el.dataset.novideo;
   else el.dataset.novideo = '1';
-  ringIc.innerHTML = m.cam || c.voice ? (c.voice ? PHONE_ICON : VIDEO_ICON) : ICONS.camOff;
-  ringText.textContent = c.held ? 'Говорит по телефону, подожди' : m.cam ? '' : c.voice && m.none ? 'Звонок голосом' : m.none ? 'Только звук — камеры нет' : 'Камера выключена';
-  if (m.cam) keepAwake(c);
+  ringIc.innerHTML = cam || c.voice ? (c.voice ? PHONE_ICON : VIDEO_ICON) : ICONS.camOff;
+  ringText.textContent = c.held ? 'Говорит по телефону, подожди' : cam ? '' : m.cam ? 'Видео на паузе: слабая связь'
+    : c.voice && m.none ? 'Звонок голосом' : m.none ? 'Только звук — камеры нет' : 'Камера выключена';
+  if (cam) keepAwake(c);
   settle(c);
 }
 
@@ -424,7 +428,7 @@ function onState(c) {
       if (c.role === 'callee') netWatch(c);
     } else {
       setStatus(c, clock(Date.now() - c.liveAt));
-      if (c.downAt) { c.downAt = 0; watch(c, 4000); navigator.vibrate?.(40); }
+      if (c.downAt) { c.downAt = 0; clearInterval(c.nudger); watch(c, 4000); navigator.vibrate?.(40); }
     }
     c.downAt = 0;
     settle(c);
@@ -442,6 +446,8 @@ function onState(c) {
       settle(c);
       c.lostTimer = later(c, () => end(c, 'lost', 'Связь оборвалась'), RECONNECT_MS);
       watch(c, 2000);
+      // Той, кому дзвонили, сам обмін не починає — просить того, хто дзвонив, і повторює, поки не ожило
+      if (c.role === 'callee') { nudge(c); c.nudger = every(c, () => { if (c.downAt) nudge(c); }, 4000); }
     }
     // Новий обмін починає той, хто дзвонив, — щоб обидва не почали одночасно
     if (c.role === 'caller') restartSoon(c, st === 'failed' ? 0 : RESTART_FIRST_MS);
@@ -479,13 +485,13 @@ function kicked(c) {
   if (!c.downAt) { watch(c, 1000); later(c, () => { if (!c.ended && !c.downAt) watch(c, 4000); }, 10e3); }
   restart(c, true);
 }
+function nudge(c) {
+  tell(c, { kick: true }); // «Звонилка» читає optBoolean — саме true, не 1
+  send('call/kick', 'POST', { id: c.id }).catch(() => {});
+}
 // Своя мережа змінилась у того, кому дзвонили: сказати тому, хто дзвонив, — каналом, якщо ще живий, і через сервер
 function netWatch(c) {
-  const moved = () => {
-    if (c.ended || !c.liveAt) return;
-    tell(c, { kick: true }); // «Звонилка» читає optBoolean — саме true, не 1
-    send('call/kick', 'POST', { id: c.id }).catch(() => {});
-  };
+  const moved = () => { if (!c.ended && c.liveAt) nudge(c); };
   const nc = navigator.connection;
   nc?.addEventListener?.('change', moved);
   window.addEventListener('online', moved);

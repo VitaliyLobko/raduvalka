@@ -1,6 +1,6 @@
 // «⚙️ Техническое» — лише на його половині: скільки зайнято в базі й сховищі файлів проти лімітів і ручна чистка
 import { get, send } from './api.js';
-import { who } from './data.js';
+import { DATA, who } from './data.js';
 import { ask } from './ask.js';
 import { h, toast, hhmm } from './ui.js';
 import { fileSize } from './files.js';
@@ -95,7 +95,31 @@ function healthLines(s) {
   add(false, '🤖', 'ИИ сегодня', `${num((ai.wa || 0) + (ai.claude || 0))} запросов`,
     [`Cloudflare ${num(ai.wa)}`, ai.claudeKey ? `Claude ${num(ai.claude)}: ${num(ai.tin)} токенов на вход, ${num(ai.tout)} на выход` : null,
       ai.fail ? `неудачных попыток ${num(ai.fail)}` : null].filter(Boolean).join(', '));
+  // Звонки: що було зі звʼязком (пише Звонилка наприкінці розмови) — по рядку на кожен телефон
+  const calls = hl.calls || [];
+  add(false, '📞', 'Звонки', calls.length ? `${calls.length} в журнале` : 'пока нет',
+    calls.length ? 'Последние: что было со связью у каждого телефона' : 'Звонилка запишет связь после следующего разговора');
+  for (const r of calls.slice(0, 10)) out.push({ bad: false, el: h('p', { class: 'tech-err' }, callLine(r)) });
   return { out };
+}
+
+const NETS = { wifi: 'Wi-Fi', cell: 'моб.' };
+const ENDS = { lost: 'оборвался', fail: 'не соединился', hangup: 'положили трубку', peer: 'положили трубку', cancel: 'отменили', decline: 'отклонили', timeout: 'не ответили' };
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function callLine(r) {
+  const own = r.side === DATA.side;
+  const partner = who().partner;
+  return [
+    `${at(r.at)} ${own ? 'у тебя' : `у ${partner === 'она' ? 'неё' : 'него'}`}`,
+    mmss(r.dur || 0),
+    r.nets ? r.nets.split('>').filter((x, i, a) => x !== a[i - 1]).map((x) => NETS[x] || x).join(' → ') : null,
+    r.drops ? `обрывов ${r.drops} (${r.down} с)` : 'без обрывов',
+    r.loss ? `потери до ${r.loss}%` : null,
+    r.rtt >= 300 ? `задержка до ${r.rtt} мс` : null,
+    r.relay ? 'через ретранслятор' : null,
+    r.vpause ? `видео на паузе ${r.vpause} с` : null,
+    ENDS[r.reason] || null,
+  ].filter(Boolean).join(' · ');
 }
 
 function spaceCard(s) {
