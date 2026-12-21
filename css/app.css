@@ -7868,11 +7868,11 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .has-cycle .tab { font-size: .72rem; }
 .has-cycle .stamp { width: 44px; }
 :root {
-  --cy-per: #D9628F; --cy-fert: #E4D8FB; --cy-ovu: #EDB949; --cy-ovu-ink: #3a2410; --cy-pms: #F8E1D1; --cy-pms-ink: #9A5A38;
+  --cy-per: #D9628F; --cy-fert: #E4D8FB; --cy-fert-lo: #F1ECFD; --cy-fert-mid: #DCCDFA; --cy-fert-hi: #C2A8F4; --cy-ovu: #EDB949; --cy-ovu-ink: #3a2410; --cy-pms: #F8E1D1; --cy-pms-ink: #9A5A38;
   --cy-card: rgba(255, 255, 255, .88); --cy-rest: rgba(74, 37, 69, .1);
 }
 [data-dark] {
-  --cy-per: #E07AA0; --cy-fert: rgba(184, 160, 240, .34); --cy-ovu: #EDB949; --cy-pms: rgba(246, 170, 125, .27); --cy-pms-ink: #FAD0B0;
+  --cy-per: #E07AA0; --cy-fert: rgba(184, 160, 240, .34); --cy-fert-lo: rgba(184, 160, 240, .18); --cy-fert-mid: rgba(184, 160, 240, .36); --cy-fert-hi: rgba(184, 160, 240, .6); --cy-ovu: #EDB949; --cy-pms: rgba(246, 170, 125, .27); --cy-pms-ink: #FAD0B0;
   --cy-card: rgba(var(--dk-shade-rgb), .62); --cy-rest: rgba(255, 255, 255, .12);
 }
 [data-side="vona"][data-dark] { --cy-per: #E57FA8; --cy-ovu: #F2C46B; }
@@ -7986,6 +7986,9 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cy-d.is-band.is-s.is-e::before { border-radius: 18px; }
 .cy-d.is-per { --bg: var(--cy-per); color: #fff; font-weight: 700; }
 .cy-d.is-fert, .cy-d.is-ovu { --bg: var(--cy-fert); }
+.cy-d.is-ch-lo { --bg: var(--cy-fert-lo); }
+.cy-d.is-ch-mid { --bg: var(--cy-fert-mid); }
+.cy-d.is-ch-hi { --bg: var(--cy-fert-hi); }
 .cy-d.is-pms { --bg: var(--cy-pms); color: var(--cy-pms-ink); }
 .cy-d.is-fc { color: var(--cy-per); font-weight: 700; }
 .cy-d.is-fc::before { background: transparent; border: 1.5px dashed var(--cy-per); border-left-width: 0; border-right-width: 0; }
@@ -8014,7 +8017,9 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .cy-key-d { position: relative; display: grid; place-items: center; width: 44px; height: 28px; border-radius: 14px; font: 600 .78rem/1 var(--ui); color: var(--ink); }
 .cy-key-d i { position: relative; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-style: normal; }
 .cy-key-d.is-per { background: var(--cy-per); color: #fff; font-weight: 700; }
-.cy-key-d.is-fert { background: var(--cy-fert); }
+.cy-key-d.is-fert { background: linear-gradient(90deg, var(--cy-fert-lo), var(--cy-fert-mid) 45%, var(--cy-fert-hi)); }
+.cy-chance-key { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 4px 0; font-size: .74rem; line-height: 1.25; color: var(--ink-soft); }
+.cy-chance-bar { flex: none; width: 54px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--cy-fert-lo), var(--cy-fert-mid) 45%, var(--cy-fert-hi)); }
 .cy-key-d.is-pms { background: var(--cy-pms); color: var(--cy-pms-ink); }
 .cy-key-d.is-fc { border: 1.5px dashed var(--cy-per); color: var(--cy-per); font-weight: 700; }
 .cy-key-d.is-ovu i { background: var(--cy-ovu); color: var(--cy-ovu-ink); font-weight: 700; box-shadow: 0 0 0 3px color-mix(in srgb, var(--cy-ovu) 35%, transparent); }

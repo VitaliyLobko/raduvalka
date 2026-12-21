@@ -150,6 +150,16 @@ export function kindOf(m, d) {
   return '';
 }
 
+// Шанс завагітніти в плодний день — за відстанню до овуляції: lo, mid, hi; для інших днів ''
+const CHANCE = { '-5': 'lo', '-4': 'mid', '-3': 'mid', '-2': 'hi', '-1': 'hi', 0: 'hi', 1: 'lo' };
+export function chanceOf(m, d) {
+  const k = kindOf(m, d);
+  if (k !== 'fert' && k !== 'ovu') return '';
+  const next = m.periods.find((p) => p.s > d)?.s || forecastStarts(m).find((f) => f > d);
+  return next ? CHANCE[between(addDays(next, -14), d)] || '' : '';
+}
+export const CHANCE_WORD = { lo: 'низкий', mid: 'средний', hi: 'высокий' };
+
 // Зміни (повертають новий стан): обидві половини пишуть через них — так 409 легко повторити поверх свіжого
 // Місячні, до яких належить день d (разом із «ще йдуть» до звичної тривалості), або ті, що він продовжує (STRETCH)
 function around(s, d, now) {

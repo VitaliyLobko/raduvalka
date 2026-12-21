@@ -6,7 +6,7 @@ import { DATA } from './data.js';
 import { h, toast } from './ui.js';
 import { cyIcon, CY_PATHS } from './cycleicons.js';
 import {
-  emptyCycle, normalize, model, kindOf, marksFor, applyMark, setDay, setSettings, history,
+  emptyCycle, normalize, model, kindOf, chanceOf, CHANCE_WORD, marksFor, applyMark, setDay, setSettings, history,
   addDays, parse, todayIso, between, SYMPTOMS, SCHEMA, backupOf, readBackup, mergeBackup, splitOwn, joinOwn,
 } from './cyclecalc.js';
 
@@ -74,8 +74,8 @@ let lastScreen = null;
 const openToday = () => openDay(todayIso(), () => { if (lastScreen?.isConnected) renderCycle(lastScreen); });
 
 const TITLE = {
-  her: { per: 'Месячные', pms: 'Дни ПМС', ovu: 'Овуляция', fert: 'Плодные дни', calm: 'Лёгкие дни', late: 'Задержка', none: 'Цикл не отмечен' },
-  him: { per: 'У неё месячные', pms: 'У неё ПМС', ovu: 'У неё овуляция', fert: 'У неё плодные дни', calm: 'У неё лёгкие дни', late: 'У неё задержка', none: 'Цикл не отмечен' },
+  her: { per: 'Месячные', pms: 'Дни ПМС', ovu: 'Овуляция', fert: 'Окно зачатия', calm: 'Лёгкие дни', late: 'Задержка', none: 'Цикл не отмечен' },
+  him: { per: 'У неё месячные', pms: 'У неё ПМС', ovu: 'У неё овуляция', fert: 'У неё окно зачатия', calm: 'У неё лёгкие дни', late: 'У неё задержка', none: 'Цикл не отмечен' },
 };
 function subFor(m) {
   if (m.phase === 'none') return her() ? 'Нажми в календаре на первый день последних месячных — остальное посчитается само' : 'Пусть она отметит первый день в календаре, или отметь сам';
@@ -180,6 +180,7 @@ function grid(m, base, onDay) {
   }
   const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const kinds = cells.map((d) => (m ? kindOf(m, isoOf(d)) : ''));
+  const chances = cells.map((d, i) => (m && (kinds[i] === 'fert' || kinds[i] === 'ovu') ? chanceOf(m, isoOf(d)) : ''));
   const band = (k) => (k === 'ovu' ? 'fert' : k);
   const now = todayIso();
   const notes = doc?.state.days || {};
@@ -191,11 +192,11 @@ function grid(m, base, onDay) {
       const s = i % 7 === 0 || band(kinds[i - 1]) !== b;
       const e = i % 7 === 6 || band(kinds[i + 1]) !== b;
       const id = isoOf(d);
-      const cls = ['cy-d', k && `is-${k}`, b && 'is-band', b && s && 'is-s', b && e && 'is-e',
+      const cls = ['cy-d', k && `is-${k}`, chances[i] && `is-ch-${chances[i]}`, b && 'is-band', b && s && 'is-s', b && e && 'is-e',
         d.getMonth() !== base.getMonth() && 'is-out', id === now && 'is-today', notes[id]?.note && !notes[id].sym.length && 'has-note', notes[id]?.sym.length && 'has-mood', notes[id]?.sym.length > 1 && 'is-more', k === 'per' && notes[id]?.flow && `is-flow-${notes[id].flow}`]
         .filter(Boolean).join(' ');
       const mood = notes[id]?.sym || [];
-      const label = `${dm(id)}${k ? `, ${{ per: 'месячные', fc: 'прогноз месячных', ovu: 'овуляция', fert: 'плодный день', pms: 'ПМС' }[k]}` : ''}${id === now ? ', сегодня' : ''}${k === 'per' && notes[id]?.flow ? `, ${['слабые', 'средние', 'обильные'][notes[id].flow - 1]}` : ''}${mood.length ? `, ${mood.map((x) => SYM_LABEL[x].toLowerCase()).join(', ')}` : ''}`;
+      const label = `${dm(id)}${k ? `, ${{ per: 'месячные', fc: 'прогноз месячных', ovu: 'овуляция', fert: 'окно зачатия', pms: 'ПМС' }[k]}` : ''}${chances[i] ? `, шанс забеременеть ${CHANCE_WORD[chances[i]]}` : ''}${id === now ? ', сегодня' : ''}${k === 'per' && notes[id]?.flow ? `, ${['слабые', 'средние', 'обильные'][notes[id].flow - 1]}` : ''}${mood.length ? `, ${mood.map((x) => SYM_LABEL[x].toLowerCase()).join(', ')}` : ''}`;
       return h('button', { type: 'button', class: cls, 'aria-label': label, onclick: () => onDay(id) },
         // Є самопочуття — значок крупно, число дрібно над ним
         mood.length ? h('i', {}, h('small', { class: 'cy-dn' }, String(d.getDate())), h('span', { class: 'cy-mood', 'aria-hidden': 'true' }, cyIcon(mood[0])))
@@ -204,7 +205,7 @@ function grid(m, base, onDay) {
 }
 
 // Легенда — зразки самих клітинок календаря (те самі кольори й позначки), підпис під кожним
-const LEGEND = [['per', 'месячные', '3'], ['fert', 'плодные', '12'], ['ovu', 'овуляция', '16'], ['pms', 'ПМС', '25'],
+const LEGEND = [['per', 'месячные', '3'], ['fert', 'окно зачатия', '12'], ['ovu', 'овуляция', '16'], ['pms', 'ПМС', '25'],
   ['fc', 'прогноз', '9'], ['today', 'сегодня', '8'], ['note', 'заметка', '5']];
 
 export function renderCycle(screen) {
@@ -266,7 +267,8 @@ export function renderCycle(screen) {
     monthGrid,
     h('p', { class: 'cy-tap' }, her() ? 'Нажми на день — отметить начало и конец месячных или самочувствие' : 'Нажми на день — увидеть, что она отметила'),
     h('div', { class: 'cy-legend', 'aria-hidden': 'true' }, ...LEGEND.map(([k, t, n]) => h('span', { class: 'cy-key' },
-      h('span', { class: `cy-key-d is-${k}` }, h('i', {}, n)), h('small', {}, t)))));
+      h('span', { class: `cy-key-d is-${k}` }, h('i', {}, n)), h('small', {}, t)))),
+    h('p', { class: 'cy-chance-key' }, h('span', { class: 'cy-chance-bar', 'aria-hidden': 'true' }), 'Окно зачатия: чем темнее день, тем выше шанс забеременеть'));
   // Свайп по календарю — сусідній місяць
   let x0 = null;
   cal.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
@@ -307,9 +309,10 @@ async function openDay(d, done) {
   const sh = cySheet(gameSheet, 'flower', cap1(dm(d)));
   const m = doc.state.periods.length ? modelOf(doc.state) : null;
   const k = m ? kindOf(m, d) : '';
+  const ch = m ? chanceOf(m, d) : '';
   const cycleDay = m ? (() => { const st = m.periods.filter((p) => p.s <= d).pop(); return st ? between(st.s, d) + 1 : 0; })() : 0;
-  const KIND = { per: 'месячные', fc: 'ожидаются месячные', ovu: 'овуляция (примерно)', fert: 'плодный день (примерно)', pms: 'дни ПМС' };
-  sh.body.append(h('p', { class: 'cy-day-sub' }, [cycleDay ? `${cycleDay}-й день цикла` : '', KIND[k] || ''].filter(Boolean).join(' · ') || 'Обычный день'));
+  const KIND = { per: 'месячные', fc: 'ожидаются месячные', ovu: 'овуляция (примерно)', fert: 'окно зачатия (примерно)', pms: 'дни ПМС' };
+  sh.body.append(h('p', { class: 'cy-day-sub' }, [cycleDay ? `${cycleDay}-й день цикла` : '', KIND[k] || '', ch ? `шанс забеременеть ${CHANCE_WORD[ch]}` : ''].filter(Boolean).join(' · ') || 'Обычный день'));
   const rec = doc.state.days[d] || { sym: [], note: '' };
   const sym = new Set(rec.sym);
   const note = h('textarea', { class: 'cy-note', rows: '1', maxlength: '200', placeholder: 'Заметка (видите оба)', 'aria-label': 'Заметка', 'data-voice': '' });
