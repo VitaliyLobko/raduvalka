@@ -967,11 +967,12 @@ function batFlock(x, y) {
   setTimeout(() => { box.remove(); flocking = false; }, 2700);
 }
 
-// Її північне сяйво в магнітну бурю (CSS: is-storm). Як справжнє: яскравий зелений низ із рожевою облямівкою,
+// Північне сяйво в магнітну бурю (CSS: is-storm) — у неї над будь-яким фоном, у нього над усіма, крім «Гор» (там сяйво
+// намальоване в картині). id — свої для кожної половини: обидві в DOM одночасно. Як справжнє: яскравий зелений низ із рожевою облямівкою,
 // промені вгору тануть у фіолетовий. Кожен промінь — окремий прямокутник: градієнт іде по його висоті, тож світла смуга
 // повторює хвилю нижнього краю. Малюється раз (і розмиття — всередині SVG, а не filter у CSS, що рахувався б щокадру);
 // рухаються лише transform і opacity
-function aurora() {
+function aurora(id = 'au') {
   let s = 7;
   const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
   const curtain = (i, base, amp, waves, phase) => {
@@ -985,9 +986,9 @@ function aurora() {
       rays += `<rect x="${x.toFixed(1)}" y="${(bottom - len).toFixed(1)}" width="${w.toFixed(1)}" height="${len.toFixed(1)}" fill-opacity="${(0.22 + (0.3 + r() * 0.7) * glow * 0.78).toFixed(2)}"/>`;
       x += w + 0.6 + r() * 4;
     }
-    return h('span', { class: `au au-${i}`, html: `<svg viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true"><g fill="url(#au-g)" filter="url(#au-blur)">${rays}</g></svg>` });
+    return h('span', { class: `au au-${i}`, html: `<svg viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true"><g fill="url(#${id}-g)" filter="url(#${id}-blur)">${rays}</g></svg>` });
   };
-  const grad = h('span', { class: 'au-defs', html: '<svg width="0" height="0" aria-hidden="true"><defs><filter id="au-blur" x="-5%" y="-10%" width="110%" height="120%"><feGaussianBlur stdDeviation="1.3 1"/></filter><linearGradient id="au-g" x1="0" y1="0" x2="0" y2="1">'
+  const grad = h('span', { class: 'au-defs', html: `<svg width="0" height="0" aria-hidden="true"><defs><filter id="${id}-blur" x="-5%" y="-10%" width="110%" height="120%"><feGaussianBlur stdDeviation="1.3 1"/></filter><linearGradient id="${id}-g" class="au-grad" x1="0" y1="0" x2="0" y2="1">`
     + '<stop offset="0" stop-color="#9B6BFF" stop-opacity="0"/><stop offset=".35" stop-color="#A57CFF" stop-opacity=".35"/>'
     + '<stop offset=".68" stop-color="#4FF0A8" stop-opacity=".75"/><stop offset=".86" stop-color="#8CFFC9"/>'
     + '<stop offset=".93" stop-color="#FF7AC6"/><stop offset="1" stop-color="#FF5FB4" stop-opacity="0"/></linearGradient></defs></svg>' });
@@ -1008,6 +1009,7 @@ export function startDepth() {
   const near = h('i', { class: 'ds-near' }, sky(9, 5));
   const vin = h('div', { class: 'depth depth-vin' },
     h('i', { class: 'ds-pic' }, h('span', { class: 'sky-b' }), h('span', { class: 'link-spark' }), h('span', { class: 'love-heart' }), cake(), oceanLayer(), forestLayer()),
+    h('i', { class: 'dv-aurora' }, ...aurora('au-vin')),
     h('i', { class: 'ds-moon' }, moon('ds-moon')),
     h('i', { class: 'ds-mid' }, constellation(false)),
     // Новий рік у нього — та сама гірлянда, що в неї (CSS: is-nyseason)

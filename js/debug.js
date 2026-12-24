@@ -223,7 +223,7 @@ function openSky() {
       aboutRow('🌪', 'Посмотреть вихрь мыслей', 'Как будет у обоих после «🤯» — на минуту, только у тебя', later(() => close(), () => previewStorm('mind'))),
       aboutRow('💐', 'Посмотреть цветы', 'Как будет у обоих после «🥰 Скучаю» — на минуту, только у тебя', later(() => close(), () => previewStorm('love')))),
     aboutGroup('Ночное небо',
-      aboutRow('🌌', 'Сияние над горами', 'Как в настоящую магнитную бурю — на минуту; каждое нажатие — буря сильнее (5 → 9)', later(() => close(), () => { const k = nextKp(); auroraTry(60000, k); toast(`🌌 Буря ${k} из 9 — сияние на минуту`); })),
+      aboutRow('🌌', 'Сияние у меня', 'Твоё небо в магнитную бурю (любой фон) — на минуту; каждое нажатие — буря сильнее (5 → 9)', later(() => close(), () => { const k = nextKp(); auroraTry(60000, k); toast(`🌌 Буря ${k} из 9 — сияние на минуту`); })),
       aboutRow('💚', 'Сияние у неё', 'Её ночное небо в магнитную бурю — на минуту; каждое нажатие — буря сильнее (5 → 9)', later(() => close(), () => {
         const mine = document.documentElement.dataset.side !== 'vona';
         if (mine) previewTheme({ p: herSeason(), dark: true });

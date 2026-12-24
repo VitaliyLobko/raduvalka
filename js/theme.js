@@ -110,8 +110,8 @@ export function applyTheme(side = document.documentElement.dataset.side) {
   root.classList.toggle('is-forest', p === 'forest');
   // Ліс із грудня до лютого — зимовий: сніг, замерзле озеро з лункою
   root.classList.toggle('is-frost', p === 'forest' && [12, 1, 2].includes(Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv', month: 'numeric' }).format(new Date()))));
-  // У неї в магнітну бурю — північне сяйво поверх будь-якого її фону
-  root.classList.toggle('is-storm', side !== 'vin' && stormNow());
+  // У магнітну бурю — північне сяйво поверх фону: у неї будь-якого, у нього всіх, крім «Гор» (там сяйво в самій картині)
+  root.classList.toggle('is-storm', p !== 'aurora' && stormNow());
   // Сила бури: у неї — скільки завіс і як високо, у нього — наскільки проступає сяйво над горами
   const lv = String(stormLevel() || '');
   if ((root.dataset.storm || '') !== lv) {
@@ -194,12 +194,11 @@ export function themePanel(side) {
     const f = readPattern(side) !== 'auto' && feast(side);
     const g = readGeo();
     const fresh = g && Date.now() - g.at < GEO_FRESH;
-    const geo = sideOf(side) === 'vin' && fresh
-      ? (g.kp >= KP_STORM ? ` Сейчас магнитная буря (Kp ${Math.round(g.kp)}) — над горами сияние.` : ` Сейчас спокойно (Kp ${Math.round(g.kp)}).`) : '';
-    const her = sideOf(side) !== 'vin' && fresh && g.kp >= KP_STORM ? ` Сейчас магнитная буря (Kp ${Math.round(g.kp)}) — в небе северное сияние.` : '';
+    const storm = fresh && g.kp >= KP_STORM ? ` Сейчас магнитная буря (Kp ${Math.round(g.kp)}) — в небе северное сияние.` : '';
+    const geo = sideOf(side) === 'vin' && fresh && !storm ? ` Сейчас спокойно (Kp ${Math.round(g.kp)}).` : '';
     note.textContent = (readPattern(side) === 'auto' ? `Сейчас — ${P.names[sky(bySeason(side))]}. ${P.about}.${geo}`
       : f ? `Сегодня праздник — ${f === 'autumn' ? 'Хэллоуин' : P.names[f]}. Потом вернётся выбранный узор`
-        : `Узор выбран вручную — «По сезону» вернёт смену по календарю.${readPattern(side) === 'milky' ? geo : ''}`) + her;
+        : `Узор выбран вручную — «По сезону» вернёт смену по календарю.${readPattern(side) === 'milky' ? geo : ''}`) + storm;
   };
   paint();
   return h('div', { class: 'theme-panel' },

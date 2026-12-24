@@ -134,8 +134,8 @@ function statusLine() {
       type: 'button', class: 'checkin-nopush is-icon', 'aria-label': `У ${she ? 'неё' : 'него'} выключены уведомления`,
       onclick: () => toast(`🔕 У ${she ? 'неё' : 'него'} выключены уведомления: ${she ? 'она' : 'он'} увидит, только когда откроет Радовалку`),
     }, '🔕') : null,
-    geoChip(),
     wxChip(),
+    geoChip(),
     loveOffChip(),
     mineShort,
     // Спитали «как ты?» — відповісти одним тапом смайликом (це й відмітка «в порядке» з настроєм)

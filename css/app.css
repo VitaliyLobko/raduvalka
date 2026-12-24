@@ -211,10 +211,10 @@ html.is-summer:not([data-dark]) { --au-top: #7A86EE; --au-mid: #16AEC2; --au-hi:
 html.is-autumn:not([data-dark]) { --au-top: #B0608C; --au-mid: #E8962C; --au-hi: #F5BE4E; --au-edge: #DE4F68; }
 html.is-winter:not([data-dark]) { --au-top: #A48CF0; --au-mid: #4FAEE8; --au-hi: #92D8FF; --au-edge: #B77CEE; }
 html.is-newyear:not([data-dark]) { --au-top: #2FA57C; --au-mid: #E0A82E; --au-hi: #F6CF62; --au-edge: #DC4558; }
-html:not([data-dark]) #au-g stop:nth-child(2) { stop-color: var(--au-top); stop-opacity: .3; }
-html:not([data-dark]) #au-g stop:nth-child(3) { stop-color: var(--au-mid); stop-opacity: .62; }
-html:not([data-dark]) #au-g stop:nth-child(4) { stop-color: var(--au-hi); }
-html:not([data-dark]) #au-g stop:is(:nth-child(5), :nth-child(6)) { stop-color: var(--au-edge); }
+html:not([data-dark]) .au-grad stop:nth-child(2) { stop-color: var(--au-top); stop-opacity: .3; }
+html:not([data-dark]) .au-grad stop:nth-child(3) { stop-color: var(--au-mid); stop-opacity: .62; }
+html:not([data-dark]) .au-grad stop:nth-child(4) { stop-color: var(--au-hi); }
+html:not([data-dark]) .au-grad stop:is(:nth-child(5), :nth-child(6)) { stop-color: var(--au-edge); }
 .dv-aurora .au-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .dv-aurora .au { position: absolute; left: -18%; width: 136%; top: 0; height: 100%; will-change: transform; animation: au-drift 52s ease-in-out infinite alternate; }
 .dv-aurora .au svg { display: block; width: 100%; height: 100%; transform-origin: 50% 85%; will-change: transform, opacity; animation: au-breathe 11s ease-in-out infinite alternate; }
@@ -234,11 +234,31 @@ html.is-storm[data-storm="1"][data-dark] .depth > .dv-aurora { opacity: .72; }
 html:is([data-storm="3"], [data-storm="4"]) .dv-aurora .au-3 { display: block; }
 html.is-storm[data-storm="3"] .depth > .dv-aurora { height: 51%; }
 html.is-storm[data-storm="4"] .depth > .dv-aurora { height: 54%; }
-html:is([data-storm="3"], [data-storm="4"])[data-dark] #au-g stop:nth-child(1) { stop-color: #E0306A; }
-html:is([data-storm="3"], [data-storm="4"])[data-dark] #au-g stop:nth-child(2) { stop-color: #FF5A82; stop-opacity: .5; }
+html:is([data-storm="3"], [data-storm="4"])[data-dark] .au-grad stop:nth-child(1) { stop-color: #E0306A; }
+html:is([data-storm="3"], [data-storm="4"])[data-dark] .au-grad stop:nth-child(2) { stop-color: #FF5A82; stop-opacity: .5; }
 html[data-storm="4"] .dv-aurora .au { animation-duration: 26s; }
 html[data-storm="4"] .dv-aurora .au svg { animation-duration: 6s; }
 @media (prefers-reduced-motion: reduce) { .dv-aurora :is(.au, .au svg) { animation: none; } }
+/* Його сяйво — над усіма фонами, крім «Гор» (там воно в картині; theme.js не ставить is-storm): лише там, де в картині небо.
+   Маска неба (dev/sky-mask.mjs) — у розмір картини, як .sea-fx (--ih, --a); низ картини — низ .ds-pic, на 32px нижче екрана.
+   Свята без маски (суцільний шар) — сяйво просто згасає донизу */
+.depth-vin > .dv-aurora { --a: .48387; --sky: linear-gradient(#000, #000);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent), var(--sky); mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent), var(--sky);
+  mask-size: 100% 100%, calc(var(--ih) * var(--a)) var(--ih); mask-position: 0 0, 50% calc(100vh + 32px - var(--ih)); mask-repeat: no-repeat;
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+html[data-side="vin"] .depth-vin > .dv-aurora { --sky: url("../art/season/his-earth-mask.webp"); }
+html[data-side="vin"].is-ocean .depth-vin > .dv-aurora { --sky: url("../art/season/his-ocean-mask.webp"); }
+html[data-side="vin"].is-forest .depth-vin > .dv-aurora { --sky: url("../art/season/his-forest-mask.webp"); }
+html[data-side="vin"].is-forest.is-frost .depth-vin > .dv-aurora { --sky: url("../art/season/his-forest-winter-mask.webp"); }
+html[data-side="vin"]:is(.is-love, .is-bday) .depth-vin > .dv-aurora { --sky: linear-gradient(#000, #000); }
+@media (min-aspect-ratio: 1/1) {
+  .depth-vin > .dv-aurora { --a: 1.7778; }
+  html[data-side="vin"] .depth-vin > .dv-aurora { --sky: url("../art/season/his-earth-wide-mask.webp"); }
+  html[data-side="vin"].is-ocean .depth-vin > .dv-aurora { --sky: url("../art/season/his-ocean-wide-mask.webp"); }
+  html[data-side="vin"].is-forest .depth-vin > .dv-aurora { --sky: url("../art/season/his-forest-wide-mask.webp"); }
+  html[data-side="vin"].is-forest.is-frost .depth-vin > .dv-aurora { --sky: url("../art/season/his-forest-winter-wide-mask.webp"); }
+  html[data-side="vin"]:is(.is-love, .is-bday) .depth-vin > .dv-aurora { --sky: linear-gradient(#000, #000); }
+}
 
 /* Його космос: що далі — то менше й тьмяніше, і тим менше зсувається */
 /* Сузірʼя Стрільця: у нього — золоті зірки з тонкими лініями, у неї — сердечка й сливові лінії */
@@ -3849,7 +3869,8 @@ html.is-covered .confetti { animation-play-state: paused; }
 /* Перший рядок блоку — пігулка, праворуч від неї місце для «?» і ^; решта рядків — на всю ширину */
 .checkin-row .checkin-status { padding-right: 0; }
 .checkin-row .checkin-theirs { max-width: calc(100% - 84px); }
-.checkin-row .checkin-status > :not(.checkin-theirs):not(.checkin-ask) { flex-basis: 100%; }
+/* :not(a, b) — специфічність одного класу: інакше правило перебивало чипи нижче (погода й 🧲 розʼїжджались на всю ширину) */
+.checkin-row .checkin-status > :not(.checkin-theirs, .checkin-ask) { flex-basis: 100%; }
 .checkin-row .checkin-day { display: none; }
 .checkin-mood { color: var(--ink); font-weight: 500; }
 .top-status .checkin-mood { display: none; }
@@ -7827,12 +7848,13 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 .checkin-row .checkin-status > .checkin-wx { flex-basis: auto; }
 .checkin-wx:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; border-radius: 8px; }
 .checkin-row .checkin-status > .checkin-loveoff { flex-basis: auto; }
-.checkin-wx, .checkin-loveoff { display: inline-flex; align-items: center; gap: 2px; min-height: 30px; margin: -5px 0; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--beat) 35%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--paper) 82%, transparent); color: var(--ink); font: 600 .875rem/1 var(--ui); white-space: nowrap; cursor: pointer; }
-[data-dark] :is(.checkin-wx, .checkin-loveoff) { background: color-mix(in srgb, var(--night) 78%, transparent); }
+.checkin-wx, .checkin-loveoff, .checkin-geo { display: inline-flex; align-items: center; gap: 2px; min-height: 30px; margin: 0; padding: 0 9px; border: 1px solid color-mix(in srgb, var(--beat) 35%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--paper) 82%, transparent); color: var(--ink); font: 600 .875rem/1 var(--ui); white-space: nowrap; cursor: pointer; }
+[data-dark] :is(.checkin-wx, .checkin-loveoff, .checkin-geo) { background: color-mix(in srgb, var(--night) 78%, transparent); }
 .checkin-loveoff:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; border-radius: 8px; }
 .checkin-row .checkin-status > .checkin-geo { flex-basis: auto; }
-.checkin-geo { display: inline-flex; align-items: center; min-height: 32px; margin: -6px 0; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .checkin-geo:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; border-radius: 8px; }
+/* Пігулки погоди, 🧲 і 💐 ✕ переносяться рядом — між рядами зазор, щоб не злипались */
+.checkin-row .checkin-status:has(.checkin-wx, .checkin-geo, .checkin-loveoff) { row-gap: 6px; column-gap: 8px; }
 /* Стрілка ˄ у правому верхньому куті ширша за 40px відступу — короткий рядок не налазить на неї */
 .checkin-row .checkin-status.is-short { padding-right: 52px; }
 /* «Так увидит она» — js/fmt.js fmtPreview: лише коли в листі є оформлення */
