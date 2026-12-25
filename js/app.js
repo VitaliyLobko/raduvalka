@@ -36,7 +36,7 @@ import { initVoice } from './voice.js';
 import { startOutbox } from './outbox.js';
 import { applyTextSize, textSizePanel } from './textsize.js';
 import { applyTheme, themePanel, bdayToday, setGeomag } from './theme.js';
-import { setWx, wxPanel } from './realwx.js';
+import { setWx, setWx2, wxPanel } from './realwx.js';
 import { checkinRow, checkIn, paint as paintCheckin, stormNote } from './checkin.js';
 import { sosBox, loadSos, sosCheck, sosSlider } from './sos.js';
 import { placeBox, loadPlace } from './place.js';
@@ -118,9 +118,10 @@ function markLetter() {
 // Push ще нема: свіжий лист і мемчики дотягуємо при поверненні в застосунок
 async function refreshLetter() {
   try {
-    const { letter, checkins, us, her, his, avin, avona, geomag, wx } = await get('letter');
+    const { letter, checkins, us, her, his, avin, avona, geomag, wx, wx2 } = await get('letter');
     setGeomag(geomag);
     setWx(wx);
+    setWx2(wx2);
     // Альбоми фото змінили, поки застосунок був у фоні (старий воркер us/her не віддає — тоді не чіпаємо)
     if (us !== undefined && us !== (DATA.us || null)) US.sync(us);
     if (her !== undefined && her !== (DATA.her || null)) HER.sync(her);
@@ -1168,6 +1169,7 @@ async function start() {
     setFree(DATA.free);
     setGeomag(DATA.geomag);
     setWx(DATA.wx);
+    setWx2(DATA.wx2);
     // Фото улюбленців — не чекаємо (0.7.197; на телефоні це було ~0,2 с до екрана): екран малюється одразу,
     // фото встають у свої картки (img[data-pet]), щойно готові; поки нема — картка тримає місце
     petsReady = loadPets().then((rest) => { perfAt('pets'); return rest; }, () => null);

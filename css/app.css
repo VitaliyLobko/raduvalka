@@ -8494,6 +8494,10 @@ html.is-still .wx-real.is-fog i { animation: none; }
 .sheet-wx { z-index: 72; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
 .backdrop-wx { z-index: 71; }
 .sheet-wx .sheet-inner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.wxc-seg { display: flex; gap: 4px; width: max-content; max-width: calc(100% - 48px); padding: 3px; border-radius: 999px; background: var(--chip); }
+.wxc-tab { padding: 6px 14px; border: 0; border-radius: 999px; background: none; color: var(--ink-soft); font: 600 .875rem/1.2 var(--ui); cursor: pointer; }
+.wxc-tab.is-on { background: var(--paper); color: var(--ink); box-shadow: 0 1px 4px rgba(42, 23, 48, .18); }
+.wxc-tab:focus-visible { outline: 2px solid var(--wax); outline-offset: 1px; }
 .wxc-head { display: flex; align-items: center; gap: 12px; padding-right: 44px; }
 .wxc-ic { font-size: 2.6rem; line-height: 1; }
 .wxc-now { min-width: 0; }

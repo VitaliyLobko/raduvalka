@@ -2,6 +2,7 @@
 // Дані — документ wx:<side> із сервера (Open-Meteo); старий документ без годин чи сходу — просто без цих блоків
 import { h } from './ui.js';
 import { readWx, kindOf, deg } from './realwx.js';
+import { who } from './data.js';
 
 const fin = Number.isFinite;
 // Сервер рахує вітер у км/год; у нас звикли до м/с
@@ -32,21 +33,24 @@ function hoursOf(w, now) {
   return [{ label: 'Сейчас', t: w.t, code: w.code, day: w.day, pop: cur?.pop ?? null, mm: w.mm }, ...later.map((x) => ({ ...x, label: x.time.slice(11, 13) }))];
 }
 
-// Порада на найближчі години: парасолька чи сніг (з котрої години), мороз за відчуттям, вітер, спека. Не більше двох
-function adviceOf(w, hours) {
+// Порада на найближчі години: парасолька чи сніг (з котрої години), мороз за відчуттям, вітер, спека. Не більше двох.
+// them — погода другого: { gen: 'него', dat: 'ему' } — порада «напомни ему», а не «возьми»
+function adviceOf(w, hours, them = null) {
   const out = [];
   const kind = kindOf(w.code)[3];
-  if (kind === 'rain') out.push(['☂️', 'Сейчас идёт дождь — возьми зонт']);
-  else if (kind === 'snow') out.push(['❄️', 'Сейчас идёт снег — обувь не скользкую']);
+  const at = them ? ` у ${them.gen}` : '';
+  const umbrella = them ? `напомни ${them.dat} про зонт` : 'возьми зонт';
+  if (kind === 'rain') out.push(['☂️', `Сейчас${at} идёт дождь — ${umbrella}`]);
+  else if (kind === 'snow') out.push(['❄️', them ? `Сейчас у ${them.gen} идёт снег` : 'Сейчас идёт снег — обувь не скользкую']);
   else {
-    const at = hours.slice(1).find((x) => wet(x.code) && (x.pop == null || x.pop >= 50));
-    if (at) out.push(kindOf(at.code)[3] === 'snow' ? ['❄️', `С ${at.label}:00 снег`] : ['☂️', `С ${at.label}:00 дождь — возьми зонт`]);
-    else if (hours.length > 1) out.push(['🌂', `До ${hours[hours.length - 1].label}:00 без осадков`]);
+    const next = hours.slice(1).find((x) => wet(x.code) && (x.pop == null || x.pop >= 50));
+    if (next) out.push(kindOf(next.code)[3] === 'snow' ? ['❄️', `С ${next.label}:00${at} снег`] : ['☂️', `С ${next.label}:00${at} дождь — ${umbrella}`]);
+    else if (hours.length > 1) out.push(['🌂', `До ${hours[hours.length - 1].label}:00${at} без осадков`]);
   }
   const feels = fin(w.feels) ? w.feels : w.t;
-  if (feels <= -10) out.push(['🧣', `Ощущается как ${deg(feels)} — шарф и перчатки`]);
+  if (feels <= -10) out.push(['🧣', `Ощущается как ${deg(feels)} — ${them ? 'пусть оденется теплее' : 'шарф и перчатки'}`]);
   else if (fin(w.gust) && w.gust >= 50) out.push(['🌬️', `Порывы ветра до ${ms(w.gust)} м/с`]);
-  else if (w.t >= 28) out.push(['🥤', 'Жарко — не забывай пить воду']);
+  else if (w.t >= 28) out.push(['🥤', them ? `Жарко — напомни ${them.dat} пить воду` : 'Жарко — не забывай пить воду']);
   return out.slice(0, 2);
 }
 
@@ -90,47 +94,67 @@ function daysOf(w, now) {
   return h('ul', { class: 'wxc-days' }, ...rows);
 }
 
-export function openWxCard() {
-  document.querySelector('.sheet-wx')?.remove();
-  document.querySelector('.backdrop-wx')?.remove();
-  const w = readWx();
-  if (!w) return;
+// Вміст шторки для однієї погоди: своєї (two = false) чи другого
+function bodyOf(w, them) {
   const now = cityNow(w);
   const [, , word] = kindOf(w.code);
   const hours = hoursOf(w, now);
   const today = (w.days || []).find((d) => d.date === now.slice(0, 10));
   const tomorrow = (w.days || []).find((d) => d.date > now.slice(0, 10));
   const feels = fin(w.feels) && Math.round(w.feels) !== Math.round(w.t) ? `ощущается как ${deg(w.feels)}` : '';
-
   const facts = [
     fin(w.wind) ? `💨 ${ms(w.wind)} м/с${fin(w.gust) && ms(w.gust) > ms(w.wind) ? `, порывы ${ms(w.gust)}` : ''}` : null,
     fin(w.hum) ? `💧 ${w.hum}%` : null,
   ].filter(Boolean);
   const warn = WARN[w.warn];
-  const tips = adviceOf(w, hours);
+  const tips = adviceOf(w, hours, them);
+  return [
+    h('div', { class: 'wxc-head' },
+      h('span', { class: 'wxc-ic', 'aria-hidden': 'true' }, icon(w.code, w.day)),
+      h('div', { class: 'wxc-now' },
+        h('p', { class: 'wxc-temp' }, deg(w.t), h('span', { class: 'wxc-word' }, word)),
+        h('p', { class: 'wxc-sub' }, [them ? `У ${them.gen}${w.name ? `: ${w.name}` : ''}` : w.name || 'У тебя', feels].filter(Boolean).join(' · ')))),
+    facts.length ? h('p', { class: 'wxc-facts' }, ...facts.map((f) => h('span', {}, f))) : null,
+    warn ? h('p', { class: 'wxc-warn', role: 'note' }, h('span', { 'aria-hidden': 'true' }, warn[0]), warn[1]) : null,
+    tips.length ? h('ul', { class: 'wxc-tips' }, ...tips.map(([ic, t]) => h('li', {}, h('span', { 'aria-hidden': 'true' }, ic), t))) : null,
+    hours.length ? h('ol', { class: 'wxc-hours', 'aria-label': 'Ближайшие часы' }, ...hours.map((x) => h('li', { class: x.label === 'Сейчас' ? 'is-now' : '' },
+      h('span', { class: 'wxc-hl' }, x.label),
+      h('span', { class: 'wxc-hic', title: kindOf(x.code)[2] }, icon(x.code, x.day)),
+      h('b', {}, deg(x.t)),
+      h('span', { class: 'wxc-pop' }, wet(x.code) && x.pop >= 20 ? `${x.pop}%` : '')))) : null,
+    daysOf(w, now),
+    sunOf(today, tomorrow),
+    h('p', { class: 'wxc-credit' }, `Обновлено в ${new Date(w.at).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })} · Погода — `,
+      h('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo.com')),
+  ];
+}
 
+// Відмінки другого: «у него» / «напомни ему»
+const THEM = { 'он': { gen: 'него', dat: 'ему' }, 'она': { gen: 'неё', dat: 'ей' } };
+
+export function openWxCard() {
+  document.querySelector('.sheet-wx')?.remove();
+  document.querySelector('.backdrop-wx')?.remove();
+  const mine = readWx();
+  const theirs = readWx(true);
+  if (!mine && !theirs) return;
+  const them = THEM[who()?.partner] || THEM['он'];
+  const inner = h('div', { class: 'sheet-inner' });
+  // Перемикач — лише коли відома погода другого (вимкнув її в «Оформлении» — перемикача нема)
+  const tabs = theirs && mine ? [false, true].map((two) => h('button', {
+    type: 'button', role: 'tab', class: 'wxc-tab', onclick: () => show(two),
+  }, two ? `У ${them.gen}` : 'У меня')) : [];
+  const seg = tabs.length ? h('div', { class: 'wxc-seg', role: 'tablist', 'aria-label': 'Чья погода' }, ...tabs) : null;
+  function show(two) {
+    tabs.forEach((t, i) => { t.setAttribute('aria-selected', String(!!i === two)); t.classList.toggle('is-on', !!i === two); });
+    inner.replaceChildren(...[seg, ...bodyOf(two ? theirs : mine, two ? them : null)].filter(Boolean));
+  }
+  show(!mine);
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   const backdrop = h('div', { class: 'backdrop backdrop-wx', onclick: () => close() });
   const el = h('div', { class: 'sheet sheet-wx', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Погода' },
     h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: () => close() }, '✕'),
-    h('div', { class: 'sheet-inner' },
-      h('div', { class: 'wxc-head' },
-        h('span', { class: 'wxc-ic', 'aria-hidden': 'true' }, icon(w.code, w.day)),
-        h('div', { class: 'wxc-now' },
-          h('p', { class: 'wxc-temp' }, deg(w.t), h('span', { class: 'wxc-word' }, word)),
-          h('p', { class: 'wxc-sub' }, [w.name || 'У тебя', feels].filter(Boolean).join(' · ')))),
-      facts.length ? h('p', { class: 'wxc-facts' }, ...facts.map((f) => h('span', {}, f))) : null,
-      warn ? h('p', { class: 'wxc-warn', role: 'note' }, h('span', { 'aria-hidden': 'true' }, warn[0]), warn[1]) : null,
-      tips.length ? h('ul', { class: 'wxc-tips' }, ...tips.map(([ic, t]) => h('li', {}, h('span', { 'aria-hidden': 'true' }, ic), t))) : null,
-      hours.length ? h('ol', { class: 'wxc-hours', 'aria-label': 'Ближайшие часы' }, ...hours.map((x) => h('li', { class: x.label === 'Сейчас' ? 'is-now' : '' },
-        h('span', { class: 'wxc-hl' }, x.label),
-        h('span', { class: 'wxc-hic', title: kindOf(x.code)[2] }, icon(x.code, x.day)),
-        h('b', {}, deg(x.t)),
-        h('span', { class: 'wxc-pop' }, wet(x.code) && x.pop >= 20 ? `${x.pop}%` : '')))) : null,
-      daysOf(w, now),
-      sunOf(today, tomorrow),
-      h('p', { class: 'wxc-credit' }, `Обновлено в ${new Date(w.at).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })} · Погода — `,
-        h('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo.com'))));
+    inner);
   function close() {
     el.remove();
     backdrop.remove();

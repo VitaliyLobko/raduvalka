@@ -25,9 +25,11 @@ export function kindOf(code) {
   return ['☁️', '☁️', 'облачно', '', false];
 }
 
-export function readWx() {
+// two — погода другого (перемикач у шторці погоди); у шапці й на фоні — лише своя
+const KEY2 = 'radovalka:wx2';
+export function readWx(two = false) {
   try {
-    const w = JSON.parse(localStorage.getItem(KEY) || 'null');
+    const w = JSON.parse(localStorage.getItem(two ? KEY2 : KEY) || 'null');
     return w && Date.now() - w.at < FRESH ? w : null;
   } catch { return null; }
 }
@@ -66,6 +68,13 @@ function build(kind, heavy) {
   (document.querySelector('.depth-root') || document.body).append(layer);
 }
 
+// Погода другого від сервера; undefined — старий сервер, не чіпаємо
+export function setWx2(w) {
+  if (w === undefined) return;
+  try {
+    if (w) localStorage.setItem(KEY2, JSON.stringify(w)); else localStorage.removeItem(KEY2);
+  } catch { /* приватне вікно */ }
+}
 // Свіжа погода від сервера (boot, повернення в застосунок, «Оформление»): запамʼятати й показати
 export function setWx(w) {
   if (w === undefined) return;

@@ -371,8 +371,9 @@ async function route(req, env, ctx, info = {}) {
       checkins,
       // Магнітна буря зараз (його «Горы»: сяйво від Kp 5): { kp, at } чи null
       geomag: (await getDoc(env.DB, 'geomag')) || null,
-      // Своя погода за вікном (фон і градуси в шапці): лише своя, міста другого телефон не бачить
+      // Своя погода за вікном (фон і градуси в шапці); погода другого з його містом — для перемикача в шторці погоди
       wx: (await getDoc(env.DB, `wx:${side}`)) || null,
+      wx2: (await getDoc(env.DB, `wx:${other(side)}`)) || null,
       letter,
       // Привітальний лист-заготовка — першим повідомленням чату назавжди, а не лише поки нема справжніх
       welcome: welcome || null,
@@ -455,9 +456,9 @@ async function route(req, env, ctx, info = {}) {
   }
 
   if (m === 'GET' && path === 'letter') {
-    const [letter, checkins, us, her, his, avin, avona, geo, wx] = await Promise.all([dayLetter(env.DB, side), checkinsOf(env.DB, side), getDoc(env.DB, 'us-photo'), getDoc(env.DB, 'her-photo'), getDoc(env.DB, 'his-photo'), getDoc(env.DB, 'avin-photo'), getDoc(env.DB, 'avona-photo'), getDoc(env.DB, 'geomag'), getDoc(env.DB, `wx:${side}`)]);
+    const [letter, checkins, us, her, his, avin, avona, geo, wx, wx2] = await Promise.all([dayLetter(env.DB, side), checkinsOf(env.DB, side), getDoc(env.DB, 'us-photo'), getDoc(env.DB, 'her-photo'), getDoc(env.DB, 'his-photo'), getDoc(env.DB, 'avin-photo'), getDoc(env.DB, 'avona-photo'), getDoc(env.DB, 'geomag'), getDoc(env.DB, `wx:${side}`), getDoc(env.DB, `wx:${other(side)}`)]);
     // us / her / his — час останньої зміни альбомів: телефон, що повернувся з фону, дотягне нове без повного boot
-    return json({ letter, checkins, us: us?.at || null, her: her?.at || null, his: his?.at || null, avin: avin?.at || null, avona: avona?.at || null, geomag: geo || null, wx: wx || null });
+    return json({ letter, checkins, us: us?.at || null, her: her?.at || null, his: his?.at || null, avin: avin?.at || null, avona: avona?.at || null, geomag: geo || null, wx: wx || null, wx2: wx2 || null });
   }
   if (path === 'seal/todo' || path === 'seal' || path === 'seal-img') return sealRoute(req, env.DB, side, path);
   if (m === 'POST' && path === 'checkin') return checkin(req, env.DB, side, notify);
