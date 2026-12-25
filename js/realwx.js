@@ -10,7 +10,7 @@ const FRESH = 3 * 3600e3;
 const html = document.documentElement;
 
 // Код WMO → [значок вдень, значок вночі, слово, шар, сильний]
-function kindOf(code) {
+export function kindOf(code) {
   if (code === 0) return ['☀️', '🌙', 'ясно', '', false];
   if (code <= 2) return ['🌤️', '🌙', code === 1 ? 'малооблачно' : 'переменная облачность', '', false];
   if (code === 3) return ['☁️', '☁️', 'пасмурно', '', false];
@@ -31,28 +31,13 @@ export function readWx() {
     return w && Date.now() - w.at < FRESH ? w : null;
   } catch { return null; }
 }
-const deg = (t) => `${t > 0 ? '+' : t < 0 ? '−' : ''}${Math.abs(Math.round(t))}°`;
+export const deg = (t) => `${Math.round(t) > 0 ? '+' : Math.round(t) < 0 ? '−' : ''}${Math.abs(Math.round(t))}°`;
 // Для шапки й «Оформления»: { icon, temp, word, name, feels } або null
 export function wxNow() {
   const w = readWx();
   if (!w) return null;
   const [day, night, word] = kindOf(w.code);
   return { icon: w.day ? day : night, temp: deg(w.t), feels: w.feels != null ? deg(w.feels) : null, word, name: w.name || '' };
-}
-// Прогноз на сьогодні й два наступні дні — рядками «Завтра 🌨️ −5…+2°, снег 60%»; дні рахуємо від сьогоднішньої дати,
-// тож після півночі вчорашній прогноз не стає «сьогодні»
-const DAY_WORD = ['Сегодня', 'Завтра', 'Послезавтра'];
-const sgn = (t) => `${t > 0 ? '+' : t < 0 ? '−' : ''}${Math.abs(Math.round(t))}`;
-export function wxDays() {
-  const w = readWx();
-  const today = new Intl.DateTimeFormat('en-CA').format(new Date());
-  return (w?.days || []).filter((d) => d.date >= today && Number.isFinite(d.code) && Number.isFinite(d.hi) && Number.isFinite(d.lo)).slice(0, 3).map((d) => {
-    const n = Math.round((Date.parse(d.date) - Date.parse(today)) / 864e5);
-    const [icon, , word, kind] = kindOf(d.code);
-    const pop = kind && kind !== 'fog' && d.pop >= 30 ? ` ${d.pop}%` : '';
-    const range = Math.round(d.lo) === Math.round(d.hi) ? `${sgn(d.hi)}°` : `${sgn(d.lo)}…${sgn(d.hi)}°`;
-    return `${DAY_WORD[n] || d.date.slice(5).split('-').reverse().join('.')} ${icon} ${range}, ${word}${pop}`;
-  });
 }
 
 // Шар — один на обидві половини, будується лише коли є опади чи туман

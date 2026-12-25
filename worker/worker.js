@@ -4350,20 +4350,29 @@ async function placeOf(env, side) {
   try { return JSON.parse(env.PLACES || '{}')[side] || null; } catch { return null; }
 }
 const num = (v) => (Number.isFinite(v) ? v : null);
-// Відповідь Open-Meteo → { t, feels, code, day, wind, gust, mm, next: [{ t, code, mm, gust }] (6 год),
-// days: [{ date, code, hi, lo, pop }] (сьогодні й два наступні дні, дата — місцева для міста), at }
+// Скільки годин уперед: перші WX_WARN_H — для попереджень (як було), усі — для смужки годин у картці погоди
+const WX_WARN_H = 6;
+const WX_HOURS = 13;
+const hhmm = (s) => (typeof s === 'string' ? s.slice(11, 16) : null);
+// Відповідь Open-Meteo → { t, feels, code, day, wind, gust, mm, hum, off, next: [{ t, code, mm, gust }] (6 год),
+// hours: [{ time, t, code, day, pop, mm }] (13 год, час місцевий для міста без зсуву), days: [{ date, code, hi, lo, pop, rise, set, gust }]
+// (сьогодні й два наступні дні, дата — місцева для міста), at }
 export function wxRead(j, at) {
   const c = j?.current;
   if (!c || !Number.isFinite(c.temperature_2m) || !Number.isFinite(c.weather_code)) return null;
   const h = j.hourly || {};
-  const next = (h.time || []).map((_, i) => ({ t: num(h.temperature_2m?.[i]), code: num(h.weather_code?.[i]), mm: num(h.precipitation?.[i]), gust: num(h.wind_gusts_10m?.[i]) }));
+  const hours = (h.time || []).map((time, i) => ({ time, t: num(h.temperature_2m?.[i]), code: num(h.weather_code?.[i]), day: h.is_day?.[i] === 1, pop: num(h.precipitation_probability?.[i]), mm: num(h.precipitation?.[i]), gust: num(h.wind_gusts_10m?.[i]) }));
+  const next = hours.slice(0, WX_WARN_H).map(({ t, code, mm, gust }) => ({ t, code, mm, gust }));
   const d = j.daily || {};
-  const days = (d.time || []).map((date, i) => ({ date, code: num(d.weather_code?.[i]), hi: num(d.temperature_2m_max?.[i]), lo: num(d.temperature_2m_min?.[i]), pop: num(d.precipitation_probability_max?.[i]) }));
-  return { t: Math.round(c.temperature_2m * 10) / 10, feels: num(c.apparent_temperature), code: c.weather_code, day: !!c.is_day, wind: num(c.wind_speed_10m), gust: num(c.wind_gusts_10m), mm: num(c.precipitation), next, days, at };
+  const days = (d.time || []).map((date, i) => ({ date, code: num(d.weather_code?.[i]), hi: num(d.temperature_2m_max?.[i]), lo: num(d.temperature_2m_min?.[i]), pop: num(d.precipitation_probability_max?.[i]), rise: hhmm(d.sunrise?.[i]), set: hhmm(d.sunset?.[i]), gust: num(d.wind_gusts_10m_max?.[i]) }));
+  return {
+    t: Math.round(c.temperature_2m * 10) / 10, feels: num(c.apparent_temperature), code: c.weather_code, day: !!c.is_day, wind: num(c.wind_speed_10m), gust: num(c.wind_gusts_10m), mm: num(c.precipitation),
+    hum: num(c.relative_humidity_2m), off: num(j.utc_offset_seconds), next, hours: hours.map(({ gust, ...x }) => x), days, at,
+  };
 }
 // Від чого попередити на найближчі 6 год (найважливіше першим): гололід, гроза, злива, сильний сніг, буревій, різке похолодання
 export function wxWarn(w) {
-  const all = [{ t: w.t, code: w.code, mm: w.mm, gust: w.gust }, ...(w.next || [])];
+  const all = [{ t: w.t, code: w.code, mm: w.mm, gust: w.gust }, ...(w.next || []).slice(0, WX_WARN_H)];
   const has = (f) => all.some(f);
   if (has((x) => [56, 57, 66, 67].includes(x.code))) return 'ice';
   // Мокро при нулі й вище, а потім мороз — підмерзне
@@ -4386,12 +4395,13 @@ const WX_WARN = {
   cold: ['🥶', 'Резко похолодает', 'Температура упадёт на 8° и больше — одевайся теплее'],
 };
 async function wxFetch(env, side, place, at) {
-  const q = 'current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_gusts_10m,precipitation'
-    + '&hourly=temperature_2m,weather_code,precipitation,wind_gusts_10m&forecast_hours=6'
-    + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=3&timezone=auto';
+  const q = 'current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_gusts_10m,precipitation,relative_humidity_2m'
+    + `&hourly=temperature_2m,weather_code,precipitation,wind_gusts_10m,precipitation_probability,is_day&forecast_hours=${WX_HOURS}`
+    + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,wind_gusts_10m_max&forecast_days=3&timezone=auto';
   const w = wxRead(await wxLoad(`${WX_URL}?latitude=${place.lat}&longitude=${place.lon}&${q}`).catch(() => null), at);
   if (!w) return null;
-  const doc = { ...w, name: place.name || '' };
+  // Попередження — те саме, що піде push-ом: картка погоди показує його рядком
+  const doc = { ...w, warn: wxWarn(w), name: place.name || '' };
   await putDoc(env.DB, `wx:${side}`, doc);
   return doc;
 }

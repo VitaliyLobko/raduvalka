@@ -8489,3 +8489,38 @@ html.is-still .wx-real.is-fog i { animation: none; }
 .tr-deck-view .tr-day-tip, .tr-deck-view .tr-day-ask { max-width: 36ch; }
 .tr-deck-view .tr-day-tip i, .tr-deck-view .tr-day-ask i { color: #F3CD85; }
 .tr-deck-got { margin: 2px 0 0; font: 400 .8125rem/1.3 var(--ui); opacity: .7; }
+
+/* Шторка погоди (тап по градусах у шапці): зараз, порада, години, три дні, схід і захід — на один екран */
+.sheet-wx { z-index: 72; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
+.backdrop-wx { z-index: 71; }
+.sheet-wx .sheet-inner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.wxc-head { display: flex; align-items: center; gap: 12px; padding-right: 44px; }
+.wxc-ic { font-size: 2.6rem; line-height: 1; }
+.wxc-now { min-width: 0; }
+.wxc-temp { display: flex; align-items: center; column-gap: 10px; margin: 0; font: 600 2.2rem/1 var(--ui); }
+.wxc-word { min-width: 0; font: 400 1.4rem/.95 var(--hand); }
+.wxc-sub { margin: 4px 0 0; overflow: hidden; color: var(--ink-soft); font: .875rem/1.3 var(--ui); white-space: nowrap; text-overflow: ellipsis; }
+.wxc-facts, .wxc-sun { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.wxc-facts span, .wxc-sun span { padding: 4px 9px; border-radius: 999px; background: var(--chip); font: .875rem/1.3 var(--ui); white-space: nowrap; }
+.wxc-warn { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, #E5486F 18%, transparent); font: 600 .9375rem/1.3 var(--ui); }
+.wxc-tips { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font: .9375rem/1.35 var(--ui); }
+.wxc-tips li { display: flex; gap: 8px; }
+.wxc-hours { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(34px, 1fr); gap: 0; margin: 0; padding: 8px 2px; border-radius: 16px; background: var(--chip); list-style: none; overflow-x: auto; scrollbar-width: none; }
+.wxc-hours li { display: grid; justify-items: center; gap: 3px; padding: 2px 0; border-radius: 10px; font: .8125rem/1.1 var(--ui); }
+.wxc-hours li.is-now { background: color-mix(in srgb, var(--wax) 16%, transparent); }
+.wxc-hl { color: var(--ink-soft); font-size: .75rem; }
+.wxc-hours li.is-now .wxc-hl { color: var(--ink); font-weight: 600; font-size: .6875rem; }
+.wxc-hic { font-size: 1.25rem; line-height: 1.1; }
+.wxc-pop { min-height: 1em; color: #3d8bd9; font: 600 .6875rem/1 var(--ui); }
+[data-dark] .wxc-pop { color: #8cc4ff; }
+.wxc-days { display: grid; grid-template-columns: auto 1.6em 2.4em 2.6em 1fr 2.6em; align-items: center; gap: 6px 6px; margin: 0; padding: 0; list-style: none; font: .9375rem/1.2 var(--ui); }
+.wxc-day { display: contents; }
+.wxc-dic { font-size: 1.2rem; text-align: center; }
+.wxc-days .wxc-pop { text-align: right; }
+.wxc-lo { color: var(--ink-soft); text-align: right; }
+.wxc-hi { font-weight: 600; }
+.wxc-track { position: relative; height: 6px; border-radius: 3px; background: var(--chip); }
+.wxc-bar { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: 3px; }
+.wxc-sun small { color: var(--ink-soft); font-size: .75rem; }
+.wxc-credit { margin: 0; color: var(--ink-soft); font: .75rem/1.3 var(--ui); text-align: center; }
+.wxc-credit a { color: inherit; }
