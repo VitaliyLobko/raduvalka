@@ -639,7 +639,8 @@ async function route(req, env, ctx, info = {}) {
     }
     if (m === 'GET') {
       const [mine, theirs] = await Promise.all([getDoc(env.DB, `ny-wish:${side}`), getDoc(env.DB, `ny-wish:${other(side)}`)]);
-      return json({ mine: mine?.text || null, theirs: kyivDay().slice(5) === '01-01' ? theirs?.text || null : null });
+      // has — другий уже загадав (лише так/ні, без тексту): для підказки улюбленця «он уже загадал тебе пожелание»
+      return json({ mine: mine?.text || null, theirs: kyivDay().slice(5) === '01-01' ? theirs?.text || null : null, has: !!theirs?.text });
     }
   }
 

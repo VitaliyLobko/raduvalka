@@ -2802,6 +2802,8 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 .tour-card.is-center { top: 50%; transform: translate(-50%, -50%); }
 /* Крок дозволів: три рядки з галочками */
 .tour-perms { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: .9rem; line-height: 1.3; }
+.tour-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.tour-acts .btn { flex: 1 1 auto; }
 .tour-perm { display: flex; gap: 8px; align-items: flex-start; }
 .tour-perm-mark { flex: none; width: 1.2em; text-align: center; font-weight: 700; color: var(--ink-soft); }
 .tour-perm.is-ok .tour-perm-mark { color: #3E9B5A; }

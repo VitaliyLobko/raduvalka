@@ -231,7 +231,7 @@ function permsBlock(onDone) {
 
 // Спільний шар: підсвітка цілі й картка з улюбленцем. steps — список кроків; secret — режим секретика;
 // more — «Ещё секретик» (наступний одразу), коли є що розказати
-function overlay(steps, { secret = false, more = null, onFinish = () => {} } = {}) {
+function overlay(steps, { secret = false, more = null, onFinish = () => {}, solo = false } = {}) {
   let i = -1;
   const hole = h('div', { class: 'tour-hole', 'aria-hidden': 'true' });
   const petEl = h('span', { class: 'mascot tour-pet', 'aria-hidden': 'true' });
@@ -246,6 +246,8 @@ function overlay(steps, { secret = false, more = null, onFinish = () => {} } = {
   }, !secret ? 'Пропустить' : more ? 'Ещё секретик' : 'Все секретики');
   // Слоган — лише на першому кроці туру
   const slogan = h('p', { class: 'tour-slogan', hidden: true }, 'Радовалка — любовь в каждом пикселе!');
+  // solo — разова підказка (новорічна): без «Ещё секретик»
+  if (solo) skip.hidden = true;
   const card = h('div', { class: 'tour-card' }, slogan, h('div', { class: 'tour-talk' }, petEl, say), h('div', { class: 'tour-foot' }, skip, dots, next));
   // Шар ловить усі дотики: під час туру нічого під ним не натискається
   const root = h('div', { class: 'tour', role: 'dialog', 'aria-modal': 'true', 'aria-label': secret ? 'Секретик от питомца' : 'Знакомство с Радовалкой' }, hole, card);
@@ -308,8 +310,10 @@ function overlay(steps, { secret = false, more = null, onFinish = () => {} } = {
     const text = typeof s.text === 'function' ? s.text() : s.text;
     say.replaceChildren(...String(text).split('\n\n').map((para, k) => h('p', {}, ...[k === 0 && name ? h('b', {}, `${name}: `) : null, para].filter(Boolean))));
     slogan.hidden = secret || i !== 0;
-    next.textContent = secret ? 'Понятно 🐾' : last ? 'Начнём 💜' : 'Дальше';
+    next.textContent = s.later || (secret ? 'Понятно 🐾' : last ? 'Начнём 💜' : 'Дальше');
     next.onclick = () => go(i + 1);
+    // acts — кнопки «зробити зараз» прямо в картці: закривають її й відкривають потрібне вікно
+    if (s.acts?.length) say.append(h('div', { class: 'tour-acts' }, ...s.acts.map((a) => h('button', { type: 'button', class: 'btn btn-primary', onclick: () => finish(a.run) }, a.label))));
     if (s.perms) {
       const { list, run } = permsBlock(() => { next.textContent = 'Дальше'; next.disabled = false; next.onclick = () => go(i + 1); });
       say.append(list);
@@ -378,9 +382,62 @@ export function maybeSecret() {
   if (!toured() || document.visibilityState !== 'visible' || document.body.classList.contains('is-booting')) return;
   const d = today();
   const st = readSecrets();
-  if (store.get(DAY_KEY) === d || st.day === d || st.n >= mySecrets().length) return;
+  if (store.get(DAY_KEY) === d || st.day === d) return;
   if (document.querySelector(BUSY) || !document.querySelector('.tab.is-active[data-tab="letter"]')) return;
+  if (nyHintDue(d)) { nyHint(d); return; }
+  if (st.n >= mySecrets().length) return;
   tellSecret();
+}
+
+// Новорічна підказка улюбленця (25–31.12 за Києвом): побажання на Новий рік і «⏳ Капсула времени», поки свого нема.
+// Не частіше разу на день і не більше NY_HINT_MAX разів за рік; того дня звичайного секретика нема. Заповнили — мовчить
+const NY_HINT_KEY = 'radovalka:ny-hint';
+const NY_HINT_MAX = 3;
+const readNyHint = (year) => { try { const v = JSON.parse(store.get(NY_HINT_KEY)); return v?.year === year ? v : { year, n: 0, day: '' }; } catch { return { year, n: 0, day: '' }; } };
+function nyHintDue(d) {
+  const md = d.slice(5);
+  if (md < '12-25' || md > '12-31') return false;
+  const st = readNyHint(d.slice(0, 4));
+  return st.n < NY_HINT_MAX && st.day !== d;
+}
+let nyBusy = false;
+async function nyHint(d) {
+  if (nyBusy) return;
+  nyBusy = true;
+  try {
+    const { get } = await import('./api.js');
+    const [wish, cap] = await Promise.all([get('ny-wish'), get('capsule')]);
+    const year = d.slice(0, 4);
+    const st = readNyHint(year);
+    const needWish = !wish?.mine;
+    const needCap = !!cap?.open && !(cap.mine || []).length;
+    // Усе вже є — більше не питаємо цього року
+    if (!needWish && !needCap) { store.set(NY_HINT_KEY, JSON.stringify({ ...st, n: NY_HINT_MAX })); return; }
+    // Поки ходили по мережу, відкрили щось інше — наступного разу
+    if (document.querySelector(BUSY) || !document.querySelector('.tab.is-active[data-tab="letter"]')) return;
+    store.set(NY_HINT_KEY, JSON.stringify({ year, n: st.n + 1, day: d }));
+    const sec = readSecrets();
+    store.set(SECRETS_KEY, JSON.stringify({ ...sec, day: d }));
+    const he = her() ? 'он' : 'она';
+    const to = her() ? 'ему' : 'ей';
+    const did = her() ? 'загадал' : 'загадала';
+    const put = her() ? 'положил' : 'положила';
+    const parts = [];
+    if (needWish) {
+      parts.push(wish?.has
+        ? `Псс… ${he} уже ${did} тебе пожелание на Новый год 🎄 Прочтёшь его в полночь, в новогодней печеньке. А ты ${to}?`
+        : `Можно загадать ${to} пожелание на Новый год 🎄 ${he[0].toUpperCase() + he.slice(1)} прочтёт его ровно в полночь, в новогодней печеньке.`);
+    }
+    if (needCap) {
+      parts.push(`${needWish ? 'И ещё: в' : 'В'} «Наше» открылась ⏳ Капсула времени — письмо, которое ${he} откроет только через год, 31 декабря.`
+        + ((cap.theirs || []).length ? ` ${he[0].toUpperCase() + he.slice(1)} уже ${put} туда письмо для тебя.` : ''));
+    }
+    const acts = [
+      needWish ? { label: '🎄 Пожелание', run: () => import('./newyear.js').then((m) => m.openNyWish()) } : null,
+      needCap ? { label: '⏳ В капсулу', run: () => import('./capsule.js').then((m) => m.openCapsule()) } : null,
+    ].filter(Boolean);
+    overlay([{ who: 'push', pose: ['festive'], text: parts.join('\n\n'), acts, later: 'Потом' }], { secret: true, solo: true });
+  } catch { /* нема мережі — спробуємо іншим разом */ } finally { nyBusy = false; }
 }
 // Наступний секретик одразу: щоденний, «Ещё секретик» у його картці й у меню. День — сьогодні, тож щоденний
 // завтра прийде як звичайно
