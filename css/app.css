@@ -5949,18 +5949,18 @@ html.is-winter[data-side="vona"] :is(.me-seal, .seal, .write-seal, .compose-seal
 html.is-winter[data-side="vona"] .dv-mid { background: url("../art/season/winter-day.webp") center bottom / cover no-repeat; }
 html.is-winter[data-side="vona"] .dv-front { opacity: 1; background: url("../art/season/fir-day.webp") left -56px bottom 148px / 240px 290px no-repeat; }
 html.is-newyear[data-side="vona"] .dv-front { background-image: url("../art/season/fir-star-day.webp"); background-size: 240px 324px; }
-html.is-newyear[data-side="vona"] .dv-mid { background-image: url("../art/season/newyear-day.webp"); }
+html.is-newyear[data-side="vona"] .dv-mid { background-image: url("../art/season/newyear-b-day.webp"); }
 html.is-newyear[data-side="vona"] .ny-sleigh { background-image: url("../art/season/sleigh-day.webp"); }
 html.is-winter[data-side="vona"][data-dark] .dv-mid { background: url("../art/season/winter-night.webp") center bottom / cover no-repeat; }
 html.is-winter[data-side="vona"][data-dark] .dv-front { opacity: 1; background: url("../art/season/fir-night.webp") left -56px bottom 148px / 240px 290px no-repeat; }
 html.is-newyear[data-side="vona"][data-dark] .dv-front { background-image: url("../art/season/fir-star-night.webp"); background-size: 240px 324px; }
-html.is-newyear[data-side="vona"][data-dark] .dv-mid { background-image: url("../art/season/newyear-night.webp"); }
+html.is-newyear[data-side="vona"][data-dark] .dv-mid { background-image: url("../art/season/newyear-b-night.webp"); }
 html.is-newyear[data-side="vona"][data-dark] .ny-sleigh { background-image: url("../art/season/sleigh-night.webp"); }
 @media (min-aspect-ratio: 1/1) {
 html.is-winter[data-side="vona"] .dv-mid { background-image: url("../art/season/winter-wide-day.webp"); }
-html.is-newyear[data-side="vona"] .dv-mid { background-image: url("../art/season/newyear-wide-day.webp"); }
+html.is-newyear[data-side="vona"] .dv-mid { background-image: url("../art/season/newyear-b-wide-day.webp"); }
 html.is-winter[data-side="vona"][data-dark] .dv-mid { background-image: url("../art/season/winter-wide-night.webp"); }
-html.is-newyear[data-side="vona"][data-dark] .dv-mid { background-image: url("../art/season/newyear-wide-night.webp"); }
+html.is-newyear[data-side="vona"][data-dark] .dv-mid { background-image: url("../art/season/newyear-b-wide-night.webp"); }
 }
 /* Сани на снігу; упряжка, салют і блискітки — js/nysky.js */
 .ny-sleigh { position: absolute; display: none; right: 42px; bottom: calc(var(--ih) * .318); width: 116px; height: 76px; background: center / contain no-repeat; }
