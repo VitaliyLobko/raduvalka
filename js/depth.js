@@ -15,6 +15,7 @@ import { isSpring, perches, springLayer, springLoop, tapSpring } from './spring.
 import { beachGull, seaLayer, seaLoop, tapSea } from './sea.js';
 import { lakeLayer, lakeLoop, squirrel, tapLake } from './lake.js';
 import { LEAF } from './lakeart.js';
+import { foxLane, tapWinter, winterFir, winterLoop } from './winter.js';
 import { balloons, lavenderLayer, lavenderLoop, tapLavender } from './lavender.js';
 import { oceanLayer, tapOcean, whale } from './ocean.js';
 import { forestLayer, tapForest, owl, nibble, forestSound } from './forest.js';
@@ -962,10 +963,10 @@ function aurora(id = 'au') {
 export function startDepth() {
   // Її половина: плями (далеко), сердечка й хвилі (посередині), лотос і сакура (близько)
   const vona = h('div', { class: 'depth depth-vona' },
-    h('i', { class: 'dv-mid' }, nyHouse(), springLayer(), seaLayer(), lavenderLayer(), lakeLayer(), squirrel, constellation(true), ...petals(5, 7, 0.75)),
+    h('i', { class: 'dv-mid' }, nyHouse(), springLayer(), seaLayer(), lavenderLayer(), lakeLayer(), squirrel, foxLane, constellation(true), ...petals(5, 7, 0.75)),
     // Над картиною неба (вона — фон .dv-mid), під переднім планом
     h('i', { class: 'dv-aurora' }, ...aurora()),
-    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), ...balloons, ...fireflies(7, 11), ...firLights(), firStar(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'love-heart' }), cake(), jack(), h('span', { class: 'meteor meteor-vona' })),
+    h('i', { class: 'dv-front' }, winterFir, ...petals(6, 3, 1.2), ...balloons, ...fireflies(7, 11), ...firLights(), firStar(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'love-heart' }), cake(), jack(), h('span', { class: 'meteor meteor-vona' })),
     h('i', { class: 'dv-moon' }, moon('dv-moon')),
     h('i', { class: 'dv-garland' }, ...garland(14)),
     h('i', { class: 'dv-rain' }, ...rain(52)));
@@ -1012,6 +1013,10 @@ export function startDepth() {
     if (sl && e.clientX >= sl.left && e.clientX <= sl.right && e.clientY >= sl.top && e.clientY <= sl.bottom) { santaFly(); return; }
     if (tapStar(e.clientX, e.clientY) || tapSpring(e.clientX, e.clientY) || tapSea(e.clientX, e.clientY) || tapLavender(e.clientX, e.clientY)) return;
     if (tapJack(e.clientX, e.clientY) || tapLake(e.clientX, e.clientY) || tapHare(e.clientX, e.clientY)) return;
+    const winter = tapWinter(e.clientX, e.clientY);
+    // Ялинка гойднулась — пташки пурхнули
+    if (winter === 'fir') finches.forEach((f, i) => setTimeout(flyFinch, i * 260, f));
+    if (winter) return;
     const el = document.querySelector('[data-side="vona"] .depth-vona .sgr, [data-side="vin"] .depth-vin .sgr');
     const r = el?.getBoundingClientRect();
     if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) shootConstellation();
@@ -1034,6 +1039,7 @@ export function startDepth() {
   springLoop();
   seaLoop();
   lakeLoop();
+  winterLoop();
   lavenderLoop();
   skyLifeLoop();
   bdayLoop();

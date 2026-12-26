@@ -5991,6 +5991,60 @@ html.is-newyear[data-side="vona"] .ny-sleigh { display: block; }
 .hare-print { bottom: -2px; width: calc(var(--w) * .2); height: calc(var(--w) * .065); opacity: 0; background: radial-gradient(closest-side, rgba(84, 92, 168, .75), transparent) 0 0 / 48% 100% no-repeat, radial-gradient(closest-side, rgba(84, 92, 168, .75), transparent) 100% 0 / 48% 100% no-repeat; }
 [data-dark] .hare-print { filter: brightness(.45); }
 /* кінець зими-картини */
+/* Зима без свята: свій ліс, жива ялинка, лисичка, мороз на склі (js/winter.js, js/frost.js) */
+html.is-winter[data-side="vona"]:not(.is-newyear):not(.is-love):not(.is-bday) .dv-mid { background-image: url("../art/season/winter-b-day.webp"); }
+html.is-winter[data-side="vona"]:not(.is-newyear):not(.is-love):not(.is-bday)[data-dark] .dv-mid { background-image: url("../art/season/winter-b-night.webp"); }
+@media (min-aspect-ratio: 1/1) {
+html.is-winter[data-side="vona"]:not(.is-newyear):not(.is-love):not(.is-bday) .dv-mid { background-image: url("../art/season/winter-b-wide-day.webp"); }
+html.is-winter[data-side="vona"]:not(.is-newyear):not(.is-love):not(.is-bday)[data-dark] .dv-mid { background-image: url("../art/season/winter-b-wide-night.webp"); }
+}
+html.is-winter[data-side="vona"]:not(.is-newyear):not(.is-love):not(.is-bday) .dv-front, html.is-winter[data-side="vona"]:not(.is-newyear):not(.is-love):not(.is-bday)[data-dark] .dv-front { background-image: none; }
+.wfir, .wfox-lane { position: absolute; display: none; }
+html.is-winter[data-side="vona"]:not(.is-newyear):not(.is-love):not(.is-bday) :is(.wfir, .wfox-lane) { display: block; }
+.wfir { left: -56px; bottom: 148px; width: 240px; height: 290px; }
+.wfir-in, .wfir-in i { position: absolute; inset: 0; }
+.wfir-in { transform-origin: 50% 91%; }
+.wfir-bare { background: url("../art/season/fir-b-day-bare.webp") center / 100% 100% no-repeat; }
+.wfir-snow { background: url("../art/season/fir-b-day.webp") center / 100% 100% no-repeat; transition: opacity .7s ease-out; }
+[data-dark] .wfir-bare { background-image: url("../art/season/fir-b-night-bare.webp"); }
+[data-dark] .wfir-snow { background-image: url("../art/season/fir-b-night.webp"); }
+.wfir b, .wfir u, .wfox b { position: absolute; left: 0; top: 0; opacity: 0; border-radius: 50%; }
+.wfir b { width: 10px; height: 8px; margin: -4px -5px; border-radius: 55% 45% 50% 50%; background: radial-gradient(circle at 60% 30%, #FFFFFF 40%, #C9CDF0); }
+.wfir u { width: 110px; height: 72px; margin: -36px -55px; background: radial-gradient(closest-side, rgba(255, 255, 255, .92), rgba(240, 240, 255, .5) 50%, transparent); }
+[data-dark] .wfir b { background: radial-gradient(circle at 60% 30%, #DDE2FF 40%, #8088CC); }
+[data-dark] .wfir u { background: radial-gradient(closest-side, rgba(190, 198, 250, .8), rgba(150, 158, 226, .4) 50%, transparent); }
+.wfox-lane { left: 0; width: 100%; height: 0; bottom: calc(var(--ih) * .3); pointer-events: none; }
+.wfox { position: absolute; left: 0; bottom: 0; display: none; --w: 88px; width: var(--w); height: calc(var(--w) * .55); }
+.wfox.is-out { display: block; will-change: transform; }
+.fx-face, .fx-body, .fx-body > *, .fx-head > * { position: absolute; inset: 0; }
+.wfox svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* Усе, що нижче снігу, обрізано; згори й збоку — місце на стрибок */
+.fx-clip { position: absolute; left: -30%; right: -40%; top: -110%; bottom: 0; overflow: hidden; }
+.fx-body { inset: auto; left: calc(var(--w) * .3); bottom: 0; width: var(--w); height: calc(var(--w) * .55); transform-origin: 53% 61%; }
+.fx-body, .fx-body > * { will-change: transform; }
+.fx-fore { transform-origin: 67.500% 62%; }
+.fx-hind { transform-origin: 37% 61%; }
+.fx-fore.is-far { left: -5%; right: 5%; }
+.fx-hind.is-far { left: 6%; right: -6%; }
+.fx-body .is-far svg { filter: brightness(.72); }
+.fx-tail { transform-origin: 34% 63%; }
+.fx-head { transform-origin: 72% 46%; }
+.fx-snow { opacity: 0; transition: opacity .5s; }
+.fx-mound { position: absolute; left: 44%; bottom: -5%; width: 46%; opacity: 0; transition: opacity .15s; }
+.is-down .fx-mound { opacity: 1; }
+.fx-shade { position: absolute; left: 10%; right: 16%; bottom: -7%; height: 16%; background: radial-gradient(closest-side, rgba(60, 64, 140, .5), transparent); }
+.is-down .fx-shade { opacity: 0; }
+.wfox b { width: 6px; height: 6px; margin: -3px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(110, 118, 190, .6); }
+/* Ніч: власні барви — від затемнення фільтром біле сіріє */
+[data-dark] .wfox [fill="#E2742C"] { fill: #B4583C; }
+[data-dark] .wfox [fill="#BF5520"] { fill: #833D3C; }
+[data-dark] .wfox [fill="#FFF4E6"] { fill: #CFCBEC; }
+[data-dark] .wfox [stroke="#F3985A"] { stroke: #D07A5A; }
+[data-dark] .wfox [fill="#fff"] { fill: #D3D9FF; }
+[data-dark] .wfox [fill="#C3C8EE"] { fill: #8790DA; }
+[data-dark] .wfox b { background: #C9D0FF; }
+.frost { position: fixed; z-index: -1; left: 0; top: 0; pointer-events: none; }
+@media (min-aspect-ratio: 1/1) { .wfox { --w: 122px; } }
 .fir-ph { position: absolute; inset: 0; display: none; animation: bulb 1.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -.8s); }
 .fir-light { position: absolute; width: 5px; height: 5px; margin: 0 0 -3px -3px; border-radius: 50%;
   background: radial-gradient(circle at 40% 35%, #FFFFFF 0 18%, var(--c) 55%); box-shadow: 0 0 6px 1px var(--c); }

@@ -6,7 +6,7 @@ import { dolphinBody, dolphinTail, gullBody, gullLeg, crabBody, crabClaw, crabCl
 import { calm, rnd, px } from './nysky.js';
 import { loop } from './skylife.js';
 import { sfx, surfSound } from './sound.js';
-import { after, gone, ringsOn } from './water.js';
+import { after, arc, burstOn, gone, ringsOn } from './water.js';
 
 const html = document.documentElement;
 export const isSea = () => html.dataset.side === 'vona' && html.classList.contains('is-summer') && !['is-love', 'is-bday', 'is-newyear'].some((c) => html.classList.contains(c));
@@ -76,18 +76,7 @@ export function seaLayer() {
 
 const rings = (...a) => ringsOn(water, ...a);
 
-// Частинки однією жменею: спільні початок і кінець, прибираються разом. Кожна зі своїм кінцем змушувала б сторінку
-// перераховувати фон десятки разів поспіль; різні вони лише кадрами
-const burst = (tag, n, frames, duration, delay = 0, cls = '') => after(delay, () => {
-  const box = h('span', { class: 'burst' });
-  const list = Array.from({ length: n }, (_, i) => { const el = h(tag, cls ? { class: cls } : {}); box.append(el); return [el, frames(i)]; });
-  water.append(box);
-  const all = list.map(([el, f]) => el.animate(f, { duration, fill: 'forwards', easing: 'linear' }));
-  gone(box, all[0]);
-});
-// Дуга краплі: вгору й назад; своя тривалість — часткою спільної
-const arc = (x, y, dx, up, size, life) => [...[0, 0.25, 0.5, 0.75].map((t) => ({ opacity: 1, offset: t * life, transform: `translate(${(x + dx * t).toFixed(1)}px, ${(y - up * 4 * t * (1 - t)).toFixed(1)}px) scale(${(size * (1 - t * 0.4)).toFixed(2)})` })),
-  { opacity: 0, offset: life, transform: `translate(${(x + dx).toFixed(1)}px, ${y.toFixed(1)}px) scale(${(size * 0.6).toFixed(2)})` }, { opacity: 0, transform: `translate(${(x + dx).toFixed(1)}px, ${y.toFixed(1)}px) scale(${(size * 0.6).toFixed(2)})` }];
+const burst = (...a) => burstOn(water, ...a);
 const splash = (x, y, k, dir, delay, n) => burst('b', n, (i) => arc(x, y, rnd(-20, 26) * k * dir, rnd(14, 46) * k * (1 - Math.abs(i / n - 0.5)), rnd(0.6, 1.5) * k, rnd(0.6, 0.98)), 860, delay);
 
 // Один стрибок: виринув, пройшов дугу носом за рухом, пірнув. Вікно .leap обрізає все, що нижче води
