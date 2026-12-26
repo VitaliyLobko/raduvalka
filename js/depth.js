@@ -6,7 +6,7 @@ import { DATA } from './data.js';
 import { mascotImg, firstPose, petSrc, petName } from './icons.js';
 import { sfx } from './sound.js';
 import { skyLink } from './skylink.js';
-import { isNewYear, santaFly, fireworks, nyLoop, nyHouse, firStar, tapStar } from './nysky.js';
+import { isNewYear, santaFly, fireworks, nyLoop, nyHouse, nyWoods, firStar, tapStar } from './nysky.js';
 import { isLove, fireArrow, jack, tapJack, ripples, loop, skyLifeLoop } from './skylife.js';
 import { isBday, cake, tapBday, bdayLoop, wishToday } from './bday.js';
 import { hare, tapHare } from './hare.js';
@@ -963,7 +963,7 @@ function aurora(id = 'au') {
 export function startDepth() {
   // Її половина: плями (далеко), сердечка й хвилі (посередині), лотос і сакура (близько)
   const vona = h('div', { class: 'depth depth-vona' },
-    h('i', { class: 'dv-mid' }, nyHouse(), springLayer(), seaLayer(), lavenderLayer(), lakeLayer(), squirrel, foxLane, constellation(true), ...petals(5, 7, 0.75)),
+    h('i', { class: 'dv-mid' }, nyWoods(), nyHouse(), springLayer(), seaLayer(), lavenderLayer(), lakeLayer(), squirrel, foxLane, constellation(true), ...petals(5, 7, 0.75)),
     // Над картиною неба (вона — фон .dv-mid), під переднім планом
     h('i', { class: 'dv-aurora' }, ...aurora()),
     h('i', { class: 'dv-front' }, winterFir, ...petals(6, 3, 1.2), ...balloons, ...fireflies(7, 11), ...firLights(), firStar(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'love-heart' }), cake(), jack(), h('span', { class: 'meteor meteor-vona' })),

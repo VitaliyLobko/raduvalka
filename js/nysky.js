@@ -47,6 +47,9 @@ export function santaFly() {
   setTimeout(() => { box.remove(); flying = false; }, T + 1400);
 }
 
+// Гірлянди в лісі: три групи огників поверх картини, кожна розгоряється у своєму ритмі (CSS)
+export const nyWoods = () => h('span', { class: 'ny-woods', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
+
 // Домик на галявині, куди ведуть сліди: картинка — CSS, із димаря — три клуби диму
 export const nyHouse = () => h('span', { class: 'ny-house' }, h('b'), h('b'), h('b'));
 
