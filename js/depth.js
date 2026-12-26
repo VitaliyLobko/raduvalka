@@ -12,6 +12,7 @@ import { isBday, cake, tapBday, bdayLoop, wishToday } from './bday.js';
 import { hare, tapHare } from './hare.js';
 import { FINCH, TIT, fidget } from './birds.js';
 import { isSpring, perches, springLayer, springLoop, tapSpring } from './spring.js';
+import { beachGull, seaLayer, seaLoop, tapSea } from './sea.js';
 import { oceanLayer, tapOcean, whale } from './ocean.js';
 import { forestLayer, tapForest, owl, nibble, forestSound } from './forest.js';
 import { applyTheme, BDAYS } from './theme.js';
@@ -83,29 +84,7 @@ function fireflies(n, seed) {
   });
 }
 // Чайки біля моря: зграйка перелітає небо, махаючи крилами (WAAPI, лише transform)
-const GULL = '<svg viewBox="-17 -9 34 18" aria-hidden="true"><path d="M-16-3C-11-8-5-6-1.5-1.5Q0-3 1.5-1.5C5-6 11-8 16-3C11-4.5 6-2.5 2.5 2.5Q0 5-2.5 2.5C-6-2.5-11-4.5-16-3Z"/></svg>';
-let gullsFly = false;
-function gullFlock(y0 = innerHeight * (0.16 + Math.random() * 0.22)) {
-  const html = document.documentElement;
-  if (reduceMotion || gullsFly || document.hidden || html.classList.contains('is-still') || html.classList.contains('is-covered')) return;
-  gullsFly = true;
-  const back = Math.random() < 0.5;
-  const box = h('div', { class: 'gull-flock', 'aria-hidden': 'true' });
-  [[0, 0, 1], [-46, 20, 0.8], [-58, -18, 0.7], [-100, 34, 0.62]].forEach(([dx, dy, sc], i) => {
-    const g = h('span', { html: GULL });
-    box.append(g);
-    const N = 34;
-    g.animate(Array.from({ length: N + 1 }, (_, k) => {
-      const t = k / N;
-      const x = -60 + dx + t * (innerWidth + 240);
-      // Змах-змах-змах, потім пауза — чайка ширяє
-      const flap = (k + i) % 9 < 5 ? (k % 2 ? 0.45 : 1.1) : 0.9;
-      return { transform: `translate(${(back ? innerWidth - x - 34 : x).toFixed(0)}px, ${(y0 + dy - Math.sin(t * 2.6 + i * 0.3) * 60).toFixed(0)}px) scale(${sc}, ${(sc * flap).toFixed(2)})` };
-    }), { duration: 7800 + i * 260, easing: 'linear', fill: 'both' });
-  });
-  document.body.append(box);
-  setTimeout(() => { box.remove(); gullsFly = false; }, 8700);
-}
+const gullFlock = (y = innerHeight * (0.16 + Math.random() * 0.22)) => { if (!reduceMotion) import('./birdfly.js').then((m) => m.gulls(y)).catch(() => {}); };
 // Новий рік: вогники гірлянди на ялинці — [left, bottom] у px шару .dv-front (друкує dev/fir-star-render.mjs). Мерехтять чотирма фазами:
 // анімація на обгортці фази, а не на кожному вогнику — кожна запущена анімація дорожчає кожен кадр інтерфейсу
 const FIR_LIGHTS = [[10,210],[4,244],[19,237],[34,230],[49,223],[64,223],[79,222],[94,224],[109,232],[124,236],[13,272],[28,265],[42,258],[57,253],[71,254],[86,254],[100,259],[115,266],[23,299],[37,293],[50,287],[64,283],[78,286],[91,288],[105,293],[32,327],[45,321],[58,317],[70,315],[83,319],[96,322],[42,356],[53,351],[64,347],[75,347],[86,352],[52,385],[60,381],[68,380],[76,381]];
@@ -981,7 +960,7 @@ function aurora(id = 'au') {
 export function startDepth() {
   // Її половина: плями (далеко), сердечка й хвилі (посередині), лотос і сакура (близько)
   const vona = h('div', { class: 'depth depth-vona' },
-    h('i', { class: 'dv-mid' }, nyHouse(), springLayer(), constellation(true), ...petals(5, 7, 0.75)),
+    h('i', { class: 'dv-mid' }, nyHouse(), springLayer(), seaLayer(), constellation(true), ...petals(5, 7, 0.75)),
     // Над картиною неба (вона — фон .dv-mid), під переднім планом
     h('i', { class: 'dv-aurora' }, ...aurora()),
     h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), h('span', { class: 'floater' }), h('span', { class: 'floater is-far' }), ...fireflies(7, 11), ...firLights(), firStar(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'love-heart' }), cake(), jack(), h('span', { class: 'meteor meteor-vona' })),
@@ -1024,12 +1003,12 @@ export function startDepth() {
     const mr = mb?.getBoundingClientRect();
     if (mr && e.clientX >= mr.left - 12 && e.clientX <= mr.right + 12 && e.clientY >= mr.top - 12 && e.clientY <= mr.bottom + 12) { tapMoon(mb); return; }
     // Снігур — теж із запасом: він ще менший
-    const bird = [...finches, ...perches].find((f) => { if (f.dataset.away) return false; const b = f.getBoundingClientRect(); return b.width && e.clientX >= b.left - 10 && e.clientX <= b.right + 10 && e.clientY >= b.top - 10 && e.clientY <= b.bottom + 10; });
+    const bird = [...finches, ...perches, beachGull].find((f) => { if (f.dataset.away) return false; const b = f.getBoundingClientRect(); return b.width && e.clientX >= b.left - 10 && e.clientX <= b.right + 10 && e.clientY >= b.top - 10 && e.clientY <= b.bottom + 10; });
     if (bird) { flyFinch(bird); return; }
     // Новий рік: сани на снігу кличуть упряжку, тап по фону — залп салюту
     const sl = isNewYear() && document.querySelector('.ny-sleigh').getBoundingClientRect();
     if (sl && e.clientX >= sl.left && e.clientX <= sl.right && e.clientY >= sl.top && e.clientY <= sl.bottom) { santaFly(); return; }
-    if (tapStar(e.clientX, e.clientY) || tapSpring(e.clientX, e.clientY)) return;
+    if (tapStar(e.clientX, e.clientY) || tapSpring(e.clientX, e.clientY) || tapSea(e.clientX, e.clientY)) return;
     if (tapJack(e.clientX, e.clientY) || tapHare(e.clientX, e.clientY)) return;
     const el = document.querySelector('[data-side="vona"] .depth-vona .sgr, [data-side="vin"] .depth-vin .sgr');
     const r = el?.getBoundingClientRect();
@@ -1051,6 +1030,7 @@ export function startDepth() {
   finchLoop();
   nyLoop();
   springLoop();
+  seaLoop();
   skyLifeLoop();
   bdayLoop();
   loop(hare, 7000, 40000, 0.6);

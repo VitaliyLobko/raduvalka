@@ -6044,11 +6044,75 @@ html.is-spring[data-side="vona"]:not(.is-lavender):not(.is-love):not(.is-bday) .
 html:is(.is-still, .is-covered) .lamp-set { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { [data-dark] .lamp-set { animation: none; opacity: .5; } }
 .volcano { position: fixed; inset: 0; z-index: 15; width: 100%; height: 100%; pointer-events: none; }
+/* Море (js/sea.js): .sea-pic лежить точно по картині, діти — у частках картини */
+.sea-pic { --ph: max(100vh + 64px, 206.67vw + 132px); position: absolute; display: none; left: 50%; bottom: 0; height: var(--ph); width: calc(var(--ph) * .48387); margin-left: calc(var(--ph) * -.24194); }
+@media (min-aspect-ratio: 1/1) { .sea-pic { --ph: max(100vh + 64px, 56.25vw + 36px); width: calc(var(--ph) * 1.77778); margin-left: calc(var(--ph) * -.88889); } }
+html.is-summer[data-side="vona"]:not(.is-love):not(.is-bday):not(.is-newyear) .sea-pic { display: block; }
+.sea-water { position: absolute; inset: 0; pointer-events: none; }
+.sea-water s { position: absolute; border: 1.5px solid rgba(255, 255, 255, .95); border-radius: 50%; box-shadow: 0 0 5px rgba(255, 255, 255, .5); opacity: 0; }
+.sea-water b { position: absolute; left: 0; top: 0; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(30, 110, 140, .5); opacity: 0; }
+.sea-water b.is-sand { width: 3px; height: 3px; background: #D2AC78; box-shadow: none; }
+.sea-water u { position: absolute; left: 0; top: 0; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: radial-gradient(circle, #F2FFFF 0 1.4px, rgba(108, 236, 255, .85) 2.4px, rgba(60, 170, 255, .28) 4.6px, transparent 7px); opacity: 0; }
+.sea-water em { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(120, 236, 255, .5), rgba(52, 150, 255, .28) 45%, transparent); opacity: 0; }
+[data-dark] .sea-water s { border-color: rgba(150, 232, 255, .8); box-shadow: 0 0 7px rgba(80, 200, 255, .7); }
+[data-dark] .sea-water b:not(.is-sand) { background: #C4F6FF; box-shadow: 0 0 5px #4CC8FF; }
+[data-dark] .sea-water b.is-sand { background: #6A5C84; }
+.leap { position: absolute; overflow: hidden; }
+.dolphin { position: absolute; left: 0; top: 0; }
+.dolphin i { position: absolute; inset: 0; transform-origin: 20.3% 59%; }
+.sea-pic svg { display: block; width: 100%; height: 100%; }
+[data-dark] .dolphin svg { filter: brightness(.62) saturate(1.1); }
+/* Прибій: смуга води сповзає на пісок і назад, мокрий слід лишається й сохне */
+.surf { position: absolute; inset: 0; pointer-events: none; --run: 1.35%; }
+.surf.is-wide { display: none; }
+@media (min-aspect-ratio: 1/1) { .surf.is-tall { display: none; } .surf.is-wide { display: block; } }
+.surf i { position: absolute; left: 0; right: 0; opacity: 0; }
+.surf-wave { animation: surf-wave 8.5s infinite; }
+.surf-wet { animation: surf-wet 8.5s infinite; }
+.surf-wet path { fill: rgba(150, 104, 72, .3); }
+.sf-band { fill: #A8E2DD; fill-opacity: .26; }
+
+.sf-foam { fill: none; stroke: #FFFFFF; stroke-width: 5; stroke-linejoin: round; }
+.sf-lace { fill: none; stroke: #FFFFFF; stroke-opacity: .5; stroke-width: 2; stroke-dasharray: 34 16 60 22; }
+[data-dark] .surf-wet path { fill: rgba(22, 18, 52, .4); }
+[data-dark] .sf-band { fill: #333A7C; }
+[data-dark] .sf-foam { stroke: #A9C4F5; stroke-width: 4; }
+[data-dark] .sf-lace { stroke: #8FB4F0; }
+@keyframes surf-wave { 0% { opacity: 0; transform: translateY(-9%); } 12% { opacity: 1; } 42% { opacity: 1; transform: translateY(var(--up)); animation-timing-function: ease-in-out; } 78% { opacity: 1; transform: none; } 90%, 100% { opacity: 0; transform: translateY(-5%); } }
+@keyframes surf-wet { 0%, 32% { opacity: 0; } 44% { opacity: 1; } 62% { opacity: .9; } 96%, 100% { opacity: 0; } }
+.surf.is-tall { --up: 18.6%; }
+.surf.is-wide { --up: 14.4%; }
+/* Мешканці пляжу: точка (left, top) — де торкаються піску */
+.strand, .find { position: absolute; width: 0; height: 0; }
+.gull, .crab { position: absolute; left: -17px; bottom: -1px; width: 34px; height: 25px; }
+.gull-in, .crab-in { position: absolute; inset: 0; }
+.gull-in i, .crab-in i { position: absolute; inset: 0; }
+.gull.is-left .gull-in { transform: scaleX(-1); }
+.gull-leg { transform-origin: 50% 71%; }
+.gull-leg.is-far { left: 5% !important; filter: brightness(.82); }
+.gull-body { transform-origin: 50% 76%; }
+.gull::before, .crab::before { content: ""; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 4px; border-radius: 50%; background: rgba(110, 72, 40, .28); }
+.crab { left: -15px; bottom: -3px; width: 30px; height: 25px; overflow: hidden; }
+.crab-in { top: 3px; }
+.crab-claw { transform-origin: 70% 58%; }
+.crab-claw.is-left { transform-origin: 30% 58%; }
+.crab[data-away]::before { opacity: 0; }
+.find svg { position: absolute; left: -8px; bottom: -3px; width: 16px; height: 14px; filter: drop-shadow(0 1.5px 1px rgba(110, 72, 40, .4)); }
+.find.is-0 svg { transform: rotate(-12deg); }
+.find.is-1 svg { transform: rotate(14deg) scale(.86); }
+.find.is-2 svg { left: -10px; width: 20px; height: 19px; transform: rotate(16deg) scaleY(.82); }
+.find.is-3 svg { transform: rotate(-24deg) scale(.7); }
+@media (min-aspect-ratio: 1/1) { .gull, .crab, .find svg { scale: 1.4; transform-origin: 50% 100%; } }
+[data-dark] :is(.gull, .crab, .find) svg { filter: brightness(.76) saturate(.9); }
+[data-dark] .bird[data-kind="gull"] i { filter: brightness(.86); }
+html:is(.is-still, .is-covered) .surf i { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .surf i { animation: none; } }
+.bird-fly.is-sand b { background: #D2AC78; box-shadow: none; }
 /* Політ (js/birdfly.js): тіло й два крила — окремі шари, плече — у центрі крила */
 .bird-fly { position: fixed; inset: 0; z-index: 15; overflow: hidden; pointer-events: none; }
 .bird { position: absolute; left: -21px; top: -21px; width: 42px; height: 42px; will-change: transform; }
 .bird i { position: absolute; inset: 0; }
-.bird svg { display: block; width: 100%; height: 100%; }
+.bird svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .bird-wing { transform-origin: 50% 50%; margin: -3px 0 0 1px; }
 .bird-wing.is-far { margin: -4px 0 0 4px; filter: brightness(.8); }
 .bird-fly.is-petals b { background: #FF9DC0; border-radius: 60% 0 60% 0; width: 6px; height: 6px; }
@@ -6567,10 +6631,6 @@ html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autum
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .petal-in { animation: none; }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .dv-mid .petal, html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn)[data-dark] .petal { display: none; }
 /* Чайки: зграйка перелітає небо (js/depth.js) */
-.gull-flock { position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
-.gull-flock span { position: absolute; left: 0; top: 0; width: 34px; height: 18px; will-change: transform; }
-.gull-flock svg { display: block; width: 100%; height: 100%; overflow: visible; fill: #FFFFFF; stroke: #5F8A9C; stroke-width: .8; stroke-linejoin: round; }
-[data-dark] .gull-flock svg { fill: #C3CBF0; stroke: #3B4580; }
 /* Значок у шапці: біля моря — сонце, повільно обертається; лаванда — гілочка */
 .wm-sun, .wm-lav { display: none; }
 html.is-summer[data-side="vona"] .wm-sakura, html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .wm-sakura { display: none; }
