@@ -6023,6 +6023,14 @@ html:is(.is-still, .is-covered) :is(.fir-star > i, .ny-house b) { animation-play
 html.is-winter[data-side="vona"] .finch { display: block; }
 .finch svg { display: block; width: 100%; height: 100%; }
 .finch.is-left svg { transform: scaleX(-1); }
+/* Політ (js/birdfly.js): тіло й два крила — окремі шари, плече — у центрі крила */
+.bird-fly { position: fixed; inset: 0; z-index: 15; overflow: hidden; pointer-events: none; }
+.bird { position: absolute; left: -21px; top: -21px; width: 42px; height: 42px; will-change: transform; }
+.bird i { position: absolute; inset: 0; }
+.bird svg { display: block; width: 100%; height: 100%; }
+.bird-wing { transform-origin: 50% 50%; margin: -3px 0 0 1px; }
+.bird-wing.is-far { margin: -4px 0 0 4px; filter: brightness(.8); }
+.bird-fly b { position: absolute; left: 0; top: 0; width: 4px; height: 4px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 3px rgba(150, 160, 220, .7); }
 /* Снігопад — той самий шар, що осінній дощ */
 html.is-winter[data-side="vona"].is-raining .depth > .dv-rain { display: block; animation: rain-in 3s ease-out; }
 html.is-winter .dv-rain span { width: calc(2px + var(--o, .5) * 7px); height: calc(2px + var(--o, .5) * 7px); border-radius: 50%; background: #A594DE;

@@ -124,26 +124,12 @@ const FINCH = `<svg viewBox="-21 -24 37 28" aria-hidden="true"><path d="M-8-6L-2
 const TIT = `<svg viewBox="-21 -24 37 28" aria-hidden="true"><path d="M-8-7L-20-2L-18.5 1L-7-3Z" fill="#2F5FA8"/><path d="M-9-6L-19-1" stroke="#BFD6F6" stroke-width=".9"/><path d="M-10-7Q-9-15 0-16Q10-17 10-9Q9 0 0 0Q-8 0-10-7Z" fill="#FFD21F"/><path d="M-10-6Q-9-15 2-16Q0-11-4-8Z" fill="#8FA84A"/><path d="M8.5-13Q10.5-8 7-2Q5.5-.5 4-.2Q7.5-6 5.5-12Z" fill="#1F2238"/><path d="M-13-4Q-9-13.5 1-11.5Q3.5-5-11-2.8Z" fill="#2F6FC4"/><path d="M-12-4Q-5-4.2 1-7" stroke="#1E4A8C" stroke-width="1" fill="none"/><path d="M-7-8.5Q-3-9.8 1.2-9.3" stroke="#FFFFFF" stroke-width="1.5" fill="none" stroke-linecap="round"/><circle cx="5" cy="-17" r="6" fill="#1F2238"/><path d="M.4-16.2Q3-18.8 7-17Q8.2-14.5 6-12.8Q2-12.3 .4-16.2Z" fill="#FFFFFF"/><circle cx="7" cy="-18.6" r="1.15" fill="#FFFFFF"/><circle cx="7.2" cy="-18.6" r=".7" fill="#0B0C18"/><path d="M10.5-18.8L14.8-16.8L10.5-15.8Z" fill="#4A4D66"/><path d="M-1 0V3M3 0V3" stroke="#5B6C93" stroke-width="1.1"/></svg>`;
 const finches = [[126, 223, false, FINCH], [154, 189, true, TIT]].map(([x, y, left, html]) => {
   const f = h('span', { class: `finch${left ? ' is-left' : ''}`, html });
+  f.dataset.bird = html === TIT ? 'tit' : 'finch';
   f.style.cssText = `left:${x}px;bottom:${y}px`;
   return f;
 });
-// Політ: униз-угору крилами й геть за край; за хвилину прилітає назад тією ж дорогою
-function flyFinch(f) {
-  if (reduceMotion || f.dataset.away || document.documentElement.classList.contains('is-still')) return;
-  f.dataset.away = '1';
-  f.classList.remove('is-left');
-  const way = Array.from({ length: 19 }, (_, i) => {
-    const k = i / 18;
-    return { transform: `translate(${(k * (innerWidth + 60)).toFixed(0)}px, ${(-Math.sin(k * 1.7) * innerHeight * 0.45).toFixed(0)}px) rotate(-18deg) scaleY(${i % 2 ? 0.72 : 1.08})` };
-  });
-  f.animate(way, { duration: 2200, easing: 'ease-in', fill: 'forwards' });
-  setTimeout(() => {
-    f.getAnimations().forEach((a) => a.cancel());
-    f.classList.add('is-left');
-    f.animate([...way].reverse().map((s) => ({ transform: s.transform.replace('-18deg', '8deg') })).concat({ transform: 'none' }), { duration: 2600, easing: 'ease-out' });
-    delete f.dataset.away;
-  }, 45000 + Math.random() * 30000);
-}
+// Тап — полетіла, покружляла, повернулась (js/birdfly.js)
+const flyFinch = (f) => import('./birdfly.js').then((m) => m.flyAway(f)).catch(() => {});
 // Раз на кілька секунд один із них підстрибує чи повертається
 function finchLoop() {
   const html = document.documentElement;
@@ -1038,7 +1024,7 @@ export function startDepth() {
     const mr = mb?.getBoundingClientRect();
     if (mr && e.clientX >= mr.left - 12 && e.clientX <= mr.right + 12 && e.clientY >= mr.top - 12 && e.clientY <= mr.bottom + 12) { tapMoon(mb); return; }
     // Снігур — теж із запасом: він ще менший
-    const bird = finches.find((f) => { const b = f.getBoundingClientRect(); return b.width && e.clientX >= b.left - 10 && e.clientX <= b.right + 10 && e.clientY >= b.top - 10 && e.clientY <= b.bottom + 10; });
+    const bird = finches.find((f) => { if (f.dataset.away) return false; const b = f.getBoundingClientRect(); return b.width && e.clientX >= b.left - 10 && e.clientX <= b.right + 10 && e.clientY >= b.top - 10 && e.clientY <= b.bottom + 10; });
     if (bird) { flyFinch(bird); return; }
     // Новий рік: сани на снігу кличуть упряжку, тап по фону — залп салюту
     const sl = isNewYear() && document.querySelector('.ny-sleigh').getBoundingClientRect();
