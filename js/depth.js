@@ -13,6 +13,8 @@ import { hare, tapHare } from './hare.js';
 import { FINCH, TIT, fidget } from './birds.js';
 import { isSpring, perches, springLayer, springLoop, tapSpring } from './spring.js';
 import { beachGull, seaLayer, seaLoop, tapSea } from './sea.js';
+import { lakeLayer, lakeLoop, squirrel, tapLake } from './lake.js';
+import { LEAF } from './lakeart.js';
 import { balloons, lavenderLayer, lavenderLoop, tapLavender } from './lavender.js';
 import { oceanLayer, tapOcean, whale } from './ocean.js';
 import { forestLayer, tapForest, owl, nibble, forestSound } from './forest.js';
@@ -59,7 +61,6 @@ const CHART = '<svg viewBox="0 0 250 500" preserveAspectRatio="xMidYMid slice" a
   + '<path d="M-10 360C70 300 160 230 270 180" fill="none" stroke="#EDB949" stroke-width=".9" stroke-dasharray="5 5" opacity="1.6"/></svg>';
 
 // Восени замість пелюстки — кленовий листок (показує CSS за html.is-autumn)
-const LEAF = '<svg class="leaf" viewBox="-11 -11 22 22" aria-hidden="true"><path d="M0-9.5L1.7-5.4L4.4-6.7L3.8-2.7L8-3.8L6.5-1L9 .5L4.6 2.3L5.2 4.4L1 3.5L.6 6.6H-.6L-1 3.5L-5.2 4.4L-4.6 2.3L-9 .5L-6.5-1L-8-3.8L-3.8-2.7L-4.4-6.7L-1.7-5.4Z"/></svg>';
 // Падають повільно, кожна — своїм шляхом; сталі значення, щоб при перезапуску картина не стрибала
 function petals(n, seed, size) {
   let s = seed;
@@ -961,7 +962,7 @@ function aurora(id = 'au') {
 export function startDepth() {
   // Її половина: плями (далеко), сердечка й хвилі (посередині), лотос і сакура (близько)
   const vona = h('div', { class: 'depth depth-vona' },
-    h('i', { class: 'dv-mid' }, nyHouse(), springLayer(), seaLayer(), lavenderLayer(), constellation(true), ...petals(5, 7, 0.75)),
+    h('i', { class: 'dv-mid' }, nyHouse(), springLayer(), seaLayer(), lavenderLayer(), lakeLayer(), squirrel, constellation(true), ...petals(5, 7, 0.75)),
     // Над картиною неба (вона — фон .dv-mid), під переднім планом
     h('i', { class: 'dv-aurora' }, ...aurora()),
     h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), ...balloons, ...fireflies(7, 11), ...firLights(), firStar(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'love-heart' }), cake(), jack(), h('span', { class: 'meteor meteor-vona' })),
@@ -1010,7 +1011,7 @@ export function startDepth() {
     const sl = isNewYear() && document.querySelector('.ny-sleigh').getBoundingClientRect();
     if (sl && e.clientX >= sl.left && e.clientX <= sl.right && e.clientY >= sl.top && e.clientY <= sl.bottom) { santaFly(); return; }
     if (tapStar(e.clientX, e.clientY) || tapSpring(e.clientX, e.clientY) || tapSea(e.clientX, e.clientY) || tapLavender(e.clientX, e.clientY)) return;
-    if (tapJack(e.clientX, e.clientY) || tapHare(e.clientX, e.clientY)) return;
+    if (tapJack(e.clientX, e.clientY) || tapLake(e.clientX, e.clientY) || tapHare(e.clientX, e.clientY)) return;
     const el = document.querySelector('[data-side="vona"] .depth-vona .sgr, [data-side="vin"] .depth-vin .sgr');
     const r = el?.getBoundingClientRect();
     if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) shootConstellation();
@@ -1032,6 +1033,7 @@ export function startDepth() {
   nyLoop();
   springLoop();
   seaLoop();
+  lakeLoop();
   lavenderLoop();
   skyLifeLoop();
   bdayLoop();

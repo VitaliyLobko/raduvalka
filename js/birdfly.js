@@ -1,4 +1,4 @@
-// Політ снігура й синички з ялинки, чайки з пляжу (тап, js/depth.js): летить копія поверх сторінки, сама пташка тим часом схована.
+// Політ снігура й синички з ялинки, клину журавлів, чайки з пляжу (тап, js/depth.js): летить копія поверх сторінки, сама пташка тим часом схована.
 // Як у справжніх дрібних пташок: серія змахів — вгору, крила складено — ковзає вниз. Лише transform/opacity (WAAPI)
 import { h } from './ui.js';
 import { calm, rnd, px } from './nysky.js';
@@ -8,13 +8,17 @@ const BODY = {
   tit: '<path d="M-9-2L-24-2L-23 2L-8 3Z" fill="#2F5FA8"/><path d="M-10 0L-23 0" stroke="#BFD6F6" stroke-width=".9"/><path d="M-12 1Q-8-8 4-7Q12-6 11 0Q8 7-1 7Q-9 6-12 1Z" fill="#FFD21F"/><path d="M-12 1Q-8-8 4-7L8-6Q0-3-12 1Z" fill="#8FA84A"/><path d="M11 0Q8 6-3 7Q6 3 8-2Z" fill="#1F2238"/><circle cx="11" cy="-4" r="5.6" fill="#1F2238"/><path d="M6.5-3Q9-5.5 13-4Q14-1.8 12 0Q8 .5 6.5-3Z" fill="#fff"/><path d="M16-5.5L20-3.5L16-2.5Z" fill="#4A4D66"/><circle cx="13.2" cy="-5.8" r="1.1" fill="#fff"/><circle cx="13.4" cy="-5.8" r=".6" fill="#0B0C18"/>',
   swallow: '<path d="M-8-3L-26-5L-13 0L-25 5L-7 3Z" fill="#1B2452"/><path d="M-12 1Q-8-8 4-7Q12-6 11 0Q8 6-1 6Q-9 5-12 1Z" fill="#FFF6EE"/><path d="M-12 1Q-8-8 4-7L10-6Q2-2-12 1Z" fill="#2B3A78"/><circle cx="11" cy="-4" r="5.4" fill="#24316B"/><path d="M7 0Q13 2 16.4-3.5Q11-4 7 0Z" fill="#D9603C"/><path d="M16-5.2L19.5-3.4L16-2.5Z" fill="#33364F"/><circle cx="13.2" cy="-5.6" r="1" fill="#fff"/>',
   gull: '<path d="M-10-1.500L-26-5Q-24-1-26 3.500L-10 3Z" fill="#fff"/><path d="M-26-5Q-24-1-26 3.500L-16 2.500Q-19-.5-26-5Z" fill="#D8E1EA"/><path d="M-17 .5Q-7-7 5-7Q14-8 15-1Q11 7-1 7.500Q-11 6.500-17 .5Z" fill="#fff"/><path d="M-17 .5Q-7 4 1 3.500Q10 3 15-1Q11 7-1 7.500Q-11 6.500-17 .5Z" fill="#D8E1EA"/><circle cx="14" cy="-3.500" r="5" fill="#fff"/><path d="M18-5Q23-5 25-2.500Q24.500-.8 23-1.200Q21-2 18-2Z" fill="#F6B73C"/><circle cx="22.500" cy="-2.300" r=".8" fill="#E0503C"/><circle cx="15.500" cy="-4.600" r="1" fill="#1C2233"/>',
+  crane: '<path d="M-10 1L-31 2.500M-10 2.500L-30 4.500" stroke="#3B3946" stroke-width="1.300" stroke-linecap="round"/><path d="M-9-1Q-17-1-20 4Q-14 6-7 3Z" fill="#4C4E5E"/><path d="M8-3.500Q17-4 25-5.500L25-2.800Q17 .5 8 2Z" fill="#5B5E70"/><path d="M-14 1Q-8-5.500 2-5Q10-4.500 13-1.500Q8 4.500 0 4.500Q-9 5-14 1Z" fill="#AEB4C2"/><path d="M-14 1Q-4 2 13-1.500Q8 4.500 0 4.500Q-9 5-14 1Z" fill="#8D93A5"/><circle cx="25.500" cy="-4.400" r="2.500" fill="#33343F"/><path d="M20-3.600Q23-5 26-3.600" stroke="#fff" stroke-width="1.100" fill="none"/><path d="M24.500-6.700Q26-7.600 27.400-6" stroke="#D8432F" stroke-width="1.300" fill="none"/><path d="M27.500-5.300L33.500-3.300L27.500-3.200Z" fill="#8A7A5C"/>',
 };
 const WING = { finch: ['#5A5F82', '#3A3552'], tit: ['#2F6FC4', '#1E4A8C'], swallow: ['#33468F', '#1B2452'] };
 // Крило розкрите вгору від плеча (0, 0); змах — scaleY від 1 до −0,85
 const wing = ([a, b]) => `<path d="M5 0Q4-13-7-22Q-9-17-12-17Q-12-13-14-11Q-13-8-14-5Q-11-2-7 0Z" fill="${b}"/><path d="M5 0Q3-10-4-15Q-6-9-8-7Q-8-2-6 0Z" fill="${a}"/><path d="M-8-7Q-4-7 1-8" stroke="#fff" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
 // Чайка: крило довге й вузьке, з чорним кінцем
 const LONG = '<path d="M7 0Q8-12 0-20Q-6-29-19-37Q-17-26-14-19Q-13-8-8 0Z" fill="#B4C3D3"/><path d="M7 0Q8-12 0-20Q-4-25-10-30Q-8-18-6-12Q-4-5 0 0Z" fill="#93A8BE"/><path d="M-6-27Q-12-33-19-37Q-18-31-16.500-25.500Q-12-25-6-27Z" fill="#2E3648"/><path d="M-14-19Q-13-8-8 0" stroke="#fff" stroke-width="1.400" fill="none"/>';
-const wingOf = (kind) => (kind === 'gull' ? LONG : wing(WING[kind]));
+// Журавель: крило широке, махові пера на кінці — пальцями
+const BROAD = '<path d="M8 0Q11-12 5-21Q1-31-4-40Q-8-37-8-32Q-12-37-14-35Q-15-31-13-27Q-18-31-19-28Q-19-24-16-20Q-20-21-20-18Q-16-8-9 0Z" fill="#3F414F"/><path d="M8 0Q11-12 5-21Q2-28-2-34Q-5-27-8-21Q-11-10-7 0Z" fill="#B9BFCC"/><path d="M8 0Q11-12 5-21Q3-26 1-29Q1-14-1 0Z" fill="#D3D8E1"/>';
+const LARGE = { gull: LONG, crane: BROAD };
+const wingOf = (kind) => LARGE[kind] || wing(WING[kind]);
 const svg = (s) => `<svg viewBox="-26 -26 52 52">${s}</svg>`;
 
 // Гладка крива через точки (Кетмулл — Ром), рівномірно за довжиною
@@ -137,4 +141,32 @@ export async function gulls(y0) {
     return fly('gull', pts, { ms: (W > 800 ? 12000 : 8200) + dx * 9, ease: (t) => t, size: () => sc, busy: () => false, shift: rnd(0, 1800) });
   }));
   flocking = false;
+}
+
+// Клин журавлів: пливе цілий, одним рухом; кожен лише махає, такт біжить від ватажка назад. Глибокий змах униз, легкий — угору
+export function wedge({ box, at }) {
+  const wide = innerWidth > 800; const n = wide ? 11 : 9; const back = Math.random() < 0.5;
+  const y = innerHeight * rnd(0.15, 0.24); const size = wide ? 46 : 32;
+  const flock = h('i', { class: 'crane-flock' });
+  const CYCLE = 5600; const N = 56;
+  const beat = (k, turn) => Array.from({ length: N + 1 }, (_, i) => {
+    const t = (i / N) * 7; const soft = Math.min(1, Math.max(0, Math.min(t, 5 - t) * 2));
+    const open = t < 5 ? 0.1 + 0.82 * Math.cos((t % 1) ** 0.85 * 2 * Math.PI) : 0.62;
+    return { transform: `rotate(${turn}deg) scaleY(${((0.62 + (open - 0.62) * soft) * k).toFixed(2)})` };
+  });
+  const [near, far] = [beat(1, 0), beat(0.84, 12)];
+  for (let i = 0; i < n; i += 1) {
+    const row = Math.ceil(i / 2); const w = size * (1 - row * 0.045);
+    const parts = [h('i', { class: 'bird-wing is-far', html: svg(BROAD) }), h('i', { html: svg(BODY.crane) }), h('i', { class: 'bird-wing', html: svg(BROAD) })];
+    const c = h('span', { class: 'bird' }, ...parts);
+    c.dataset.kind = 'crane';
+    c.style.cssText = `width:${px(w)};height:${px(w)};left:${px(-row * size * 0.86 + rnd(-3, 3))};top:${px((i % 2 ? -1 : 1) * row * size * 0.34 + rnd(-2, 2))}`;
+    const timing = { duration: CYCLE, delay: -CYCLE + row * 190 + (i % 2) * 70, iterations: 6, easing: 'linear' };
+    parts[0].animate(far, timing); parts[2].animate(near, timing);
+    flock.append(c);
+  }
+  const tail = (n / 2) * size; const from = -size; const to = innerWidth + tail + size;
+  const face = back ? -1 : 1;
+  flock.animate(Array.from({ length: 9 }, (_, i) => { const t = i / 8; const x = from + (to - from) * t; return { transform: `translate(${at(back ? innerWidth - x : x, 0)[0].toFixed(1)}px, ${at(0, y - t * 46 - Math.sin(t * Math.PI * 2) * 9)[1].toFixed(1)}px) scaleX(${face})` }; }), { duration: 20000, easing: 'linear', fill: 'both' });
+  box.append(flock);
 }

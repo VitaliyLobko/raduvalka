@@ -6770,9 +6770,9 @@ html.is-autumn[data-side="vona"][data-dark] .chat-free-btn { border-color: color
 html.is-autumn[data-side="vona"] .chat-head.is-me-free .chat-free-btn, html.is-autumn[data-side="vona"][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #C4661F, #96450F); color: #FFFFFF; }
 html.is-autumn[data-side="vona"] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-autumn[data-side="vona"] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
-html.is-autumn[data-side="vona"] .dv-mid { background: url("../art/season/autumn-day.webp") center bottom / cover no-repeat; }
+html.is-autumn[data-side="vona"] .dv-mid { background: url("../art/season/autumn-b-day.webp") center bottom / cover no-repeat; }
 html.is-autumn[data-side="vona"] .dv-front { opacity: 1; background: url("../art/season/pumpkin-day.webp") right 44px bottom calc(var(--ih) * .415 - 238px) / 108px 94px no-repeat; }
-html.is-autumn[data-side="vona"][data-dark] .dv-mid { background: url("../art/season/autumn-night.webp") center bottom / cover no-repeat; }
+html.is-autumn[data-side="vona"][data-dark] .dv-mid { background: url("../art/season/autumn-b-night.webp") center bottom / cover no-repeat; }
 html.is-autumn[data-side="vona"][data-dark] .dv-front { opacity: 1; background: url("../art/season/pumpkin-night.webp") right 44px bottom calc(var(--ih) * .415 - 238px) / 108px 94px no-repeat; }
 html.is-autumn[data-side="vona"].is-halloween .dv-front, html.is-autumn[data-side="vona"].is-halloween[data-dark] .dv-front { background-image: none; }
 /* Тиква-ліхтар регоче, за нею — привид (js/skylife.js) */
@@ -6792,9 +6792,67 @@ html.is-autumn[data-side="vona"].is-halloween .jack { display: block; }
 .witch { position: absolute; left: 0; top: 0; width: 164px; height: 127px; background: url("../art/season/witch-day.webp") center / contain no-repeat; }
 [data-dark] .witch { background-image: url("../art/season/witch-night.webp"); }
 .crane-flock, .love-arrow, .love-lantern { position: absolute; left: 0; top: 0; }
-.crane-flock span { position: absolute; width: 30px; height: 18px; }
-.crane-flock svg { display: block; width: 100%; height: 100%; overflow: visible; fill: #6A4A44; }
-[data-dark] .crane-flock svg { fill: #B7A2D2; }
+/* Озеро (js/lake.js): .lake-pic лежить точно по картині */
+.lake-pic { --ph: max(100vh + 64px, 206.67vw + 132px); position: absolute; display: none; left: 50%; bottom: 0; height: var(--ph); width: calc(var(--ph) * .48387); margin-left: calc(var(--ph) * -.24194); }
+html.is-autumn[data-side="vona"]:not(.is-love):not(.is-bday):not(.is-newyear) :is(.lake-pic, .squirrel) { display: block; }
+.lake-pic svg, .squirrel svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.lake-water s { border-color: rgba(255, 250, 240, .9); box-shadow: none; }
+[data-dark] .lake-water s { border-color: rgba(228, 200, 236, .6); box-shadow: none; }
+.lake-leaf { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px; will-change: transform, opacity; }
+.lake-leaf svg { fill: var(--leaf); }
+[data-dark] .lake-leaf svg { filter: brightness(.68); }
+/* Качка: точка (left, top) — вода під нею; усе, що нижче води, обрізає .duck-clip */
+.duck { position: absolute; width: 0; height: 0; --w: 34px; }
+.duck-face { position: absolute; left: 0; top: 0; transition: transform .6s ease-in-out; }
+.duck.is-left .duck-face { transform: scaleX(-1); }
+.duck-clip { position: absolute; left: calc(var(--w) * -.6); bottom: 0; width: calc(var(--w) * 1.2); height: calc(var(--w) * .62); overflow: hidden; }
+.duck-in { position: absolute; left: calc(var(--w) * .1); top: calc(var(--w) * .12); width: var(--w); height: calc(var(--w) * .7333); transform-origin: 50% 62%; will-change: transform; }
+.duck-mirror { position: absolute; left: calc(var(--w) * -.5); top: -1px; width: var(--w); height: calc(var(--w) * .42); overflow: hidden; opacity: .26; transition: opacity .3s; }
+.duck-mirror svg { height: calc(var(--w) * .7333); transform: translateY(-32%) scaleY(-1); }
+.duck.is-down .duck-mirror { opacity: 0; }
+.duck-wake { position: absolute; left: calc(var(--w) * -1.7); top: calc(var(--w) * -.13); width: calc(var(--w) * 1.75); height: calc(var(--w) * .3); opacity: 0; transition: opacity 1.2s; }
+.duck-wake svg { height: 100%; }
+.duck.is-swim .duck-wake { opacity: .8; }
+.duck.is-down .duck-wake { opacity: 0; }
+[data-dark] :is(.duck-in, .duck-mirror) svg, [data-dark] .sq-pose > * > svg { filter: brightness(.66) saturate(.95); }
+[data-dark] .duck.is-swim .duck-wake { opacity: .35; }
+/* Ніч: світло в хатинці й туман над водою */
+.hut, .mist { position: absolute; display: none; }
+[data-dark] :is(.hut, .mist) { display: block; }
+.hut { opacity: 0; transition: opacity 1.4s; }
+.hut.is-lit { opacity: 1; }
+.hut i { position: absolute; left: 0; width: 100%; height: 50%; top: 0; }
+.hut .hut-glint { top: 50%; opacity: .75; }
+.mist { left: -30%; width: 160%; height: 7%; will-change: transform; background: radial-gradient(28% 50% at 22% 55%, rgba(222, 200, 238, .42), transparent), radial-gradient(34% 40% at 58% 50%, rgba(214, 190, 232, .4), transparent), radial-gradient(22% 46% at 86% 52%, rgba(228, 206, 240, .38), transparent); animation: mist-go 46s ease-in-out infinite alternate; }
+.mist.is-near { height: 9%; opacity: .72; animation-duration: 64s; animation-direction: alternate-reverse; }
+@keyframes mist-go { from { transform: translateX(-9%); } to { transform: translateX(9%); } }
+/* Білка живе в шарі за тиквою, тож ховається за неї насправді; точка — лівий край тикви */
+.squirrel { position: absolute; display: none; right: 152px; bottom: calc(var(--ih) * .415 - 231px); width: 0; height: 0; --w: 58px; }
+.sq-walk { position: absolute; left: 0; bottom: 0; }
+.sq-hop, .sq-pose { position: absolute; inset: 0; }
+.sq-face { position: absolute; left: calc(var(--w) / -2); bottom: 0; width: var(--w); height: calc(var(--w) * .7353); }
+.squirrel.is-left .sq-face { transform: scaleX(-1); }
+.sq-pose i { position: absolute; inset: 0; }
+.sq-walk, .sq-hop, .sq-pose i { will-change: transform; }
+.squirrel:not(.is-run) .is-running, .squirrel.is-run .is-sitting { display: none; }
+.is-sitting .sq-tail { transform-origin: 37% 82%; }
+.is-running .sq-tail { transform-origin: 31% 72%; }
+.sq-head { transform-origin: 54% 48%; }
+.sq-paws { transform-origin: 56% 60%; }
+.sq-hind { transform-origin: 38% 74%; }
+.sq-fore { transform-origin: 62% 74%; }
+/* Руда на рудому листі: темна пляма за нею й світлий обідок, інакше губиться */
+.sq-shade { position: absolute; inset: 8% -12% -14%; background: radial-gradient(closest-side, rgba(62, 24, 10, .62), rgba(62, 24, 10, .34) 55%, transparent); }
+.sq-pose > * > svg { filter: drop-shadow(0 0 .8px #FFE9CC); }
+.crane-flock .is-far { filter: none; }
+.crane-flock .is-far svg { filter: brightness(.82); }
+[data-dark] .crane-flock svg { filter: brightness(.72) saturate(.9); }
+@media (min-aspect-ratio: 1/1) {
+.lake-pic { --ph: max(100vh + 64px, 56.25vw + 36px); width: calc(var(--ph) * 1.77778); margin-left: calc(var(--ph) * -.88889); }
+.duck { --w: 48px; }
+.lake-leaf { width: 24px; height: 24px; margin: -12px; }
+.squirrel { right: calc(9% + 150px); bottom: calc(max(var(--ih) * .10, 122px) + 8px); --w: 82px; }
+}
 /* Вітрові брижі між берегом і обрієм */
 .ripples { position: absolute; left: 0; right: 0; bottom: calc(var(--ih) * .185); height: calc(var(--ih) * .22); overflow: hidden; pointer-events: none; }
 .ripples i { position: absolute; left: 0; will-change: transform; }
@@ -6802,8 +6860,8 @@ html.is-autumn[data-side="vona"].is-halloween .jack { display: block; }
 .ripples b + b { background-image: url("../art/season/ripple-b.webp"); }
 [data-dark] .ripples { opacity: .55; }
 @media (min-aspect-ratio: 1/1) {
-html.is-autumn[data-side="vona"] .dv-mid { background-image: url("../art/season/autumn-wide-day.webp"); }
-html.is-autumn[data-side="vona"][data-dark] .dv-mid { background-image: url("../art/season/autumn-wide-night.webp"); }
+html.is-autumn[data-side="vona"] .dv-mid { background-image: url("../art/season/autumn-b-wide-day.webp"); }
+html.is-autumn[data-side="vona"][data-dark] .dv-mid { background-image: url("../art/season/autumn-b-wide-night.webp"); }
 html.is-autumn[data-side="vona"] .dv-front, html.is-autumn[data-side="vona"][data-dark] .dv-front { background-position: right 9% bottom max(var(--ih) * .10, 122px); background-size: 150px 130px; }
 .jack { right: 9%; bottom: max(var(--ih) * .10, 122px); width: 150px; height: 130px; }
 .jack .jack-ghost { inset: 10px auto auto 20px; width: 102px; height: 120px; }

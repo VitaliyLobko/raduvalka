@@ -100,25 +100,10 @@ function lanterns() {
   }
 }
 
-// Клин журавлів високо в небі: кожен махає у своєму такті
-const CRANE = '<svg viewBox="-20 -13 40 24" aria-hidden="true"><path d="M-19 2.200-5-.600Q1-2.200 8-1L19-2.400 9 1Q2 3.400-5 1.200Z"/><path class="crane-w" d="M-4-.400Q-5-8-13-12 0-10 6-.600Z"/></svg>';
-function cranes() {
-  const T = 17000;
-  if (!isAutumn() || calm() || !take('cranes', T)) return;
-  const { box, at } = stage(T + 200, 'cranes');
-  const back = Math.random() < 0.5;
-  const y = innerHeight * rnd(0.15, 0.24);
-  const flock = h('i', { class: 'crane-flock' });
-  for (let i = 0; i < 9; i += 1) {
-    const row = Math.ceil(i / 2);
-    const c = h('span', { html: CRANE });
-    c.style.transform = `translate(${-row * 21}px, ${(i % 2 ? -1 : 1) * row * 10}px) scale(${(1 - row * 0.05).toFixed(2)})`;
-    c.querySelector('.crane-w').animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(-.75)' }], { duration: 520 + (i % 3) * 25, delay: -i * 130, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
-    flock.append(c);
-  }
-  const way = back ? [innerWidth + 110, -140] : [-40, innerWidth + 140];
-  flock.animate([0, 0.5, 1].map((t) => ({ transform: move(at(way[0] + (way[1] - way[0]) * t, y - t * 46 - Math.sin(t * Math.PI) * 10), `scaleX(${back ? -1 : 1})`) })), { duration: T, easing: 'linear', fill: 'both' });
-  box.append(flock);
+// Клин журавлів високо в небі, під текстом (js/birdfly.js)
+export function cranes() {
+  if (!isAutumn() || calm() || !take('cranes', 21000)) return;
+  import('./birdfly.js').then((m) => m.wedge(stage(20500))).catch(() => {});
 }
 
 // Порив вітру жене по озеру смуги брижів: далекі — вужчі й повільніші. Дві фази мерехтять

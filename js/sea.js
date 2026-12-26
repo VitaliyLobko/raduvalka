@@ -6,6 +6,7 @@ import { dolphinBody, dolphinTail, gullBody, gullLeg, crabBody, crabClaw, crabCl
 import { calm, rnd, px } from './nysky.js';
 import { loop } from './skylife.js';
 import { sfx, surfSound } from './sound.js';
+import { after, gone, ringsOn } from './water.js';
 
 const html = document.documentElement;
 export const isSea = () => html.dataset.side === 'vona' && html.classList.contains('is-summer') && !['is-love', 'is-bday', 'is-newyear'].some((c) => html.classList.contains(c));
@@ -73,20 +74,7 @@ export function seaLayer() {
   return layer;
 }
 
-const gone = (el, a) => a.finished.then(() => el.remove(), () => el.remove());
-
-// Елемент створюємо саме тоді, коли він з'являється: невидимий, що чекає свого delay, змушує сторінку рахувати кожен кадр
-const after = (ms, fn) => (ms > 0 ? setTimeout(fn, ms) : fn());
-
-// Кола на воді; що далі від берега — то дрібніші й пласкіші
-function rings(x, y, k, n = 3) {
-  const w = 26 + 80 * k;
-  for (let i = 0; i < n; i += 1) after(i * 300, () => {
-    const s = h('s'); s.style.cssText = `left:${px(x - w / 2)};top:${px(y - w * 0.11)};width:${px(w)};height:${px(w * 0.22)}`;
-    water.append(s);
-    gone(s, s.animate([{ opacity: 0.3, transform: 'scale(.08)' }, { opacity: 0.9, transform: 'scale(.5)', offset: 0.15 }, { opacity: 0, transform: 'scale(1.25)' }], { duration: 2100, fill: 'forwards', easing: 'cubic-bezier(.2, .6, .4, 1)' }));
-  });
-}
+const rings = (...a) => ringsOn(water, ...a);
 
 // Частинки однією жменею: спільні початок і кінець, прибираються разом. Кожна зі своїм кінцем змушувала б сторінку
 // перераховувати фон десятки разів поспіль; різні вони лише кадрами
