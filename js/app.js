@@ -638,7 +638,7 @@ function noteUpdated() {
 // Свої файли, які завантажила ця сторінка: скрипти, стилі, шрифти
 // LAZY — модулі, що вантажаться лише за потреби (import()): кладемо в оболонку завжди, щоб версії не розійшлись
 // (fxlive.js і ігри — 0.7.195: великі анімації та сама гра відділені від карток стрічки)
-const LAZY = ['./birdfly.js', './fxlive.js', './sky.js', './duel.js', './battle.js', './same.js', './hot.js', './berry.js', './photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './search.js', './tech.js', './cakewish.js', './bdaycollage.js', './circlerec.js', './devices.js', './gifshrink.js', './storm.js', './weather.js', './wxcard.js', '../vendor/gifenc/gifenc.esm.js',
+const LAZY = ['./birdfly.js', './volcano.js', './fxlive.js', './sky.js', './duel.js', './battle.js', './same.js', './hot.js', './berry.js', './photoedit.js', './usphoto-edit.js', './gifedit.js', './files.js', './festive.js', './debug.js', './emoji.js', './envattach.js', './picker.js', './envtpl.js', './playlist.js', './colorpick.js', './capstyle.js', './fireshow.js', './fire-points.js', './call.js', './search.js', './tech.js', './cakewish.js', './bdaycollage.js', './circlerec.js', './devices.js', './gifshrink.js', './storm.js', './weather.js', './wxcard.js', '../vendor/gifenc/gifenc.esm.js',
   // Шрифти підписів (кирилиця): підпис гифки малюється в браузері отримувача — шрифт має бути й без мережі
   ...['lobster', 'marck', 'bubbles', 'comfortaa', 'russo', 'playfair', 'press'].map((f) => `../fonts/${f}-cyrillic.woff2`)]
   .map((p) => new URL(p, import.meta.url).href);

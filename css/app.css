@@ -6023,6 +6023,27 @@ html:is(.is-still, .is-covered) :is(.fir-star > i, .ny-house b) { animation-play
 html.is-winter[data-side="vona"] .finch { display: block; }
 .finch svg { display: block; width: 100%; height: 100%; }
 .finch.is-left svg { transform: scaleX(-1); }
+/* Весна (js/spring.js): .spring-pic лежить точно по картині сакури, тож діти — у частках картини */
+.spring-pic { --ph: max(100vh + 64px, 206.67vw + 132px); position: absolute; display: none; left: 50%; bottom: 0; height: var(--ph); width: calc(var(--ph) * .48387); margin-left: calc(var(--ph) * -.24194); }
+@media (min-aspect-ratio: 1/1) { .spring-pic { --ph: max(100vh + 64px, 56.25vw + 36px); width: calc(var(--ph) * 1.77778); margin-left: calc(var(--ph) * -.88889); } }
+html.is-spring[data-side="vona"]:not(.is-lavender):not(.is-love):not(.is-bday) .spring-pic { display: block; }
+.lamp-set { position: absolute; inset: 0; opacity: 0; }
+[data-dark] .lamp-set { animation: lamp-flicker 3.1s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -1.1s); }
+@keyframes lamp-flicker { 0% { opacity: .2; } 35% { opacity: .62; } 55% { opacity: .4; } 100% { opacity: .8; } }
+.lamp { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 130, .75), rgba(255, 156, 66, .4) 30%, rgba(255, 140, 70, .14) 62%, transparent); }
+.lamp.is-lit { opacity: 0; background: radial-gradient(ellipse 15% 18%, rgba(255, 238, 178, .95), rgba(255, 176, 74, .85) 72%, transparent), radial-gradient(closest-side, rgba(255, 196, 104, .85), rgba(255, 156, 66, .42) 38%, transparent); }
+[data-dark] .lamp.is-lit { background: radial-gradient(closest-side, rgba(255, 214, 130, .5), rgba(255, 170, 80, .42) 34%, rgba(255, 140, 70, .16) 66%, transparent); }
+.perch { position: absolute; width: 27px; height: 20px; margin: 0 0 -2px -14px; }
+.perch.is-far { width: 23px; height: 17px; margin-left: -12px; }
+@media (min-aspect-ratio: 1/1) { .perch { width: 36px; height: 27px; margin-left: -18px; } .perch.is-far { width: 31px; height: 23px; margin-left: -16px; } }
+.perch svg { display: block; width: 100%; height: 100%; }
+.perch.is-left svg { transform: scaleX(-1); }
+.river { position: absolute; inset: 0; pointer-events: none; }
+.river u { position: absolute; left: 0; top: 0; width: 10px; height: 6px; margin: -3px -5px; border-radius: 70% 20% 70% 20%; background: linear-gradient(120deg, #FFE3EE, #FF9DC0); box-shadow: 0 2px 3px rgba(80, 60, 130, .28); opacity: 0; }
+.river s { position: absolute; border: 2px solid rgba(255, 255, 255, .95); border-radius: 50%; box-shadow: 0 0 5px rgba(255, 255, 255, .5), inset 0 0 5px rgba(150, 170, 240, .5); opacity: 0; }
+html:is(.is-still, .is-covered) .lamp-set { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { [data-dark] .lamp-set { animation: none; opacity: .5; } }
+.volcano { position: fixed; inset: 0; z-index: 15; width: 100%; height: 100%; pointer-events: none; }
 /* Політ (js/birdfly.js): тіло й два крила — окремі шари, плече — у центрі крила */
 .bird-fly { position: fixed; inset: 0; z-index: 15; overflow: hidden; pointer-events: none; }
 .bird { position: absolute; left: -21px; top: -21px; width: 42px; height: 42px; will-change: transform; }
@@ -6030,6 +6051,7 @@ html.is-winter[data-side="vona"] .finch { display: block; }
 .bird svg { display: block; width: 100%; height: 100%; }
 .bird-wing { transform-origin: 50% 50%; margin: -3px 0 0 1px; }
 .bird-wing.is-far { margin: -4px 0 0 4px; filter: brightness(.8); }
+.bird-fly.is-petals b { background: #FF9DC0; border-radius: 60% 0 60% 0; width: 6px; height: 6px; }
 .bird-fly b { position: absolute; left: 0; top: 0; width: 4px; height: 4px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 3px rgba(150, 160, 220, .7); }
 /* Снігопад — той самий шар, що осінній дощ */
 html.is-winter[data-side="vona"].is-raining .depth > .dv-rain { display: block; animation: rain-in 3s ease-out; }

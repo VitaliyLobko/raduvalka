@@ -73,7 +73,9 @@ function bySeason(side) {
 // Свята сильніші за вибраний руками узор: день народження, 14 лютого, Новий рік, Хелловін (осінь 31.10) — у свій день
 // вмикаються завжди, а назавтра повертається вибране
 const isHalloween = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date()).slice(5) === '10-31';
-const feast = (side) => { const p = bySeason(side); return ['love', 'hisday', 'herday', 'newyear'].includes(p) || (p === 'autumn' && isHalloween()) ? p : null; };
+// 8 березня в неї — весна з вулканом сердечок (js/spring.js), хоч би який узор вибрано
+export const isMarch8 = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date()).slice(5) === '03-08';
+const feast = (side) => { const p = bySeason(side); return ['love', 'hisday', 'herday', 'newyear'].includes(p) || (p === 'autumn' && isHalloween()) || (p === 'spring' && isMarch8()) ? p : null; };
 // Гори: у бурю над ними сяйво (та сама картина, інше небо)
 const sky = (p) => (p === 'milky' && stormNow() ? 'aurora' : p);
 const pattern = (side) => { const s = readPattern(side); return sky(s === 'auto' ? bySeason(side) : feast(side) || s); };

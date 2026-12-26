@@ -6,8 +6,9 @@ import { calm, rnd, px } from './nysky.js';
 const BODY = {
   finch: '<path d="M-9-2L-24-1L-23 3L-8 3Z" fill="#3A3552"/><path d="M-12 1Q-8-8 4-7Q12-6 11 0Q8 7-1 7Q-9 6-12 1Z" fill="#9AA3C4"/><path d="M-3 6.5Q4-3 11-3Q13 3 6 6Q1 7.8-3 6.5Z" fill="#EE5F7B"/><circle cx="11" cy="-4" r="5.6" fill="#332E4A"/><path d="M15.5-5.5L20.5-3L15.5-1.8Z" fill="#4A4560"/><circle cx="13" cy="-5.3" r="1.1" fill="#fff"/>',
   tit: '<path d="M-9-2L-24-2L-23 2L-8 3Z" fill="#2F5FA8"/><path d="M-10 0L-23 0" stroke="#BFD6F6" stroke-width=".9"/><path d="M-12 1Q-8-8 4-7Q12-6 11 0Q8 7-1 7Q-9 6-12 1Z" fill="#FFD21F"/><path d="M-12 1Q-8-8 4-7L8-6Q0-3-12 1Z" fill="#8FA84A"/><path d="M11 0Q8 6-3 7Q6 3 8-2Z" fill="#1F2238"/><circle cx="11" cy="-4" r="5.6" fill="#1F2238"/><path d="M6.5-3Q9-5.5 13-4Q14-1.8 12 0Q8 .5 6.5-3Z" fill="#fff"/><path d="M16-5.5L20-3.5L16-2.5Z" fill="#4A4D66"/><circle cx="13.2" cy="-5.8" r="1.1" fill="#fff"/><circle cx="13.4" cy="-5.8" r=".6" fill="#0B0C18"/>',
+  swallow: '<path d="M-8-3L-26-5L-13 0L-25 5L-7 3Z" fill="#1B2452"/><path d="M-12 1Q-8-8 4-7Q12-6 11 0Q8 6-1 6Q-9 5-12 1Z" fill="#FFF6EE"/><path d="M-12 1Q-8-8 4-7L10-6Q2-2-12 1Z" fill="#2B3A78"/><circle cx="11" cy="-4" r="5.4" fill="#24316B"/><path d="M7 0Q13 2 16.4-3.5Q11-4 7 0Z" fill="#D9603C"/><path d="M16-5.2L19.5-3.4L16-2.5Z" fill="#33364F"/><circle cx="13.2" cy="-5.6" r="1" fill="#fff"/>',
 };
-const WING = { finch: ['#5A5F82', '#3A3552'], tit: ['#2F6FC4', '#1E4A8C'] };
+const WING = { finch: ['#5A5F82', '#3A3552'], tit: ['#2F6FC4', '#1E4A8C'], swallow: ['#33468F', '#1B2452'] };
 // Крило розкрите вгору від плеча (0, 0); змах — scaleY від 1 до −0,85
 const wing = ([a, b]) => `<path d="M5 0Q4-13-7-22Q-9-17-12-17Q-12-13-14-11Q-13-8-14-5Q-11-2-7 0Z" fill="${b}"/><path d="M5 0Q3-10-4-15Q-6-9-8-7Q-8-2-6 0Z" fill="${a}"/><path d="M-8-7Q-4-7 1-8" stroke="#fff" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
 const svg = (s) => `<svg viewBox="-26 -26 52 52">${s}</svg>`;
@@ -75,9 +76,9 @@ function fly(kind, pts, { ms, ease, size, busy }) {
   return done.catch(() => {}).then(() => box.remove());
 }
 
-// Гілка струснулась: кілька сніжинок осипається
+// Гілка струснулась: осипається кілька сніжинок, навесні — пелюсток
 function puff(x, y) {
-  const box = h('div', { class: 'bird-fly', 'aria-hidden': 'true' });
+  const box = h('div', { class: `bird-fly${document.documentElement.classList.contains('is-spring') ? ' is-petals' : ''}`, 'aria-hidden': 'true' });
   for (let i = 0; i < 9; i += 1) {
     const s = h('b');
     const [a, d] = [x + rnd(-14, 14), rnd(26, 60)];

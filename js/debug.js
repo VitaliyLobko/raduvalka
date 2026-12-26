@@ -208,6 +208,12 @@ function openHolidays() {
       aboutRow('🌹', 'Показать её день рождения', 'Тоже на 3 минуты', later(() => close(), () => previewBday(false)))),
     aboutGroup('Другие дни',
       aboutRow('❤️‍🔥', 'Показать День влюблённых', 'Фон, который 14 февраля будет у вас обоих, — на минуту', later(() => close(), previewLove)),
+      aboutRow('🌋', 'Показать 8 Марта у неё', 'Гора в её весне извергает сердечки. 8 марта — само раз за день и по тапу на гору', later(() => close(), () => {
+        const mine = document.documentElement.dataset.side !== 'vona';
+        if (mine) previewTheme({ p: 'spring', dark: false });
+        setTimeout(async () => { (await import('./volcano.js')).erupt(true); }, 1400);
+        if (mine) setTimeout(() => { if (previewing()) previewTheme(null); }, 18500);
+      })),
       aboutRow('🎃', 'Показать Хэллоуин у неё', '31 октября тыква становится Джеком-фонарём, летают мыши и ведьма, привидение пугается хохота — 20 секунд', later(() => close(), previewHalloween))));
 }
 
