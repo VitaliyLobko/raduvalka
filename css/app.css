@@ -5948,12 +5948,12 @@ html.is-winter[data-side="vona"] .depth .sgr-label { fill-opacity: .3; }
 html.is-winter[data-side="vona"] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-winter[data-side="vona"] .dv-mid { background: url("../art/season/winter-day.webp") center bottom / cover no-repeat; }
 html.is-winter[data-side="vona"] .dv-front { opacity: 1; background: url("../art/season/fir-day.webp") left -56px bottom 148px / 240px 290px no-repeat; }
-html.is-newyear[data-side="vona"] .dv-front { background-image: url("../art/season/fir-ny-day.webp"); }
+html.is-newyear[data-side="vona"] .dv-front { background-image: url("../art/season/fir-star-day.webp"); background-size: 240px 324px; }
 html.is-newyear[data-side="vona"] .dv-mid { background-image: url("../art/season/newyear-day.webp"); }
 html.is-newyear[data-side="vona"] .ny-sleigh { background-image: url("../art/season/sleigh-day.webp"); }
 html.is-winter[data-side="vona"][data-dark] .dv-mid { background: url("../art/season/winter-night.webp") center bottom / cover no-repeat; }
 html.is-winter[data-side="vona"][data-dark] .dv-front { opacity: 1; background: url("../art/season/fir-night.webp") left -56px bottom 148px / 240px 290px no-repeat; }
-html.is-newyear[data-side="vona"][data-dark] .dv-front { background-image: url("../art/season/fir-ny-night.webp"); }
+html.is-newyear[data-side="vona"][data-dark] .dv-front { background-image: url("../art/season/fir-star-night.webp"); background-size: 240px 324px; }
 html.is-newyear[data-side="vona"][data-dark] .dv-mid { background-image: url("../art/season/newyear-night.webp"); }
 html.is-newyear[data-side="vona"][data-dark] .ny-sleigh { background-image: url("../art/season/sleigh-night.webp"); }
 @media (min-aspect-ratio: 1/1) {
@@ -5998,7 +5998,27 @@ html.is-newyear[data-side="vona"] .fir-ph { display: block; }
 [data-dark] .fir-light { box-shadow: 0 0 7px 2px var(--c), 0 0 14px 3px color-mix(in srgb, var(--c) 35%, transparent); }
 @media (prefers-reduced-motion: reduce) { .fir-ph { animation: none; } }
 html:is(.is-still, .is-covered) .fir-ph { animation-play-state: paused; }
-/* Снігурі на ялинці (js/depth.js): іноді підстрибують, від тапу відлітають */
+/* Домик, куди ведуть сліди на снігу: дим — три клуби, лише transform/opacity */
+.ny-house { position: absolute; display: none; left: calc(50% - var(--ih) * .0555); bottom: calc(var(--ih) * .331); width: calc(var(--ih) * .105); aspect-ratio: 5 / 4; background: url("../art/season/ny-house-day.webp") center / contain no-repeat; }
+[data-dark] .ny-house { background-image: url("../art/season/ny-house-night.webp"); }
+html.is-newyear[data-side="vona"] .ny-house { display: block; }
+@media (min-aspect-ratio: 1/1) { .ny-house { left: calc(50% - var(--ih) * .075); bottom: calc(var(--ih) * .318); width: calc(var(--ih) * .16); } }
+.ny-house b { position: absolute; left: 61%; top: 2%; width: 16%; aspect-ratio: 1; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, rgba(150, 144, 196, .85), rgba(172, 166, 212, .55) 55%, transparent); animation: ny-smoke 7.5s linear infinite; }
+.ny-house b:nth-child(2) { animation-delay: -2.5s; }
+.ny-house b:nth-child(3) { animation-delay: -5s; }
+[data-dark] .ny-house b { background: radial-gradient(closest-side, rgba(226, 224, 255, .9), rgba(190, 188, 240, .5) 55%, transparent); }
+@keyframes ny-smoke { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 15% { opacity: .85; } 100% { opacity: 0; transform: translate(170%, -330%) scale(2.6); } }
+/* Різдвяна зірка на ялинці (js/nysky.js): сяйво дихає, тап — спалах і вогник спіраллю донизу */
+.fir-star { position: absolute; display: none; left: 9px; bottom: 373px; width: 110px; height: 110px; }
+html.is-newyear[data-side="vona"] .fir-star { display: block; }
+.fir-star i { position: absolute; inset: 0; background: radial-gradient(closest-side, rgba(255, 255, 255, .95), rgba(255, 232, 160, .45) 16%, rgba(255, 214, 120, .18) 45%, transparent), radial-gradient(4px 54px, rgba(255, 246, 214, .95), transparent), radial-gradient(54px 4px, rgba(255, 246, 214, .95), transparent); }
+.fir-star > i { animation: star-breathe 2.8s ease-in-out infinite alternate; }
+@keyframes star-breathe { from { opacity: .1; transform: scale(.72); } to { opacity: .95; transform: scale(1.06); } }
+.fir-run { position: absolute; inset: 0; }
+.fir-run b { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; opacity: 0; background: radial-gradient(circle, #FFFFFF 25%, var(--c)); box-shadow: 0 0 8px 2px var(--c); }
+html:is(.is-still, .is-covered) :is(.fir-star > i, .ny-house b) { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .ny-house b { animation: none; } .fir-star > i { animation: none; opacity: .4; } }
+/* Снігур і синичка на ялинці (js/depth.js): іноді підстрибують, від тапу відлітають */
 .finch { position: absolute; display: none; width: 30px; height: 23px; }
 html.is-winter[data-side="vona"] .finch { display: block; }
 .finch svg { display: block; width: 100%; height: 100%; }

@@ -1,6 +1,7 @@
 // Новорічне небо (is-newyear у неї, is-nyseason у нього): упряжка з оленями, салют уночі, блискітки вдень.
 // Рідко й коротко, лише transform/opacity (WAAPI); після — усе прибирається
 import { h, reduceMotion } from './ui.js';
+import { sfx } from './sound.js';
 
 const html = document.documentElement;
 const COLORS = ['#FFD24A', '#FF6E8C', '#6FE0B0', '#7FB2FF', '#D59BFF', '#FFF3D0'];
@@ -44,6 +45,39 @@ export function santaFly() {
   }), { duration: T, fill: 'both' });
   team.querySelectorAll('.ny-deer').forEach((d, i) => d.animate([{ transform: 'translateY(3px) rotate(7deg)' }, { transform: 'translateY(-4px) rotate(-8deg)' }], { duration: 420, delay: -i * 180, iterations: Math.ceil(T / 420) + 1, direction: 'alternate', easing: 'ease-in-out' }));
   setTimeout(() => { box.remove(); flying = false; }, T + 1400);
+}
+
+// Домик на галявині, куди ведуть сліди: картинка — CSS, із димаря — три клуби диму
+export const nyHouse = () => h('span', { class: 'ny-house' }, h('b'), h('b'), h('b'));
+
+// Різдвяна зірка на ялинці «дихає» світлом (CSS); тап — спалах, і вогник спіраллю збігає ялинкою до подарунків
+export const firStar = () => h('span', { class: 'fir-star' }, h('i'));
+const SPARKS = 34;
+let shining = false;
+export function tapStar(x, y) {
+  const star = html.dataset.side === 'vona' && isNewYear() && document.querySelector('.depth-vona .fir-star');
+  const r = star && star.getBoundingClientRect();
+  if (!r || Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) > 30) return false;
+  if (shining || calm()) return true;
+  shining = true;
+  sfx('pick');
+  const box = h('span', { class: 'fir-run' });
+  const flash = h('i');
+  flash.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1.9) rotate(12deg)', offset: 0.22 }, { opacity: 0, transform: 'scale(1.2) rotate(20deg)' }], { duration: 1500, easing: 'ease-out', fill: 'both' });
+  box.append(flash);
+  for (let i = 0; i < SPARKS; i += 1) {
+    const t = i / (SPARKS - 1);
+    // Висота ялинки під зіркою — 205 px, унизу пів ширини — близько 80
+    const at = `translate(${px(Math.sin(t * Math.PI * 9) * (6 + 74 * t))}, ${px(24 + 181 * t)})`;
+    const s = h('b');
+    s.style.setProperty('--c', COLORS[i % 3 ? 5 : i % COLORS.length]);
+    s.animate([{ opacity: 0, transform: `${at} scale(.2)` }, { opacity: 1, transform: `${at} scale(1.5)`, offset: 0.2 }, { opacity: 0.9, transform: `${at} scale(1)`, offset: 0.5 }, { opacity: 0, transform: `${at} translateY(10px) scale(.2)` }],
+      { duration: 1100, delay: 180 + t * 1500, easing: 'ease-out', fill: 'both' });
+    box.append(s);
+  }
+  star.append(box);
+  setTimeout(() => { box.remove(); shining = false; }, 3000);
+  return true;
 }
 
 // Залп: ракета злітає з-за лісу й розсипається кулею іскор. Живе в шарах фону, під текстом (rocket — і в своєму шарі: торт)
