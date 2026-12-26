@@ -13,6 +13,7 @@ import { hare, tapHare } from './hare.js';
 import { FINCH, TIT, fidget } from './birds.js';
 import { isSpring, perches, springLayer, springLoop, tapSpring } from './spring.js';
 import { beachGull, seaLayer, seaLoop, tapSea } from './sea.js';
+import { balloons, lavenderLayer, lavenderLoop, tapLavender } from './lavender.js';
 import { oceanLayer, tapOcean, whale } from './ocean.js';
 import { forestLayer, tapForest, owl, nibble, forestSound } from './forest.js';
 import { applyTheme, BDAYS } from './theme.js';
@@ -960,10 +961,10 @@ function aurora(id = 'au') {
 export function startDepth() {
   // Її половина: плями (далеко), сердечка й хвилі (посередині), лотос і сакура (близько)
   const vona = h('div', { class: 'depth depth-vona' },
-    h('i', { class: 'dv-mid' }, nyHouse(), springLayer(), seaLayer(), constellation(true), ...petals(5, 7, 0.75)),
+    h('i', { class: 'dv-mid' }, nyHouse(), springLayer(), seaLayer(), lavenderLayer(), constellation(true), ...petals(5, 7, 0.75)),
     // Над картиною неба (вона — фон .dv-mid), під переднім планом
     h('i', { class: 'dv-aurora' }, ...aurora()),
-    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), h('span', { class: 'floater' }), h('span', { class: 'floater is-far' }), ...fireflies(7, 11), ...firLights(), firStar(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'love-heart' }), cake(), jack(), h('span', { class: 'meteor meteor-vona' })),
+    h('i', { class: 'dv-front' }, ...petals(6, 3, 1.2), ...balloons, ...fireflies(7, 11), ...firLights(), firStar(), ...finches, h('span', { class: 'ny-sleigh' }), h('span', { class: 'love-heart' }), cake(), jack(), h('span', { class: 'meteor meteor-vona' })),
     h('i', { class: 'dv-moon' }, moon('dv-moon')),
     h('i', { class: 'dv-garland' }, ...garland(14)),
     h('i', { class: 'dv-rain' }, ...rain(52)));
@@ -1008,7 +1009,7 @@ export function startDepth() {
     // Новий рік: сани на снігу кличуть упряжку, тап по фону — залп салюту
     const sl = isNewYear() && document.querySelector('.ny-sleigh').getBoundingClientRect();
     if (sl && e.clientX >= sl.left && e.clientX <= sl.right && e.clientY >= sl.top && e.clientY <= sl.bottom) { santaFly(); return; }
-    if (tapStar(e.clientX, e.clientY) || tapSpring(e.clientX, e.clientY) || tapSea(e.clientX, e.clientY)) return;
+    if (tapStar(e.clientX, e.clientY) || tapSpring(e.clientX, e.clientY) || tapSea(e.clientX, e.clientY) || tapLavender(e.clientX, e.clientY)) return;
     if (tapJack(e.clientX, e.clientY) || tapHare(e.clientX, e.clientY)) return;
     const el = document.querySelector('[data-side="vona"] .depth-vona .sgr, [data-side="vin"] .depth-vin .sgr');
     const r = el?.getBoundingClientRect();
@@ -1031,6 +1032,7 @@ export function startDepth() {
   nyLoop();
   springLoop();
   seaLoop();
+  lavenderLoop();
   skyLifeLoop();
   bdayLoop();
   loop(hare, 7000, 40000, 0.6);

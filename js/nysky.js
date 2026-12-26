@@ -71,8 +71,9 @@ export function tapStar(x, y) {
     const at = `translate(${px(Math.sin(t * Math.PI * 9) * (6 + 74 * t))}, ${px(24 + 181 * t)})`;
     const s = h('b');
     s.style.setProperty('--c', COLORS[i % 3 ? 5 : i % COLORS.length]);
-    s.animate([{ opacity: 0, transform: `${at} scale(.2)` }, { opacity: 1, transform: `${at} scale(1.5)`, offset: 0.2 }, { opacity: 0.9, transform: `${at} scale(1)`, offset: 0.5 }, { opacity: 0, transform: `${at} translateY(10px) scale(.2)` }],
-      { duration: 1100, delay: 180 + t * 1500, easing: 'ease-out', fill: 'both' });
+    // Черга — кадрами, а не delay: спільні старт і кінець, інакше сторінка перераховувала б фон на кожен вогник
+    const k = (v) => (180 + t * 1500 + v * 1100) / 2800; const frame = (offset, opacity, rest) => ({ offset, opacity, transform: `${at} ${rest}` });
+    s.animate([frame(0, 0, 'scale(.2)'), frame(k(0), 0, 'scale(.2)'), frame(k(0.2), 1, 'scale(1.5)'), frame(k(0.5), 0.9, 'scale(1)'), frame(k(1), 0, 'translateY(10px) scale(.2)'), frame(1, 0, 'translateY(10px) scale(.2)')], { duration: 2800, fill: 'both' });
     box.append(s);
   }
   star.append(box);

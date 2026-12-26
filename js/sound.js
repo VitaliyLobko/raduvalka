@@ -800,6 +800,80 @@ export function crackle(want, summer = false, winter = false) {
 }
 export const crackleOn = () => !!crack;
 
+// Її море: глухий гул далеко й хвилі — кожна накочується, шипить по піску й відходить.
+// next() — за скільки мс почнеться наступна хвиля на картині (js/sea.js): звук іде разом із нею
+let surf = null;
+let surfBuf = null;
+export function surfStop() {
+  if (!surf || !ctx) return;
+  clearTimeout(surf.timer);
+  const t = ctx.currentTime;
+  surf.g.gain.cancelScheduledValues(t);
+  surf.g.gain.setTargetAtTime(0, t, 0.25);
+  surf.s.stop(t + 1.5);
+  surf = null;
+}
+export function surfSound(want, next = () => 0) {
+  if (!want || !soundOn() || document.visibilityState !== 'visible') { surfStop(); return; }
+  if (surf) return;
+  try {
+    if (!audio()) return;
+    if (!surfBuf) {
+      surfBuf = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate);
+      const d = surfBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
+    }
+    const t = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(1, t + 3);
+    g.connect(dry);
+    const src = (type, f, q) => {
+      const s = ctx.createBufferSource(); s.buffer = surfBuf; s.loop = true;
+      const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+      const v = ctx.createGain(); v.gain.value = 0.0001;
+      s.connect(fl).connect(v).connect(g);
+      return { s, fl, v: v.gain };
+    };
+    const far = src('lowpass', 300, 0.4); far.v.value = 0.022; far.s.start(t);
+    surf = { g, s: far.s, timer: 0 };
+    const wave = () => {
+      if (!surf) return;
+      const at = ctx.currentTime + 0.02; const loud = 0.75 + Math.random() * 0.5;
+      // Накочується: нижче й гучніше, фільтр розкривається
+      const roll = src('lowpass', 260, 0.5);
+      roll.fl.frequency.setValueAtTime(260, at); roll.fl.frequency.exponentialRampToValueAtTime(1100, at + 2.9); roll.fl.frequency.exponentialRampToValueAtTime(320, at + 6);
+      roll.v.setValueAtTime(0.0001, at); roll.v.exponentialRampToValueAtTime(0.05 * loud, at + 2.7); roll.v.exponentialRampToValueAtTime(0.0001, at + 6.2);
+      roll.s.start(at, Math.random() * 4); roll.s.stop(at + 6.3);
+      // Шипить піною по піску, поки відходить
+      const hiss = src('bandpass', 3000, 0.45);
+      hiss.fl.frequency.setValueAtTime(2200, at + 2.2); hiss.fl.frequency.exponentialRampToValueAtTime(4600, at + 6.6);
+      hiss.v.setValueAtTime(0.0001, at + 1.9); hiss.v.exponentialRampToValueAtTime(0.014 * loud, at + 3.4); hiss.v.exponentialRampToValueAtTime(0.0001, at + 7);
+      hiss.s.start(at + 1.9, Math.random() * 4); hiss.s.stop(at + 7.1);
+      surf.timer = setTimeout(wave, Math.max(4000, next()));
+    };
+    surf.timer = setTimeout(wave, next());
+  } catch { surf = null; }
+}
+// Для тестів: чи шумить море
+export const surfOn = () => !!surf;
+
+// Пальник повітряної кулі: глухий рев полум'я
+export function burner(delay = 0, ms = 0.8) {
+  try {
+    if (!soundOn() || !audio()) return;
+    const at = ctx.currentTime + 0.02 + delay;
+    for (const [f, v, len] of [[420, 0.11, ms * 1.25], [1300, 0.03, ms]]) {
+      const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+      const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = 0.5;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v, at + 0.07); g.gain.setValueAtTime(v, at + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      s.connect(fl).connect(g).connect(out);
+      s.start(at); s.stop(at + len + 0.03);
+    }
+  } catch { /* без звуку */ }
+}
+
 // Сова: «у-ху… ху-ху-у» — низький свист із ковзанням униз
 export function hoot() {
   if (!soundOn() || document.visibilityState !== 'visible') return;

@@ -5,7 +5,7 @@ import { h } from './ui.js';
 import { dolphinBody, dolphinTail, gullBody, gullLeg, crabBody, crabClaw, crabClawLeft, crabLegs, starfish, scallop, conch } from './seaart.js';
 import { calm, rnd, px } from './nysky.js';
 import { loop } from './skylife.js';
-import { sfx } from './sound.js';
+import { sfx, surfSound } from './sound.js';
 
 const html = document.documentElement;
 export const isSea = () => html.dataset.side === 'vona' && html.classList.contains('is-summer') && !['is-love', 'is-bday', 'is-newyear'].some((c) => html.classList.contains(c));
@@ -75,28 +75,36 @@ export function seaLayer() {
 
 const gone = (el, a) => a.finished.then(() => el.remove(), () => el.remove());
 
+// Елемент створюємо саме тоді, коли він з'являється: невидимий, що чекає свого delay, змушує сторінку рахувати кожен кадр
+const after = (ms, fn) => (ms > 0 ? setTimeout(fn, ms) : fn());
+
 // Кола на воді; що далі від берега — то дрібніші й пласкіші
 function rings(x, y, k, n = 3) {
   const w = 26 + 80 * k;
-  for (let i = 0; i < n; i += 1) {
+  for (let i = 0; i < n; i += 1) after(i * 300, () => {
     const s = h('s'); s.style.cssText = `left:${px(x - w / 2)};top:${px(y - w * 0.11)};width:${px(w)};height:${px(w * 0.22)}`;
     water.append(s);
-    gone(s, s.animate([{ opacity: 0, transform: 'scale(.08)' }, { opacity: 0.9, offset: 0.15 }, { opacity: 0, transform: 'scale(1.25)' }], { duration: 2100, delay: i * 300, fill: 'both', easing: 'cubic-bezier(.2, .6, .4, 1)' }));
-  }
+    gone(s, s.animate([{ opacity: 0.3, transform: 'scale(.08)' }, { opacity: 0.9, transform: 'scale(.5)', offset: 0.15 }, { opacity: 0, transform: 'scale(1.25)' }], { duration: 2100, fill: 'forwards', easing: 'cubic-bezier(.2, .6, .4, 1)' }));
+  });
 }
 
-// Бризки: краплі дугою вгору й назад у воду
-function splash(x, y, k, dir, delay, n = 14) {
-  for (let i = 0; i < n; i += 1) {
-    const b = h('b'); const vx = rnd(-20, 26) * k * dir; const up = rnd(14, 46) * k * (1 - Math.abs(i / n - 0.5)); const s = rnd(0.6, 1.5) * k;
-    water.append(b);
-    gone(b, b.animate([0, 0.25, 0.5, 0.75, 1].map((t) => ({ opacity: t === 1 ? 0 : 1, transform: `translate(${(x + vx * t).toFixed(1)}px, ${(y - up * 4 * t * (1 - t)).toFixed(1)}px) scale(${(s * (1 - t * 0.4)).toFixed(2)})` })), { duration: rnd(520, 860), delay: delay + rnd(0, 90), fill: 'forwards', easing: 'linear' }));
-  }
-}
+// Частинки однією жменею: спільні початок і кінець, прибираються разом. Кожна зі своїм кінцем змушувала б сторінку
+// перераховувати фон десятки разів поспіль; різні вони лише кадрами
+const burst = (tag, n, frames, duration, delay = 0, cls = '') => after(delay, () => {
+  const box = h('span', { class: 'burst' });
+  const list = Array.from({ length: n }, (_, i) => { const el = h(tag, cls ? { class: cls } : {}); box.append(el); return [el, frames(i)]; });
+  water.append(box);
+  const all = list.map(([el, f]) => el.animate(f, { duration, fill: 'forwards', easing: 'linear' }));
+  gone(box, all[0]);
+});
+// Дуга краплі: вгору й назад; своя тривалість — часткою спільної
+const arc = (x, y, dx, up, size, life) => [...[0, 0.25, 0.5, 0.75].map((t) => ({ opacity: 1, offset: t * life, transform: `translate(${(x + dx * t).toFixed(1)}px, ${(y - up * 4 * t * (1 - t)).toFixed(1)}px) scale(${(size * (1 - t * 0.4)).toFixed(2)})` })),
+  { opacity: 0, offset: life, transform: `translate(${(x + dx).toFixed(1)}px, ${y.toFixed(1)}px) scale(${(size * 0.6).toFixed(2)})` }, { opacity: 0, transform: `translate(${(x + dx).toFixed(1)}px, ${y.toFixed(1)}px) scale(${(size * 0.6).toFixed(2)})` }];
+const splash = (x, y, k, dir, delay, n) => burst('b', n, (i) => arc(x, y, rnd(-20, 26) * k * dir, rnd(14, 46) * k * (1 - Math.abs(i / n - 0.5)), rnd(0.6, 1.5) * k, rnd(0.6, 0.98)), 860, delay);
 
 // Один стрибок: виринув, пройшов дугу носом за рухом, пірнув. Вікно .leap обрізає все, що нижче води
 const LEAP = 1500;
-function leap(x, y, k, dir, delay) {
+function leap(x, y, k, dir) {
   const w = 74 * k; const span = 118 * k; const high = 58 * k; const deep = 40 * k;
   const box = h('span', { class: 'leap' });
   const tail = part('', dolphinTail);
@@ -110,11 +118,11 @@ function leap(x, y, k, dir, delay) {
     // Нахил — за дотичною до дуги, трохи м'якший: дельфін вигинається сам
     const turn = Math.atan2(full * 2 * u, span * 0.62) * 0.82;
     return { transform: `translate(${(span + dir * u * span * 0.62).toFixed(1)}px, ${(high * 1.2 + full * u * u).toFixed(1)}px) scaleX(${dir}) rotate(${turn.toFixed(3)}rad)` };
-  }), { duration: LEAP, delay, fill: 'both', easing: 'linear' }).finished.then(() => box.remove(), () => box.remove());
-  tail.animate([{ transform: 'rotate(16deg)' }, { transform: 'rotate(-14deg)' }], { duration: 330, delay, iterations: 5, direction: 'alternate', easing: 'ease-in-out' });
+  }), { duration: LEAP, fill: 'both', easing: 'linear' }).finished.then(() => box.remove(), () => box.remove());
+  tail.animate([{ transform: 'rotate(16deg)' }, { transform: 'rotate(-14deg)' }], { duration: 330, iterations: 5, direction: 'alternate', easing: 'ease-in-out' });
   // Коли ніс і хвіст перетинають воду
   const cross = Math.sqrt(high / full);
-  const out = delay + LEAP * (1 - cross) / 2; const back = delay + LEAP * (1 + cross) / 2;
+  const out = LEAP * (1 - cross) / 2; const back = LEAP * (1 + cross) / 2;
   splash(x - dir * span * 0.62 * cross, y, k, dir, out - 60, 10);
   splash(x + dir * span * 0.62 * cross, y, k, dir, back - 60, 18);
   setTimeout(() => rings(x - dir * span * 0.62 * cross, y, k * 0.8, 2), out);
@@ -136,11 +144,11 @@ function dolphins(ax, ay) {
   const clear = (160 * k + 22) / s;
   if (Math.abs(x - boat) < clear) x = boat + clear > r + 60 / s ? boat - clear : boat + clear;
   const dir = Math.abs(x - boat) < clear * 1.6 ? Math.sign(x - boat) : x < (l + r) / 2 ? 1 : -1;
-  leap(x * s, y * s, k, dir, 0);
-  leap(x * s - dir * 46 * k, y * s - 9 * k, k * 0.86, dir, 420);
+  leap(x * s, y * s, k, dir);
+  setTimeout(() => leap(x * s - dir * 46 * k, y * s - 9 * k, k * 0.86, dir), 420);
   // Інколи — ще один, далі за рухом
   const far2 = x + (dir * step * 1.9) / s; const more = far2 > l && far2 < r && Math.abs(far2 - boat) > clear && Math.random() < 0.45;
-  if (more) leap(x * s + dir * step * 1.9, y * s + 2, k, dir, 2050);
+  if (more) setTimeout(() => leap(x * s + dir * step * 1.9, y * s + 2, k, dir), 2050);
   setTimeout(() => { diving = false; }, more ? 4200 : 2700);
   return true;
 }
@@ -149,13 +157,12 @@ function dolphins(ax, ay) {
 function plankton(x, y, k) {
   const g = h('em'); const w = 210 * k; g.style.cssText = `left:${px(x - w / 2)};top:${px(y - w * 0.17)};width:${px(w)};height:${px(w * 0.34)}`;
   water.append(g);
-  gone(g, g.animate([{ opacity: 0, transform: 'scale(.15)' }, { opacity: 1, transform: 'scale(.7)', offset: 0.14 }, { opacity: 0.55, offset: 0.5 }, { opacity: 0, transform: 'scale(1.15)' }], { duration: 4200, fill: 'both', easing: 'ease-out' }));
-  for (let i = 0; i < 34; i += 1) {
-    const u = h('u'); const a = rnd(0, 6.28); const d = Math.sqrt(Math.random()) * 105 * k; const s = rnd(0.45, 1.25) * (0.6 + 0.5 * k);
-    const at = (m, dy) => `translate(${(x + Math.cos(a) * d * m).toFixed(1)}px, ${(y + Math.sin(a) * d * 0.3 * m + dy).toFixed(1)}px)`;
-    water.append(u);
-    gone(u, u.animate([{ opacity: 0, transform: `${at(0.25, 0)} scale(.2)` }, { opacity: 1, transform: `${at(0.8, -1)} scale(${s.toFixed(2)})`, offset: 0.16 }, { opacity: 0.35, transform: `${at(0.92, 1)} scale(${(s * 0.7).toFixed(2)})`, offset: 0.42 }, { opacity: 0.95, transform: `${at(1, -1)} scale(${s.toFixed(2)})`, offset: 0.62 }, { opacity: 0, transform: `${at(1.12, 1)} scale(.3)` }], { duration: rnd(2600, 5000), delay: (d / k) * 5, fill: 'both', easing: 'ease-in-out' }));
-  }
+  gone(g, g.animate([{ opacity: 0, transform: 'scale(.15)' }, { opacity: 1, transform: 'scale(.7)', offset: 0.14 }, { opacity: 0.55, transform: 'scale(.88)', offset: 0.5 }, { opacity: 0, transform: 'scale(1.15)' }], { duration: 4200, fill: 'both', easing: 'ease-out' }));
+  burst('u', 30, () => {
+    const a = rnd(0, 6.28); const r = Math.sqrt(Math.random()); const d = r * 105 * k; const s = rnd(0.45, 1.25) * (0.6 + 0.5 * k); const from = r * 0.1; const span = rnd(0.55, 0.88);
+    const at = (t, opacity, m, dy, size) => ({ opacity, offset: Math.min(1, from + t * span), transform: `translate(${(x + Math.cos(a) * d * m).toFixed(1)}px, ${(y + Math.sin(a) * d * 0.3 * m + dy).toFixed(1)}px) scale(${size.toFixed(2)})` });
+    return [{ ...at(0, 0, 0.25, 0, 0.2), offset: 0 }, at(0, 0, 0.25, 0, 0.2), at(0.16, 1, 0.8, -1, s), at(0.42, 0.35, 0.92, 1, s * 0.7), at(0.62, 0.95, 1, -1, s), at(1, 0, 1.12, 1, 0.3), { ...at(1, 0, 1.12, 1, 0.3), offset: 1 }];
+  }, 5200);
 }
 
 // Перейти на нове місце: ноги по черзі, тулуб похитується; за межі свого відрізка не заходить
@@ -202,11 +209,7 @@ function crabStep() {
 // Пісок із-під краба
 function dig() {
   const r = crab.getBoundingClientRect(); const o = layer.getBoundingClientRect(); const [x, y] = [r.left - o.left + r.width / 2, r.bottom - o.top];
-  for (let i = 0; i < 12; i += 1) {
-    const b = h('b', { class: 'is-sand' }); const dx = rnd(-16, 16); const up = rnd(5, 14);
-    water.append(b);
-    gone(b, b.animate([0, 0.5, 1].map((t) => ({ opacity: t === 1 ? 0 : 1, transform: `translate(${(x + dx * t).toFixed(1)}px, ${(y - 3 - up * 4 * t * (1 - t)).toFixed(1)}px)` })), { duration: rnd(380, 620), delay: rnd(0, 260), fill: 'both', easing: 'linear' }));
-  }
+  burst('b', 12, () => arc(x, y - 3, rnd(-16, 16), rnd(5, 14), 1, rnd(0.5, 0.98)), 700, 0, 'is-sand');
 }
 function crabHide() {
   if (crab.dataset.away) return;
@@ -234,7 +237,20 @@ export function tapSea(cx, cy) {
   return true;
 }
 
+// Прибій чути, коли море видно й нічого іншого не звучить: голосове, кружок, дзвінок, погода настрою
+const busy = () => document.body.classList.contains('is-recording') || document.body.classList.contains('is-calling')
+  || !!document.querySelector('.is-playing, .is-rec') || /\bis-(snowstorm|storm-me|storm-them)\b/.test(html.className);
+// Скільки мс до наступної хвилі на картині
+function nextWave() {
+  const a = [...layer.querySelectorAll('.surf-wave')].find((w) => w.offsetWidth)?.getAnimations()[0];
+  const ms = a?.effect.getTiming().duration;
+  return ms ? ms - ((a.currentTime || 0) % ms) : 8500;
+}
+export const seaSound = () => surfSound(isSea() && !document.hidden && !html.classList.contains('is-covered') && !busy(), nextWave);
+
 export function seaLoop() {
+  setInterval(seaSound, 1500);
+  document.addEventListener('visibilitychange', seaSound);
   loop(dolphins, 9000, 75000, 0.85);
   loop(gullStep, 2500, 4300, 0.75);
   loop(crabStep, 4000, 5200, 0.7);

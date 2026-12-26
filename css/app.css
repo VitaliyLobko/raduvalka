@@ -6049,6 +6049,9 @@ html:is(.is-still, .is-covered) .lamp-set { animation-play-state: paused; }
 @media (min-aspect-ratio: 1/1) { .sea-pic { --ph: max(100vh + 64px, 56.25vw + 36px); width: calc(var(--ph) * 1.77778); margin-left: calc(var(--ph) * -.88889); } }
 html.is-summer[data-side="vona"]:not(.is-love):not(.is-bday):not(.is-newyear) .sea-pic { display: block; }
 .sea-water { position: absolute; inset: 0; pointer-events: none; }
+.burst { position: absolute; inset: 0; }
+/* Дельфін починає під водою, обрізаний: без власного шару браузер лишив би його анімацію на сторінці. Живуть секунди */
+.dolphin, .dolphin i, .burst > *, .sea-water s { will-change: transform, opacity; }
 .sea-water s { position: absolute; border: 1.5px solid rgba(255, 255, 255, .95); border-radius: 50%; box-shadow: 0 0 5px rgba(255, 255, 255, .5); opacity: 0; }
 .sea-water b { position: absolute; left: 0; top: 0; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(30, 110, 140, .5); opacity: 0; }
 .sea-water b.is-sand { width: 3px; height: 3px; background: #D2AC78; box-shadow: none; }
@@ -6086,10 +6089,11 @@ html.is-summer[data-side="vona"]:not(.is-love):not(.is-bday):not(.is-newyear) .s
 .strand, .find { position: absolute; width: 0; height: 0; }
 .gull, .crab { position: absolute; left: -17px; bottom: -1px; width: 34px; height: 25px; }
 .gull-in, .crab-in { position: absolute; inset: 0; }
-.gull-in i, .crab-in i { position: absolute; inset: 0; }
+.gull-in i, .crab-in i { position: absolute; inset: 0; will-change: transform; }
 .gull.is-left .gull-in { transform: scaleX(-1); }
 .gull-leg { transform-origin: 50% 71%; }
-.gull-leg.is-far { left: 5% !important; filter: brightness(.82); }
+.gull-leg.is-far { left: 5%; }
+.gull-leg.is-far svg { opacity: .8; }
 .gull-body { transform-origin: 50% 76%; }
 .gull::before, .crab::before { content: ""; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 4px; border-radius: 50%; background: rgba(110, 72, 40, .28); }
 .crab { left: -15px; bottom: -3px; width: 30px; height: 25px; overflow: hidden; }
@@ -6613,17 +6617,39 @@ html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autum
 .floater { position: absolute; display: none; background: center / contain no-repeat; animation: floater 70s ease-in-out infinite alternate; }
 html.is-summer[data-side="vona"] .floater { display: block; left: 42%; bottom: calc(var(--ih) * .365 - 46px); width: 40px; height: 46px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 80'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23FFFFFF'/%3E%3Cstop offset='1' stop-color='%23FFD9BC'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' x1='0' x2='0' y1='0' y2='1'%3E%3Cstop offset='0' stop-color='%23F08494'/%3E%3Cstop offset='1' stop-color='%23B9435C'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M33 4V54' stroke='%238A5F4B' stroke-width='1.8'/%3E%3Cpath d='M35 6Q60 30 61 50Q48 47 35 50Z' fill='url(%23a)'/%3E%3Cpath d='M31 13Q12 33 9 50Q20 47 31 50Z' fill='url(%23a)' opacity='.86'/%3E%3Cpath d='M5 54H65Q60 66 50 66H20Q10 66 5 54Z' fill='url(%23h)'/%3E%3Cpath d='M8 57H62' stroke='%23FFF' stroke-opacity='.75' stroke-width='1.5'/%3E%3Cpath d='M14 69h42M22 73h28M29 77h14' stroke='%23FFFFFF' stroke-opacity='.5' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
 html.is-summer[data-side="vona"][data-dark] .floater { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 80'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23E4E6FB'/%3E%3Cstop offset='1' stop-color='%23A7ABDD'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' x1='0' x2='0' y1='0' y2='1'%3E%3Cstop offset='0' stop-color='%23B5637F'/%3E%3Cstop offset='1' stop-color='%235E3560'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M33 4V54' stroke='%233A3150' stroke-width='1.8'/%3E%3Cpath d='M35 6Q60 30 61 50Q48 47 35 50Z' fill='url(%23a)'/%3E%3Cpath d='M31 13Q12 33 9 50Q20 47 31 50Z' fill='url(%23a)' opacity='.86'/%3E%3Cpath d='M5 54H65Q60 66 50 66H20Q10 66 5 54Z' fill='url(%23h)'/%3E%3Cpath d='M8 57H62' stroke='%23FFF' stroke-opacity='.75' stroke-width='1.5'/%3E%3Cpath d='M14 69h42M22 73h28M29 77h14' stroke='%23C9CFF5' stroke-opacity='.5' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
-html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .floater { display: block; left: 30%; top: 33%; width: 64px; height: 90px; background-image: url("../art/season/balloon-day.webp"); }
-html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn)[data-dark] .floater { background-image: url("../art/season/balloon-night.webp"); }
+html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .floater { display: block; left: 30%; top: 33%; width: 64px; height: 90px; }
+.bl-body { background: url("../art/season/balloon-day.webp") center / contain no-repeat; }
+[data-dark] .bl-body { background-image: url("../art/season/balloon-night.webp"); }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .floater.is-far { left: 66%; top: 23%; width: 32px; height: 45px; animation-duration: 95s; animation-direction: alternate-reverse; }
 html.is-summer[data-side="vona"] .floater.is-far { display: none; }
 @keyframes floater { 0% { transform: translate(-46px, 0) rotate(-2deg); } 25% { transform: translate(-16px, -3px) rotate(2deg); } 50% { transform: translate(18px, 1px) rotate(-2deg); } 75% { transform: translate(52px, -3px) rotate(2deg); } 100% { transform: translate(86px, 0) rotate(-1deg); } }
+/* Кулі: один плавний хід туди й назад без зупинок, похитування — на своїй обгортці */
+html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .floater { animation: balloon-drift 80s ease-in-out infinite alternate; }
+html.is-lavender .bl-body { animation: balloon-rock 9s ease-in-out infinite alternate; }
+html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .floater.is-far { animation-duration: 110s; animation-direction: alternate-reverse; }
+@keyframes balloon-drift { from { transform: translate(-46px, 0); } to { transform: translate(86px, 0); } }
+@keyframes balloon-rock { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+/* Лаванда (js/lavender.js): поле під вітром — полотно точно по картині; у кулі — полум'я пальника й світло в куполі */
+.lav-pic { --ph: max(100vh + 64px, 206.67vw + 132px); position: absolute; display: none; left: 50%; bottom: 0; height: var(--ph); width: calc(var(--ph) * .48387); margin-left: calc(var(--ph) * -.24194); }
+@media (min-aspect-ratio: 1/1) { .lav-pic { --ph: max(100vh + 64px, 56.25vw + 36px); width: calc(var(--ph) * 1.77778); margin-left: calc(var(--ph) * -.88889); } }
+html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-love):not(.is-bday) .lav-pic { display: block; }
+.field { position: absolute; left: 0; bottom: 0; width: 100%; height: 42.1%; opacity: 0; transition: opacity .5s; }
+@media (min-aspect-ratio: 1/1) { .field { height: 42.02%; } }
+.floater i { position: absolute; display: none; }
+:is(.bl-up, .bl-body) { inset: 0; }
+.floater :is(.bl-glow, .bl-fire) { opacity: 0; }
+html.is-lavender .floater i { display: block; }
+/* Маска й сяйво — на внутрішньому шарі: на самому анімованому вони знімають анімацію з відеокарти */
+.bl-glow, .bl-glow i, .bl-fire i { inset: 0; }
+.bl-glow i { background: radial-gradient(ellipse 46% 52% at 50% 70%, rgba(255, 236, 160, .95), rgba(255, 178, 84, .6) 45%, transparent); -webkit-mask: url("../art/season/balloon-day.webp") center / contain no-repeat; mask: url("../art/season/balloon-day.webp") center / contain no-repeat; }
+.bl-fire { left: 41%; top: 69%; width: 18%; height: 16%; transform-origin: 50% 100%; }
+.bl-fire i { border-radius: 50% 50% 46% 46% / 72% 72% 28% 28%; background: radial-gradient(ellipse 60% 60% at 50% 78%, #FFFFFF, #FFE98A 42%, #FF9B3D 82%); box-shadow: 0 0 7px 1px rgba(255, 179, 71, .85); }
 /* Уночі над лавандою — світлячки: цятка петляє, то спалахує, то гасне */
 .firefly { position: absolute; display: none; width: 21px; height: 21px; background: radial-gradient(circle, #FFF8C8 0 2px, rgba(255, 236, 140, .55) 3px, rgba(255, 220, 110, .16) 6px, transparent 10px); animation: firefly var(--d, 12s) ease-in-out infinite alternate var(--delay, 0s); }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn)[data-dark] .firefly { display: block; }
 @keyframes firefly { 0% { opacity: .15; transform: none; } 25% { opacity: 1; } 45% { opacity: .2; } 50% { transform: translate(26px, -22px); } 70% { opacity: 1; } 100% { opacity: .15; transform: translate(64px, 18px); } }
 html.is-still .firefly { display: none; }
-:is(html.is-still, html.is-covered) :is(.floater, .firefly) { animation-play-state: paused; }
+:is(html.is-still, html.is-covered) :is(.floater, .bl-body, .firefly) { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .floater, .firefly { animation: none !important; } }
 /* Пелюстки: над лавандою — бузкові, біля моря їх немає */
 html.is-summer[data-side="vona"] .petal { display: none; }
