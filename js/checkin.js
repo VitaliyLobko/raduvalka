@@ -335,6 +335,9 @@ function setFold(on) {
   paintFold();
 }
 
+// Розгорнули плашку купона — шапка звільняє для неї місце
+document.addEventListener('radovalka:fold-checkin', () => setFold(true));
+
 // Шапка: заповнена, поки блок згорнутий (клас .has-checkin на .top) — розгорнутий не дублює стан і кнопки.
 // Блок однаковий на всіх вкладках
 function paintTop(row = theRow()) {

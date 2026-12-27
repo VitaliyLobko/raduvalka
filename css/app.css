@@ -7167,25 +7167,26 @@ button.dice-die.is-big:active { transform: scale(.94); }
 .cdue-card.is-strip { display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 14px; border-radius: 999px; rotate: none; }
 .is-strip .cdue-title { flex: 1; min-height: 36px; font: 700 .9rem/1.15 var(--ui); }
 .is-strip .cdue-btn { flex: none; min-height: 36px; padding: 0 12px; }
-.cdue-card[data-grow="1"] { padding-block: 15px; }
-.cdue-card[data-grow="2"] { padding-block: 20px; rotate: -1.6deg; }
-.cdue-card[data-grow="3"] { padding-block: 26px; rotate: -2.2deg; }
-.cdue-card[data-grow="2"] .cdue-title { font-size: 1.65rem; }
-.cdue-card[data-grow="3"] .cdue-title { font-size: 1.85rem; }
 .cdue-card.is-strip[data-grow] { padding-block: calc(5px + 3px * var(--grow, 0)); rotate: none; }
 .cdue-card.is-strip[data-grow] .cdue-title { font-size: .9rem; }
 .cdue-card.is-strip[data-grow="1"] { --grow: 1; }
 .cdue-card.is-strip[data-grow="2"] { --grow: 2; }
 .cdue-card.is-strip[data-grow="3"] { --grow: 3; }
-.cdue-card:not([data-grow="0"]) { animation: cdue-nag 7s ease-in-out infinite; }
+.cdue-card:is(.is-strip, .is-mini):not([data-grow="0"]) { animation: cdue-nag 7s ease-in-out infinite; }
 .cdue-card[data-grow="3"] { animation-duration: 4s; }
-@keyframes cdue-nag { 0%, 88%, 100% { transform: none; } 90% { transform: rotate(-1.6deg) scale(1.01); } 92% { transform: rotate(1.6deg) scale(1.01); } 94% { transform: rotate(-1.2deg); } 96% { transform: rotate(1deg); } }
+@keyframes cdue-nag { 0%, 88%, 100% { transform: none; } 90% { transform: rotate(-.8deg) scale(1.01); } 92% { transform: rotate(1.4deg) scale(1.01); } 94% { transform: rotate(-.6deg); } 96% { transform: rotate(1deg); } }
 /* Поки купон чекає відповіді, підказка про конверт поступається місцем — інакше на малому екрані «Написать…» зʼїжджає вниз */
-.screen.is-chat:has(.cdue-card:not(.is-strip)) > .env-hint-slot { display: none; }
+.screen.is-chat:has(.cdue-card:not(.is-strip, .is-mini)) > .env-hint-slot { display: none; }
 .is-strip .cdue-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Пише повідомлення — клавіатура вже забрала пів екрана: лишається тільки заголовок */
 .screen.is-chat:has(.cbar-text:focus) .cdue-sub, .screen.is-chat:has(.cbar-text:focus) .cdue-acts { display: none; }
-.screen.is-chat:has(.cbar-text:focus) .cdue-card:not(.is-strip) { padding-block: 8px; }
+.screen.is-chat:has(.cbar-text:focus) .cdue-card:not(.is-strip, .is-mini) { padding-block: 8px; }
+/* Спершу — вузька смужка із заголовком (couponbar.js): тап розгортає кнопки, ще тап по заголовку — згортає */
+.cdue-card:not(.is-strip) > button.cdue-title { display: block; width: 100%; cursor: pointer; }
+.cdue-card.is-mini[data-grow] { padding: 0 14px; }
+.cdue-card.is-mini[data-grow] .cdue-title { min-height: 36px; font-size: 1.25rem; }
+.cdue-card:not(.is-strip) > .cdue-title::after { content: ' ⌄'; }
+.cdue-card.is-mini > .cdue-title::after { content: ' ›'; }
 @media (prefers-reduced-motion: reduce) { .cdue-card { animation: none !important; } }
 .dice-undo { min-height: 34px; padding: 0 14px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font-weight: 700; cursor: pointer; }
 .dice-show-back { width: min(100%, 440px); background: rgba(255, 255, 255, .1); color: #FBE9D0; border-color: rgba(232, 192, 106, .5); }
@@ -7239,7 +7240,7 @@ button.dice-die.is-big:active { transform: scale(.94); }
 /* Полиця купонів і збігів: гортається вбік; те, що за краєм, телефон не малює */
 .plan-shelf { display: flex; align-items: stretch; gap: 8px; margin: 0 -12px; padding: 2px 12px 6px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 12px; scrollbar-width: none; overscroll-behavior-x: contain; }
 .plan-shelf::-webkit-scrollbar { display: none; }
-.plan-shelf > .plan-coupon { flex: 0 0 min(200px, 62%); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; scroll-snap-align: start; content-visibility: auto; contain-intrinsic-size: 200px 120px; }
+.plan-shelf > .plan-coupon { flex: 0 0 min(200px, 62%); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; scroll-snap-align: start; }
 .plan-shelf-box { position: relative; }
 .plan-shelf-next { position: absolute; top: calc(50% - 20px); right: -8px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0 0 3px; border: 0; border-radius: 50%; background: #E8C06A; color: #3A0A1F; font: 700 1.6rem/1 var(--ui); box-shadow: 0 4px 12px rgba(0, 0, 0, .45); will-change: transform; cursor: pointer; }
 .plan-shelf-next::after { content: ''; position: absolute; inset: -4px; }

@@ -1,4 +1,5 @@
-// «💌 Он предъявил купон» — плашка вгорі чату в того, хто виконує: не змахується, з кожним днем без відповіді більша.
+// «💌 Он предъявил купон» — плашка вгорі чату в того, хто виконує: не змахується, з кожним днем без відповіді неспокійніша.
+// Без відповіді — спершу вузька смужка із заголовком, тап розгортає кнопки.
 // «Исполню» — вузька смужка до «Исполнено ✓» другого; «При встрече» — спить до дня зустрічі (уже разом — «На днях», 3 дні); «Не сейчас» — тиждень тиші.
 // Тексту купона (18+) тут нема — лише за «Посмотреть»
 import { DATA, who } from './data.js';
@@ -34,6 +35,8 @@ export function lookOf(c, meet, now = Date.now()) {
 
 let box = null;
 let shown = '';
+// Яку плашку розгорнуто до кнопок: щоразу спершу згорнута, щоб не забирати екран
+let open = '';
 // Смужку тапнули — розгорнуто назад у картку (змінити відповідь чи подивитись)
 let wide = '';
 const idOf = (c) => `${c.src}:${c.id}`;
@@ -85,7 +88,7 @@ function draw() {
     .sort((a, b) => (a.look.mode === 'strip') - (b.look.mode === 'strip') || (a.c.asked || 0) - (b.c.asked || 0));
   const top = up[0];
   const p = who().partner;
-  const sig = top ? JSON.stringify([idOf(top.c), top.look, up.length, wide, nudgedLately(top.c), p, isTogether()]) : '';
+  const sig = top ? JSON.stringify([idOf(top.c), top.look, up.length, wide, open, nudgedLately(top.c), p, isTogether()]) : '';
   if (sig === shown && box.childElementCount === (top ? 1 : 0)) return;
   shown = sig;
   box.hidden = !top;
@@ -94,7 +97,8 @@ function draw() {
   const she = p === 'она';
   const more = up.length > 1 ? ` · ещё ${up.length - 1}` : '';
   const strip = look.mode === 'strip' && wide !== idOf(c);
-  const card = h('div', { class: `cdue-card${strip ? ' is-strip' : ''}`, 'data-grow': String(look.grow), role: 'group', 'aria-label': 'Предъявленный купон' });
+  const mini = !strip && open !== idOf(c) && wide !== idOf(c);
+  const card = h('div', { class: `cdue-card${strip ? ' is-strip' : ''}${mini ? ' is-mini' : ''}`, 'data-grow': String(look.grow), role: 'group', 'aria-label': 'Предъявленный купон' });
   if (strip) {
     const done = nudgedLately(c);
     card.append(
@@ -103,17 +107,24 @@ function draw() {
     );
   } else {
     card.append(
-      h('b', { class: 'cdue-title' }, `💌 ${she ? 'Она предъявила' : 'Он предъявил'} купон`),
-      h('p', { class: 'cdue-sub' }, h('button', { type: 'button', class: 'cdue-view', onclick: () => view(c) }, '👁 Посмотреть'), ` · делаешь ты 😏${more}`),
+      h('button', { type: 'button', class: 'cdue-title', 'aria-expanded': String(!mini), onclick: () => {
+        open = mini ? idOf(c) : '';
+        wide = '';
+        // Розгорнутий «Я в порядке» й плашка з кнопками разом не влазять на малий екран
+        if (mini) document.dispatchEvent(new CustomEvent('radovalka:fold-checkin'));
+        draw();
+      } }, `💌 ${she ? 'Она предъявила' : 'Он предъявил'} купон${mini ? more : ''}`),
+      ...(mini ? [] : [h('p', { class: 'cdue-sub' }, h('button', { type: 'button', class: 'cdue-view', onclick: () => view(c) }, '👁 Посмотреть'), ` · делаешь ты 😏${more}`),
       h('div', { class: 'cdue-acts' }, ...answers().map(([ans, text]) => h('button', {
         type: 'button', class: `cdue-btn${ans === 'yes' ? ' is-main' : ''}`, onclick: async () => {
           card.querySelectorAll('.cdue-btn').forEach((b) => { b.disabled = true; });
           await answerCoupon(c, ans);
           wide = '';
+          open = '';
           shown = '';
           draw();
         },
-      }, text))),
+      }, text)))]),
     );
   }
   stubborn(card);
