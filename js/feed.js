@@ -183,6 +183,9 @@ function merge(p, older = false) {
 // Купони, які предʼявили мені й чекають виконання (для плашки вгорі чату)
 let due = [];
 export const dueCoupons = () => due;
+// «Можно попробовать»: другий пропонує, чекає моєї відповіді
+let offers = [];
+export const hotOffers = () => offers;
 
 function load() {
   if (!loading) {
@@ -190,6 +193,7 @@ function load() {
       .then((p) => {
         merge(p);
         due = p.due || [];
+        offers = p.offers || [];
         stale = false;
         seenAt = { memes: memesSeen(), replies: repliesSeen() };
       })

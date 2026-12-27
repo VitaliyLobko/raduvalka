@@ -229,7 +229,7 @@ function result(g) {
   const list = hits.length ? h('ul', { class: 'same-rows hot-rows' }, ...hits.map(([m, i]) => h('li', { class: `same-row is-hit hot-row is-${m}` },
     h('span', { class: 'same-row-q' }, qText(g.qs?.[i])),
     h('span', { class: 'hot-tag' }, `${MATCH[m][0]} ${MATCH[m][1]}`),
-    m === 2 ? coupon(i) : null)))
+    coupon(i))))
     : h('p', { class: 'hint duel-hint' }, 'Ни одного совпадения. Зато никто не узнал чужих «нет» 🤫');
   open.body.replaceChildren(
     h('div', { class: 'duel-arena same-result' }, big, h('p', { class: 'duel-status is-final' }, verdict(g.hits))),

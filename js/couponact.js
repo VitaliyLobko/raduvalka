@@ -4,6 +4,7 @@ import { DATA, who } from './data.js';
 import { sexMark } from './circle.js';
 import { refreshFeed } from './feed.js';
 import { h, toast, hideToast } from './ui.js';
+import { send } from './api.js';
 import { deliver, rateLater, undoRate, pendingCoupon } from './outbox.js';
 
 const DAY = 864e5;
@@ -55,6 +56,16 @@ async function tell(c, act, extra, ok) {
 const ANSWERED = { yes: '🔥 Обещание принято', meet: '📅 Напомним в день встречи', soon: '📅 Напомним через 3 дня', no: '🙈 Спросим через неделю' };
 export const answerCoupon = (c, ans) => tell(c, 'answer', { ans }, ANSWERED[ans]);
 export const nudgeCoupon = (c) => tell(c, 'nudge', {}, `📣 ${who().partner === 'она' ? 'Она' : 'Он'} получит уведомление`);
+// «Можно попробовать»: ask — предложить, yes / no — відповісти. Без черги: відповідь має сенс лише зараз. Повертає стан або null
+export async function offerHot(c, act) {
+  let state = null;
+  try {
+    ({ state } = await send('hot/offer', 'POST', { id: c.game, i: c.i, act }));
+    toast({ sent: `💌 Отправлено — ${who().partner} увидит в чате`, yes: '🔥 Теперь это ваш купон — он в «Планах»', no: 'Хорошо, не сейчас' }[state]);
+  } catch (e) { toast(e?.status ? 'Уже изменилось — посмотри ещё раз' : 'Не отправилось — нет связи'); }
+  refreshFeed();
+  return state;
+}
 export const nudgedLately = (c) => !!c.nudged && Date.now() - c.nudged < DAY;
 // Хто виконує: me — я другому, them — другий мені, both — спільний, поки ніхто не предʼявив
 export const doerOf = (c) => (c.mine || c.due ? 'me' : !c.both || c.due === false ? 'them' : 'both');

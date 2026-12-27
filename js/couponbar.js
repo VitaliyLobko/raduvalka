@@ -5,8 +5,8 @@
 import { DATA, who } from './data.js';
 import { get } from './api.js';
 import { h, toast, reduceMotion } from './ui.js';
-import { dueCoupons } from './feed.js';
-import { withPending, answerCoupon, nudgeCoupon, nudgedLately } from './couponact.js';
+import { dueCoupons, hotOffers } from './feed.js';
+import { withPending, answerCoupon, nudgeCoupon, nudgedLately, offerHot } from './couponact.js';
 
 const DAY = 864e5;
 const QUIET = 7 * DAY;
@@ -51,6 +51,40 @@ async function view(c) {
   } catch { toast('Не открылось — нет связи'); }
 }
 
+// «✨ Она предлагает попробовать»: на відміну від купона не росте, не хитається й не заважає — «може» ще не згода.
+// Текст (18+) — лише за «Посмотреть»
+let peek = { id: '', text: '' };
+function offerCard(c, she, more) {
+  const id = idOf(c);
+  const mini = open !== id;
+  const card = h('div', { class: `cdue-card is-offer${mini ? ' is-mini' : ''}`, 'data-grow': '0', role: 'group', 'aria-label': 'Предложение попробовать' },
+    h('button', { type: 'button', class: 'cdue-title', 'aria-expanded': String(!mini), onclick: () => {
+      open = mini ? id : '';
+      peek = { id: '', text: '' };
+      if (mini) document.dispatchEvent(new CustomEvent('radovalka:fold-checkin'));
+      draw();
+    } }, `✨ ${she ? 'Она' : 'Он'} предлагает…${mini ? more : ''}`));
+  if (mini) return card;
+  const show = async () => {
+    try {
+      const x = (await get('hot/matches')).list.find((y) => y.ask?.game === c.game && y.ask.i === c.i);
+      if (!x) { toast('Уже изменилось'); return; }
+      peek = { id, text: x.text };
+      draw();
+    } catch { toast('Не открылось — нет связи'); }
+  };
+  card.append(h('p', { class: 'cdue-sub' }, peek.id === id ? `«${peek.text}»` : h('button', { type: 'button', class: 'cdue-view', onclick: show }, '👁 Посмотреть, что'), more),
+    h('div', { class: 'cdue-acts' }, ...[['yes', '🔥 Давай'], ['no', 'Пока нет']].map(([act, text]) => h('button', {
+      type: 'button', class: `cdue-btn${act === 'yes' ? ' is-main' : ''}`, onclick: async () => {
+        card.querySelectorAll('.cdue-btn').forEach((b) => { b.disabled = true; });
+        await offerHot(c, act);
+        shown = '';
+        draw();
+      },
+    }, text))));
+  return card;
+}
+
 // Спробували змахнути — відпружинює назад
 function stubborn(card) {
   let x0 = null;
@@ -82,13 +116,15 @@ function stubborn(card) {
 
 function draw() {
   if (!box) return;
-  const up = dueCoupons().map((c) => withPending(c)).filter((c) => !c.done)
-    .map((c) => ({ c, look: lookOf(c, DATA.together?.meet) })).filter((x) => x.look)
-    // Спершу без відповіді, далі — найдавніший
-    .sort((a, b) => (a.look.mode === 'strip') - (b.look.mode === 'strip') || (a.c.asked || 0) - (b.c.asked || 0));
+  // Спершу свіжа пропозиція (доба), далі купони без відповіді, давніші пропозиції й обіцяне; серед рівних — найдавніший
+  const rank = ({ c, look }) => (look.mode === 'offer' ? (Date.now() - c.at < DAY ? 0 : 2) : look.mode === 'ask' ? 1 : 3);
+  const up = [...dueCoupons().map((c) => withPending(c)).filter((c) => !c.done)
+    .map((c) => ({ c, look: lookOf(c, DATA.together?.meet) })).filter((x) => x.look),
+  ...hotOffers().map((c) => ({ c: { ...c, src: 'offer', asked: c.at }, look: { mode: 'offer', grow: 0 } }))]
+    .sort((a, b) => rank(a) - rank(b) || (a.c.asked || 0) - (b.c.asked || 0));
   const top = up[0];
   const p = who().partner;
-  const sig = top ? JSON.stringify([idOf(top.c), top.look, up.length, wide, open, nudgedLately(top.c), p, isTogether()]) : '';
+  const sig = top ? JSON.stringify([idOf(top.c), top.look, up.length, wide, open, peek, nudgedLately(top.c), p, isTogether()]) : '';
   if (sig === shown && box.childElementCount === (top ? 1 : 0)) return;
   shown = sig;
   box.hidden = !top;
@@ -96,6 +132,7 @@ function draw() {
   const { c, look } = top;
   const she = p === 'она';
   const more = up.length > 1 ? ` · ещё ${up.length - 1}` : '';
+  if (look.mode === 'offer') { box.replaceChildren(offerCard(c, she, more)); return; }
   const strip = look.mode === 'strip' && wide !== idOf(c);
   const mini = !strip && open !== idOf(c) && wide !== idOf(c);
   const card = h('div', { class: `cdue-card${strip ? ' is-strip' : ''}${mini ? ' is-mini' : ''}`, 'data-grow': String(look.grow), role: 'group', 'aria-label': 'Предъявленный купон' });

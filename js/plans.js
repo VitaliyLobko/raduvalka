@@ -15,7 +15,7 @@ import { check as checkLive } from './live.js';
 import { ask, petNote } from './ask.js';
 import { deliver, pendingVotes } from './outbox.js';
 import { isTogether } from './couponbar.js';
-import { withPending as withQueue, answerText, doerOf, doerText, doerMark } from './couponact.js';
+import { withPending as withQueue, offerHot, doerOf, doerText, doerMark } from './couponact.js';
 
 export const CATS = [
   ['date', '💞', 'Свидание'],
@@ -624,10 +624,13 @@ function couponsBlock(screen) {
     const openOnes = seen.filter((c) => !c.done);
     const done = seen.filter((c) => c.done);
     // Хто кому — у заголовку полиці; на плитці — чий хід (у колекції — хто кому робив)
+    // Коротко — плитка вузька; повна відповідь другого — у самому купоні
+    const answered = { yes: '🔥 Обещано', meet: '📅 При встрече', soon: '📅 На днях', no: '🙈 Не сейчас' };
+    const theirMove = `⏳ ${partner === 'она' ? 'Её' : 'Его'} ход`;
     const stateOf = (c) => ({
-      me: c.claimed ? '👉 Твой ход: исполни' : `Ждём, когда ${partner} предъявит`,
-      them: c.claimed ? answerText(c) || '⏳ Ждём исполнения' : '👉 Твой ход: предъяви',
-      both: 'Предъявить может любой',
+      me: c.claimed ? '👉 Твой ход: исполни' : theirMove,
+      them: c.claimed ? answered[c.ans] || theirMove : '👉 Твой ход: предъяви',
+      both: '👉 Любой из вас',
     }[doerOf(c)]);
     // Своя полиця для кожного напрямку; те, де хід мій, — першими
     const myTurn = (c) => (doerOf(c) === 'me') === !!c.claimed;
@@ -643,9 +646,8 @@ function couponsBlock(screen) {
       diceShow(c.raw, after, { id: c.id });
     } },
       c.icons?.length ? h('span', { class: 'plan-coupon-dice', 'aria-hidden': 'true' }, ...c.icons.map((ic) => h('i', {}, ic))) : null,
-      h('small', {}, c.done ? doerMark(c) : stateOf(c)),
       h('span', { class: 'plan-coupon-what' }, c.text),
-      c.done ? h('b', { class: 'plan-coupon-stars' }, c.stars ? `🔥${'★'.repeat(c.stars)}` : '✓') : null);
+      h('small', {}, ...(c.done ? [doerMark(c), h('b', { class: 'plan-coupon-stars' }, c.stars ? ` 🔥${'★'.repeat(c.stars)}` : ' ✓')] : [stateOf(c)])));
     box.replaceChildren(
       h('button', { type: 'button', class: 'plan-coupons-head', 'aria-expanded': String(!hidden), onclick: () => setHidden(!hidden) },
         h('b', {}, `🎲 ${isTogether() ? 'Наши купоны' : 'Купоны на встречу'}${openOnes.length ? ` · ${openOnes.length}` : ''}`), h('span', { class: 'plan-coupons-hide', 'aria-hidden': 'true' }, hidden ? '▾' : '▴')),
@@ -666,10 +668,13 @@ function couponsBlock(screen) {
 
 // «🔥 Наши совпадения»: усе, що збіглось у «🔥 Совпадёт?», з усіх ігор — по рівнях, спершу «Обоим хочется».
 // 18+ на спільному екрані, тож згорнуто, поки не розгорнуть (памʼятає цей телефон); рівні — кожен своєю «шторкою».
-// Це память, а не дії: купон предʼявляють і оцінюють у «Купонах на встречу», тут — лише «ждёт встречи» чи «было ★★★»
+// Купон предʼявляють і оцінюють у «Купонах на встречу», тут — «ждёт встречи» чи «было ★★★».
+// «Можно попробовать» (один «да», другий «може») купоном стає, коли запропонували й другий сказав «Давай»
 const OPEN_MATCHES = 'radovalka:open-matches';
 let hotHits = null;
 let hotLoad = null;
+// Яку плитку збігів відкрито під полицею
+let hitOpen = '';
 function loadMatches() {
   hotLoad ||= get('hot/matches').then((r) => { hotHits = r.list || []; return hotHits; }).finally(() => { hotLoad = null; });
   return hotLoad;
@@ -689,14 +694,42 @@ function matchesBlock(screen) {
     const was = cps.filter((c) => c.done).sort((a, b) => b.done - a.done)[0];
     return [was ? `было ${was.stars ? '★'.repeat(was.stars) : '✓'}` : '', cps.some((c) => !c.done) ? (was ? 'ждёт снова' : 'ждёт встречи') : ''].filter(Boolean).join(' · ');
   };
-  const row = (x) => {
-    const when = `${MATCH[x.m][0]} ${MATCH[x.m][1]} · ${dayMonth(x.at)}${x.times > 1 ? ` · совпало ${x.times} ${x.times % 10 >= 2 && x.times % 10 <= 4 && (x.times % 100 < 12 || x.times % 100 > 14) ? 'раза' : 'раз'}` : ''}`;
-    const st = status(x);
-    // Плитку обрізано — тап показує весь текст
-    return h('button', { type: 'button', class: 'plan-coupon plan-hit', 'aria-expanded': 'false', onclick: (e) => e.currentTarget.setAttribute('aria-expanded', String(e.currentTarget.classList.toggle('is-open'))) },
-      h('small', {}, when),
+  const she = who().partner === 'она';
+  const asked = (x) => ({ sent: '💌 Ждём ответа', got: `👉 ${she ? 'Она' : 'Он'} предлагает`, no: '🙈 Не сейчас' }[x.ask?.state] || (x.can ? '💌 Предложить' : ''));
+  // Під полицею: увесь текст, коли збіглось і що з цим можна зробити
+  const detail = (x) => {
+    const acts = x.ask?.state === 'got' ? [['yes', '🔥 Давай'], ['no', 'Пока нет']] : x.can ? [['ask', '💌 Предложить']] : [];
+    const note = x.ask?.state === 'got' ? `${she ? 'Она предлагает' : 'Он предлагает'} попробовать`
+      : x.ask?.state === 'sent' ? `Ты ${DATA.side === 'vin' ? 'предложил' : 'предложила'} — ждём ответа`
+        : x.ask?.state === 'no' ? 'Пока не сейчас. Предложить снова можно через месяц' : '';
+    const btns = acts.map(([act, label]) => h('button', { type: 'button', class: `cdue-btn${act === 'no' ? '' : ' is-main'}`, onclick: async () => {
+      btns.forEach((b) => { b.disabled = true; });
+      await offerHot(act === 'ask' ? x : x.ask, act);
+      reloadMatches();
+      reloadCoupons();
+      btns.forEach((b) => { b.disabled = false; });
+    } }, label));
+    return h('div', { class: 'plan-hit-more' },
+      h('small', {}, `${MATCH[x.m][0]} ${MATCH[x.m][1]} · ${dayMonth(x.at)}${x.times > 1 ? ` · совпало ${x.times} ${x.times % 10 >= 2 && x.times % 10 <= 4 && (x.times % 100 < 12 || x.times % 100 > 14) ? 'раза' : 'раз'}` : ''}`),
+      h('p', {}, x.text),
+      note ? h('small', {}, note) : null,
+      btns.length ? h('div', { class: 'cdue-acts' }, ...btns) : null);
+  };
+  const hitShelf = (lvl, items) => {
+    const slot = h('div', { class: 'plan-hit-slot', 'aria-live': 'polite' });
+    const root = h('div', {});
+    const pick = () => {
+      const x = items.find((y) => y.id === hitOpen);
+      slot.replaceChildren(...(x ? [detail(x)] : []));
+      for (const t of root.querySelectorAll('.plan-hit')) { t.classList.toggle('is-open', t.dataset.id === hitOpen); t.setAttribute('aria-expanded', String(t.dataset.id === hitOpen)); }
+    };
+    const row = (x) => h('button', { type: 'button', class: `plan-coupon plan-hit${x.id === hitOpen ? ' is-open' : ''}`, 'data-id': x.id, 'aria-expanded': String(x.id === hitOpen), onclick: () => { hitOpen = hitOpen === x.id ? '' : x.id; pick(); } },
       h('span', { class: 'plan-coupon-what' }, x.text),
-      st ? h('small', { class: 'plan-coupon-stars' }, st) : null);
+      h('small', {}, `${MATCH[x.m][0]} ${MATCH[x.m][1]}`),
+      asked(x) || status(x) ? h('small', { class: 'plan-coupon-stars' }, asked(x) || status(x)) : null);
+    root.append(shelf(`match-${lvl}`, items, row), slot);
+    pick();
+    return root;
   };
   const paint = () => {
     const list = hotHits || [];
@@ -705,10 +738,11 @@ function matchesBlock(screen) {
     const head = h('button', { type: 'button', class: 'plan-coupons-head', 'aria-expanded': String(open), onclick: toggle },
       h('b', {}, `🔥 Наши совпадения · ${list.length}`), h('span', { class: 'plan-coupons-hide', 'aria-hidden': 'true' }, open ? '▴' : '▾'));
     if (!open) { box.replaceChildren(head); return; }
-    const byBest = (a, b) => (b.m - a.m) || (b.at - a.at);
+    // Те, що чекає моєї відповіді, — першим
+    const byBest = (a, b) => ((b.ask?.state === 'got') - (a.ask?.state === 'got')) || (b.m - a.m) || (b.at - a.at);
     box.replaceChildren(head, ...HOT_LEVELS.map(([lvl, icon, name]) => {
       const mine = list.filter((x) => x.level === lvl).sort(byBest);
-      return mine.length ? lazyFold(`match-${lvl}`, `${icon} ${name} · ${mine.length}`, () => shelf(`match-${lvl}`, mine, row)) : null;
+      return mine.length ? lazyFold(`match-${lvl}`, `${icon} ${name} · ${mine.length}`, () => hitShelf(lvl, mine)) : null;
     }).filter(Boolean));
   };
   let shown = '';

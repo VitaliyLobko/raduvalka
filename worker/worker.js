@@ -517,8 +517,10 @@ async function route(req, env, ctx, info = {}) {
   if (path === 'gif-favs') return gifFavs(req, env.DB, side);
   if (m === 'GET' && path === 'feed') {
     // Купони до виконання — лише з найсвіжішою сторінкою
-    const [page, due] = await Promise.all([feedPage(env.DB, side, url), url.searchParams.get('before') ? null : dueCoupons(env.DB, side)]);
-    return json(due ? { ...page, due } : page);
+    // offers — окремо від due: стара версія на телефоні намалювала б пропозицію як предʼявлений купон
+    const old = url.searchParams.get('before');
+    const [page, due, offers] = await Promise.all([feedPage(env.DB, side, url), old ? null : dueCoupons(env.DB, side), old ? null : hotOffers(env.DB, side)]);
+    return json(due ? { ...page, due, offers } : page);
   }
 
   // «Вместе» окремо — щоб відкритий застосунок дотягував дату зустрічі без повного boot
@@ -5274,7 +5276,38 @@ const hotLevelOk = (bank, level) => Object.hasOwn(HOT_LEVELS, level) && !!bank[l
 const hotDue = (c, side) => (c.by ? c.by !== side : null);
 function hotCoupons(g) {
   if (g.v !== 2) return null;
-  return g.match.map((m, i) => [m, i]).filter(([m]) => m === 2).map(([, i]) => ({ i, ...(g.cp?.[i] || {}) }));
+  return g.match.map((_, i) => i).filter((i) => hotCoupled(g, i)).map((i) => ({ i, ...(g.cp?.[i] || {}) }));
+}
+// Збіг став купоном: «Обоим хочется» — одразу, «Можно попробовать» — коли на «Предложить» відповіли «Давай».
+// offer[i] у рядку гри: { by, at, ans: 'yes' | 'no', ansAt }
+const hotCoupled = (g, i) => g.v === 2 && (g.match?.[i] === 2 || (g.match?.[i] === 1 && g.offer?.[i]?.ans === 'yes'));
+// «Пока нет» — тому, хто пропонував, кнопка вернеться за місяць; без відповіді пропозиція живе стільки ж, а в чаті — тиждень
+const OFFER_QUIET = 30 * 864e5;
+const OFFER_CHAT = 7 * 864e5;
+function offerState(o, side, now) {
+  if (!o || o.ans === 'yes' || now - (o.ansAt || o.at) > OFFER_QUIET) return null;
+  if (o.ans === 'no') return o.by === side ? 'no' : null;
+  return o.by === side ? 'sent' : 'got';
+}
+// Те саме питання могло бути в кількох іграх: пропозиція одна на всі, та, що чекає відповіді, — головна
+function hotAsk(games, level, q, side, now) {
+  let no = null;
+  for (const g of games) {
+    const i = g.level === level && g.v === 2 ? g.qs.indexOf(q) : -1;
+    const state = i < 0 || g.match?.[i] !== 1 ? null : offerState(g.offer?.[i], side, now);
+    if (state === 'got' || state === 'sent') return { state, game: g.id, i };
+    if (state) no ||= { state, game: g.id, i };
+  }
+  return no;
+}
+// Пропозиції, що чекають моєї відповіді, — для чату; без текстів (18+)
+async function hotOffers(db, side, now = Date.now()) {
+  const rows = (await db.prepare("SELECT mood FROM marks WHERE kind = 'hot' AND mood LIKE '%\"offer\":{%' ORDER BY at DESC LIMIT 200").all()).results.map((r) => JSON.parse(r.mood));
+  const list = rows.flatMap((g) => Object.entries(g.offer).filter(([, o]) => offerState(o, side, now) === 'got' && now - o.at < OFFER_CHAT)
+    .map(([i, o]) => ({ id: `${g.id}:${i}`, game: g.id, i: Number(i), at: o.at, level: g.level })));
+  if (!list.some((x) => x.level === 'xxx')) return list;
+  const consent = await getDoc(db, 'dice-xxx');
+  return consent?.vona && consent?.vin ? list : list.filter((x) => x.level !== 'xxx');
 }
 const hotMatch = (a, b) => (a === 2 && b === 2 ? 2 : Math.min(a, b) === 1 && Math.max(a, b) === 2 ? 1 : 0);
 function hotAns(a) {
@@ -5338,7 +5371,7 @@ function couponIn(kind, by, v, i) {
   if (kind === 'gwish') return v.src === 'dice' ? { c: v, doer: by } : null;
   if (kind === 'ticket') return ticketResult(v) ? { c: v, doer: other(ticketGets(v, by)) } : null;
   if (kind === 'safe') return v.result ? { c: v, doer: other(safeGets(v, by)) } : null;
-  const c = kind === 'hot' && v.v === 2 && v.match?.[i] === 2 ? v.cp?.[i] : null;
+  const c = kind === 'hot' && hotCoupled(v, i) ? v.cp?.[i] : null;
   return c?.by ? { c, doer: other(c.by) } : null;
 }
 const isDue = (x, side) => !!x && x.doer === side && !!x.c.claimed && !x.c.done;
@@ -5422,8 +5455,9 @@ async function hotRoute(req, env, side, rest, notify) {
   if (m === 'GET' && rest === '/matches') {
     const rows = (await db.prepare("SELECT mood, at FROM marks WHERE kind = 'hot' ORDER BY at DESC LIMIT 200").all()).results;
     const found = new Map();
-    for (const r of rows) {
-      const g = JSON.parse(r.mood);
+    const games = rows.map((r) => JSON.parse(r.mood));
+    for (const [k, r] of rows.entries()) {
+      const g = games[k];
       if (!Array.isArray(g.match) || !xxxOk(g.level)) continue;
       const cps = hotCoupons(g) || [];
       g.match.forEach((mt, i) => {
@@ -5436,12 +5470,17 @@ async function hotRoute(req, env, side, rest, notify) {
         const all = [...(had?.cps || []), ...(cp ? [{ game: g.id, i, claimed: cp.claimed || null, done: cp.done || null, stars: cp.stars || null }] : [])];
         if (had && mt <= had.m) { had.times += 1; had.cps = all; return; }
         found.set(key, {
+          q: g.qs[i], canAsk: mt === 1 && g.v === 2 && g.offer?.[i]?.ans !== 'yes',
           id: `${g.id}:${i}`, game: g.id, i, level: g.level, m: mt, text, at: r.at, times: (had?.times || 0) + 1,
           cp: cp ? { claimed: cp.claimed || null, done: cp.done || null, stars: cp.stars || null } : null, cps: all,
         });
       });
     }
-    return json({ list: [...found.values()] });
+    // ask — пропозиція за «Можно попробовать»: { state: got | sent | no, game, i }; can — можна запропонувати
+    return json({ list: [...found.values()].map(({ q, canAsk, ...x }) => {
+      const ask = x.m === 1 ? hotAsk(games, x.level, q, side, now) : null;
+      return { ...x, ask, can: canAsk && !ask && !x.cps.some((c) => !c.done) };
+    }) });
   }
   // Роздача питань для виклику: ключі й тексти, гра ще не почалась
   if (m === 'GET' && rest === '/deal') {
@@ -5497,7 +5536,7 @@ async function hotRoute(req, env, side, rest, notify) {
     if (!row) throw fail(409, 'gone');
     const end = JSON.parse(row.mood);
     const i = Number(b.i);
-    if (end.v !== 2 || !Number.isInteger(i) || end.match[i] !== 2) throw fail(400, 'coupon');
+    if (!Number.isInteger(i) || !hotCoupled(end, i)) throw fail(400, 'coupon');
     if (b.act !== 'claim' && b.act !== 'done') throw fail(400, 'coupon');
     const c = { ...(end.cp?.[i] || {}) };
     // Предʼявив один — виконує другий, а підтверджує той, хто предʼявив
@@ -5513,6 +5552,41 @@ async function hotRoute(req, env, side, rest, notify) {
       if (reaches) notify.send(other(side), hotNote(side, b.act === 'claim' ? 'claim' : 'used'));
     }
     return json({ coupon: { i, ...c } });
+  }
+  // «Можно попробовать»: ask — предложить, yes / no — відповідь другого. «Пока нет» — тихо, без push.
+  // Запропонували обоє — це теж «Давай»
+  if (m === 'POST' && rest === '/offer') {
+    const i = Number(b.i);
+    const rows = (await db.prepare("SELECT id, mood FROM marks WHERE kind = 'hot' ORDER BY at DESC LIMIT 200").all()).results;
+    const games = rows.map((r) => JSON.parse(r.mood));
+    let end = games.find((x) => x.id === String(b.id || ''));
+    if (!end) throw fail(409, 'gone');
+    if (!['ask', 'yes', 'no'].includes(b.act) || end.v !== 2 || !Number.isInteger(i) || end.match[i] !== 1) throw fail(400, 'offer');
+    if (!xxxOk(end.level)) throw fail(403, 'consent');
+    let at = i;
+    let act = b.act;
+    if (act === 'ask') {
+      const q = end.qs[i];
+      const live = (g) => { const k = g.level === end.level ? g.qs.indexOf(q) : -1; return k >= 0 && hotCoupled(g, k) && !g.cp?.[k]?.done; };
+      if (hotCoupled(end, i) || games.some(live)) throw fail(409, 'coupon');
+      const ask = hotAsk(games, end.level, q, side, now);
+      if (ask?.state === 'sent') return json({ state: 'sent' });
+      if (ask?.state === 'no') throw fail(409, 'later');
+      if (ask) { end = games.find((x) => x.id === ask.game); at = ask.i; act = 'yes'; }
+    } else {
+      const o = end.offer?.[i];
+      if (o?.by === side) throw fail(403, 'forbidden');
+      if (o?.ans === act) return json({ state: act });
+      if (offerState(o, side, now) !== 'got') throw fail(409, 'gone');
+    }
+    const next = act === 'ask' ? { by: side, at: now } : { ...end.offer[at], ans: act, ansAt: now };
+    const was = rows.find((r) => r.id === `hot-${end.id}`);
+    const done = await db.prepare('UPDATE marks SET mood = ? WHERE id = ? AND mood = ?')
+      .bind(JSON.stringify({ ...end, offer: { ...(end.offer || {}), [at]: next } }), was.id, was.mood).run();
+    // Рядок щойно змінив другий — хай телефон перечитає
+    if (!done.meta.changes) throw fail(409, 'busy');
+    if (reaches && act !== 'no') notify.send(other(side), offerNote(side, act));
+    return json({ state: act === 'ask' ? 'sent' : act });
   }
   throw fail(404, 'not found');
 }
@@ -8203,6 +8277,12 @@ function hotNote(from, what) {
   if (what === 'claim') return { tag: 'gwish', go: 'letter', title: '📩 Купон предъявлен', body: sender(from, 'Он предъявляет ваш общий купон 😏 Пора исполнять', 'Она предъявляет ваш общий купон 😏 Пора исполнять') };
   if (what === 'used') return { tag: 'gwish', go: 'letter', title: '🔥 Купон исполнен', body: sender(from, 'Он отметил ваш общий купон — было жарко', 'Она отметила ваш общий купон — было жарко') };
   return { ...base, body: 'Ответы открылись — посмотри, где совпало' };
+}
+
+// «Можно попробовать»: пропозиція і «Давай» — без тексту
+function offerNote(from, act) {
+  if (act === 'yes') return { tag: 'hot-offer', go: 'plans', title: '🔥 Давай!', body: sender(from, 'Он согласен попробовать — купон в «Планах»', 'Она согласна попробовать — купон в «Планах»') };
+  return { tag: 'hot-offer', go: 'letter', title: '✨ Попробуем?', body: sender(from, 'Он кое-что предлагает — посмотри в чате', 'Она кое-что предлагает — посмотри в чате') };
 }
 
 function captainNote(from, quote) {

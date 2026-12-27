@@ -7183,6 +7183,7 @@ button.dice-die.is-big:active { transform: scale(.94); }
 .screen.is-chat:has(.cbar-text:focus) .cdue-card:not(.is-strip, .is-mini) { padding-block: 8px; }
 /* Спершу — вузька смужка із заголовком (couponbar.js): тап розгортає кнопки, ще тап по заголовку — згортає */
 .cdue-card:not(.is-strip) > button.cdue-title { display: block; width: 100%; cursor: pointer; }
+.cdue-card.is-offer { rotate: none; }
 .cdue-card.is-mini[data-grow] { padding: 0 14px; }
 .cdue-card.is-mini[data-grow] .cdue-title { min-height: 36px; font-size: 1.25rem; }
 .cdue-card:not(.is-strip) > .cdue-title::after { content: ' ⌄'; }
@@ -7221,21 +7222,26 @@ button.dice-die.is-big:active { transform: scale(.94); }
 .plan-shelf-box { position: relative; }
 .plan-shelf { display: flex; align-items: flex-start; gap: 8px; margin: 0 -11px; padding: 2px 11px 6px; background: #3A0A1F; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 11px; scrollbar-width: none; overscroll-behavior-x: contain; }
 .plan-shelf::-webkit-scrollbar { display: none; }
-.plan-shelf-next { position: absolute; z-index: 1; top: 57px; right: -7px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0 0 3px; border: 0; border-radius: 50%; background: #E8C06A; color: #3A0A1F; font: 700 1.6rem/1 var(--ui); cursor: pointer; }
+.plan-shelf-next { position: absolute; z-index: 1; top: 47px; right: -7px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0 0 3px; border: 0; border-radius: 50%; background: #E8C06A; color: #3A0A1F; font: 700 1.6rem/1 var(--ui); cursor: pointer; }
 .plan-shelf-next::after { content: ''; position: absolute; inset: -4px; }
-.plan-shelf-fade { position: absolute; top: 2px; right: -11px; width: 48px; height: 146px; background: linear-gradient(90deg, rgba(58, 10, 31, 0), #3A0A1F); pointer-events: none; }
+.plan-shelf-fade { position: absolute; top: 2px; right: -11px; width: 48px; height: 126px; background: linear-gradient(90deg, rgba(58, 10, 31, 0), #3A0A1F); pointer-events: none; }
 .plan-shelf-next[hidden], .plan-shelf-next:disabled, .plan-shelf-next:is([hidden], :disabled) + .plan-shelf-fade { display: none; }
-.plan-coupon { flex: 0 0 min(200px, 62%); display: flex; flex-direction: column; align-items: flex-start; gap: 5px; height: 146px; padding: 10px; border: 1px solid #6E403A; border-radius: 14px; background: #481B2F; color: inherit; font: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; }
-.plan-coupon:only-child { flex-basis: 100%; }
+.plan-coupon { flex: 0 0 min(160px, 46%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 126px; padding: 8px; border: 1px solid #6E403A; border-radius: 14px; background: #481B2F; color: inherit; font: inherit; text-align: center; cursor: pointer; scroll-snap-align: start; }
+.plan-coupon:only-child { flex-basis: 100%; height: auto; min-height: 76px; }
 .plan-coupon:focus-visible, .plan-shelf-next:focus-visible { outline: 2px solid #E8C06A; outline-offset: 1px; }
 .plan-coupon.is-done { color: #D3B7AE; }
 .plan-coupon-dice { flex: none; display: flex; gap: 3px; }
 .plan-coupon-dice i { display: grid; place-items: center; width: 30px; height: 30px; border: 1.5px solid #E8C06A; border-radius: 8px; font-style: normal; font-size: 17px; background: #F9E7E7; color: #3A0A1F; }
-.plan-coupon small { flex: none; color: #B99C97; font-size: .75rem; line-height: 1.25; }
-.plan-coupon-what { width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: .92rem; line-height: 1.25; }
-.plan-coupon .plan-coupon-stars { flex: none; margin-top: auto; color: #ffb36b; font-size: .8rem; }
-.plan-hit.is-open { height: auto; min-height: 146px; }
-.plan-hit.is-open .plan-coupon-what { display: block; }
+.plan-coupon small { flex: none; max-width: 100%; overflow: hidden; color: #C9AEA8; font-size: .75rem; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
+.plan-coupon-what { flex: none; width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 1rem; font-weight: 600; line-height: 1.2; }
+.plan-coupon-what:first-child { -webkit-line-clamp: 4; }
+.plan-hit .plan-coupon-what { -webkit-line-clamp: 3; }
+.plan-coupon .plan-coupon-stars { color: #ffb36b; }
+.plan-hit.is-open { border-color: #E8C06A; }
+.plan-hit-more { display: grid; gap: 8px; margin: 2px 0 6px; padding: 12px; border: 1px solid #6E403A; border-radius: 14px; background: #481B2F; }
+.plan-hit-more p { margin: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.plan-hit-more small { color: #C9AEA8; }
+.plan-hit-more .cdue-btn { font-size: .875rem; cursor: pointer; }
 .plan-dir { margin: 10px 0 6px; font: 700 1rem/1.2 var(--ui); color: rgba(251, 233, 208, .75); }
 .plan-dir { display: flex; align-items: center; gap: 8px; }
 /* Хто робить → кому: ♀ → ♂ */
