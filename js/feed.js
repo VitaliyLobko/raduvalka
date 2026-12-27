@@ -13,7 +13,7 @@ import { sfx } from './sound.js';
 import { saveMeme } from './memesave.js';
 import { moodWord } from './checkin.js';
 import { ask } from './ask.js';
-import { freeMe, saveFree, paintFree } from './free.js';
+import { freeMe, saveFree, paintFree, hereNote } from './free.js';
 import { duelCard, duelSig, openDuel, gwishCard, duelKind } from './duelfeed.js';
 import { ticketCard } from './ticket.js';
 import { safeCard } from './safecard.js';
@@ -486,7 +486,7 @@ export function chatTitle() {
   });
   const head = h('div', { class: 'chat-head is-calls', role: 'group', 'aria-label': 'Письма' },
     h('div', { class: 'chat-head-acts' }, callBtn(true), callBtn(false)), free,
-    h('p', { class: 'chat-free-note', 'aria-live': 'polite' }), more);
+    h('p', { class: 'chat-free-note', 'aria-live': 'polite' }), hereNote(), more);
   paintFree(head);
   return head;
 }

@@ -7588,6 +7588,13 @@ body.is-test::before {
 .chat-head.is-their-free .chat-free-btn::before { width: 12px; height: 12px; margin: 0; vertical-align: middle; }
 [data-dark] .chat-free-note { color: #7BE3A4; }
 .chat-free-note:empty { display: none; }
+/* «была в 14:32» — коли другий востаннє заходив; «может говорить» займає це місце */
+.chat-here { flex: none; display: grid; justify-items: center; align-content: center; min-height: 44px; margin-right: auto; padding: 0 2px; border: 0; background: none; color: var(--ink-soft); font: 600 .75rem/1.2 var(--ui); white-space: nowrap; cursor: pointer; }
+.chat-free-btn:has(~ .chat-here:not([hidden])) { margin-right: 0; }
+.chat-here.is-on { color: #1F8A4C; }
+[data-dark] .chat-here.is-on { color: #7BE3A4; }
+.chat-here[hidden], .chat-head.is-their-free .chat-here { display: none; }
+@media (max-width: 379px) { .chat-here { font-size: .69rem; padding: 0; } .chat-head:not(.is-their-free) .chat-free-btn { padding: 0 9px 0 8px; font-size: .8rem; } .chat-free-btn::before { margin-right: 5px; } }
 /* Фото-сюрприз: кнопка в редакторі, закрите фото в чаті, пазл і стирашка (js/surprise.js) */
 .ph-wrap { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: rgba(255, 255, 255, .86); font-size: 1.375rem; line-height: 1; cursor: pointer; }
 .ph-wrap.is-on { border-color: #F2B53A; background: #FFF4D6; box-shadow: 0 0 0 3px rgba(242, 181, 58, .3); }

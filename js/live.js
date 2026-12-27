@@ -8,7 +8,7 @@ import { loadPlace } from './place.js';
 import { bellArrived, bellAnswered } from './bell.js';
 import { setSwap } from './swap.js';
 import { arrowArrived, moonArrived } from './depth.js';
-import { setFree } from './free.js';
+import { setFree, setHere } from './free.js';
 import { duoArrived } from './duo.js';
 import { pullSeen, pushSeen } from './seensync.js';
 
@@ -70,7 +70,9 @@ export async function check() {
   last = Date.now();
   try {
     // Мітку питаємо й тоді, коли оновлення чекає, — інакше «Нужна помощь» не дійшла б, поки відкрито лист
-    const { v, partnerPush, sos, bell, swap, bellAns, arrow, arrowArt, call, free, duo, place, pop, moon, seenAt, clink } = await get('pulse');
+    const { v, partnerPush, sos, bell, swap, bellAns, arrow, arrowArt, call, free, duo, place, pop, moon, seenAt, clink, here } = await get('pulse?here=1');
+    // «Была в 14:32» / «сейчас тут»; старий сервер поля не має
+    if (here) setHere(here);
     // Інший мій пристрій щось уже бачив — врахувати до показу нового; своє бачене — на сервер
     await pullSeen(seenAt);
     pushSeen();

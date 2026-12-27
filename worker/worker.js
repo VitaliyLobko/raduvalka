@@ -318,7 +318,9 @@ async function route(req, env, ctx, info = {}) {
   if (!dev && env.LINK_ONLY === '1' && !linkOnlyOk(m, path)) return json({ error: 'link-only', side }, 403);
 
   if (m === 'GET' && path === 'pulse') {
-    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon, seenAt, clink] = await Promise.all([
+    // here=1 шле лише відкрита на екрані Радовалка (не push і не Звонилка)
+    if (url.searchParams.get('here') === '1') await markHere(env.DB, side);
+    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon, seenAt, clink, here] = await Promise.all([
       getDoc(env.DB, `pulse:${side}`),
       hasPush(env.DB, other(side)),
       // «Нужна помощь» — окрема мітка: телефон малює її одразу, навіть коли решта оновлення чекає
@@ -342,8 +344,9 @@ async function route(req, env, ctx, info = {}) {
       env.DB.prepare('SELECT updated FROM docs WHERE k = ?').bind(`seen:${side}`).first('updated'),
       // «Чокнуться» наживо: другий відкрив екран із келихами й чекає
       getDoc(env.DB, `clink:${other(side)}`),
+      hereOf(env.DB, side),
     ]);
-    return json({ seenAt: seenAt || 0, v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0, arrowArt: arrow?.art || null,
+    return json({ here, seenAt: seenAt || 0, v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0, arrowArt: arrow?.art || null,
       call: ringingFor(call, side), free, duo: duoBrief(duo), place: place || 0, pop: pop || null, moon: moon?.at || 0, clink: clinkCall(clink) });
   }
 
@@ -389,6 +392,7 @@ async function route(req, env, ctx, info = {}) {
       swap: liveSwap(await getDoc(env.DB, 'swap')),
       // «Могу говорить»: до котрої вільні я й другий (0 — ні)
       free: await freeOf(env.DB, side),
+      here: await hereOf(env.DB, side),
       // Стріла Стрільця від другого (мітка часу) — телефон зіграє її, якщо ще не бачив
       ...(await getDoc(env.DB, `arrow:${side}`).then((a) => ({ arrow: a?.at || 0, arrowArt: a?.art || null }))),
       // «Спокойной ночи» через Луну від другого — телефон покаже, якщо ще не бачив
@@ -8213,6 +8217,17 @@ function bellNote(from) {
 }
 // «🟢 Могу говорить»: не довше за пів доби; { me, them } — до котрої вільні (минуле — 0)
 const FREE_MAX_MS = 12 * 3600e3;
+// «Была в 14:32»: коли Радовалка другого востаннє була на екрані; on — просто зараз.
+// Пишемо не частіше разу на 45 с, тож on — запас у два такі кроки
+const HERE_STEP = 45e3;
+async function markHere(db, side) {
+  const now = Date.now();
+  if (now - ((await getDoc(db, `here:${side}`)) || 0) >= HERE_STEP) await putDoc(db, `here:${side}`, now);
+}
+async function hereOf(db, side) {
+  const at = (await getDoc(db, `here:${other(side)}`)) || 0;
+  return { at, on: Date.now() - at < HERE_STEP * 2 };
+}
 async function freeOf(db, side) {
   const [me, them] = await Promise.all([getDoc(db, `free:${side}`), getDoc(db, `free:${other(side)}`)]);
   const now = Date.now();

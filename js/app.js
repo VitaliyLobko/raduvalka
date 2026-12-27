@@ -6,7 +6,7 @@ import { forgetSecret, hasSecret, seal, sealBlob } from './seal.js';
 import { VERSION, NEWS } from './version.js';
 import { takeSeen } from './seensync.js';
 import { perfWatch, perfMark, perfPause, perfAt } from './perfmark.js';
-import { setFree } from './free.js';
+import { setFree, setHere } from './free.js';
 import { mascotImg, petName, petFor, petLine, loadPets, firstPose, letterPose } from './icons.js';
 import { openWrite, prewarmWrite } from './write.js';
 import { US, HER, HIS, AVIN, AVONA } from './usphoto.js';
@@ -1168,6 +1168,7 @@ async function start() {
     perfAt('data');
     perfMark('boot');
     setFree(DATA.free);
+    setHere(DATA.here);
     setGeomag(DATA.geomag);
     setWx(DATA.wx);
     setWx2(DATA.wx2);
