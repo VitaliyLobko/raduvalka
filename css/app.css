@@ -7216,21 +7216,28 @@ button.dice-die.is-big:active { transform: scale(.94); }
 .plan-coupons-head[aria-expanded="true"] { margin-bottom: 8px; }
 .plan-coupons-head b { font: 700 1.4rem/1.15 var(--hand); color: #F3CD85; }
 .plan-coupons-hide { padding: 2px 10px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .08); color: rgba(251, 233, 208, .75); font-size: .8rem; cursor: pointer; }
-/* Рядки купонів і збігів: без тіней, шарів і власного гортання — щоб сторінка гортала легко */
-.plan-lines { display: grid; grid-template-columns: minmax(0, 1fr); }
-.plan-coupon { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 2px; border: 0; border-bottom: 1px solid rgba(232, 192, 106, .22); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.plan-coupon:last-child { border-bottom: 0; }
-.plan-coupon:focus-visible, .plan-more button:focus-visible { outline: 2px solid #E8C06A; outline-offset: 2px; border-radius: 8px; }
+/* Полиця купонів і збігів: плитки сталої висоти, без тіней і накладок поверх стрічки — щоб гортання було легким */
+.plan-shelf-head { display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
+.plan-shelf-next { width: 44px; height: 40px; margin-left: auto; padding: 0 0 4px; border: 0; background: none; color: #E8C06A; font: 700 2rem/1 var(--ui); cursor: pointer; }
+.plan-shelf-next:disabled { opacity: .25; }
+/* У «шторці» заголовок — сам summary: «›» стає в його рядок */
+.plan-wait > .plan-shelf-head { position: relative; height: 40px; margin-top: -44px; margin-bottom: 4px; pointer-events: none; }
+.plan-wait > .plan-shelf-head > .plan-shelf-next { pointer-events: auto; }
+.plan-shelf-next[hidden] { display: none; }
+.plan-shelf { display: flex; align-items: flex-start; gap: 8px; margin: 0 -12px; padding: 2px 12px 8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 12px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.plan-shelf::-webkit-scrollbar { display: none; }
+.plan-coupon { flex: 0 0 min(190px, 60%); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; height: 136px; padding: 10px 12px; border: 1px solid rgba(232, 192, 106, .35); border-radius: 14px; background: #4A1330; color: inherit; font: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; }
+.plan-coupon:only-child { flex-basis: 100%; }
+.plan-coupon:focus-visible, .plan-shelf-next:focus-visible { outline: 2px solid #E8C06A; outline-offset: 1px; }
 .plan-coupon.is-done { opacity: .75; }
-.plan-coupon-icons { flex: none; min-width: 26px; font-size: 1.15rem; letter-spacing: -.12em; text-align: center; }
-.plan-coupon-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .95rem; line-height: 1.3; }
-.plan-coupon-state { flex: none; max-width: 48%; color: #F3CD85; font-size: .75rem; line-height: 1.2; text-align: right; }
-.plan-hit-when { display: none; margin-top: 2px; color: rgba(251, 233, 208, .65); font-size: .75rem; }
-.plan-hit.is-open .plan-coupon-what { white-space: normal; overflow-wrap: anywhere; }
+.plan-coupon-icons { flex: none; font-size: 1.3rem; line-height: 1.2; }
+.plan-coupon-what { width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: .92rem; line-height: 1.25; }
+.plan-coupon-state { margin-top: auto; color: #F3CD85; font-size: .75rem; line-height: 1.2; }
+.plan-hit-when { display: none; margin-top: 4px; color: rgba(251, 233, 208, .65); font-size: .75rem; }
+.plan-hit.is-open { height: auto; min-height: 136px; }
+.plan-hit.is-open .plan-coupon-what { display: block; }
 .plan-hit.is-open .plan-hit-when { display: block; }
-.plan-more { display: flex; justify-content: center; gap: 12px; }
-.plan-more button { min-height: 44px; padding: 0 14px; border: 0; background: none; color: #F3CD85; font: 700 .88rem var(--ui); cursor: pointer; }
-.plan-dir { margin: 10px 0 6px; font: 700 1rem/1.2 var(--ui); color: rgba(251, 233, 208, .75); }
+.plan-dir { margin: 0; font: 700 1rem/1.2 var(--ui); color: rgba(251, 233, 208, .75); }
 .plan-dir { display: flex; align-items: center; gap: 8px; }
 /* Хто робить → кому: ♀ → ♂ */
 .cdir { display: inline-flex; align-items: center; gap: 3px; color: #F3CD85; font: 400 1.05rem/1 var(--ui); }
