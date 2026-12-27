@@ -81,18 +81,38 @@ function fold(key, summary, ...children) {
   return el;
 }
 
-// Полиця, як у «Хотелках»: плитки в ряд, гортаються вбік — довгий список не розтягує екран
-// Є що гортати — справа затемнення й «›»; видно останню плитку — зникають (стежить IntersectionObserver, не scroll)
-function shelf(tiles) {
-  const row = h('div', { class: 'plan-shelf' }, ...tiles);
-  if (tiles.length < 2) return row;
-  const next = h('button', { type: 'button', class: 'plan-shelf-next', 'aria-label': 'Листать дальше',
-    onclick: () => row.scrollBy({ left: row.clientWidth * 0.7, behavior: reduceMotion ? 'auto' : 'smooth' }) }, '›');
-  const box = h('div', { class: 'plan-shelf-box is-more' }, row, next);
-  new IntersectionObserver(([e]) => box.classList.toggle('is-more', !e.isIntersecting), { root: row, threshold: 0.9 }).observe(tiles[tiles.length - 1]);
+// Список рядків: спершу три, решта — «ещё N» порціями, щоб і сотня купонів не розтягувала екран і не гальмувала.
+// Полиця вбік (0.7.328–330) на телефоні пригальмовувала гортання сторінки
+const FIRST = 3;
+const PORTION = 20;
+// Скільки рядків розгорнуто: перемальовка екрана не має згортати
+const more = new Map();
+function lines(key, items, row) {
+  const box = h('div', { class: 'plan-lines' });
+  const draw = (from = 0) => {
+    const n = Math.min(items.length, more.get(key) || FIRST);
+    box.querySelector('.plan-more')?.remove();
+    if (!from) box.replaceChildren();
+    box.append(...items.slice(from, n).map(row));
+    const left = items.length - n;
+    if (!left && n <= FIRST) return;
+    box.append(h('div', { class: 'plan-more' },
+      left ? h('button', { type: 'button', onclick: () => {
+        more.set(key, n + PORTION);
+        draw(n);
+        // Кнопка під пальцем зникла — фокус на перший новий рядок
+        box.children[n]?.focus({ preventScroll: true });
+      } }, `ещё ${Math.min(left, PORTION)}${left > PORTION ? ` из ${left}` : ''} ▾`) : null,
+      n > FIRST ? h('button', { type: 'button', onclick: () => {
+        more.delete(key);
+        draw();
+        box.scrollIntoView({ block: 'nearest' });
+      } }, 'свернуть ▴') : null));
+  };
+  draw();
   return box;
 }
-// Згорнутий розділ плиток не будує зовсім — лише коли розгорнуть
+// Згорнутий розділ рядків не будує зовсім — лише коли розгорнуть
 function lazyFold(key, summary, make) {
   const el = fold(key, summary);
   const fill = () => { if (el.open && el.children.length < 2) el.append(make()); };
@@ -604,34 +624,34 @@ function couponsBlock(screen) {
     const seen = list.map((raw) => ({ ...withQueue({ ...raw, src: raw.src || 'dice' }), raw }));
     const openOnes = seen.filter((c) => !c.done);
     const done = seen.filter((c) => c.done);
-    // Хто кому — у заголовку полиці; на плитці — чий хід (у колекції — хто кому робив)
+    // Хто кому — у заголовку списку; у рядку — чий хід (у колекції — хто кому робив)
     const stateOf = (c) => ({
-      me: c.claimed ? '👉 Твой ход: исполни' : `Ждём, когда ${partner} предъявит`,
-      them: c.claimed ? answerText(c) || '⏳ Ждём исполнения' : '👉 Твой ход: предъяви',
-      both: 'Предъявить может любой',
+      me: c.claimed ? ['👉 Исполни', 'Твой ход: исполни'] : ['⏳ Ждём', `Ждём, когда ${partner} предъявит`],
+      them: c.claimed ? [answerText(c) || '⏳ Ждём', answerText(c) || 'Ждём исполнения'] : ['👉 Предъяви', 'Твой ход: предъяви'],
+      both: ['👉 Любой из вас', 'Предъявить может любой'],
     }[doerOf(c)]);
-    // Своя полиця для кожного напрямку; те, де хід мій, — першими
+    // Свій список для кожного напрямку; те, де хід мій, — першими
     const myTurn = (c) => (doerOf(c) === 'me') === !!c.claimed;
     const byDoer = (items) => ['them', 'me', 'both'].flatMap((d) => {
       const some = items.filter((c) => doerOf(c) === d).sort((a, b) => myTurn(b) - myTurn(a));
-      return some.length ? [h('h3', { class: `plan-dir is-${d}`, 'aria-label': `${doerText(some[0])}: ${some.length}` }, doerMark(some[0]), `· ${some.length}`), shelf(some.map(row))] : [];
+      return some.length ? [h('h3', { class: `plan-dir is-${d}`, 'aria-label': `${doerText(some[0])}: ${some.length}` }, doerMark(some[0]), `· ${some.length}`), lines(`coupons-${d}`, some, row)] : [];
     });
     // Купони «🎫 Лотереи», «🔐 Сейфа» й «🔥 Совпадёт?» — свій екран (свої запити); кубикові — повтор кидка
-    const row = (c) => h('button', { type: 'button', class: `plan-coupon${c.done ? ' is-done' : ''}`, onclick: async () => {
+    const row = (c) => h('button', { type: 'button', class: `plan-coupon${c.done ? ' is-done' : ''}`, 'aria-label': c.done ? null : `${c.text}. ${stateOf(c)[1]}`, onclick: async () => {
       const after = () => { if (alive(screen)) renderPlans(screen); };
       if (c.src === 'hot' || c.src === 'ticket' || c.src === 'safe') { (await import('./coupon.js')).couponShow(c.raw, after); return; }
       const { diceShow } = await import('./dice.js');
       diceShow(c.raw, after, { id: c.id });
     } },
-      h('span', { class: 'plan-coupon-dice', 'aria-hidden': 'true' }, ...(c.icons || []).map((ic) => h('i', {}, ic))),
-      h('span', { class: 'plan-coupon-text' }, h('small', {}, c.done ? doerMark(c) : stateOf(c)), h('span', { class: 'plan-coupon-what' }, c.text)),
-      c.done ? h('b', { class: 'plan-coupon-stars' }, c.stars ? `🔥${'★'.repeat(c.stars)}` : '✓') : null);
+      h('span', { class: 'plan-coupon-icons', 'aria-hidden': 'true' }, (c.icons?.length ? c.icons : ['💌']).join('')),
+      h('span', { class: 'plan-coupon-what' }, c.text),
+      h('small', { class: 'plan-coupon-state' }, ...(c.done ? [doerMark(c), c.stars ? ` 🔥${'★'.repeat(c.stars)}` : ' ✓'] : [stateOf(c)[0]])));
     box.replaceChildren(
       h('button', { type: 'button', class: 'plan-coupons-head', 'aria-expanded': String(!hidden), onclick: () => setHidden(!hidden) },
         h('b', {}, `🎲 ${isTogether() ? 'Наши купоны' : 'Купоны на встречу'}${openOnes.length ? ` · ${openOnes.length}` : ''}`), h('span', { class: 'plan-coupons-hide', 'aria-hidden': 'true' }, hidden ? '▾' : '▴')),
       ...(hidden ? [] : [
       ...(openOnes.length ? byDoer(openOnes) : [h('p', { class: 'hint' }, 'Все купоны исполнены 🔥 Бросай новые в «Играх» → «Для двоих» → «Кубики»')]),
-      ...(done.length ? [lazyFold('coupons-done', `💌 Наша коллекция · ${done.length}`, () => shelf(done.map(row)))] : [])]));
+      ...(done.length ? [lazyFold('coupons-done', `💌 Наша коллекция · ${done.length}`, () => lines('coupons-done', done, row))] : [])]));
   };
   if (dice) { shown = JSON.stringify(dice); paint(); }
   // Свіже з сервера — перемальовуємо, лише якщо щось змінилось
@@ -672,9 +692,11 @@ function matchesBlock(screen) {
   const row = (x) => {
     const when = `${MATCH[x.m][0]} ${MATCH[x.m][1]} · ${dayMonth(x.at)}${x.times > 1 ? ` · совпало ${x.times} ${x.times % 10 >= 2 && x.times % 10 <= 4 && (x.times % 100 < 12 || x.times % 100 > 14) ? 'раза' : 'раз'}` : ''}`;
     const st = status(x);
-    // Довгий текст обрізано — тап показує весь
-    return h('button', { type: 'button', class: 'plan-coupon plan-hit', onclick: (e) => e.currentTarget.classList.toggle('is-open') },
-      h('span', { class: 'plan-coupon-text' }, h('small', {}, when), h('span', { class: 'plan-coupon-what' }, x.text), st ? h('small', { class: 'plan-hit-state' }, st) : null));
+    // Рядок обрізано — тап показує весь текст і коли збіглось
+    return h('button', { type: 'button', class: 'plan-coupon plan-hit', 'aria-expanded': 'false', onclick: (e) => e.currentTarget.setAttribute('aria-expanded', String(e.currentTarget.classList.toggle('is-open'))) },
+      h('span', { class: 'plan-coupon-icons', 'aria-hidden': 'true' }, MATCH[x.m][0]),
+      h('span', { class: 'plan-coupon-what' }, x.text, h('small', { class: 'plan-hit-when' }, when)),
+      st ? h('small', { class: 'plan-coupon-state' }, st) : null);
   };
   const paint = () => {
     const list = hotHits || [];
@@ -686,7 +708,7 @@ function matchesBlock(screen) {
     const byBest = (a, b) => (b.m - a.m) || (b.at - a.at);
     box.replaceChildren(head, ...HOT_LEVELS.map(([lvl, icon, name]) => {
       const mine = list.filter((x) => x.level === lvl).sort(byBest);
-      return mine.length ? lazyFold(`match-${lvl}`, `${icon} ${name} · ${mine.length}`, () => shelf(mine.map(row))) : null;
+      return mine.length ? lazyFold(`match-${lvl}`, `${icon} ${name} · ${mine.length}`, () => lines(`match-${lvl}`, mine, row)) : null;
     }).filter(Boolean));
   };
   let shown = '';
