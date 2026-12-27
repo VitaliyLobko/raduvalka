@@ -82,11 +82,11 @@ function fold(key, summary, ...children) {
 }
 
 // Полиця, як у «Хотелках»: плитки однакової висоти в ряд, гортаються вбік. Легка для телефона: будуємо порціями
-// (наступна — коли видно передостанню), нічого не лежить поверх стрічки — «›» живе в рядку заголовка
+// (наступна — коли видно передостанню); збоку — затемнення й «›», у кінці стрічки зникають
 const PORTION = 8;
 // Де стояла полиця й скільки плиток збудовано — перемальовка екрана не має відкидати на початок
 const spots = new Map();
-function shelf(key, items, row, title = []) {
+function shelf(key, items, row) {
   const line = h('div', { class: 'plan-shelf' });
   const next = h('button', { type: 'button', class: 'plan-shelf-next', 'aria-label': 'Листать дальше', hidden: items.length < 2,
     onclick: () => line.scrollBy({ left: line.clientWidth * 0.7, behavior: reduceMotion ? 'auto' : 'smooth' }) }, '›');
@@ -109,12 +109,12 @@ function shelf(key, items, row, title = []) {
     clearTimeout(timer);
     timer = setTimeout(() => spots.set(key, { x: line.scrollLeft, n: line.childElementCount }), 150);
   }, { passive: true });
-  return [h('div', { class: 'plan-shelf-head' }, ...title, next), line];
+  return h('div', { class: 'plan-shelf-box' }, line, next, h('i', { class: 'plan-shelf-fade', 'aria-hidden': 'true' }));
 }
 // Згорнутий розділ плиток не будує зовсім — лише коли розгорнуть
 function lazyFold(key, summary, make) {
   const el = fold(key, summary);
-  const fill = () => { if (el.open && el.children.length < 2) el.append(...make()); };
+  const fill = () => { if (el.open && el.children.length < 2) el.append(make()); };
   el.addEventListener('toggle', fill);
   fill();
   return el;
@@ -625,26 +625,27 @@ function couponsBlock(screen) {
     const done = seen.filter((c) => c.done);
     // Хто кому — у заголовку полиці; на плитці — чий хід (у колекції — хто кому робив)
     const stateOf = (c) => ({
-      me: c.claimed ? ['👉 Исполни', 'Твой ход: исполни'] : ['⏳ Ждём', `Ждём, когда ${partner} предъявит`],
-      them: c.claimed ? [answerText(c) || '⏳ Ждём', answerText(c) || 'Ждём исполнения'] : ['👉 Предъяви', 'Твой ход: предъяви'],
-      both: ['👉 Любой из вас', 'Предъявить может любой'],
+      me: c.claimed ? '👉 Твой ход: исполни' : `Ждём, когда ${partner} предъявит`,
+      them: c.claimed ? answerText(c) || '⏳ Ждём исполнения' : '👉 Твой ход: предъяви',
+      both: 'Предъявить может любой',
     }[doerOf(c)]);
     // Своя полиця для кожного напрямку; те, де хід мій, — першими
     const myTurn = (c) => (doerOf(c) === 'me') === !!c.claimed;
     const byDoer = (items) => ['them', 'me', 'both'].flatMap((d) => {
       const some = items.filter((c) => doerOf(c) === d).sort((a, b) => myTurn(b) - myTurn(a));
-      return some.length ? shelf(`coupons-${d}`, some, row, [h('h3', { class: `plan-dir is-${d}`, 'aria-label': `${doerText(some[0])}: ${some.length}` }, doerMark(some[0]), `· ${some.length}`)]) : [];
+      return some.length ? [h('h3', { class: `plan-dir is-${d}`, 'aria-label': `${doerText(some[0])}: ${some.length}` }, doerMark(some[0]), `· ${some.length}`), shelf(`coupons-${d}`, some, row)] : [];
     });
     // Купони «🎫 Лотереи», «🔐 Сейфа» й «🔥 Совпадёт?» — свій екран (свої запити); кубикові — повтор кидка
-    const row = (c) => h('button', { type: 'button', class: `plan-coupon${c.done ? ' is-done' : ''}`, 'aria-label': c.done ? null : `${c.text}. ${stateOf(c)[1]}`, onclick: async () => {
+    const row = (c) => h('button', { type: 'button', class: `plan-coupon${c.done ? ' is-done' : ''}`, onclick: async () => {
       const after = () => { if (alive(screen)) renderPlans(screen); };
       if (c.src === 'hot' || c.src === 'ticket' || c.src === 'safe') { (await import('./coupon.js')).couponShow(c.raw, after); return; }
       const { diceShow } = await import('./dice.js');
       diceShow(c.raw, after, { id: c.id });
     } },
-      h('span', { class: 'plan-coupon-icons', 'aria-hidden': 'true' }, (c.icons?.length ? c.icons : ['💌']).join('')),
+      c.icons?.length ? h('span', { class: 'plan-coupon-dice', 'aria-hidden': 'true' }, ...c.icons.map((ic) => h('i', {}, ic))) : null,
+      h('small', {}, c.done ? doerMark(c) : stateOf(c)),
       h('span', { class: 'plan-coupon-what' }, c.text),
-      h('small', { class: 'plan-coupon-state' }, ...(c.done ? [doerMark(c), c.stars ? ` 🔥${'★'.repeat(c.stars)}` : ' ✓'] : [stateOf(c)[0]])));
+      c.done ? h('b', { class: 'plan-coupon-stars' }, c.stars ? `🔥${'★'.repeat(c.stars)}` : '✓') : null);
     box.replaceChildren(
       h('button', { type: 'button', class: 'plan-coupons-head', 'aria-expanded': String(!hidden), onclick: () => setHidden(!hidden) },
         h('b', {}, `🎲 ${isTogether() ? 'Наши купоны' : 'Купоны на встречу'}${openOnes.length ? ` · ${openOnes.length}` : ''}`), h('span', { class: 'plan-coupons-hide', 'aria-hidden': 'true' }, hidden ? '▾' : '▴')),
@@ -691,11 +692,11 @@ function matchesBlock(screen) {
   const row = (x) => {
     const when = `${MATCH[x.m][0]} ${MATCH[x.m][1]} · ${dayMonth(x.at)}${x.times > 1 ? ` · совпало ${x.times} ${x.times % 10 >= 2 && x.times % 10 <= 4 && (x.times % 100 < 12 || x.times % 100 > 14) ? 'раза' : 'раз'}` : ''}`;
     const st = status(x);
-    // Плитку обрізано — тап показує весь текст і коли збіглось
+    // Плитку обрізано — тап показує весь текст
     return h('button', { type: 'button', class: 'plan-coupon plan-hit', 'aria-expanded': 'false', onclick: (e) => e.currentTarget.setAttribute('aria-expanded', String(e.currentTarget.classList.toggle('is-open'))) },
-      h('span', { class: 'plan-coupon-icons', 'aria-hidden': 'true' }, MATCH[x.m][0]),
-      h('span', { class: 'plan-coupon-what' }, x.text, h('small', { class: 'plan-hit-when' }, when)),
-      st ? h('small', { class: 'plan-coupon-state' }, st) : null);
+      h('small', {}, when),
+      h('span', { class: 'plan-coupon-what' }, x.text),
+      st ? h('small', { class: 'plan-coupon-stars' }, st) : null);
   };
   const paint = () => {
     const list = hotHits || [];
