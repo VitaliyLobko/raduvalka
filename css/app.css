@@ -7209,8 +7209,8 @@ button.dice-die.is-big:active { transform: scale(.94); }
 @keyframes dice-flash { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .dice-heat, .dice-heat::before, .dice-heat::after { animation: none; } }
 /* «Наши планы»: купони з «Кубиков» — оксамитом із золотом, щоб видно одразу */
-/* Без переливу й тіней, полиці — із суцільним тлом: на його телефоні ці блоки пригальмовували гортання сторінки */
-.plan-coupons { margin: 0 0 14px; padding: 11px; border: 1.5px solid #9A6F4A; border-radius: 20px; color: #FBE9D0; background: linear-gradient(170deg, #6B1236, #3A0A1F 64px); contain: layout paint; }
+/* Без переливу й тіней, полиці — із суцільним тлом: на його телефоні ці блоки пригальмовували гортання сторінки. z-index: блок поверх списку — інакше полиці змушують браузер тримати весь список окремим величезним шаром */
+.plan-coupons { margin: 0 0 14px; padding: 11px; border: 1.5px solid #9A6F4A; border-radius: 20px; color: #FBE9D0; background: linear-gradient(170deg, #6B1236, #3A0A1F 64px); contain: layout paint; position: relative; z-index: 1; }
 .plan-coupons.is-folded { padding: 0; border: 0; background: none; }
 
 .plan-coupons-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; }
