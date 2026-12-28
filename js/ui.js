@@ -163,6 +163,7 @@ export const LINE_IC = {
   spark: lineIcon('<path d="m11 4 1.7 4.8 4.8 1.7-4.8 1.7L11 17l-1.7-4.8-4.8-1.7 4.8-1.7zM18.5 15.5v4M16.5 17.5h4"/>'),
   bin: lineIcon('<path d="M4 7h16M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10.200 10.500v5.500M13.800 10.500v5.500"/>'),
   down: lineIcon('<path d="m7 10 5 5 5-5"/>'),
+  lock: lineIcon('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
 };
 
 let sealN = 0;

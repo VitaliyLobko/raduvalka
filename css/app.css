@@ -6750,10 +6750,20 @@ html:is(.is-still, .is-covered) .bulb-ph { animation-play-state: paused; }
 .cookie-layer.is-ny .ck-tw:nth-child(5n + 2) { color: #5CD6A0; }
 .cookie-layer.is-ny .ck-tw:nth-child(5n + 3) { color: #6FA8FF; }
 .cookie-layer.is-ny .ck-tw:nth-child(5n + 4) { color: #C98BFF; }
-.ny-wish-field { margin: 12px 0 14px; }
 .ck-paper .ck-from { margin-top: -6px; padding: 0 18px 10px; font: 700 1rem/1.2 var(--hand); text-align: right; opacity: .72; }
-.cookie-layer.is-ny .ck-paper { background: linear-gradient(135deg, #FFFDF4, #FFEFC2); box-shadow: 0 0 0 2px #C8384F, 0 0 0 5px #FFE08A, 0 10px 26px -8px rgba(0, 0, 0, .5); }
+.cookie-layer.is-ny .ck-paper, .ny-slip { background: linear-gradient(135deg, #FFFDF4, #FFEFC2); box-shadow: 0 0 0 2px #C8384F, 0 0 0 5px #FFE08A, 0 10px 26px -8px rgba(0, 0, 0, .5); }
 @media (prefers-reduced-motion: reduce) { .ck-snow i { animation: none; } }
+/* «Моё пожелание»: пишуть на тому самому папірці, що випаде опівночі */
+.ny-stage { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 0; }
+.ny-stage-cookie { font-size: 92px; line-height: 1; margin-bottom: -8px; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .3)); }
+.ny-slip { position: relative; display: block; box-sizing: border-box; width: min(300px, calc(100% - 10px)); padding: 12px 18px 10px; border-radius: 3px; color: #8A2E4E; cursor: text; }
+.ny-slip:focus-within { outline: 2px solid var(--wax); outline-offset: 8px; }
+.sheet .ny-slip .ny-wish-field, [data-dark] .sheet .ny-slip .ny-wish-field { display: block; box-sizing: border-box; width: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; resize: none; overflow: hidden; background: none; box-shadow: none; color: inherit; font: 700 1.35rem/1.2 var(--hand); }
+.sheet .ny-slip .ny-wish-field::placeholder { color: #8A2E4E; opacity: .62; }
+.ny-slip-foot { display: flex; align-items: baseline; justify-content: space-between; margin-top: 4px; }
+.ny-slip-left { font: 500 .75rem/1.2 var(--ui); }
+.ny-slip-from { font: 700 1rem/1.2 var(--hand); opacity: .72; }
+.ny-stage-hint { max-width: 300px; margin: 18px 0 0; padding: 6px 12px; border-radius: 14px; background: color-mix(in srgb, var(--paper) 84%, transparent); text-align: center; text-wrap: balance; font-size: .9375rem; line-height: 1.35; color: var(--ink-soft); }
 /* кінець снігу */
 /* Осінь у неї (вересень–листопад або «Осень» в «Оформлении»): озеро в золотому лісі (картина — dev/season-css.mjs), падає листя, часом дощ */
 html.is-autumn[data-side="vona"] { --lavender: #F2B866; --powder: #EE9A6A; }
@@ -8772,13 +8782,47 @@ html.is-still .wx-real.is-fog i { animation: none; }
 .wx-credit a { color: inherit; }
 
 /* «⏳ Капсула времени» (js/capsule.js): конверт під сургучем — і її, і його, у світлій і нічній темі однаковий */
-.cap-env { position: relative; display: grid; place-items: center; height: 116px; margin: 8px 0 4px; border-radius: 12px; overflow: hidden; background: linear-gradient(165deg, #F8ECD6, #E6CFA6); box-shadow: 0 10px 22px -14px rgba(74, 37, 69, .6); }
-.cap-env::before { content: ""; position: absolute; inset: 0 0 auto; height: 62%; background: linear-gradient(165deg, #F1DFBF, #DFC394); clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.cap-seal { position: relative; display: grid; place-items: center; width: 48px; height: 48px; margin-top: -14px; border-radius: 50%; font-size: 1.25rem; background: radial-gradient(circle at 35% 30%, #D9545E, #8E1F2C 72%); box-shadow: 0 3px 7px rgba(0, 0, 0, .35), inset 0 0 0 3px rgba(255, 255, 255, .14); }
-.cap-env-label { position: absolute; left: 0; right: 0; bottom: 9px; padding: 0 10px; text-align: center; font-size: .875rem; font-weight: 600; color: #6A4A2A; }
-.cap-empty { margin: 8px 0; color: var(--ink-soft); }
-.cap-prompts { flex-wrap: wrap; margin: 6px 0 8px; }
-.cap-field { width: 100%; min-height: 140px; }
+.cap-pocket .me-pocket, [data-dark] .cap-pocket .me-pocket { fill: #E3C897; }
+.cap-pocket .me-fold, [data-dark] .cap-pocket .me-fold { stroke: #8A6538; }
+.sheet-write.sheet-full.is-page.sheet-capsule .sheet-inner .cap-pocket { padding-top: 104px; }
+/* Кишеня вища за звичайну — лист сягає глибше, до самого її клина */
+.sheet-capsule .write-page { padding-bottom: 124px; margin-bottom: -132px; }
+.cap-seal { position: absolute; z-index: 2; left: 50%; display: grid; place-items: center; width: 62px; height: 62px; margin-left: -31px; }
+.cap-seal .wax, html[data-side] .cap-seal .wax { position: absolute; inset: 0; width: 100%; height: 100%; filter: hue-rotate(28deg) saturate(1.3); }
+.cap-seal b { position: relative; font-size: 1.3rem; line-height: 1; }
+.cap-pocket > .cap-seal { top: 32px; }
+.cap-who { margin: 0; text-align: center; font: 500 .875rem/1.25 var(--ui); color: #5B3E1E; }
+.cap-pocket .write-send { margin-top: 2px; }
+.cap-pocket .write-send .write-drop { border-color: #5B3E1E; background: #F8ECD6; color: #4B3018; }
+.cap-when { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; font: 600 .875rem/1.25 var(--ui); color: var(--wax); }
+.cap-when .wt-ic svg { width: 20px; height: 20px; }
+.sheet-write.is-page.sheet-capsule .write-page .write-text { padding: 0; }
+@media (max-width: 340px) { .cap-when { gap: 5px; font-size: .8125rem; letter-spacing: -.01em; } }
+/* Початки фраз — рядом, що гортається вбік */
+.cap-prompts { flex: none; display: flex; gap: 6px; margin: 4px -16px 0; padding: 6px 16px 2px; border-top: 1px dashed rgba(74, 37, 69, .22); overflow-x: auto; scrollbar-width: none; }
+.cap-prompts::-webkit-scrollbar { display: none; }
+.sheet-capsule .cap-prompts .mk-chip { flex: none; min-height: 40px; padding: 0 13px; border: 0; background: var(--chip); color: var(--plum); font-size: .875rem; white-space: nowrap; }
+.sheet-capsule .cap-prompts .mk-chip:active { background: color-mix(in srgb, var(--wax) 18%, transparent); }
+/* Закриті конверти */
+.cap-env { position: relative; flex: 0 1 172px; min-height: 128px; border-radius: 12px; overflow: hidden; background: linear-gradient(165deg, #F3E1BE, #DDBF8B); box-shadow: 0 12px 24px -14px rgba(0, 0, 0, .6); }
+.cap-folds svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cap-fold { fill: none; stroke: #8A6538; stroke-opacity: .45; stroke-width: 1.5; }
+.cap-flap { fill: #EBD2A2; stroke: #8A6538; stroke-opacity: .5; stroke-width: 1.5; }
+.cap-env > .cap-seal { top: 50%; margin-top: -31px; }
+.cap-env-label { position: absolute; left: 14px; right: 14px; bottom: 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; color: #5B3E1E; }
+.cap-env-label b { font: 700 1.35rem/1 var(--hand); }
+.cap-env-label span { font: 600 .8125rem/1.2 var(--ui); }
+.cap-empty { align-self: center; margin: 6px 0; padding: 6px 12px; border-radius: 14px; background: color-mix(in srgb, var(--paper) 84%, transparent); text-align: center; color: var(--ink-soft); }
+.sheet-write .cap-acts { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; }
+.cap-acts .btn { flex: 1; justify-content: center; min-height: 50px; margin: 0; }
+@media (max-height: 460px) and (pointer: coarse) {
+  .sheet-capsule .cap-who, .cap-pocket > .cap-seal, .ny-stage-cookie, .ny-stage-hint { display: none; }
+  .sheet-write.sheet-full.is-page.sheet-capsule .sheet-inner .cap-pocket { padding-top: 0; }
+  .sheet-capsule .write-page { padding-bottom: 2px; margin-bottom: 0; }
+  .cap-when { margin: 6px 40px 4px 0; }
+  .sheet .ny-slip .ny-wish-field, [data-dark] .sheet .ny-slip .ny-wish-field { max-height: 34vh; overflow-y: auto; }
+  .cap-prompts { margin-inline: -14px; padding: 4px 14px; }
+}
 
 /* «📊 Наш <рік>» — підсумки року історіями (js/recap.js) */
 .recap { position: fixed; inset: 0; z-index: 980; display: grid; grid-template-rows: auto 1fr; padding: calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); color: #FFF3D6; background: radial-gradient(ellipse at 50% 30%, var(--rc-a), var(--rc-b) 75%); outline: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; animation: fade .4s; --rc-a: #4A1E46; --rc-b: #12081C; }

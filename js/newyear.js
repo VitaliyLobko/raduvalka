@@ -6,6 +6,7 @@ import { sfx } from './sound.js';
 import { maybeCookie, previewCookie, preloadNyWish } from './cookie.js';
 import { DATA } from './data.js';
 import { get, send } from './api.js';
+import { writeDecor } from './depth.js';
 
 const SEEN = 'radovalka:ny-salute';
 
@@ -14,32 +15,50 @@ const SEEN = 'radovalka:ny-salute';
 export const nyWishMonth = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', month: 'numeric' }).format(new Date())) === 12;
 export async function openNyWish() {
   const her = DATA.side === 'vin';
+  const they = her ? 'она' : 'он';
   let mine = '';
   try { mine = (await get('ny-wish'))?.mine || ''; } catch { toast('Не загрузилось — нет связи'); return; }
-  const field = h('textarea', { class: 'tpl-field ny-wish-field', rows: 4, maxlength: 200, placeholder: 'Например: «Пусть этот год соберёт нас за одним столом…»', 'aria-label': `Пожелание ${her ? 'ей' : 'ему'} на Новый год` });
+  // Папірець печеньки: шрифт і облямівка ті самі, що побачить другий. Рядок сам переноситься, Enter — згорнути клавіатуру
+  const field = h('textarea', {
+    class: 'ny-wish-field', rows: 2, maxlength: 200, enterkeyhint: 'done', placeholder: 'Пусть этот год соберёт нас за одним столом…',
+    'aria-label': `Пожелание ${her ? 'ей' : 'ему'} на Новый год, до 200 знаков`,
+    oninput: () => grow(), onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); field.blur(); } },
+  });
+  const left = h('span', { class: 'ny-slip-left' });
+  const text = () => field.value.replace(/\s+/g, ' ').trim();
+  function grow() {
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight}px`;
+    left.textContent = field.value.length >= 150 ? `${field.value.length} из 200` : '';
+  }
   field.value = mine;
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   const close = () => { document.removeEventListener('keydown', onKey); box.remove(); backdrop.remove(); };
-  const save = async (text) => {
+  const save = async (words) => {
     try {
-      await send('ny-wish', 'PUT', { text });
-      toast(text ? `Сохранено — откроется у ${her ? 'неё' : 'него'} 1 января 🎄` : 'Убрано — будет фраза из списка');
+      await send('ny-wish', 'PUT', { text: words });
+      toast(words ? `Сохранено — откроется у ${her ? 'неё' : 'него'} 1 января 🎄` : 'Убрано — будет фраза из списка');
       close();
     } catch { toast('Не сохранилось — нет связи'); }
   };
   const backdrop = h('div', { class: 'backdrop', onclick: close });
-  const box = h('div', { class: 'sheet sheet-together sheet-about', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Пожелание на Новый год' },
-    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
+  const box = h('div', { class: 'sheet sheet-full sheet-maker sheet-write sheet-nywish', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Пожелание на Новый год' },
+    writeDecor(),
     h('div', { class: 'sheet-inner' },
-      h('h2', { class: 'title' }, `Пожелание ${her ? 'ей' : 'ему'}`),
-      h('p', { class: 'hint' }, `В 00:00 1 января ${her ? 'её' : 'его'} новогодняя печенька покажет эти слова с подписью «${her ? 'от него' : 'от неё'}» вместо фразы из списка. До этого ${her ? 'она' : 'он'} их не увидит`),
-      field,
-      h('div', { class: 'actions' },
+      h('div', { class: 'write-head' }, h('h2', {}, `Пожелание ${her ? 'ей' : 'ему'}`),
+        h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕')),
+      h('div', { class: 'ny-stage' },
+        h('span', { class: 'ny-stage-cookie', 'aria-hidden': 'true' }, '🥠'),
+        h('label', { class: 'ny-slip' }, field, h('span', { class: 'ny-slip-foot' }, left, h('span', { class: 'ny-slip-from' }, `— ${her ? 'от него' : 'от неё'}`))),
+        h('p', { class: 'ny-stage-hint' }, `Так ${they} увидит это в полночь, когда разломит новогоднюю печеньку`)),
+      h('div', { class: 'cap-acts' },
         mine ? h('button', { type: 'button', class: 'btn', onclick: () => save('') }, 'Убрать') : null,
-        h('button', { type: 'button', class: 'btn btn-primary', onclick: () => save(field.value.trim()) }, 'Сохранить'))));
+        h('button', { type: 'button', class: 'btn btn-primary', onclick: () => { if (!text() && !mine) field.focus(); else save(text()); } }, mine ? 'Сохранить' : 'Спрятать в печеньку'))));
   document.body.append(backdrop, box);
   document.addEventListener('keydown', onKey);
-  field.focus();
+  grow();
+  // Шрифт міг догрузитись пізніше — рядки перенесуться інакше
+  document.fonts?.ready.then(() => { if (field.isConnected) grow(); });
 }
 // «⏳ Капсула времени» (js/capsule.js): рядок у «Наше» — у вікно запису (25.12–1.01) завжди, поза ним — якщо в капсулі
 // щось лежить (знаємо з минулого відкриття капсули)
