@@ -353,54 +353,58 @@ async function route(req, env, ctx, info = {}) {
   if (path === 'push-key' || path === 'push' || path === 'push-test' || path === 'push-got' || path === 'push-seen') return pushRoute(req, env, side, path);
 
   if (m === 'GET' && path === 'boot') {
-    const [letter, envelopes, partnerEnvelopes, together, mine, mascots, memes, checkins, welcome, theirs] = await Promise.all([
+    // Усі прості записи — одним запитом, решта поруч із ним: послідовні await коштували запуску близько секунди
+    const o = other(side);
+    const docsP = getDocs(env.DB, [`pulse:${side}`, 'firstday', 'geomag', `wx:${side}`, `wx:${o}`, `envelopes:${o}`, 'together',
+      `mine:${side}`, `mine:${o}`, 'mascots', `letter:${side}`, 'swap', `free:${side}`, `free:${o}`, `here:${o}`, `arrow:${side}`,
+      `moon:${side}`, 'duo', 'signs', 'us-photo', 'her-photo', 'his-photo', 'avin-photo', 'avona-photo', `seen:${side}`]);
+    const [docs, imgs, letter, envelopes, partnerPush, call, memes, checkins] = await Promise.all([
+      docsP,
+      docsP.then((d) => imgVersions(env.DB, d.mascots)),
       dayLetter(env.DB, side),
       myEnvelopes(env.DB, side),
-      getDoc(env.DB, `envelopes:${other(side)}`),
-      getDoc(env.DB, 'together'),
-      getDoc(env.DB, `mine:${side}`),
-      getDoc(env.DB, 'mascots'),
+      hasPush(env.DB, o),
+      liveCall(env, notify),
       // Стрічку тягне feed сторінками; тут — лише свіжі, для крапки на марці до першого feed
       listMemes(env.DB, side, 60),
       checkinsOf(env.DB, side),
-      getDoc(env.DB, `letter:${side}`),
-      getDoc(env.DB, `mine:${other(side)}`),
     ]);
     return json({
       side,
-      pulse: (await getDoc(env.DB, `pulse:${side}`)) || 0,
+      pulse: docs[`pulse:${side}`] || 0,
       // Репетиція першого дня: мітка часу — пристрій, що бачив давнішу, сам забуває слід першого дня (ставиться в базі вручну)
-      firstday: (await getDoc(env.DB, 'firstday'))?.at || 0,
+      firstday: docs.firstday?.at || 0,
       checkins,
       // Магнітна буря зараз (його «Горы»: сяйво від Kp 5): { kp, at } чи null
-      geomag: (await getDoc(env.DB, 'geomag')) || null,
+      geomag: docs.geomag || null,
       // Своя погода за вікном (фон і градуси в шапці); погода другого з його містом — для перемикача в шторці погоди
-      wx: (await getDoc(env.DB, `wx:${side}`)) || null,
-      wx2: (await getDoc(env.DB, `wx:${other(side)}`)) || null,
+      wx: docs[`wx:${side}`] || null,
+      wx2: docs[`wx:${o}`] || null,
       letter,
       // Привітальний лист-заготовка — першим повідомленням чату назавжди, а не лише поки нема справжніх
-      welcome: welcome || null,
+      welcome: docs[`letter:${side}`],
       envelopes,
       // Для «В конверт»: лише назви її/його конвертів, без самих записок
-      partnerEnvelopes: (partnerEnvelopes || []).map(({ id, emoji, label }) => ({ id, emoji, label })),
-      together: together || {},
-      mine: mine || {},
-      mascots: mascots || {},
+      partnerEnvelopes: (docs[`envelopes:${o}`] || []).map(({ id, emoji, label }) => ({ id, emoji, label })),
+      together: docs.together || {},
+      mine: docs[`mine:${side}`] || {},
+      mascots: docs.mascots || {},
       // Чи дійде до другого push — від цього залежить, чи обіцяти «узнает»
-      partnerPush: await hasPush(env.DB, other(side)),
+      partnerPush,
       // Розіграш «Поменяться темами»: { at, by } або null
-      swap: liveSwap(await getDoc(env.DB, 'swap')),
+      swap: liveSwap(docs.swap),
       // «Могу говорить»: до котрої вільні я й другий (0 — ні)
-      free: await freeOf(env.DB, side),
-      here: await hereOf(env.DB, side),
+      free: freeFrom(docs, side),
+      here: hereFrom(docs[`here:${o}`]),
       // Стріла Стрільця від другого (мітка часу) — телефон зіграє її, якщо ще не бачив
-      ...(await getDoc(env.DB, `arrow:${side}`).then((a) => ({ arrow: a?.at || 0, arrowArt: a?.art || null }))),
+      arrow: docs[`arrow:${side}`]?.at || 0,
+      arrowArt: docs[`arrow:${side}`]?.art || null,
       // «Спокойной ночи» через Луну від другого — телефон покаже, якщо ще не бачив
-      moon: (await getDoc(env.DB, `moon:${side}`))?.at || 0,
+      moon: docs[`moon:${side}`]?.at || 0,
       // Видеозвонок, що дзвонить саме зараз (відкрили зі сповіщення) — { id, at } або null
-      call: ringingFor(await liveCall(env, notify), side),
+      call: ringingFor(call, side),
       // Спільний пазл, куди кличуть (чи куди я вже кликала): { id, by, inv } або null
-      duo: duoBrief(await getDoc(env.DB, 'duo')),
+      duo: duoBrief(docs.duo),
       // Сховище файлів підключене — телефон показує «📎 Файл»
       files: !!env.FILES,
       // Вкладка «Картинки» у шторці «Гифка» є завжди; звідки картинки — 'pixabay' / 'brave' / 'openverse'
@@ -423,23 +427,23 @@ async function route(req, env, ctx, info = {}) {
       // Ключ Claude задано — у його виборі ИИ пункт «Claude» активний
       ...(side === 'vin' ? { claude: !!env.ANTHROPIC_KEY } : {}),
       // Підпис під листами другого (doc signs: { vona, vin }), без нього — звичайне «Твой/Твоя»
-      partnerSign: (await getDoc(env.DB, 'signs'))?.[other(side)] || null,
+      partnerSign: docs.signs?.[o] || null,
       // Свій підпис — для «Как увидит» перед тим, як покласти лист у її конверт
-      mySign: (await getDoc(env.DB, 'signs'))?.[side] || null,
+      mySign: docs.signs?.[side] || null,
       // Інструмент другого — ним звучить те, що прийшло від нього; з його mine — лише це поле
-      partnerInstrument: theirs?.instrument || null,
+      partnerInstrument: docs[`mine:${o}`]?.instrument || null,
       // Версії фото поз (час заливки): телефон бере їх зі свого кешу, поки версія та сама
-      imgs: await imgVersions(env.DB, mascots),
+      imgs,
       // «Наши фото» для 🌌 — час останньої зміни (null — не вибрали): та сама версія — з кешу телефону
-      us: (await getDoc(env.DB, 'us-photo'))?.at || null,
+      us: docs['us-photo']?.at || null,
       // Її фото для 🍓 — так само час останньої зміни
-      her: (await getDoc(env.DB, 'her-photo'))?.at || null,
-      his: (await getDoc(env.DB, 'his-photo'))?.at || null,
-      avin: (await getDoc(env.DB, 'avin-photo'))?.at || null,
-      avona: (await getDoc(env.DB, 'avona-photo'))?.at || null,
+      her: docs['her-photo']?.at || null,
+      his: docs['his-photo']?.at || null,
+      avin: docs['avin-photo']?.at || null,
+      avona: docs['avona-photo']?.at || null,
       memes,
       // «Уже видел» з інших пристроїв цієї половини (див. path === 'seen')
-      seenmap: (await getDoc(env.DB, `seen:${side}`)) || {},
+      seenmap: docs[`seen:${side}`] || {},
     });
   }
 
@@ -804,6 +808,12 @@ async function getDoc(db, k) {
   return v ? JSON.parse(v) : null;
 }
 
+// Кілька записів docs одним запитом: { ключ: значення або null }. Кожен getDoc — окрема поїздка до бази
+async function getDocs(db, keys) {
+  const { results } = await db.prepare(`SELECT k, v FROM docs WHERE k IN (${keys.map(() => '?').join(', ')})`).bind(...keys).all();
+  const got = new Map(results.map((r) => [r.k, r.v]));
+  return Object.fromEntries(keys.map((k) => [k, got.get(k) ? JSON.parse(got.get(k)) : null]));
+}
 async function putDoc(db, k, value) {
   await db.prepare('INSERT INTO docs (k, v, updated) VALUES (?, ?, ?) '
     + 'ON CONFLICT (k) DO UPDATE SET v = excluded.v, updated = excluded.updated')
@@ -1847,12 +1857,12 @@ async function envelopeEvent(db, side, id, what, notify) {
 }
 
 async function myEnvelopes(db, side) {
-  const list = (await getDoc(db, `envelopes:${side}`)) || [];
-  const { results } = await db.prepare(
-    "SELECT id, env, text, liked, media FROM letters WHERE dst = ? AND kind = 'env' ORDER BY created",
-  ).bind(side).all();
-  const tpl = await tplRows(db, side);
-  return list.map((e) => ({
+  const [list, { results }, tpl] = await Promise.all([
+    getDoc(db, `envelopes:${side}`),
+    db.prepare("SELECT id, env, text, liked, media FROM letters WHERE dst = ? AND kind = 'env' ORDER BY created").bind(side).all(),
+    tplRows(db, side),
+  ]);
+  return (list || []).map((e) => ({
     ...e,
     notes: [...(e.notes || []).map((n) => tplNote(n, tpl)), ...results.filter((r) => r.env === e.id)
       .map((r) => ({ id: r.id, text: r.text, liked: !!r.liked, media: mediaOf(r) }))],
@@ -2468,16 +2478,21 @@ async function feedPage(db, side, url) {
   const n = Math.min(100, Math.max(10, Number(url.searchParams.get('limit')) || FEED_PAGE));
   const take = n + 1;
   const sentAt = "CASE WHEN kind = 'env' THEN created ELSE at END";
-  const cut = await stormCut(db, side);
-  const [inbox, sent, memes, news, marks, gifted, aiIdeas] = await Promise.all([
+  const berryOk = url.searchParams.get('berry') === '1';
+  // Стан ігор і барабана — одним запитом поруч із рядками, а не ланцюжком після них
+  const docsP = getDocs(db, ['plan-invite', 'plan-spin', ...['same', 'hot', 'berry'].flatMap((k) => [k, ...SIDES.map((x) => `${k}:${x}`)])]);
+  const [docs, spinIdea, duels, inbox, sent, memes, news, marks, gifted, aiIdeas] = await Promise.all([
+    docsP,
+    docsP.then(({ 'plan-spin': spin }) => (spin?.at && spin.at < before ? db.prepare('SELECT title FROM ideas WHERE id = ?').bind(spin.id).first() : null)),
+    activeDuels(db).then((games) => Promise.all(Object.values(games).map(async (duel) => [duel, await duelMoves(db, duel.id)]))),
     db.prepare('SELECT id, kind, text, quote, at, mascot, opened, liked, reply, reaction, paired, scratched, edited, media, quiet, at AS t FROM letters '
       + "WHERE dst = ? AND at <= ? AND at < ? AND kind IN ('now', 'morning', 'date') "
       + 'ORDER BY at DESC LIMIT ?').bind(side, Date.now(), before, take).all(),
     db.prepare(`SELECT id, kind, env, text, quote, at, created, opened, liked, reply, replied, reaction, paired, stocked, scratched, edited, media, ${sentAt} AS t `
       + `FROM letters WHERE src = ? AND kind NOT IN ('stock', 'tpl') AND NOT (env IS 'capsule' AND at > ?) AND ${sentAt} < ? ORDER BY t DESC LIMIT ?`)
       .bind(side, Date.now(), before, take).all(),
-    db.prepare('SELECT *, created AS t FROM memes WHERE (src = ? OR (dst = ? AND created < ?)) AND created < ? ORDER BY created DESC LIMIT ?')
-      .bind(side, side, cut, before, take).all(),
+    stormCut(db, side).then((cut) => db.prepare('SELECT *, created AS t FROM memes WHERE (src = ? OR (dst = ? AND created < ?)) AND created < ? ORDER BY created DESC LIMIT ?')
+      .bind(side, side, cut, before, take).all()),
     // Новини в чаті: другий додав хотілку чи план (ідеї від ШІ — не новина)
     db.prepare("SELECT 'wish' AS kind, id, title, NULL AS cat, created AS t FROM wishes WHERE owner = ? AND gone IS NULL AND created < ? "
       + "UNION ALL SELECT 'plan' AS kind, id, title, cat, created AS t FROM ideas WHERE author = ? AND ai = 0 AND created < ? "
@@ -2490,7 +2505,6 @@ async function feedPage(db, side, url) {
     db.prepare('SELECT id, title, created AS t FROM ideas WHERE author = ? AND ai = 1 AND created < ? ORDER BY created DESC LIMIT ?')
       .bind(other(side), before, take * 4).all(),
   ]);
-  const berryOk = url.searchParams.get('berry') === '1';
   if (!berryOk) marks.results = marks.results.filter((r) => r.kind !== 'berry');
   // Рядки дзвінків — лише новій Радовалці (стара показала б їх як невідому новину)
   if (url.searchParams.get('call') !== '1') marks.results = marks.results.filter((r) => r.kind !== 'call');
@@ -2521,40 +2535,37 @@ async function feedPage(db, side, url) {
   }
   // Колесо в чаті: запрошення від другого (поки чекає) і останнє обертання — в обох
   const wheel = [];
-  const inv = await todayInvite(db);
+  const inv = inviteToday(docs['plan-invite']);
   if (inv && inv.by === other(side) && inv.at < before) wheel.push({ kind: 'invite', id: `i${inv.at}`, title: '', t: inv.at });
   // Ігри, що тривають (по одній кожного виду), — рядок там, де був останній хід; дограна — рядок marks kind duel
-  for (const duel of Object.values(await activeDuels(db))) {
-    const st = gameState(duel, await duelMoves(db, duel.id));
+  for (const [duel, moves] of duels) {
+    const st = gameState(duel, moves);
     const t = Math.max(duel.at, st.last);
     if (t < before) wheel.push({ id: `d${duel.id}`, duel: gameView(duel, st, side), t });
   }
   // «💞 Совпадёт?», що триває, — рядок там, де була остання відповідь; дограний — рядок marks kind same
-  const same = await getDoc(db, 'same');
+  const { same } = docs;
   if (same?.id) {
-    const ans = await sameAnswers(db, same.id);
+    const ans = answersIn(docs, 'same', same.id);
     const t = Math.max(same.at, ...Object.values(ans).map((a) => a.at));
     if (t < before) wheel.push({ id: `m${same.id}`, same: sameView(same, ans, side), t });
   }
   // «🔥 Совпадёт?» для двох: у стрічці лише стан, без текстів питань
-  const hot = await getDoc(db, 'hot');
+  const { hot } = docs;
   if (hot?.id) {
-    const ans = await hotAnswers(db, hot.id);
+    const ans = answersIn(docs, 'hot', hot.id);
     const t = Math.max(hot.at, ...Object.values(ans).map((a) => a.at));
     if (t < before) wheel.push({ id: `x${hot.id}`, hot: hotView(hot, ans, side), t });
   }
   // «🍓 Клубничка», що триває: лише чий поступ, без питань
-  const berry = berryOk ? await getDoc(db, 'berry') : null;
+  const berry = berryOk ? docs.berry : null;
   if (berry?.id) {
-    const ans = await berryAnswers(db, berry.id);
+    const ans = answersIn(docs, 'berry', berry.id);
     const t = Math.max(berry.at, ...Object.values(ans).map((a) => a.at || 0));
     if (t < before) wheel.push({ id: `b${berry.id}`, berry: berryLive(berry, ans, side), t });
   }
-  const spin = await getDoc(db, 'plan-spin');
-  if (spin?.at && spin.at < before) {
-    const idea = await db.prepare('SELECT title FROM ideas WHERE id = ?').bind(spin.id).first();
-    if (idea) wheel.push({ kind: 'spin', id: `s${spin.at}`, title: idea.title, t: spin.at });
-  }
+  const spin = docs['plan-spin'];
+  if (spinIdea) wheel.push({ kind: 'spin', id: `s${spin.at}`, title: spinIdea.title, t: spin.at });
   const wishes = marks.results.some((r) => r.kind === 'duel' || r.kind === 'gwish') ? await gwishes(db) : new Map();
   const parts = [['in', inbox.results], ['out', sent.results], ['meme', memes.results], ['news', [...news.results, ...aiBatches(aiIdeas.results), ...bellBatches(marks.results), ...gifted.results, ...wheel]]];
   const all = parts.flatMap(([s, rows]) => rows.map((r) => ({ s, r }))).sort((a, b) => b.r.t - a.r.t);
@@ -4190,10 +4201,8 @@ async function todaySpin(db) {
   return s && s.day === kyivDay() ? s : null;
 }
 
-async function todayInvite(db) {
-  const i = await getDoc(db, 'plan-invite');
-  return i && i.day === kyivDay() ? i : null;
-}
+const inviteToday = (i) => (i && i.day === kyivDay() ? i : null);
+const todayInvite = async (db) => inviteToday(await getDoc(db, 'plan-invite'));
 
 const WHEEL_SLOTS = 12;
 // Теми з телефона: лише відомі
@@ -5161,15 +5170,10 @@ function sameAns(a, n) {
   return a;
 }
 
-async function sameAnswers(db, id) {
-  const out = {};
-  for (const sd of SIDES) {
-    // eslint-disable-next-line no-await-in-loop
-    const a = await getDoc(db, `same:${sd}`);
-    if (a?.id === id) out[sd] = a;
-  }
-  return out;
-}
+// Відповіді на гру kind (same / hot / berry) з уже прочитаних docs — лише ті, що до цієї самої гри
+const answersIn = (docs, kind, id) => Object.fromEntries(SIDES.map((sd) => [sd, docs[`${kind}:${sd}`]]).filter(([, a]) => a?.id === id));
+const gameAnswers = async (db, kind, id) => answersIn(await getDocs(db, SIDES.map((sd) => `${kind}:${sd}`)), kind, id);
+const sameAnswers = (db, id) => gameAnswers(db, 'same', id);
 
 // Що бачить сторона: свої відповіді завжди, чужі — лише коли відповіли обидва
 function sameView(g, ans, side) {
@@ -5314,15 +5318,7 @@ function hotAns(a) {
   if (!Array.isArray(a) || a.length !== HOT_N || !a.every((x) => x === 0 || x === 1 || x === 2)) throw fail(400, 'hot');
   return a;
 }
-async function hotAnswers(db, id) {
-  const out = {};
-  for (const sd of SIDES) {
-    // eslint-disable-next-line no-await-in-loop
-    const a = await getDoc(db, `hot:${sd}`);
-    if (a?.id === id) out[sd] = a;
-  }
-  return out;
-}
+const hotAnswers = (db, id) => gameAnswers(db, 'hot', id);
 // Що бачить сторона: свої відповіді, поки гра йде; чужих — ніколи, лише збіги після обох.
 // bank — додати тексти питань (шторка гри); у стрічці їх нема
 function hotView(g, ans, side, bank = null) {
@@ -5622,15 +5618,7 @@ function berryBank(env) {
 }
 // Тест на локальному: коротший таймер (env BERRY_T_MS)
 const berryT = (env) => Number(env.BERRY_T_MS) || BERRY_T;
-async function berryAnswers(db, id) {
-  const out = {};
-  for (const sd of SIDES) {
-    // eslint-disable-next-line no-await-in-loop
-    const a = await getDoc(db, `berry:${sd}`);
-    if (a?.id === id) out[sd] = a;
-  }
-  return out;
-}
+const berryAnswers = (db, id) => gameAnswers(db, 'berry', id);
 // Правильний варіант у тому порядку, як їх показали (perm[i] — які з 4 вихідних і в якому порядку)
 const berryRight = (bank, g, i) => g.perm[i].indexOf(bank[g.level][g.qs[i]][2]);
 const berryScore = (bank, g, picks) => picks.reduce((s, p, i) => s + (p >= 0 && p === berryRight(bank, g, i) ? 1 : 0), 0);
@@ -8304,12 +8292,16 @@ async function markHere(db, side) {
   const now = Date.now();
   if (now - ((await getDoc(db, `here:${side}`)) || 0) >= HERE_STEP) await putDoc(db, `here:${side}`, now);
 }
-async function hereOf(db, side) {
-  const at = (await getDoc(db, `here:${other(side)}`)) || 0;
+const hereOf = async (db, side) => hereFrom(await getDoc(db, `here:${other(side)}`));
+function hereFrom(doc) {
+  const at = doc || 0;
   return { at, on: Date.now() - at < HERE_STEP * 2 };
 }
 async function freeOf(db, side) {
-  const [me, them] = await Promise.all([getDoc(db, `free:${side}`), getDoc(db, `free:${other(side)}`)]);
+  return freeFrom(await getDocs(db, SIDES.map((x) => `free:${x}`)), side);
+}
+function freeFrom(docs, side) {
+  const [me, them] = [docs[`free:${side}`], docs[`free:${other(side)}`]];
   const now = Date.now();
   const live = (d) => (d?.until > now ? d.until : 0);
   return { me: live(me), them: live(them) };
