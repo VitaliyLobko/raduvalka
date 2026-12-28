@@ -1,7 +1,9 @@
-// «✨ Помочь написать» — картка з двома вкладками. «Новое письмо»: повод і настрій стрічками, довжина, свої слова →
-// «Придумать» → 3 чернетки карточками (гортаються вбік). «Поправить моё» (є що правити): що зробити → «Поправить». Чернетка лише лягає в поле — далі людина сама
+// «Помочь написать» — лист із двома вкладками. «Новое письмо»: повод, настрій, довжина, свої слова → «Придумать» на кишені
+// конверта → 3 чернетки на весь лист. «Поправить моё» (є що правити): що зробити → «Поправить». Чернетка лише лягає в поле —
+// надсилає людина. Помічник відкритий — лист, який пишуть, ховається (CSS .is-helping)
 import { send } from './api.js';
-import { h, toast, ribbon, LINE_IC } from './ui.js';
+import { h, toast, LINE_IC } from './ui.js';
+import { envPocket, envTint } from './envelopes.js';
 
 const REASONS = ['скучаю', 'просто так', 'доброе утро', 'спокойной ночи', 'тяжёлый день', 'горжусь тобой', 'спасибо', 'мечты о встрече'];
 const OWN = '✎ свой';
@@ -33,14 +35,6 @@ function chips(items, picked, onPick) {
   return { el: row, value: () => picked };
 }
 
-// Стрічка, що гортається вбік, з тим самим таючим краєм, що й «Когда»
-function ribbonChips(items, picked, onPick) {
-  const c = chips(items, picked, onPick);
-  c.el.classList.add('help-ribbon');
-  ribbon(c.el);
-  return c;
-}
-
 // Покласти текст у поле листа; свій попередній текст можна повернути одним тапом
 // solo — поле листа сховане (помічник на весь екран, текст піде в рядок під чатом): без прокрутки й «вернуть»
 function putIntoArea(area, text, solo = false) {
@@ -68,11 +62,11 @@ export function mountHelper(box, area, { solo = false, onTake = null } = {}) {
   box.replaceChildren(open, panel);
 
   const own = h('input', { type: 'text', maxlength: '200', placeholder: 'Например: у тебя завтра собеседование', 'aria-label': 'Свой повод', hidden: true });
-  const reason = ribbonChips([...REASONS, OWN].map((v) => ({ v, label: v })), REASONS[0], (v) => {
+  const reason = chips([...REASONS, OWN].map((v) => ({ v, label: v })), REASONS[0], (v) => {
     own.hidden = v !== OWN;
     if (!own.hidden) own.focus();
   });
-  const tone = ribbonChips(TONES, TONES[0].v);
+  const tone = chips(TONES, TONES[0].v);
   const long = chips(LENGTHS, LENGTHS[0].v);
   long.el.classList.add('help-length');
   const words = h('textarea', {
@@ -85,11 +79,11 @@ export function mountHelper(box, area, { solo = false, onTake = null } = {}) {
   });
 
   const results = h('div', { class: 'mk-results', 'aria-live': 'polite' });
-  const go = h('button', { type: 'button', class: 'btn btn-primary mk-go' }, '✨ Придумать');
+  const go = h('button', { type: 'button', class: 'btn btn-primary mk-go', html: `${LINE_IC.spark}Придумать` });
 
   // Як скрізь із ШІ: чип лише обирає, що поправити, — править кнопка «✨ Поправить»
   let fixKind = '';
-  const fixGo = h('button', { type: 'button', class: 'btn btn-primary mk-go', disabled: true, onclick: () => fixText(fixKind, fixGo) }, '✨ Поправить');
+  const fixGo = h('button', { type: 'button', class: 'btn btn-primary mk-go', disabled: true, onclick: () => fixText(fixKind, fixGo), html: `${LINE_IC.spark}Поправить` });
   const fixChips = h('div', { class: 'mk-chips', role: 'radiogroup', 'aria-label': 'Что поправить' }, ...FIXES.map(({ v, label }) => h('button', {
     type: 'button', role: 'radio', class: 'mk-chip', 'aria-checked': 'false', 'data-v': v,
     onclick: () => {
@@ -98,7 +92,8 @@ export function mountHelper(box, area, { solo = false, onTake = null } = {}) {
       fixGo.disabled = false;
     },
   }, label)));
-  const fixBox = h('div', { class: 'help-fix', hidden: true }, h('p', { class: 'mk-label' }, 'Что сделать с моим текстом'), fixChips, fixGo);
+  const mine = h('p', { class: 'help-mine' });
+  const fixBox = h('div', { class: 'help-fix', hidden: true }, mine, h('p', { class: 'mk-label' }, 'Что сделать с моим текстом'), fixChips);
   const newBox = h('div', { class: 'help-new' });
   // Вкладки — лише коли в полі вже є що правити
   let mode = 'new';
@@ -108,8 +103,9 @@ export function mountHelper(box, area, { solo = false, onTake = null } = {}) {
     const can = area.value.trim().length >= 10;
     if (!can) mode = 'new';
     tabs.hidden = !can;
-    newBox.hidden = mode !== 'new';
-    fixBox.hidden = mode !== 'fix';
+    mine.textContent = area.value.trim();
+    newBox.hidden = go.hidden = mode !== 'new';
+    fixBox.hidden = fixGo.hidden = mode !== 'fix';
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === mode)));
   };
   area.addEventListener('input', paintFix);
@@ -117,20 +113,22 @@ export function mountHelper(box, area, { solo = false, onTake = null } = {}) {
     h('button', { type: 'button', class: 'help-close', onclick: () => toggle(false) }, 'Свернуть ✕'));
 
   // Зверху вниз, як читається: про що → який настрій і довжина → свої слова → кнопка → чернетки.
-  // У документ — лише з першим «Помочь написать»: стрічки зі спостерігачами гальмували відкриття вікна
+  // У документ — лише з першим «Помочь написать»: вікно листа відкривається легшим
   const build = () => {
     if (panel.childElementCount) return;
     newBox.append(
-      h('p', { class: 'mk-label' }, 'Повод'), reason.el, own,
-      h('p', { class: 'mk-label' }, 'Настроение'), tone.el,
-      h('div', { class: 'help-tone-row' }, h('p', { class: 'mk-label' }, 'Длина'), long.el),
-      words,
-      go,
+      h('div', { class: 'help-form' },
+        h('p', { class: 'mk-label' }, 'Повод'), reason.el, own,
+        h('p', { class: 'mk-label' }, 'Настроение'), tone.el,
+        h('div', { class: 'help-tone-row' }, h('p', { class: 'mk-label' }, 'Длина'), long.el),
+        words),
       results);
-    panel.append(head, tabs, newBox, fixBox);
+    panel.append(
+      h('div', { class: 'write-page help-paper' }, head, tabs, newBox, fixBox),
+      h('div', { class: 'write-pocket', 'data-tint': '0', style: envTint(0).tint }, envPocket(),
+        h('div', { class: 'write-dock' }, h('div', { class: 'write-send' }, go, fixGo))));
   };
 
-  // Помічник відкритий — переписка над полем ховається, місце йому
   const toggle = (show) => {
     if (show) build();
     panel.hidden = !show;
@@ -147,23 +145,26 @@ export function mountHelper(box, area, { solo = false, onTake = null } = {}) {
     if (!r) { own.focus(); return; }
     const t = TONES.find((x) => x.v === tone.value()) || TONES[0];
     go.disabled = true;
-    results.replaceChildren(h('p', { class: 'mk-wait' }, 'Подбираю слова… это 5–10 секунд'));
+    go.textContent = 'Подбираю слова… 5–10 секунд';
+    results.replaceChildren();
     try {
       const { drafts } = await send('letter-ideas', 'POST', {
         mode: 'draft', reason: r, words: words.value, focus: '',
         funny: t.funny, long: Number(long.value()), poetic: t.poetic, passion: t.passion,
       });
       if (!drafts?.length) throw new Error('empty');
-      // Карточки вбік: видно, що варіантів кілька; тап — чернетка в полі, помічник згортається
+      // Чернетки займають лист замість поводу й настрою; тап — текст у полі, помічник згортається
       const cards = h('div', { class: 'help-drafts' }, ...drafts.map((d) => h('button', {
         type: 'button', class: 'help-draft',
-        onclick: () => { putIntoArea(area, d, solo); if (onTake) onTake(); else toggle(false); },
+        onclick: () => { if (!onTake) toggle(false); putIntoArea(area, d, solo); onTake?.(); },
       }, h('span', { class: 'help-draft-text' }, d), h('span', { class: 'help-draft-take' }, 'Взять →'))));
       results.replaceChildren(
-        h('p', { class: 'mk-label' }, `${drafts.length} варианта — листай вбок, тап — в письмо`),
-        cards,
-        h('button', { type: 'button', class: 'btn mk-reroll', onclick: draft }, '🎲 Ещё варианты'));
+        h('div', { class: 'help-tone-row' }, h('p', { class: 'mk-label' }, 'Выбери, что ляжет в письмо'),
+          h('button', { type: 'button', class: 'help-close', onclick: () => ready(false) }, '‹ Изменить')),
+        cards);
+      ready(true);
     } catch (e) {
+      ready(false);
       // Сервер відповів, але без варіантів — це не інтернет
       results.replaceChildren(h('p', { class: 'mk-wait' }, e?.message === 'empty'
         ? 'Не придумалось — поменяй слова или попробуй ещё раз.'
@@ -171,13 +172,19 @@ export function mountHelper(box, area, { solo = false, onTake = null } = {}) {
     }
     go.disabled = false;
   };
+  // Чернетки готові — «Придумать» стає «Ещё варианты»; «Изменить» — знову повод і настрій
+  const ready = (on) => {
+    newBox.classList.toggle('has-drafts', on);
+    if (!on) results.replaceChildren();
+    go.innerHTML = `${LINE_IC.spark}${on ? 'Ещё варианты' : 'Придумать'}`;
+  };
   go.addEventListener('click', draft);
 
   async function fixText(kind, btn) {
     const text = area.value.trim();
     if (!text) return;
     btn.disabled = true;
-    const was = btn.textContent;
+    const was = btn.innerHTML;
     btn.textContent = '…';
     try {
       const { text: fixed } = await send('letter-ideas', 'POST', { mode: 'fix', fix: kind, text });
@@ -188,7 +195,7 @@ export function mountHelper(box, area, { solo = false, onTake = null } = {}) {
     } catch {
       toast('Не получилось — попробуй ещё раз');
     }
-    btn.textContent = was;
+    btn.innerHTML = was;
     btn.disabled = false;
   }
 }

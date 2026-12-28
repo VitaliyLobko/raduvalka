@@ -1719,15 +1719,14 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
   color: var(--wax);
 }
 
-.help-panel { margin-bottom: 14px; padding: 12px 16px 14px; border: 1.5px solid var(--lavender); border-radius: 18px; background: color-mix(in srgb, var(--field) 55%, transparent); }
+.help-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.help-panel[hidden] { display: none; }
 .help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .help-title { margin: 0; font-weight: 700; color: var(--wax); }
 .help-close { min-height: 36px; padding: 0 4px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: .875rem; }
 .help-tabs { display: flex; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 999px; background: var(--field); }
 .help-tab { flex: 1; min-height: 36px; border: 0; border-radius: 999px; background: none; color: var(--ink-soft); font: inherit; font-size: .875rem; }
 .help-tab[aria-selected="true"] { background: var(--wax); color: var(--night, #fff); font-weight: 600; }
-.sheet-write.is-help-solo .help-panel { padding: 0; border: 0; background: none; }
-
 .help-words {
   width: 100%;
   margin-top: 8px;
@@ -1740,44 +1739,35 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
   resize: vertical;
 }
 
-/* Повод і настрій — стрічки вбік; довжина — два чипи праворуч від «Настроение» */
-.help-panel .mk-label { margin: 10px 0 4px; }
-.help-ribbon { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px; }
-.help-tone-row { margin-top: 4px; }
-.help-ribbon::-webkit-scrollbar { display: none; }
-.help-panel .help-ribbon .mk-chip, .help-panel .help-length .mk-chip { flex: none; white-space: nowrap; min-height: 36px; padding: 0 12px; font-size: .875rem; }
-.help-panel input[type="text"] { width: 100%; margin-top: 6px; }
-.help-tone-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.help-tone-row .mk-label { margin-bottom: 4px; }
-.help-length { flex-wrap: nowrap; gap: 4px; margin-top: 6px; }
-.help-panel .help-length .mk-chip { min-height: 30px; padding: 0 10px; font-size: .8125rem; }
-.help-panel .help-words { resize: none; min-height: 44px; }
-.help-panel .mk-go { margin-top: 10px; }
-.help-panel .mk-results { margin-top: 10px; }
-.help-panel .mk-results .mk-label { margin-top: 0; }
-/* Чернетки — картки, що гортаються вбік із защіпкою: видно край наступної */
-.help-drafts {
-  display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
-  margin: 0 -16px; padding: 2px 16px 6px; scroll-padding: 0 16px;
-}
-.help-drafts::-webkit-scrollbar { display: none; }
-.help-draft {
-  display: flex; flex-direction: column; flex: 0 0 85%; scroll-snap-align: start;
-  max-height: 34dvh; overflow-y: auto;
-  padding: 10px 14px;
-  border: 1.5px solid var(--lavender);
-  border-radius: 14px;
-  background: var(--field);
-  color: var(--plum);
-  text-align: left;
-  white-space: pre-line;
-  font: 1.3rem/1.3 var(--hand);
-}
-.help-draft-text { flex: 1; }
-.help-draft-take { align-self: flex-end; margin-top: 6px; font: 500 .8125rem/1 var(--ui); color: var(--wax); }
-.help-panel .mk-reroll { width: auto; min-height: 36px; margin: 6px auto 0; padding: 0 16px; font-size: .875rem; }
-.help-panel .mk-go:disabled { opacity: .45; }
-/* Помічник відкритий — переписка над полем згортається, місце йому */
+/* Помічник — такий самий лист у кишені конверта: повод і настрій видно всі одразу, «Придумать» — на кишені */
+.help-panel > .help-paper { flex: 1 1 0; min-height: 0; padding-top: 6px; overflow-y: auto; font-family: var(--ui); }
+.sheet-write.is-helping > .sheet-inner { min-height: 0; }
+/* Усередині листа в помічника свій заголовок зі «Свернуть» — верхній ховається */
+.sheet-write.is-helping:not(.is-help-solo) .write-head { display: none; }
+.help-paper .help-tabs { background: var(--chip); }
+.help-paper .help-tab[aria-selected="true"] { color: #fff; }
+.help-paper .mk-label { margin: 8px 0 5px; }
+.help-paper .mk-chips { gap: 5px 6px; }
+.help-paper .mk-chip { min-height: 34px; padding: 0 11px; font-size: .875rem; white-space: nowrap; }
+.help-paper input[type="text"] { width: 100%; margin-top: 8px; }
+.help-tone-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.help-paper .help-words { min-height: 44px; margin-top: 0; border-width: 0 0 1.5px; border-radius: 0; padding: 8px 46px 8px 2px; background: none; font: 1.4rem/1.3 var(--hand); resize: none; }
+.help-form > .voice-wrap { margin-top: 6px; }
+.sheet-write.is-page .help-panel .help-paper .help-form > .voice-wrap[class] .voice-btn { top: 4px; right: 0; transform: none; }
+.help-paper .help-close { flex: none; white-space: nowrap; }
+/* Поруч із 🎤, а не під ним */
+.write-page .help-undo { margin: 4px 42px 4px auto; }
+.has-drafts > .help-form { display: none; }
+.help-mine { display: -webkit-box; margin: 12px 0 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; font: 1.35rem/1.25 var(--hand); white-space: pre-line; }
+.help-drafts { display: grid; gap: 10px; margin-top: 4px; }
+.help-draft { display: grid; gap: 4px; padding: 10px 14px; border: 1.5px solid var(--lavender); border-radius: 12px; background: color-mix(in srgb, var(--lavender) 14%, var(--paper)); color: var(--plum); text-align: left; white-space: pre-line; font: 1.3rem/1.25 var(--hand); cursor: pointer; }
+.help-draft:active { border-color: var(--wax); }
+.help-draft-take { justify-self: end; font: 600 .8125rem/1 var(--ui); color: var(--wax); }
+.help-panel .mk-go { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 8px; width: auto; min-height: 50px; margin: 0; }
+.help-panel .mk-go[hidden] { display: none; }
+.help-panel .mk-go svg { width: 22px; height: 22px; }
+.help-panel .mk-go:disabled { opacity: .6; }
+.sheet-write.is-helping > .sheet-inner > :is(.write-page, .write-pocket, .write-ctx) { display: none; }
 
 .help-undo {
   display: block;
@@ -3491,7 +3481,6 @@ body.is-emoji .screen.is-chat > :is(.checkin-row, .push-ask-slot, .env-hint-slot
 /* «Помочь написать» — такий самий чип, в один рядок з «Мемчик» і «Гифка» */
 .write-tools .help-open { width: auto; flex: none; min-height: 40px; margin: 0; padding: 0 10px; border-style: dashed; font-size: .875rem; }
 .write-tools .mk-chip { padding: 0 10px; font-size: .875rem; }
-.write-tools .help-panel { flex-basis: 100%; min-width: 0; }
 /* Плитки вгорі вікна листа: значок над підписом, усі в один ряд на всю ширину */
 .sheet-write .write-tools > .mk-chip, .sheet-write .write-tools .help-open {
   flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 3px;
@@ -4796,13 +4785,7 @@ html.is-still .top-ok.is-asked::after { animation: none; }
 .boot-stuck p { margin: 0; }
 
 /* «✨ Помочь» з рядка під чатом — у вікні лише помічник: без поля, «Когда» й вкладень, усе на один екран */
-.sheet-write.is-help-solo .write-tools > :not(.write-helper),
-.sheet-write.is-help-solo .sheet-inner > .voice-wrap,
-.sheet-write.is-help-solo .sheet-inner > .write-text,
-.sheet-write.is-help-solo .write-dock { display: none; }
-.sheet-write.is-help-solo .write-tools { margin-bottom: 0; }
-.sheet-write.is-help-solo .help-panel { margin-bottom: 0; }
-.sheet-write.is-help-solo .help-draft { max-height: 30dvh; font-size: 1.15rem; }
+.sheet-write.is-help-solo .sheet-inner > :is(.voice-wrap, .write-text) { display: none; }
 
 /* Фото перед відправкою (photoedit.js): на весь екран — зверху ✕ та інструменти, посередині фото (найбільше, що влазить),
    знизу підпис із ✨ варіантами й ➤. Малювання / обрізка / наклейки — своя панель під фото, підпис тоді ховається */
@@ -7278,11 +7261,11 @@ button.write-envpick:active { background: var(--chip); }
 /* Сім кнопок оформлення — завжди один ряд */
 .sheet-write .write-fmt { flex-wrap: nowrap; }
 .sheet-write .write-fmt .mk-chip { flex: 1 1 0; min-width: 0; padding: 0; }
-.sheet-write.is-help-solo .write-fmt { display: none; }
+/* Межу з цитатою перетягнули — лист бере решту висоти */
+.sheet-write.is-page.is-split .write-page { flex: 1 1 0; min-height: min-content; }
 .sheet-write.is-page .write-fmt { gap: 4px; margin: 0 0 4px; }
 .sheet-write.is-page .write-fmt[hidden] { display: none; }
 .sheet-write.is-page .write-fmt .mk-chip { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0; }
-.sheet-write.is-page > .sheet-inner > .help-panel { margin: 0; }
 .wt-ic { display: inline-grid; place-items: center; }
 .wt-ic svg { width: 24px; height: 24px; }
 :is(.write-when, .write-drop, .write-tools .help-open) .wt-ic svg { width: 20px; height: 20px; }
@@ -7295,7 +7278,7 @@ button.write-envpick:active { background: var(--chip); }
 .write-page .att-face > :is(img, video) { width: 58px; height: 58px; }
 [data-dark] .write-page .att-x { border-color: #fff; background: var(--plum); color: #fff; }
 /* Кишеня конверта: на всю ширину вікна й до самого низу */
-.sheet-write.sheet-full.is-page .sheet-inner > .write-pocket { position: relative; z-index: 1; flex: none; margin: 0 -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 64px 16px max(12px, env(safe-area-inset-bottom)); }
+.sheet-write.sheet-full.is-page .sheet-inner .write-pocket { position: relative; z-index: 1; flex: none; margin: 0 -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 64px 16px max(12px, env(safe-area-inset-bottom)); }
 .write-pocket > .me-front { z-index: 0; border-radius: 0; overflow: visible; filter: drop-shadow(0 -3px 4px rgba(42, 23, 48, .2)); }
 .write-pocket > .write-dock { position: relative; z-index: 1; gap: 8px; }
 .is-fest .write-pocket .me-pocket { fill: #F2CC72; }
@@ -7304,7 +7287,7 @@ button.write-envpick:active { background: var(--chip); }
 [data-dark] .is-fest .write-pocket .me-fold { stroke: #8E6E2A; }
 /* На золотій кишені золота кнопка губиться */
 [data-dark] .is-fest .write-pocket .write-go { border-color: var(--night); background: var(--night); color: var(--cream); }
-[data-dark] .is-fest .write-pocket .mk-chip:not([aria-checked="true"]) { background: var(--night); border-color: var(--night); }
+[data-dark] .write-pocket .mk-chip:not([aria-checked="true"]) { background: var(--night); border-color: var(--night); }
 @media (max-width: 340px) {
   .sheet-write.is-page .write-tools .help-open > span:not(.wt-ic) { display: none; }
   .sheet-write.is-page .write-tools .help-open { padding: 0 8px; }
@@ -7348,13 +7331,15 @@ button.write-envpick:active { background: var(--chip); }
 @media (max-height: 460px) and (pointer: coarse) {
   .sheet-write.is-page .write-head { position: absolute; top: 12px; right: 22px; z-index: 3; }
   .sheet-write.is-page .write-head h2, .write-page .letter-sign, .sheet-write.is-page .write-page .write-note { display: none; }
-  .sheet-write.is-page .write-head .sheet-close { width: 36px; height: 36px; min-height: 0; background: rgba(74, 37, 69, .08); color: #4A2545; }
-  .sheet-write.is-page.is-fest .write-page .voice-wrap.is-area .voice-btn { right: 32px; }
-  .sheet-write.is-page.is-fest .write-page .write-text { padding-right: 82px; }
+  .sheet-write.is-page .write-head .sheet-close { width: 36px; height: 36px; min-height: 0; }
+  .sheet-write.is-page:not(.is-reply) .write-head .sheet-close { background: rgba(74, 37, 69, .08); color: #4A2545; }
+  .sheet-write.is-page .write-ctx { padding-right: 56px; }
+  .sheet-write.is-page:not(.is-env, .is-reply) .write-page .voice-wrap.is-area .voice-btn { right: 32px; }
+  .sheet-write.is-page:not(.is-env, .is-reply) .write-page .write-text { padding-right: 82px; }
   .sheet-write.is-page .sheet-inner { min-height: 0; }
   .sheet-write .write-page { flex: 1 1 0; min-height: 0; margin-bottom: 0; padding: 4px 14px 2px; }
   .is-fest > .sheet-inner > .write-page { padding-top: 12px; }
-  .sheet-write.is-page .write-envcard { margin-right: 34px; }
+  .sheet-write.is-page:not(.is-reply) .write-envcard { margin-right: 34px; }
   .sheet-write.is-page .write-page .write-text { min-height: 44px; }
   .sheet-write .write-page .write-att { padding: 6px 10px 2px; margin-top: 0; }
   .write-page .att-tile { width: 44px; padding: 3px 3px 6px; }
@@ -7365,13 +7350,13 @@ button.write-envpick:active { background: var(--chip); }
   .write-envchip .me-seal { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
   .write-envchip .me-emoji { font-size: .6rem; }
   .write-envchip small { display: none; }
-  .sheet-write.sheet-full.is-page .sheet-inner > .write-pocket { padding-top: 0; }
+  .sheet-write.sheet-full.is-page .sheet-inner .write-pocket { padding-top: 0; }
   .write-pocket > .me-front { display: none; }
-  .is-fest .write-dock { display: flex; align-items: center; gap: 6px; }
-  .is-fest .write-dock > :not(.write-send) { flex: 0 1 auto; }
-  .is-fest .write-dock > .write-send { flex: 1 0 auto; }
-  .is-fest .write-send .write-pets, .is-fest .write-dock .rib-arrow, .is-fest .write-when .mk-chip:not([aria-checked="true"]) .wt-ic + span { display: none; }
-  .is-fest .write-dock .mk-ribbon { -webkit-mask-image: none; mask-image: none; }
+  .is-page:not(.is-env) .write-dock { display: flex; align-items: center; gap: 6px; }
+  .is-page:not(.is-env) .write-dock > :not(.write-send) { flex: 0 1 auto; }
+  .is-page:not(.is-env) .write-dock > .write-send { flex: 1 0 auto; }
+  .is-page:not(.is-env) .write-send .write-pets, .is-page:not(.is-env) .write-dock .rib-arrow, .is-page:not(.is-env) .write-when .mk-chip:not([aria-checked="true"]) .wt-ic + span { display: none; }
+  .is-page:not(.is-env) .write-dock .mk-ribbon { -webkit-mask-image: none; mask-image: none; }
   .sheet-write.is-page .write-send :is(.write-go, .write-drop) { min-height: 44px; }
   .sheet-write.is-page .write-pets .mk-chip img { width: 34px; height: 34px; }
   [data-dark] .is-fest .write-pocket .write-go { border-color: var(--star); background: var(--star); color: var(--night); }

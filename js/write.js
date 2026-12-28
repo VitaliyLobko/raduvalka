@@ -125,8 +125,9 @@ export function openWrite(preset = {}) {
   let sentOk = false;
   // Святковий — лише з плитки «🎉 Праздничное»: kind 'date', золотий конверт, приносять усі; у конверт — не буває
   const festive = !!preset.festive && where !== 'env';
-  // У конверт і святковий пишуть на самому листі: папір із підписом, вкладеннями й інструментами, знизу — кишеня конверта
-  const onPage = where === 'env' || festive || fixFest;
+  // Пишуть на самому листі: папір із підписом, вкладеннями й інструментами, знизу — кишеня конверта.
+  // Без листа — лише «Помочь написать» із рядка: там сам помічник
+  const onPage = !preset.help;
   // Коли прийде: undefined — зараз
   const sendAt = () => (where === 'time' ? atTime : undefined);
 
@@ -186,7 +187,7 @@ export function openWrite(preset = {}) {
     if (edit) { note.textContent = `Ещё не открыто — ${me.partner} увидит уже исправленное.`; return; }
     if (fix) { note.textContent = `${cap(me.partner)} увидит исправленное, с пометкой «изменено».`; return; }
     note.textContent = where === 'now'
-      ? `Появится${festive ? '' : ` у ${me.partner === 'он' ? 'него' : 'неё'}`}, как только ${me.partner} откроет Радовалку.`
+      ? `Появится, как только ${me.partner} откроет Радовалку.`
       : where === 'env'
         ? `Ляжет в конверт — ${me.partner} откроет, когда понадобится.`
         : `Придёт ${dayWord(at)} в ${hhmm(at)} запечатанным конвертом.`;
@@ -271,7 +272,7 @@ export function openWrite(preset = {}) {
   });
   const envCard = where === 'env' ? h('div', { class: 'write-envcard' }, cardPick, cardLook) : null;
   // Кишеня під листом: кольору обраного конверта, святкова — золота (CSS)
-  const pocket = onPage ? h('div', { class: 'write-pocket' }, envPocket()) : null;
+  const pocket = onPage ? h('div', { class: 'write-pocket', 'data-tint': '0', style: envTint(0).tint }, envPocket()) : null;
   const paintCard = () => {
     const e = envOf();
     if (!envCard || !e) return;
@@ -314,8 +315,8 @@ export function openWrite(preset = {}) {
   const helper = h('div', { class: 'write-helper' });
   // «✨ Помочь» з рядка — лише помічник: узяли чернетку чи поправку — вікно закривається, текст іде в рядок
   mountHelper(helper, area, preset.help ? { solo: true, onTake: () => close() } : {});
-  // На листі помічник розгортається над папером, а не всередині нього
-  const helpPanel = onPage ? helper.querySelector('.help-panel') : null;
+  // Помічник — окремий лист на місці того, що пишуть
+  const helpPanel = !fix ? helper.querySelector('.help-panel') : null;
   const go = h('button', { type: 'button', class: 'btn btn-primary write-go', html: edit || fix ? 'Сохранить' : `${ARROW}Отправить` });
   const dropBtn = edit ? h('button', { type: 'button', class: 'btn write-drop', onclick: () => dropEdit() }, h('span', { class: 'wt-ic', 'aria-hidden': 'true', html: LINE_IC.bin }), 'Убрать') : null;
 
@@ -572,8 +573,8 @@ export function openWrite(preset = {}) {
   const title = preset.help ? 'Помочь написать' : reply ? 'Ответ' : edit || fix ? 'Правка письма' : festive ? 'Праздничное письмо' : where === 'env' ? 'Открой, когда…' : `Письмо ${me.toWhom}`;
   // Смайли — ті самі, що в «Написать…» («Живые» оживають у чаті); панель знизу поверх вікна, тап у поле — клавіатура
   const emoBtn = h('button', { type: 'button', class: 'mk-chip write-emo', 'aria-label': 'Смайлы', 'aria-expanded': 'false', onclick: () => (emoPanel ? (closeEmo(), area.focus()) : openEmo()) }, h('span', { class: 'wt-ic', 'aria-hidden': 'true', html: LINE_IC.smile }));
-  const fmtRow = h('div', { class: 'write-fmt', role: 'toolbar', 'aria-label': 'Оформление', hidden: onPage }, ...fmtKit(area).buttons('mk-chip'), onPage ? null : emoBtn);
-  if (onPage) {
+  const fmtRow = h('div', { class: 'write-fmt', role: 'toolbar', 'aria-label': 'Оформление', hidden: onPage && !fix }, ...fmtKit(area).buttons('mk-chip'), onPage && !fix ? null : emoBtn);
+  if (onPage && !fix) {
     // «Аа» розгортає оформлення; фокус лишається в полі — клавіатура не ховається
     const aaBtn = h('button', {
       type: 'button', class: 'mk-chip write-aa', 'aria-label': 'Оформление', 'aria-expanded': 'false',
@@ -595,10 +596,11 @@ export function openWrite(preset = {}) {
     page = h('div', { class: 'write-page' }, ...[
       envCard, stripBox, note, area, attBox,
       signLine(DATA.mySign, SIDES[DATA.side === 'vin' ? 'vona' : 'vin'].from),
-      h('div', { class: 'write-bar' }, fmtRow, tools)].filter(Boolean));
+      // Правка листа з чату — лише текст: фото, гифка, ігри й «Помочь» надіслали б нове
+      h('div', { class: 'write-bar' }, fmtRow, fix ? null : tools)].filter(Boolean));
     pocket.append(dock);
   }
-  const sheet = h('div', { class: `sheet sheet-full sheet-maker sheet-write${reply ? ' is-reply' : ''}${preset.help ? ' is-help-solo' : ''}${onPage ? ' is-page' : ''}${where === 'env' ? ' is-env' : ''}${festive || fixFest ? ' is-fest' : ''}${edit ? ' is-edit' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+  const sheet = h('div', { class: `sheet sheet-full sheet-maker sheet-write is-page${reply ? ' is-reply' : ''}${preset.help ? ' is-help-solo' : ''}${where === 'env' ? ' is-env' : ''}${festive || fixFest ? ' is-fest' : ''}${edit ? ' is-edit' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     writeDecor(),
     h('div', { class: 'sheet-inner' }, ...[
       h('div', { class: 'write-head' },
@@ -606,8 +608,7 @@ export function openWrite(preset = {}) {
         h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: () => close() }, '✕')),
       ctx,
       split?.bar,
-      // Правка — лише текст: фото, гифка, ігри й «Помочь» надіслали б нове
-      ...(onPage ? [helpPanel, page, pocket] : [fix ? null : tools, fmtRow, area, attBox, dock]),
+      ...(onPage ? [helpPanel, page, pocket] : [helpPanel, area]),
     ].filter(Boolean)));
   document.body.append(backdrop, sheet);
   document.addEventListener('keydown', onKey);
