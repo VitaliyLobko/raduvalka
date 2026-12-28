@@ -1013,8 +1013,9 @@ function openAbout(showNews, warm) {
         aboutRow('💞', cap(chipLabel()), 'Наша открытка и дата встречи', () => { close(); setTimeout(openTogether, 300); }),
         ...[['us', reactFace('🌌'), 'Наши фото', 'Для реакции «Вселенная нас любит»'], ['her', '🍓', 'Её фото', 'В сердечке, когда ставишь 🍓 на её письмо'],
           ['his', reactFace('🛡️'), 'Его фото', 'В щите, когда ставишь «Щит» на его письмо'],
-          [`a${DATA.side}`, '🙂', 'Моя аватарка', 'Твоё лицо в Радовалке — например, в шариках в день рождения']]
-          .filter(([a]) => a === 'us' || a === `a${DATA.side}` || (a === 'her') === (DATA.side === 'vin'))
+          // Її обличчя береться з «Її фото», тож свій рядок аватарки — лише в нього
+          ['avin', '🙂', 'Моя аватарка', 'Твоё лицо в Радовалке — например, в шариках в день рождения']]
+          .filter(([a]) => a === 'us' || (a === 'his') === (DATA.side === 'vona'))
           .map(([a, face, label, note]) => aboutRow(face, label, note, async () => {
             close();
             try { (await import('./usphoto-edit.js')).openAlbum(a); } catch { toast('Не открылось — обнови Радовалку'); }

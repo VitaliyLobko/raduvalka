@@ -7,7 +7,8 @@ import { sfx } from './sound.js';
 import { petSrc, petName, firstPose, petsReady } from './icons.js';
 import { faceEl, arcName } from './tarotart.js';
 import { RECAP_SEEN } from './newyear.js';
-import { AVIN, AVONA, avatarOf } from './usphoto.js';
+import { nyTree } from './nytree.js';
+import { avatarsReady, avatarOf } from './usphoto.js';
 
 // Аватарка половини (або перша літера, якщо фото нема); фото улюбленця — поза «радий», не докачана — головна
 const face = (sd, cls = '') => {
@@ -71,7 +72,7 @@ function slides(r) {
   const end = Math.min(Date.now(), Date.UTC(r.year + 1, 0, 1));
   const days = r.first ? Math.max(1, Math.round((end - r.first) / 86400000)) : 0;
   out.push({
-    icon: '🎄', cover: true, title: `Наш ${r.year}`,
+    icon: nyTree, cover: true, title: `Наш ${r.year}`,
     body: [
       h('div', { class: 'rc-pair' }, face(them, 'is-big'), h('span', { 'aria-hidden': 'true' }, '❤️'), face(me, 'is-big')),
       years > 0 ? h('p', { class: 'rc-line' }, `Вместе уже ${num(years, ['год', 'года', 'лет'])}`) : '',
@@ -143,7 +144,7 @@ export async function openRecap({ auto = false } = {}) {
   let r;
   // Фото улюбленців і аватарки — не довше 3 с: без них слайди однаково покажуться
   const soon = (pr) => Promise.race([pr.catch(() => {}), new Promise((ok) => { setTimeout(ok, 3000); })]);
-  try { [r] = await Promise.all([get('recap'), soon(petsReady()), soon(AVIN.ready()), soon(AVONA.ready())]); } catch { toast('Не получилось посчитать — нет связи'); close(); return; }
+  try { [r] = await Promise.all([get('recap'), soon(petsReady()), soon(avatarsReady())]); } catch { toast('Не получилось посчитать — нет связи'); close(); return; }
   if (!box.isConnected) return;
   if (auto) { try { localStorage.setItem(RECAP_SEEN, String(r.year)); } catch { /* приватне вікно */ } }
   const list = slides(r);
@@ -168,7 +169,7 @@ export async function openRecap({ auto = false } = {}) {
     box.dataset.n = String(i % 6);
     const big = s.big != null ? h('p', { class: 'rc-big' }, '0') : '';
     stage.replaceChildren(h('div', { class: `rc-slide${s.cover ? ' is-cover' : ''}${s.final ? ' is-final' : ''}` },
-      h('span', { class: 'rc-icon', 'aria-hidden': 'true' }, s.icon), h('h2', { class: 'rc-title' }, s.title), big, ...s.body,
+      typeof s.icon === 'function' ? s.icon() : h('span', { class: 'rc-icon', 'aria-hidden': 'true' }, s.icon), h('h2', { class: 'rc-title' }, s.title), big, ...s.body,
       s.final ? h('div', { class: 'rc-acts' },
         h('button', { type: 'button', class: 'btn', onclick: (e) => { e.stopPropagation(); go(0); } }, 'Ещё раз'),
         h('button', { type: 'button', class: 'btn btn-primary', onclick: (e) => { e.stopPropagation(); close(); } }, 'Нормально 👌')) : ''));

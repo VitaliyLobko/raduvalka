@@ -151,12 +151,16 @@ function makeAlbum(name) {
 export const US = makeAlbum('us');
 export const HER = makeAlbum('her');
 export const HIS = makeAlbum('his');
-// Аватарки: свою веде кожен сам
+// Аватарки. Її — з альбому «Її фото» (додає він), AVONA лишився запасним для вже поставленої; свою він ставить сам
 export const AVIN = makeAlbum('avin');
 export const AVONA = makeAlbum('avona');
 export const ALBUMS = { us: US, her: HER, his: HIS, avin: AVIN, avona: AVONA };
-// Аватарка половини (vin / vona) — остання завантажена; blob-URL або null
-export const avatarOf = (side) => (side === 'vin' ? AVIN : AVONA).list().at(-1)?.url || null;
+// Звідки береться обличчя половини: перший непорожній альбом
+const FACES = { vin: [AVIN, HIS], vona: [HER, AVONA] };
+// Аватарка половини (vin / vona) — останнє фото; blob-URL або null
+export const avatarOf = (side) => FACES[side].find((a) => a.size())?.list().at(-1).url || null;
+// Дочекатися всіх фото, з яких обирається обличчя: інакше «останнє» могло б змінитися на ходу
+export const avatarsReady = () => Promise.all(Object.values(FACES).flat().map((a) => a.sync()));
 
 // Для fx.js і старих тестів
 export const usPhoto = (seed) => US.pick(seed);

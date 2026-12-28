@@ -8751,6 +8751,44 @@ html.is-still .wx-real.is-fog i { animation: none; }
 .rc-slide { display: grid; justify-items: center; gap: 10px; width: 100%; max-width: 420px; text-align: center; animation: rc-in .45s ease-out; }
 @keyframes rc-in { from { opacity: 0; transform: translateY(14px); } }
 .rc-icon { font-size: 3.2rem; line-height: 1; }
+/* Ялинка на обкладинці підсумків (js/nytree.js): вогники мигають трьома чергами, зірка сяє, іде сніг */
+.ny-tree { position: relative; width: min(100%, 300px); height: clamp(170px, 36vh, 270px); }
+.nt-fir, .nt-fir svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.nt-fir { transform-origin: 50% 92%; animation: nt-in .9s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+.nt-shade { fill: rgba(4, 28, 20, .45); }
+.nt-dark, .nt-light, .nt-wire { fill: none; stroke-linecap: round; }
+.nt-dark { stroke: #0B3F2B; stroke-width: 1.1; opacity: .75; }
+.nt-light { stroke: #6CCB8C; stroke-width: 1; opacity: .7; }
+.nt-wire { stroke: #F3CD85; stroke-width: .8; opacity: .7; }
+.nt-bulb { animation: nt-blink 2.4s ease-in-out infinite; }
+.nt-bulb.is-1 { animation-delay: -.8s; }
+.nt-bulb.is-2 { animation-delay: -1.6s; }
+.nt-halo, .nt-rays { transform-origin: 100px 28px; }
+.nt-halo { animation: nt-glow 2.8s ease-in-out infinite alternate; }
+.nt-rays { animation: nt-turn 24s linear infinite; }
+.nt-snow { position: absolute; inset: -20px -10px 0; overflow: hidden; }
+.nt-snow i { position: absolute; top: -8px; bottom: 0; width: var(--s); animation: nt-fall 7s linear infinite; }
+.nt-snow i::before { content: ''; display: block; height: var(--s); border-radius: 50%; background: #fff; }
+.nt-snow i:nth-child(1) { left: 4%; --s: 3.0px; --x: 15px; animation-duration: 6.2s; animation-delay: -1.7s; }
+.nt-snow i:nth-child(2) { left: 11%; --s: 5.2px; --x: 1px; animation-duration: 6.3s; animation-delay: -6.0s; }
+.nt-snow i:nth-child(3) { left: 18%; --s: 5.3px; --x: 2px; animation-duration: 7.7s; animation-delay: -5.1s; }
+.nt-snow i:nth-child(4) { left: 25%; --s: 5.5px; --x: -9px; animation-duration: 6.5s; animation-delay: -5.7s; }
+.nt-snow i:nth-child(5) { left: 32%; --s: 5.1px; --x: -16px; animation-duration: 7.7s; animation-delay: -3.7s; }
+.nt-snow i:nth-child(6) { left: 39%; --s: 5.8px; --x: 11px; animation-duration: 5.5s; animation-delay: -4.1s; }
+.nt-snow i:nth-child(7) { left: 46%; --s: 5.8px; --x: 7px; animation-duration: 7.6s; animation-delay: -4.6s; }
+.nt-snow i:nth-child(8) { left: 54%; --s: 5.7px; --x: 15px; animation-duration: 6.5s; animation-delay: -2.7s; }
+.nt-snow i:nth-child(9) { left: 61%; --s: 5.5px; --x: -6px; animation-duration: 5.6s; animation-delay: -2.4s; }
+.nt-snow i:nth-child(10) { left: 68%; --s: 4.3px; --x: -7px; animation-duration: 8.7s; animation-delay: -4.5s; }
+.nt-snow i:nth-child(11) { left: 75%; --s: 5.2px; --x: 14px; animation-duration: 5.2s; animation-delay: -2.2s; }
+.nt-snow i:nth-child(12) { left: 82%; --s: 4.7px; --x: 0px; animation-duration: 6.7s; animation-delay: -1.5s; }
+.nt-snow i:nth-child(13) { left: 89%; --s: 5.7px; --x: -16px; animation-duration: 6.5s; animation-delay: -2.8s; }
+.nt-snow i:nth-child(14) { left: 96%; --s: 5.0px; --x: 15px; animation-duration: 7.1s; animation-delay: -1.3s; }
+@keyframes nt-in { from { opacity: 0; transform: scale(.7); } }
+@keyframes nt-blink { 50% { opacity: .3; } }
+@keyframes nt-glow { from { opacity: .6; transform: scale(.85); } to { transform: scale(1.12); } }
+@keyframes nt-turn { to { transform: rotate(360deg); } }
+@keyframes nt-fall { 0% { opacity: 0; transform: none; } 12%, 80% { opacity: .8; } 100% { opacity: 0; transform: translate(var(--x), 100%); } }
+@media (prefers-reduced-motion: reduce) { .ny-tree * { animation: none; } .nt-snow { display: none; } }
 .rc-title { margin: 0; font: 400 2rem/1.15 'Marck Script', cursive; color: #F3CD85; }
 .rc-slide.is-cover .rc-title, .rc-slide.is-final .rc-title { font-size: 3rem; }
 .rc-big { margin: 0; font: 800 3.4rem/1 var(--ui); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
