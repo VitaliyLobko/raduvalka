@@ -3249,7 +3249,8 @@ html[data-side="vona"][data-dark] .feed-env.is-festive { background: linear-grad
 /* У нього поле лежить просто на фоні (зорі, сонце) — щільне, як кнопки над ним, інакше текст губиться на світлому */
 [data-dark] .cbar-field { background: color-mix(in srgb, var(--paper) 94%, transparent); }
 .cbar-text {
-  flex: 1; min-width: 0; height: 28px; margin: 0; padding: 0; border: 0; outline: 0; resize: none; overflow-y: hidden;
+  /* Висота — рівно рядок свого шрифту: у сталих 28px дрібніші шрифти листів притискались до верху */
+  flex: 1; align-self: center; min-width: 0; height: 1.25em; margin: 0; padding: 0; border: 0; outline: 0; resize: none; overflow-y: hidden;
   background: transparent; color: var(--plum); font: 600 1.375rem/1.25 var(--hand);
 }
 .cbar-text.is-tall { overflow-y: auto; }

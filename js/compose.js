@@ -303,12 +303,12 @@ function grow() {
   const sh = area.scrollHeight;
   const set = parseFloat(area.style.height) || area.clientHeight;
   const full = reset || sh > set ? sh + 2 : set;
-  const px = `${Math.min(full, max)}px`;
+  const lh = parseFloat(getComputedStyle(area).lineHeight) || 27.5;
+  // Один рядок — висота зі стилів, як у порожнього: інакше з першою літерою текст підстрибував відносно «Написать…»
+  const px = sh < lh * 1.6 ? '' : `${Math.min(full, max)}px`;
   if (area.style.height !== px) area.style.height = px;
   area.classList.toggle('is-tall', full > max);
-  // Рядків у тексті: висоту поля вже щойно порахували, тож висота рядка — без зайвої перекладки
-  const lh = parseFloat(getComputedStyle(area).lineHeight) || 27.5;
-  ui.lines = Math.round((full - 2) / lh);
+  ui.lines = px ? Math.round((full - 2) / lh) : 1;
   showExpand();
   keepInView();
 }
