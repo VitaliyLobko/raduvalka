@@ -148,6 +148,23 @@ const BLOB = (() => {
   return `${d}Z`;
 })();
 
+// Лінійні значки одного кольору з підписом: меню «＋» (compose.js) і вікно листа (write.js) беруть їх звідси
+export const lineIcon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+export const LINE_IC = {
+  gallery: lineIcon('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.6"/><path d="m4 18 5-5 3.5 3 3-2.5L20 17"/>'),
+  gif: lineIcon('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10.2a2 2 0 1 0 0 3.6h.6v-1.6M13.2 10v4M16 14v-4h2.4M16 12h1.8"/>'),
+  later: lineIcon('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 1.6M9.5 2.5h5M12 2.5V5"/>'),
+  festive: lineIcon('<path d="m4 20 3.5-11 7.5 7.5z"/><path d="M12 6c.6-1.7 2-2.5 3.6-2M16 10.5c1.5-.7 3-.5 4.5.5M14 8l3-3M18 3v1.5M21 7h-1.5"/>'),
+  games: lineIcon('<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/>'),
+  smile: lineIcon('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"/>'),
+  music: lineIcon('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'),
+  text: lineIcon('<path d="m3 18 5-12 5 12M4.8 14h6.4"/><circle cx="17.5" cy="15" r="3"/><path d="M20.5 12v6"/>'),
+  eye: lineIcon('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+  spark: lineIcon('<path d="m11 4 1.7 4.8 4.8 1.7-4.8 1.7L11 17l-1.7-4.8-4.8-1.7 4.8-1.7zM18.5 15.5v4M16.5 17.5h4"/>'),
+  bin: lineIcon('<path d="M4 7h16M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10.200 10.500v5.500M13.800 10.500v5.500"/>'),
+  down: lineIcon('<path d="m7 10 5 5 5-5"/>'),
+};
+
 let sealN = 0;
 // glyph — вміст viewBox 0 0 24 24 (лише path), його «вдавлюємо» в центр
 export function waxSeal(glyph) {

@@ -35,7 +35,7 @@ export async function previewLetter({ env, festive = false, text, list = [], row
     class: 'reader is-preview', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Как увидит',
     onclick: (e) => { if (!e.target.closest('.letter, .btn')) close(); },
   }, h('div', { class: 'reader-inner' },
-    h('p', { class: 'preview-label' }, `👁 Так письмо откроется у ${who().partner === 'она' ? 'неё' : 'него'}`),
+    h('p', { class: 'preview-label' }, `Так письмо откроется у ${who().partner === 'она' ? 'неё' : 'него'}`),
     h('article', { class: `letter${festive ? ' is-special' : ''}` },
       h('p', { class: 'letter-kind' }, festive ? '🎉 Праздничное письмо' : env ? `${env.emoji} Открой, когда ${env.label}` : '💌 Письмо'),
       slot,

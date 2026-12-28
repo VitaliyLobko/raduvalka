@@ -3688,9 +3688,9 @@ html.is-covered .confetti { animation-play-state: paused; }
 .fortune-list li::marker { color: var(--ink-soft); }
 
 /* Його половина: конверти в синьо-бірюзових відтінках, сургуч — золотий (не сливовий на синьому) */
-[data-dark] .env-card[data-tint="0"] { --tint: #4F8FB0 !important; }
-[data-dark] .env-card[data-tint="1"] { --tint: var(--dk-t-3e9c98, #3E9C98) !important; }
-[data-dark] .env-card[data-tint="2"] { --tint: #C9A45E !important; }
+[data-dark] :is(.env-card, .write-envchip, .write-pocket)[data-tint="0"] { --tint: #4F8FB0 !important; }
+[data-dark] :is(.env-card, .write-envchip, .write-pocket)[data-tint="1"] { --tint: var(--dk-t-3e9c98, #3E9C98) !important; }
+[data-dark] :is(.env-card, .write-envchip, .write-pocket)[data-tint="2"] { --tint: #C9A45E !important; }
 [data-dark] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: sepia(1) saturate(2.6) hue-rotate(-12deg) brightness(1.08); }
 .feed-news-love .feed-news-btn { border-color: rgba(232, 71, 60, .45); }
 
@@ -5917,9 +5917,9 @@ html.is-still :is(.wm-sakura, .wm-planet > g, .wm-planet .wm-star), html.is-cove
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .adult-sheet .adult-back { margin-top: 8px; }
 /* Її ніч: конверти — слива, троянда, пудра замість його синього, бірюзи й золота */
-[data-side="vona"][data-dark] .env-card[data-tint="0"] { --tint: #9A5A9C !important; }
-[data-side="vona"][data-dark] .env-card[data-tint="1"] { --tint: #C0607F !important; }
-[data-side="vona"][data-dark] .env-card[data-tint="2"] { --tint: #C98FAE !important; }
+[data-side="vona"][data-dark] :is(.env-card, .write-envchip, .write-pocket)[data-tint="0"] { --tint: #9A5A9C !important; }
+[data-side="vona"][data-dark] :is(.env-card, .write-envchip, .write-pocket)[data-tint="1"] { --tint: #C0607F !important; }
+[data-side="vona"][data-dark] :is(.env-card, .write-envchip, .write-pocket)[data-tint="2"] { --tint: #C98FAE !important; }
 /* Зима в неї (грудень–лютий або «Зима» в «Оформлении»): сніжинки замість пелюсток, ялинка зі снігом, замет, сніжні пагорби */
 /* Зима-картина */
 html.is-winter[data-side="vona"] { --ih: max(100vh + 64px, 206.67vw + 132px); }
@@ -6206,9 +6206,9 @@ html:is(.is-still, .is-covered) .wm-snow { animation-play-state: paused; }
 [data-side="vin"] { --bg-top: #0F4862; --bg-bottom: #041620; }
 [data-side="vin"] body { background: radial-gradient(120% 55% at 50% -8%, rgba(120, 190, 215, .2), rgba(120, 190, 215, 0) 70%), linear-gradient(180deg, var(--bg-top), var(--bg-bottom) 85%) fixed; }
 [data-side="vin"] :is(.feed-bubble, .duel-card, .game-tile, .want, .inbox-item, .sent-item, .plan-card, .bubble) { box-shadow: inset 0 1px 0 rgba(244, 230, 196, .11), 0 12px 22px -14px rgba(0, 0, 0, .85); }
-[data-side="vin"] .env-card[data-tint="0"] { --tint: #4A78C8 !important; }
-[data-side="vin"] .env-card[data-tint="1"] { --tint: #2E9C93 !important; }
-[data-side="vin"] .env-card[data-tint="2"] { --tint: #7A8792 !important; }
+[data-side="vin"] :is(.env-card, .write-envchip, .write-pocket)[data-tint="0"] { --tint: #4A78C8 !important; }
+[data-side="vin"] :is(.env-card, .write-envchip, .write-pocket)[data-tint="1"] { --tint: #2E9C93 !important; }
+[data-side="vin"] :is(.env-card, .write-envchip, .write-pocket)[data-tint="2"] { --tint: #7A8792 !important; }
 /* Конверти вночі — помітніше свій відтінок, а не одна бірюза (в обох) */
 [data-dark] .me-back { background: color-mix(in srgb, var(--tint) 28%, var(--env)); }
 [data-dark] .me-pocket { fill: color-mix(in srgb, var(--tint) 48%, var(--env)); }
@@ -6612,9 +6612,9 @@ html.is-summer[data-side="vona"] .sgr-heart :is(.sgr-label, .sgr-stars) { fill: 
 html.is-summer[data-side="vona"] .sgr-heart .sgr-lines line { stroke: #E8697B; }
 html.is-summer[data-side="vona"] .depth .sgr-label { fill-opacity: .32; }
 html.is-summer[data-side="vona"] .meteor-vona { --tail: linear-gradient(90deg, #FFB59A, #FFD9C6 40%, rgba(255, 217, 198, 0)); --glow: rgba(255, 181, 154, .95); --ray: #FFB59A; }
-html.is-summer[data-side="vona"][data-dark] .env-card[data-tint="0"] { --tint: #4E86A8 !important; }
-html.is-summer[data-side="vona"][data-dark] .env-card[data-tint="1"] { --tint: #C0687F !important; }
-html.is-summer[data-side="vona"][data-dark] .env-card[data-tint="2"] { --tint: #6E76B8 !important; }
+html.is-summer[data-side="vona"][data-dark] :is(.env-card, .write-envchip, .write-pocket)[data-tint="0"] { --tint: #4E86A8 !important; }
+html.is-summer[data-side="vona"][data-dark] :is(.env-card, .write-envchip, .write-pocket)[data-tint="1"] { --tint: #C0687F !important; }
+html.is-summer[data-side="vona"][data-dark] :is(.env-card, .write-envchip, .write-pocket)[data-tint="2"] { --tint: #6E76B8 !important; }
 html.is-summer[data-side="vona"] .feed-mark { --halo: #F4F8F6; background: color-mix(in srgb, var(--halo) 60%, transparent); border-radius: 999px; text-shadow: 0 0 2px var(--halo), 0 0 6px var(--halo); }
 html.is-summer[data-side="vona"] .env-label { --halo: #F4F8F6; text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 8px var(--halo), 0 0 12px var(--halo); }
 html.is-summer[data-side="vona"] .env-slot .env-meta { width: fit-content; max-width: 100%; margin-left: -7px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--halo) 80%, transparent); }
@@ -7219,29 +7219,98 @@ button.dice-die.is-big:active { transform: scale(.94); }
 .plan-coupons .plan-wait > summary { color: #F3CD85 !important; opacity: 1; }
 .plan-coupons .plan-wait > summary::marker { color: #F3CD85; }
 
-/* «Письмо в конверт»: конверт карточкою над полем — який, скільки лежить; тап — сітка конвертів */
-.write-envcard { display: grid; margin-bottom: 10px; padding: 4px; border: 1px solid var(--env-shade); border-radius: 16px;
-  background: linear-gradient(160deg, var(--env) 0 60%, var(--env-shade)); }
-[data-dark] .write-envcard { border-color: color-mix(in srgb, var(--star) 35%, transparent); background: color-mix(in srgb, var(--star) 9%, transparent); }
-.write-envpick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 8px; border: 0; border-radius: 12px; background: none; color: inherit; text-align: left; cursor: pointer; }
-.write-envpick:active { background: var(--chip); }
-.write-envcard.is-fixed .write-envpick { cursor: default; }
-.write-envcard.is-fixed .write-envpick:active { background: none; }
-.write-envemo { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; font-size: 1.5rem; line-height: 1;
-  background: color-mix(in srgb, var(--wax) 14%, var(--paper)); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--wax) 30%, transparent); }
-[data-dark] .write-envemo { background: color-mix(in srgb, var(--star) 16%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--star) 40%, transparent); }
-.write-envname { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.write-envname b { font: 400 1.5rem/1.05 var(--hand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.write-envname small { font-size: .8125rem; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.write-envlook { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin: 2px 0 0; padding: 0 12px;
-  border: 0; border-top: 1px dashed var(--env-shade); border-radius: 0 0 12px 12px; background: none; color: var(--ink-soft); font: 400 .8125rem/1.2 var(--ui); text-align: left; cursor: pointer; }
-[data-dark] .write-envlook { border-top-color: color-mix(in srgb, var(--star) 30%, transparent); }
-.write-envlook:disabled { cursor: default; }
+/* Письмо в конверт і святковий: пишуть на самому листі — той самий папір, що відкриє друга половина;
+   низ листа ховається в кишеню конверта, на ній — «Когда», хто понесе й «Отправить». Папір світлий і вночі */
+.write-page {
+  --paper: #FDF8FF; --plum: #4A2545; --wax: #9C3D74; --ink-soft: #7a5a78; --lavender: #C9B6F2; --chip: rgba(74, 37, 69, .08);
+  --field: transparent; --rule: rgba(201, 182, 242, .55); --on-plum: #fff; --powder: #F7B8D2;
+  position: relative; flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; padding: 8px 16px 84px; margin-bottom: -92px;
+  border-radius: 6px; background: var(--paper); color: var(--plum); box-shadow: 0 22px 44px -22px rgba(42, 23, 48, .65);
+}
+.sheet-write.is-page .write-page .write-text, [data-dark] .sheet-write.is-page .write-page .write-text {
+  padding: 0 46px 0 0; border: 0; border-radius: 0; outline: 0; background-color: transparent; color: var(--plum); box-shadow: none;
+}
+[data-dark] .sheet .write-page ::placeholder { color: var(--ink-soft); opacity: .8; }
+.sheet-write.is-page .write-page .voice-btn:not(.is-listening) { background: var(--chip); color: var(--plum); }
+.sheet-write.is-page .write-page .voice-wrap.is-area .voice-btn { top: 0; right: -8px; }
+.write-page .letter-sign { margin: 4px 0 0; font-size: 1.35rem; line-height: 1.2; }
+.sheet-write .write-page .write-note { margin: 0 0 2px; font-size: .8125rem; line-height: 1.3; color: var(--ink-soft); }
+/* Святковий: пунктир золотом, як на відкритому листі */
+.is-fest > .sheet-inner > .write-page { padding-top: 16px; }
+.is-fest > .sheet-inner > .write-page::before { content: ''; position: absolute; inset: 7px 7px 0; border: 2px dashed #E8B84A; border-bottom: 0; border-radius: 3px; pointer-events: none; }
+/* Угорі листа — який конверт і скільки в ньому вже лежить */
+.write-envcard { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -8px; }
+.write-envpick { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 8px; border: 0; border-radius: 12px; background: none; color: inherit; text-align: left; }
+button.write-envpick { cursor: pointer; }
+button.write-envpick:active { background: var(--chip); }
+.write-envemo { flex: none; font-size: 1.15rem; line-height: 1; }
+.write-envpick b { min-width: 0; font: 600 1.4rem/1.15 var(--hand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.write-envmore { flex: none; display: grid; color: var(--wax); transition: transform .16s; }
+.write-envmore svg { width: 20px; height: 20px; }
+.write-envpick[aria-expanded="true"] .write-envmore { transform: rotate(180deg); }
+.write-envlook { flex: none; min-height: 40px; padding: 0 8px; border: 0; border-radius: 12px; background: none; color: var(--wax); font: 600 .875rem/1.2 var(--ui); white-space: nowrap; cursor: pointer; }
+.write-envlook:disabled { color: var(--ink-soft); font-weight: 400; cursor: default; }
 .write-envlook:not(:disabled):active { background: var(--chip); }
-.write-envlook[hidden] { display: none; }
-.write-envgo { flex: none; color: var(--wax); font-weight: 700; white-space: nowrap; }
-[data-dark] .write-envgo { color: var(--star); }
+/* Інший конверт — стрічкою таких самих конвертів, як у «Конвертах» */
+.write-envbox { margin: 0 -8px 6px; padding-bottom: 4px; border-bottom: 1px dashed var(--lavender); }
+.write-envstrip { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 4px 2px; }
+.write-envstrip::-webkit-scrollbar { display: none; }
+.write-envchip { flex: none; display: grid; align-content: start; justify-items: center; gap: 4px; width: 104px; padding: 6px 4px 4px; border: 2px solid transparent; border-radius: 12px; background: none; color: inherit; cursor: pointer; }
+.write-envchip[aria-checked="true"] { border-color: var(--wax); background: var(--chip); }
+.write-envchip:active { background: var(--chip); }
+.write-envchip .mini-env { width: 78px; margin: 0; }
+.write-envchip .me-seal { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+.write-envchip .me-emoji { font-size: .95rem; }
+.write-envname { display: grid; gap: 1px; width: 100%; text-align: center; }
+.write-envname b { font: 600 1.1rem/1.05 var(--hand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.write-envname small { font-size: .75rem; color: var(--ink-soft); white-space: nowrap; }
+/* Стрічка розгорнута — підпис поступається місцем, «Отправить» лишається на екрані */
+:is(.write-envbox:not([hidden]) ~ .letter-sign, .has-emoji .write-page .letter-sign, .has-emoji .write-page .write-note) { display: none; }
+.sheet-write.is-page .write-envbox:not([hidden]) ~ .voice-wrap .write-text { min-height: 80px; }
+/* Інструменти — одним рядом тонких значків унизу листа; підписи лишаються для читалки екрана */
+.write-bar { margin: 4px -8px 0; padding-top: 4px; border-top: 1px dashed rgba(74, 37, 69, .22); }
+.sheet-write.is-page .write-tools { flex-wrap: nowrap; gap: 0; margin: 0; }
+.sheet-write.is-page .write-tools > .mk-chip { flex: 1 1 0; min-width: 0; min-height: 42px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--wax); box-shadow: none; }
+.sheet-write.is-page .write-tools > .mk-chip:active, .sheet-write.is-page .write-tools > .mk-chip[aria-expanded="true"] { background: color-mix(in srgb, var(--wax) 14%, transparent); }
+.sheet-write.is-page .write-tools > .mk-chip > span:not(.wt-ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sheet-write.is-page .write-tools .help-open { flex: 0 0 auto; flex-direction: row; gap: 5px; min-height: 36px; margin-left: 4px; padding: 0 11px 0 8px; border: 1.5px dashed currentColor; border-radius: 18px; background: none; color: var(--wax); font-size: .875rem; }
+.sheet-write.is-page .write-tools .help-open[hidden] { display: none; }
+/* Сім кнопок оформлення — завжди один ряд */
+.sheet-write .write-fmt { flex-wrap: nowrap; }
+.sheet-write .write-fmt .mk-chip { flex: 1 1 0; min-width: 0; padding: 0; }
+.sheet-write.is-help-solo .write-fmt { display: none; }
+.sheet-write.is-page .write-fmt { gap: 4px; margin: 0 0 4px; }
+.sheet-write.is-page .write-fmt[hidden] { display: none; }
+.sheet-write.is-page .write-fmt .mk-chip { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0; }
+.sheet-write.is-page > .sheet-inner > .help-panel { margin: 0; }
+.wt-ic { display: inline-grid; place-items: center; }
+.wt-ic svg { width: 24px; height: 24px; }
+:is(.write-when, .write-drop, .write-tools .help-open) .wt-ic svg { width: 20px; height: 20px; }
+.write-when .mk-chip:has(.wt-ic), .write-drop { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* Вкладення на листі — полароїдами */
+.sheet-write .write-page .write-att { margin: 4px -8px 0; padding: 10px 10px 8px; }
+.write-page .att-tile { height: auto; padding: 4px 4px 12px; background: #fff; box-shadow: 0 5px 10px -5px rgba(42, 23, 48, .6); transform: rotate(-3deg); }
+.write-page .att-tile:nth-child(even) { transform: rotate(3deg); }
+.write-page .att-face { height: 58px; border-radius: 3px; }
+.write-page .att-face > :is(img, video) { width: 58px; height: 58px; }
+[data-dark] .write-page .att-x { border-color: #fff; background: var(--plum); color: #fff; }
+/* Кишеня конверта: на всю ширину вікна й до самого низу */
+.sheet-write.sheet-full.is-page .sheet-inner > .write-pocket { position: relative; z-index: 1; flex: none; margin: 0 -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); padding: 64px 16px max(12px, env(safe-area-inset-bottom)); }
+.write-pocket > .me-front { z-index: 0; border-radius: 0; overflow: visible; filter: drop-shadow(0 -3px 4px rgba(42, 23, 48, .2)); }
+.write-pocket > .write-dock { position: relative; z-index: 1; gap: 8px; }
+.is-fest .write-pocket .me-pocket { fill: #F2CC72; }
+.is-fest .write-pocket .me-fold { stroke: #C08F2E; }
+[data-dark] .is-fest .write-pocket .me-pocket { fill: #C9A24A; }
+[data-dark] .is-fest .write-pocket .me-fold { stroke: #8E6E2A; }
+/* На золотій кишені золота кнопка губиться */
+[data-dark] .is-fest .write-pocket .write-go { border-color: var(--night); background: var(--night); color: var(--cream); }
+[data-dark] .is-fest .write-pocket .mk-chip:not([aria-checked="true"]) { background: var(--night); border-color: var(--night); }
+@media (max-width: 340px) {
+  .sheet-write.is-page .write-tools .help-open > span:not(.wt-ic) { display: none; }
+  .sheet-write.is-page .write-tools .help-open { padding: 0 8px; }
+  .write-pocket .write-pets img { width: 34px; height: 34px; }
+  .write-pocket .write-send .write-go { min-width: 0; padding-inline: 8px; }
+}
 /* Вкладення — плитками під полем, у рядок (прокрутка вбік, якщо не влізли) */
 .sheet-write .write-att { display: flex; gap: 10px; margin: 10px 0 0; padding: 8px 2px 2px; overflow-x: auto; scrollbar-width: none; }
 .sheet-write .write-att::-webkit-scrollbar { display: none; }
@@ -7274,45 +7343,38 @@ button.dice-die.is-big:active { transform: scale(.94); }
 /* «👁 Как увидит»: її вигляд листа поверх вікна правки */
 .reader.is-preview { z-index: 30; }
 .preview-label { margin: 0 0 10px; text-align: center; color: #fff; font: 600 .875rem/1.3 var(--ui); text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
-/* Відкрита клавіатура в «Письмо в конверт»: конверт — одним рядком без лічильника, інструменти — однією стрічкою вбік,
-   плитки менші; поле й «Отправить» лишаються на екрані. Лише сенсорний екран: на компʼютері низьке вікно —
-   не клавіатура, і рядок «Что внутри ›» (вхід у правку) має лишатись */
-@media (max-height: 600px) and (pointer: coarse) {
-  .sheet-write.is-env .write-envcard { margin-bottom: 0; padding: 2px; }
-  .sheet-write.is-env .write-envlook { display: none; }
-  .sheet-write.is-env .write-envpick { min-height: 38px; padding: 2px 8px; }
-  .sheet-write.is-env .write-envemo { width: 30px; height: 30px; font-size: 1.1rem; }
-  .sheet-write.is-env .write-envname b { font-size: 1.25rem; }
-  .sheet-write.is-env:not(.is-helping) .write-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
-  .sheet-write.is-env:not(.is-helping) .write-tools::-webkit-scrollbar { display: none; }
-  .sheet-write.is-env .write-tools > * { flex: none; }
-  .sheet-write.is-env .write-att { margin-top: 4px; padding-top: 6px; }
-  .sheet-write.is-env .att-tile, .sheet-write.is-env .att-face > :is(img, video) { width: 44px; height: 44px; }
-  .sheet-write.is-env .att-x { width: 22px; height: 22px; top: -6px; right: -6px; font-size: .625rem; }
-  .sheet-write.is-env .sheet-inner { min-height: 0; }
-  .sheet-write.is-env .write-head h2 { font-size: 1.3rem; }
-  .sheet-write.is-env .write-att { margin-top: 0; padding-top: 4px; }
-  .sheet-write.is-env .write-text { min-height: 56px; }
-  .sheet-write.is-env .write-send .write-go, .sheet-write.is-env .write-send .write-drop { min-height: 44px; }
-  .sheet-write.is-env .write-send .write-pets .mk-chip img { width: 34px; height: 34px; }
-}
-/* «В какой конверт» — стрічкою: емодзі, назва почерком, під нею — скільки ще не відкрито; обраний — в рамці */
-.write-envstrip { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 30px; scroll-padding-inline: 30px; scroll-snap-type: x proximity; }
-.write-envstrip::-webkit-scrollbar { display: none; }
-.write-envchip { flex: none; display: flex; align-items: center; gap: 8px; max-width: 210px; min-height: 52px; padding: 4px 12px 4px 6px;
-  border: 2px solid transparent; border-radius: 14px; background: none; color: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; }
-.write-envchip:active { background: var(--chip); }
-.write-envchip[aria-checked="true"] { border-color: var(--wax); background: var(--chip); }
-[data-dark] .write-envchip[aria-checked="true"] { border-color: var(--star); background: color-mix(in srgb, var(--star) 14%, transparent); }
-.write-envchip .write-envemo { width: 36px; height: 36px; font-size: 1.25rem; }
-.write-envchip .write-envname b { font-size: 1.2rem; }
-.write-envchip .write-envname small { font-size: .75rem; }
-.write-envcard.is-strip .write-envlook { margin-top: 4px; }
-@media (max-height: 600px) and (pointer: coarse) {
-  .sheet-write.is-env .write-envchip { min-height: 38px; padding: 2px 10px 2px 4px; }
-  .sheet-write.is-env .write-envchip .write-envemo { width: 28px; height: 28px; font-size: 1rem; }
-  .sheet-write.is-env .write-envchip .write-envname b { font-size: 1.1rem; }
-  .sheet-write.is-env .write-envchip .write-envname small { display: none; }
+/* Відкрита клавіатура: лист займає все, заголовок, підпис і кишеня ховаються, «Когда» і «Отправить» — одним рядом.
+   Лише сенсорний екран: на компʼютері низьке вікно — не клавіатура */
+@media (max-height: 460px) and (pointer: coarse) {
+  .sheet-write.is-page .write-head { position: absolute; top: 12px; right: 22px; z-index: 3; }
+  .sheet-write.is-page .write-head h2, .write-page .letter-sign, .sheet-write.is-page .write-page .write-note { display: none; }
+  .sheet-write.is-page .write-head .sheet-close { width: 36px; height: 36px; min-height: 0; background: rgba(74, 37, 69, .08); color: #4A2545; }
+  .sheet-write.is-page.is-fest .write-page .voice-wrap.is-area .voice-btn { right: 32px; }
+  .sheet-write.is-page.is-fest .write-page .write-text { padding-right: 82px; }
+  .sheet-write.is-page .sheet-inner { min-height: 0; }
+  .sheet-write .write-page { flex: 1 1 0; min-height: 0; margin-bottom: 0; padding: 4px 14px 2px; }
+  .is-fest > .sheet-inner > .write-page { padding-top: 12px; }
+  .sheet-write.is-page .write-envcard { margin-right: 34px; }
+  .sheet-write.is-page .write-page .write-text { min-height: 44px; }
+  .sheet-write .write-page .write-att { padding: 6px 10px 2px; margin-top: 0; }
+  .write-page .att-tile { width: 44px; padding: 3px 3px 6px; }
+  .write-page .att-face, .write-page .att-face > :is(img, video) { width: 38px; height: 38px; }
+  .write-page .att-x { width: 22px; height: 22px; font-size: .625rem; }
+  .write-envchip { width: auto; max-width: 170px; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  .write-envchip .mini-env { width: 40px; }
+  .write-envchip .me-seal { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+  .write-envchip .me-emoji { font-size: .6rem; }
+  .write-envchip small { display: none; }
+  .sheet-write.sheet-full.is-page .sheet-inner > .write-pocket { padding-top: 0; }
+  .write-pocket > .me-front { display: none; }
+  .is-fest .write-dock { display: flex; align-items: center; gap: 6px; }
+  .is-fest .write-dock > :not(.write-send) { flex: 0 1 auto; }
+  .is-fest .write-dock > .write-send { flex: 1 0 auto; }
+  .is-fest .write-send .write-pets, .is-fest .write-dock .rib-arrow, .is-fest .write-when .mk-chip:not([aria-checked="true"]) .wt-ic + span { display: none; }
+  .is-fest .write-dock .mk-ribbon { -webkit-mask-image: none; mask-image: none; }
+  .sheet-write.is-page .write-send :is(.write-go, .write-drop) { min-height: 44px; }
+  .sheet-write.is-page .write-pets .mk-chip img { width: 34px; height: 34px; }
+  [data-dark] .is-fest .write-pocket .write-go { border-color: var(--star); background: var(--star); color: var(--night); }
 }
 
 /* «🤫 Тихо»: утримання «Отправить» — кнопка над нею; сливова з білим — читається і вдень, і вночі */

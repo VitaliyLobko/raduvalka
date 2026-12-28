@@ -93,6 +93,15 @@ const POCKET = '<svg viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidde
 const FLAP = '<svg viewBox="0 0 300 112" preserveAspectRatio="none" aria-hidden="true"><path class="me-flap-fill" d="M0 0H300L150 112Z"/>'
   + '<path class="me-flap-edge" d="M0 1 150 111 300 1"/></svg>';
 const TINTS = ['--lavender', '--powder', '--cream'];
+// Відтінок конверта за його номером; data-tint — для ночі (CSS фарбує за ним)
+export const envTint = (i) => ({ 'data-tint': String(i % 3), tint: `--tint: var(${TINTS[i % TINTS.length]})` });
+export const envPocket = () => h('span', { class: 'me-front', 'aria-hidden': 'true', html: POCKET });
+export const miniEnv = (emoji, papers = 0) => h('span', { class: 'mini-env', 'aria-hidden': 'true' },
+  h('span', { class: 'me-back' }),
+  ...Array.from({ length: papers }, (_, k) => h('span', { class: 'me-paper', style: `--k: ${k}` })),
+  envPocket(),
+  h('span', { class: 'me-flap', html: FLAP }),
+  h('span', { class: 'me-seal', html: waxSeal('') }, h('span', { class: 'me-emoji' }, emoji)));
 const TILTS = [-2.5, 1.8, 1.2, -2];
 
 export function renderEnvelopes(screen) {
@@ -103,9 +112,8 @@ export function renderEnvelopes(screen) {
     const card = h('button', {
       type: 'button',
       class: `env-card${n ? '' : ' is-empty'}${isNew ? ' is-new' : ''}`,
-      style: `--tint: var(${TINTS[i % TINTS.length]}); --tilt: ${TILTS[i % TILTS.length]}deg`,
-      // Номер відтінку — для ночі (CSS фарбує за ним, nth-child тут не годиться)
-      'data-tint': String(i % 3),
+      style: `${envTint(i).tint}; --tilt: ${TILTS[i % TILTS.length]}deg`,
+      'data-tint': envTint(i)['data-tint'],
       'aria-label': `Открой, когда ${env.label}. ${n ? `Писем: ${n}` : 'Пусто'}${isNew ? '. Есть новое' : ''}`,
       onclick: () => {
         if (opening) return;
@@ -114,12 +122,7 @@ export function renderEnvelopes(screen) {
         openCard(screen, env);
       },
     },
-    h('span', { class: 'mini-env', 'aria-hidden': 'true' },
-      h('span', { class: 'me-back' }),
-      ...Array.from({ length: Math.min(n, 3) }, (_, k) => h('span', { class: 'me-paper', style: `--k: ${k}` })),
-      h('span', { class: 'me-front', html: POCKET }),
-      h('span', { class: 'me-flap', html: FLAP }),
-      h('span', { class: 'me-seal', html: waxSeal('') }, h('span', { class: 'me-emoji' }, env.emoji))),
+    miniEnv(env.emoji, Math.min(n, 3)),
     isNew ? h('span', { class: 'env-new', 'aria-hidden': 'true' }, 'новое') : null,
     h('span', { class: 'env-label' }, env.label));
     // Лічильник і «перечитать ✎» (рукописом, у тому ж рядку праворуч) — поза кнопкою конверта: кнопка в кнопці не можна;

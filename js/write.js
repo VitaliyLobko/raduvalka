@@ -1,10 +1,11 @@
 // Велике вікно «Написать»: лист зараз, на ранок, до свого часу чи у її/його конверт. Звичайний лист пишуть у рядку під
 // чатом (compose.js), сюди — з його «＋» («В конверт», «🎉 Праздничное»), ⤢ у довгому рядку і «✨ Помочь»
 import { sfx } from './sound.js';
-import { DATA, who } from './data.js';
+import { DATA, SIDES, who } from './data.js';
 import { deliver } from './outbox.js';
 import { petName, petFor, petFace } from './icons.js';
-import { h, toast, cap, ARROW, reduceMotion, ribbon, hhmm, dayMonth, dayWord } from './ui.js';
+import { h, toast, cap, ARROW, reduceMotion, ribbon, hhmm, dayMonth, dayWord, signLine, LINE_IC } from './ui.js';
+import { envTint, envPocket, miniEnv } from './envelopes.js';
 import { mountHelper } from './helper.js';
 import { composeMeme, composeGif } from './memes.js';
 import { openGifs } from './maker.js';
@@ -124,6 +125,8 @@ export function openWrite(preset = {}) {
   let sentOk = false;
   // Святковий — лише з плитки «🎉 Праздничное»: kind 'date', золотий конверт, приносять усі; у конверт — не буває
   const festive = !!preset.festive && where !== 'env';
+  // У конверт і святковий пишуть на самому листі: папір із підписом, вкладеннями й інструментами, знизу — кишеня конверта
+  const onPage = where === 'env' || festive || fixFest;
   // Коли прийде: undefined — зараз
   const sendAt = () => (where === 'time' ? atTime : undefined);
 
@@ -183,11 +186,11 @@ export function openWrite(preset = {}) {
     if (edit) { note.textContent = `Ещё не открыто — ${me.partner} увидит уже исправленное.`; return; }
     if (fix) { note.textContent = `${cap(me.partner)} увидит исправленное, с пометкой «изменено».`; return; }
     note.textContent = where === 'now'
-      ? `Появится у ${me.partner === 'он' ? 'него' : 'неё'}, как только ${me.partner} откроет Радовалку.`
+      ? `Появится${festive ? '' : ` у ${me.partner === 'он' ? 'него' : 'неё'}`}, как только ${me.partner} откроет Радовалку.`
       : where === 'env'
         ? `Ляжет в конверт — ${me.partner} откроет, когда понадобится.`
         : `Придёт ${dayWord(at)} в ${hhmm(at)} запечатанным конвертом.`;
-    if (festive) note.textContent += ' Золотой конверт, принесут все вместе 🎉';
+    if (festive) note.textContent += ' Золотой конверт, принесут все вместе';
     if (festive && onPartnerBday(at)) note.textContent += ` Ляжет под торт: ${me.partner} найдёт его, когда задует свечи 🎂`;
   };
 
@@ -205,7 +208,7 @@ export function openWrite(preset = {}) {
 
   // «Когда» — за входом: із «В конверт» лише конверти (стрічки нема); із ⤢, «Помочь» і «🎉» — «Сейчас /
   // Ко времени», конверт обирають лише через «＋»
-  const timeLabel = () => (where === 'time' ? `🕐 ${dayWord(atTime)} ${hhmm(atTime)}` : 'Ко времени');
+  const timeLabel = () => (where === 'time' ? `${dayWord(atTime)} ${hhmm(atTime)}` : 'Ко времени');
   const pickTime = async () => {
     // Святковий — першим варіантом його/її день народження (лист ляже під торт)
     const bd = festive || fixFest ? partnerBdayAt() : 0;
@@ -213,7 +216,7 @@ export function openWrite(preset = {}) {
     const t = await (await import('./picker.js')).pickSendTime(atTime, more);
     if (t != null) { atTime = t; where = 'time'; }
     whereRow.pick(where);
-    whereRow.querySelector('[data-v="time"]').textContent = timeLabel();
+    paintTime();
     paintNote();
   };
   const whereRow = chips([
@@ -222,50 +225,70 @@ export function openWrite(preset = {}) {
   ], where, (v) => {
     if (v === 'time') { pickTime(); return; }
     where = v;
-    whereRow.querySelector('[data-v="time"]').textContent = timeLabel();
+    paintTime();
     paintNote();
   });
-  // Конверти — стрічкою над полем: тап обирає, під назвою — скільки ще не відкрито. Під стрічкою — «Что внутри»
-  // обраного (його листи в цьому конверті: поправити, докласти). У правці конверт сталий — одна карточка
+  const paintTime = () => {
+    const b = whereRow.querySelector('[data-v="time"]');
+    // З клавіатурою від кнопки лишається самий годинник — назва для читалки екрана
+    b.setAttribute('aria-label', timeLabel());
+    b.replaceChildren(h('span', { class: 'wt-ic', 'aria-hidden': 'true', html: LINE_IC.later }), h('span', {}, timeLabel()));
+  };
+  paintTime();
+  // Угорі листа — який конверт: тап по назві розгортає стрічку конвертів, тап у ній обирає. Праворуч — скільки
+  // листів уже всередині, тап — «Что внутри» (поправити, докласти). У правці конверт сталий
   let theirs = null;
   const envOf = () => envs.find((x) => x.id === envId);
-  const cardPick = edit ? h('div', { class: 'write-envpick' }) : null;
+  const openStrip = (on) => {
+    stripBox.hidden = !on;
+    cardPick.setAttribute('aria-expanded', String(on));
+    // Обраний конверт — посередині стрічки, навіть якщо він далеко
+    const cur = on && strip.querySelector('[aria-checked="true"]');
+    if (cur) strip.scrollLeft += cur.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - cur.offsetWidth) / 2;
+  };
+  const cardPick = edit ? h('div', { class: 'write-envpick' })
+    : h('button', { type: 'button', class: 'write-envpick', 'aria-expanded': 'false', onclick: () => openStrip(stripBox.hidden) });
   const strip = where === 'env' && !edit ? h('div', { class: 'write-envstrip', role: 'radiogroup', 'aria-label': 'В какой конверт' }) : null;
   const paintStrip = () => {
-    strip.replaceChildren(...envs.map((e) => {
+    strip.replaceChildren(...envs.map((e, i) => {
       const notes = theirs?.find((x) => x.id === e.id)?.notes;
       const left = notes ? notes.filter((n) => !n.read).length : 0;
       const sub = !notes ? null : !notes.length ? 'пусто' : left ? `не открыто ${left}` : 'все открыты';
       return h('button', {
         type: 'button', role: 'radio', class: 'write-envchip', 'aria-checked': String(e.id === envId),
-        onclick: () => { if (e.id !== envId) { envId = e.id; paintCard(); } },
+        'data-tint': envTint(i)['data-tint'], style: envTint(i).tint,
+        onclick: () => { envId = e.id; paintCard(); openStrip(false); },
       },
-      h('span', { class: 'write-envemo', 'aria-hidden': 'true' }, e.emoji),
+      miniEnv(e.emoji),
       h('span', { class: 'write-envname' }, h('b', {}, e.label), sub ? h('small', {}, sub) : null));
     }));
   };
-  // Другий рядок карточки: скільки лежить; є що — тап відкриває «Что внутри»
+  const stripBox = strip ? h('div', { class: 'write-envbox', hidden: true }, strip) : null;
+  // Скільки лежить; є що — тап відкриває «Что внутри»
   const cardLook = h('button', {
     type: 'button', class: 'write-envlook', hidden: true,
     onclick: async () => { const e = envOf(); if (e && !cardLook.disabled) (await import('./envtpl.js')).openTemplates(e, loadTheirs); },
   });
-  const envCard = where === 'env' ? h('div', { class: `write-envcard${edit ? ' is-fixed' : ' is-strip'}` }, cardPick || strip, cardLook) : null;
+  const envCard = where === 'env' ? h('div', { class: 'write-envcard' }, cardPick, cardLook) : null;
+  // Кишеня під листом: кольору обраного конверта, святкова — золота (CSS)
+  const pocket = onPage ? h('div', { class: 'write-pocket' }, envPocket()) : null;
   const paintCard = () => {
     const e = envOf();
     if (!envCard || !e) return;
     const notes = theirs?.find((x) => x.id === envId)?.notes;
-    if (strip) {
-      [...strip.children].forEach((b, i) => b.setAttribute('aria-checked', String(envs[i].id === envId)));
-    } else {
-      cardPick.setAttribute('aria-label', `Конверт «${e.label}»`);
-      cardPick.replaceChildren(
-        h('span', { class: 'write-envemo', 'aria-hidden': 'true' }, e.emoji),
-        h('span', { class: 'write-envname' }, h('b', {}, e.label)));
-    }
+    if (strip) [...strip.children].forEach((b, i) => b.setAttribute('aria-checked', String(envs[i].id === envId)));
+    const tint = envTint(Math.max(0, envs.indexOf(e)));
+    pocket.dataset.tint = tint['data-tint'];
+    pocket.setAttribute('style', tint.tint);
+    cardPick.setAttribute('aria-label', `Конверт «${e.label}»${edit ? '' : '. Выбрать другой'}`);
+    cardPick.replaceChildren(...[
+      h('span', { class: 'write-envemo', 'aria-hidden': 'true' }, e.emoji),
+      h('b', {}, e.label),
+      edit ? null : h('span', { class: 'write-envmore', 'aria-hidden': 'true', html: LINE_IC.down })].filter(Boolean));
     cardLook.hidden = !!edit || !notes;
     cardLook.disabled = !notes?.length;
-    cardLook.replaceChildren(...[h('span', {}, notes?.length ? envSub(notes) : 'Пока пусто — это письмо будет первым'),
-      notes?.length ? h('span', { class: 'write-envgo' }, 'Что внутри ›') : null].filter(Boolean));
+    cardLook.setAttribute('aria-label', notes?.length ? `Что внутри: ${envSub(notes)}` : 'Конверт пока пуст');
+    cardLook.textContent = notes?.length ? `${envCount(notes.length)} ›` : 'пока пусто';
   };
   const loadTheirs = () => import('./api.js').then(({ send }) => send('envelopes/theirs?own=1', 'GET'))
     .then((l) => { theirs = l; if (strip) paintStrip(); paintCard(); })
@@ -273,11 +296,6 @@ export function openWrite(preset = {}) {
   if (strip) {
     paintStrip();
     ribbon(strip);
-    // Обраний конверт — посередині стрічки, навіть якщо він далеко
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const on = strip.querySelector('[aria-checked="true"]');
-      if (on) strip.scrollLeft = on.offsetLeft - strip.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2;
-    }));
   }
   if (envCard) { paintCard(); if (!edit) loadTheirs(); }
   whereRow.classList.add('write-when');
@@ -296,8 +314,10 @@ export function openWrite(preset = {}) {
   const helper = h('div', { class: 'write-helper' });
   // «✨ Помочь» з рядка — лише помічник: узяли чернетку чи поправку — вікно закривається, текст іде в рядок
   mountHelper(helper, area, preset.help ? { solo: true, onTake: () => close() } : {});
+  // На листі помічник розгортається над папером, а не всередині нього
+  const helpPanel = onPage ? helper.querySelector('.help-panel') : null;
   const go = h('button', { type: 'button', class: 'btn btn-primary write-go', html: edit || fix ? 'Сохранить' : `${ARROW}Отправить` });
-  const dropBtn = edit ? h('button', { type: 'button', class: 'btn write-drop', onclick: () => dropEdit() }, '🗑 Убрать') : null;
+  const dropBtn = edit ? h('button', { type: 'button', class: 'btn write-drop', onclick: () => dropEdit() }, h('span', { class: 'wt-ic', 'aria-hidden': 'true', html: LINE_IC.bin }), 'Убрать') : null;
 
   // Esc — лише верхнє вікно: правка листа відкривається поверх списку конверта й поверх іншого «Написать»
   const onKey = (e) => { if (e.key === 'Escape' && [...document.querySelectorAll('[role=dialog]')].pop() === sheet) close(); };
@@ -369,13 +389,13 @@ export function openWrite(preset = {}) {
     },
   });
   // Плитка: значок над коротким підписом — усі в один ряд
-  const tile = (icon, label) => [h('span', { class: 'wt-ic', 'aria-hidden': 'true' }, icon), h('span', {}, label)];
+  const tile = (icon, label) => [h('span', { class: 'wt-ic', 'aria-hidden': 'true', html: LINE_IC[icon] }), h('span', {}, label)];
   const musicBtn = attOk() ? h('button', {
     type: 'button', class: 'mk-chip write-music',
     onclick: async () => (await lazyAttach()).pickMusic(setAtt),
-  }, ...tile('🎵', 'Музыка')) : null;
+  }, ...tile('music', 'Музыка')) : null;
   const tools = h('div', { class: 'write-tools' },
-    h('label', { class: 'mk-chip' }, picker, ...tile('🖼️', 'Фото')),
+    h('label', { class: 'mk-chip' }, picker, ...tile('gallery', 'Фото')),
     h('button', {
       type: 'button', class: 'mk-chip',
       onclick: async () => {
@@ -383,19 +403,19 @@ export function openWrite(preset = {}) {
         close(true);
         openGifs((gif) => composeGif(gif, memeSent, re), { onImage: (file) => composeMeme(file, memeSent, re) });
       },
-    }, ...tile('🎞️', 'Гифка')),
+    }, ...tile('gif', 'Гифка')),
     musicBtn,
-    reply || festive || where === 'env' ? null : h('button', { type: 'button', class: 'mk-chip', onclick: () => { close(true); openGames(); } }, ...tile('🎲', 'Игры')),
+    reply || festive || where === 'env' ? null : h('button', { type: 'button', class: 'mk-chip', onclick: () => { close(true); openGames(); } }, ...tile('games', 'Игры')),
     // Глянути, як лист відкриється в неї (нічого не надсилає)
     h('button', {
       type: 'button', class: 'mk-chip write-preview',
       onclick: async () => {
         const e = where === 'env' ? envOf() : null;
         if (where === 'env' && !e) return;
-        (await import('./envtpl.js')).previewLetter({ env: e, festive: fixFest, text: area.value.trim(), list: [...olds, ...atts], row: editRow });
+        (await import('./envtpl.js')).previewLetter({ env: e, festive: festive || fixFest, text: area.value.trim(), list: [...olds, ...atts], row: editRow });
       },
       'aria-label': `Как увидит ${me.partner}`,
-    }, ...tile('👁', 'Как увидит')),
+    }, ...tile('eye', 'Как увидит')),
     helper);
 
   // Відповідь — над полем цитата (тап — цілим); новий лист — кусок переписки, як у месенджері: новіше внизу, біля поля
@@ -549,11 +569,36 @@ export function openWrite(preset = {}) {
   if (!edit && !fix) import('./quiet.js').then(({ quietHold }) => quietHold(go, { ok: () => where !== 'env' && !go.disabled, send: () => submit(true) }));
 
   // На весь екран, як у месенджері: заголовок, переписка (або цитата), інструменти, поле, знизу — «Когда», хто понесе, «Отправить»
-  const title = preset.help ? '✨ Помочь написать' : reply ? 'Ответ' : fixFest ? '🎉 Правка письма' : edit || fix ? 'Правка письма' : festive ? '🎉 Праздничное письмо' : where === 'env' ? 'Письмо в конверт' : `Письмо ${me.toWhom}`;
-  // 😊 — ті самі смайли, що в «Написать…» («Живые» оживають у чаті); панель знизу поверх вікна, тап у поле — клавіатура
-  const emoBtn = h('button', { type: 'button', class: 'mk-chip write-emo', 'aria-label': 'Смайлы', 'aria-expanded': 'false', onclick: () => (emoPanel ? (closeEmo(), area.focus()) : openEmo()) }, '😊');
+  const title = preset.help ? 'Помочь написать' : reply ? 'Ответ' : edit || fix ? 'Правка письма' : festive ? 'Праздничное письмо' : where === 'env' ? 'Открой, когда…' : `Письмо ${me.toWhom}`;
+  // Смайли — ті самі, що в «Написать…» («Живые» оживають у чаті); панель знизу поверх вікна, тап у поле — клавіатура
+  const emoBtn = h('button', { type: 'button', class: 'mk-chip write-emo', 'aria-label': 'Смайлы', 'aria-expanded': 'false', onclick: () => (emoPanel ? (closeEmo(), area.focus()) : openEmo()) }, h('span', { class: 'wt-ic', 'aria-hidden': 'true', html: LINE_IC.smile }));
+  const fmtRow = h('div', { class: 'write-fmt', role: 'toolbar', 'aria-label': 'Оформление', hidden: onPage }, ...fmtKit(area).buttons('mk-chip'), onPage ? null : emoBtn);
+  if (onPage) {
+    // «Аа» розгортає оформлення; фокус лишається в полі — клавіатура не ховається
+    const aaBtn = h('button', {
+      type: 'button', class: 'mk-chip write-aa', 'aria-label': 'Оформление', 'aria-expanded': 'false',
+      onmousedown: (e) => e.preventDefault(),
+      onclick: () => { fmtRow.hidden = !fmtRow.hidden; aaBtn.setAttribute('aria-expanded', String(!fmtRow.hidden)); },
+    }, h('span', { class: 'wt-ic', 'aria-hidden': 'true', html: LINE_IC.text }));
+    tools.querySelector('.write-preview').before(emoBtn, aaBtn);
+  }
   const backdrop = h('div', { class: 'backdrop', onclick: () => close() });
-  const sheet = h('div', { class: `sheet sheet-full sheet-maker sheet-write${reply ? ' is-reply' : ''}${preset.help ? ' is-help-solo' : ''}${where === 'env' ? ' is-env' : ''}${edit ? ' is-edit' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+  const dock = h('div', { class: 'write-dock' }, ...[
+    where === 'env' || (fixFest && !canMove) || fix ? null : whereRow, onPage ? null : note,
+    h('div', { class: 'write-send' }, ...(edit ? [dropBtn, go] : fix ? [go] : [pets.length ? petRow : null, go]).filter(Boolean)),
+  ].filter(Boolean));
+  let page = null;
+  if (onPage) {
+    // Новий лист у конверт: підказку каже сам заголовок «Открой, когда…»
+    note.hidden = where === 'env' && !edit;
+    if (festive || fixFest) note.classList.add('is-fest');
+    page = h('div', { class: 'write-page' }, ...[
+      envCard, stripBox, note, area, attBox,
+      signLine(DATA.mySign, SIDES[DATA.side === 'vin' ? 'vona' : 'vin'].from),
+      h('div', { class: 'write-bar' }, fmtRow, tools)].filter(Boolean));
+    pocket.append(dock);
+  }
+  const sheet = h('div', { class: `sheet sheet-full sheet-maker sheet-write${reply ? ' is-reply' : ''}${preset.help ? ' is-help-solo' : ''}${onPage ? ' is-page' : ''}${where === 'env' ? ' is-env' : ''}${festive || fixFest ? ' is-fest' : ''}${edit ? ' is-edit' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     writeDecor(),
     h('div', { class: 'sheet-inner' }, ...[
       h('div', { class: 'write-head' },
@@ -561,17 +606,8 @@ export function openWrite(preset = {}) {
         h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: () => close() }, '✕')),
       ctx,
       split?.bar,
-      envCard,
       // Правка — лише текст: фото, гифка, ігри й «Помочь» надіслали б нове
-      fix ? null : tools,
-      // Оформлення й 😊 — над полем (js/fmt.js)
-      h('div', { class: 'write-fmt', role: 'toolbar', 'aria-label': 'Оформление' }, ...fmtKit(area).buttons('mk-chip'), emoBtn),
-      area,
-      attBox,
-      h('div', { class: 'write-dock' }, ...[
-        where === 'env' || (fixFest && !canMove) || fix ? null : whereRow, note,
-        h('div', { class: 'write-send' }, ...(edit ? [dropBtn, go] : fix ? [go] : [pets.length ? petRow : null, go]).filter(Boolean)),
-      ].filter(Boolean)),
+      ...(onPage ? [helpPanel, page, pocket] : [fix ? null : tools, fmtRow, area, attBox, dock]),
     ].filter(Boolean)));
   document.body.append(backdrop, sheet);
   document.addEventListener('keydown', onKey);
@@ -599,11 +635,10 @@ export function openWrite(preset = {}) {
 }
 
 const plural = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many);
+const envCount = (n) => `${n} ${plural(n, 'письмо', 'письма', 'писем')}`;
 function envSub(notes) {
-  if (!notes) return 'конверт';
-  if (!notes.length) return 'пока пусто';
   const left = notes.filter((n) => !n.read).length;
-  return `${notes.length} ${plural(notes.length, 'письмо', 'письма', 'писем')} · ${left ? `не открыто ${left}` : 'все открыты'}`;
+  return `${envCount(notes.length)} · ${left ? `не открыто ${left}` : 'все открыты'}`;
 }
 
 // Межа між верхом вікна (переписка чи цитата) і полем: тягнеш угору чи вниз — міняються висоти, поле бере решту.

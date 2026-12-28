@@ -1,7 +1,7 @@
 // «✨ Помочь написать» — картка з двома вкладками. «Новое письмо»: повод і настрій стрічками, довжина, свої слова →
 // «Придумать» → 3 чернетки карточками (гортаються вбік). «Поправить моё» (є що правити): що зробити → «Поправить». Чернетка лише лягає в поле — далі людина сама
 import { send } from './api.js';
-import { h, toast, ribbon } from './ui.js';
+import { h, toast, ribbon, LINE_IC } from './ui.js';
 
 const REASONS = ['скучаю', 'просто так', 'доброе утро', 'спокойной ночи', 'тяжёлый день', 'горжусь тобой', 'спасибо', 'мечты о встрече'];
 const OWN = '✎ свой';
@@ -63,7 +63,7 @@ function putIntoArea(area, text, solo = false) {
 // solo — лише помічник (з рядка «✨ Помочь»): панель одразу розгорнута, без «Свернуть»; onTake() — текст узяли
 export function mountHelper(box, area, { solo = false, onTake = null } = {}) {
   const open = h('button', { type: 'button', class: 'btn help-open', 'aria-expanded': 'false', 'aria-label': 'Помочь написать', hidden: solo },
-    h('span', { class: 'wt-ic', 'aria-hidden': 'true' }, '✨'), h('span', {}, 'Помочь'));
+    h('span', { class: 'wt-ic', 'aria-hidden': 'true', html: LINE_IC.spark }), h('span', {}, 'Помочь'));
   const panel = h('div', { class: 'help-panel', hidden: true });
   box.replaceChildren(open, panel);
 
@@ -113,7 +113,7 @@ export function mountHelper(box, area, { solo = false, onTake = null } = {}) {
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === mode)));
   };
   area.addEventListener('input', paintFix);
-  const head = h('div', { class: 'help-head', hidden: solo }, h('p', { class: 'help-title' }, '✨ Помочь написать'),
+  const head = h('div', { class: 'help-head', hidden: solo }, h('p', { class: 'help-title' }, 'Помочь написать'),
     h('button', { type: 'button', class: 'help-close', onclick: () => toggle(false) }, 'Свернуть ✕'));
 
   // Зверху вниз, як читається: про що → який настрій і довжина → свої слова → кнопка → чернетки.
