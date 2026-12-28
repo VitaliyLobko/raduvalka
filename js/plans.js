@@ -211,7 +211,21 @@ export async function refreshPlans(screen) {
   // «Наши планы» — лише коли змінилась дата: другий покликав, погодився чи передумав
   if (view === 'ours' && alive(screen) && datesOf(data) !== datesOf(JSON.parse(before))) renderPlans(screen);
 }
-const datesOf = (d) => JSON.stringify((d?.ours || []).map((p) => [p.id, p.when, p.done]));
+const datesOf = (d) => JSON.stringify((d?.ours || []).map((p) => [p.id, p.when, p.done, p.mem]));
+// «🎞 Наши билеты» (js/album.js): зроблені плани, запис на половинці, повернення в плани
+export const donePlans = () => (data?.ours || []).filter((p) => p.done);
+export async function saveMem(id, path, method, body) {
+  const { mem } = await mutate(`plans/${id}/${path}`, method, body);
+  const p = data?.ours.find((x) => x.id === id);
+  if (p) p.mem = mem;
+  repaintOurs();
+  return mem;
+}
+export function backToPlans(p) { const screen = document.querySelector('.plan-screen')?.parentElement; return screen ? setDone(screen, p, false) : null; }
+function repaintOurs() { const screen = document.querySelector('.plan-screen')?.parentElement; if (view === 'ours' && screen && alive(screen)) renderPlans(screen); }
+// Нагадуємо, поки другий чекає або квиток свіжий (тиждень)
+const halfWaits = (p) => p.mem && !p.mem.mine && !p.mem.open && (p.mem.wrote || Date.now() - (p.mem.day || 0) < 7 * 864e5);
+const album = () => import('./album.js').catch(() => { toast('Не загрузилось — нет связи'); return null; });
 document.addEventListener('radovalka:plan-when', (e) => {
   const { id, when } = e.detail || {};
   const screen = document.querySelector('.plan-screen')?.parentElement;
@@ -224,6 +238,7 @@ export async function loadPlans() {
   const before = gen;
   const fresh = await get('plans');
   if (before === gen && !busy) data = withPending(fresh);
+  document.dispatchEvent(new Event('radovalka:plans'));
   return data;
 }
 
@@ -795,8 +810,8 @@ function oursView(screen, me, pet) {
     ...[!p.when ? '📅 Когда?' : p.when.meet ? (isTogether() ? '💞 вы рядом!' : '💞 когда встретимся') : [whenText(p.when.at, true), p.when.ok ? null : h('small', {}, 'ждём ответ')]].flat().filter(Boolean));
   const done = data.ours.filter((p) => p.done);
   const doneBtn = (p) => h('button', {
-    type: 'button', class: 'plan-done', 'aria-pressed': String(p.done), onclick: () => setDone(screen, p, !p.done),
-  }, p.done ? 'вернуть' : 'сделали ✓');
+    type: 'button', class: 'plan-done', onclick: () => setDone(screen, p, true),
+  }, 'сделали ✓');
 
   const coupons = couponsBlock(screen);
   const matches = matchesBlock(screen);
@@ -817,19 +832,17 @@ function oursView(screen, me, pet) {
         return row;
       }))
       : top.length ? null : h('p', { class: 'mk-wait' }, 'Всё, что совпало, уже сделано 🎉 В «Идеях» найдутся новые.'),
-    done.length ? fold('done', `Сделали · ${done.length}`,
-      h('ul', { class: 'plan-list' }, ...done.map((p) => swipeRow(screen, p, doneBtn(p))))) : null,
-    h('p', { class: 'hint' }, `«Сделали» видите и ты, и ${me.partner}.`),
+    done.length ? h('button', { type: 'button', class: 'plan-album', onclick: () => album().then((m) => m?.openAlbum()) },
+      h('span', { 'aria-hidden': 'true' }, '🎞'), h('b', {}, `Наши билеты · ${done.length}`),
+      done.some(halfWaits) ? h('small', {}, 'твоя половинка ждёт') : null) : null,
   ];
 }
 
-// Спільний план: змах вправо — «сделали» (з конфеті), у «Сделали» змах уліво — повернути
+// Спільний план: змах вправо — «сделали» (з конфеті); повернути — з квитка в альбомі
 function swipeRow(screen, p, action, extra = null) {
   const row = planRow(p, action, 'div', extra);
   const li = h('li', { class: 'plan-swipe' }, row);
-  swipeable(li, row, p.done
-    ? { canRight: () => false, fold: false, onLeft: () => setDone(screen, p, false) }
-    : { onRight: () => { burst(row, '🎉', 8); setDone(screen, p, true); } });
+  swipeable(li, row, { onRight: () => { burst(row, '🎉', 8); setDone(screen, p, true); } });
   return li;
 }
 
@@ -840,8 +853,12 @@ async function setDone(screen, p, done) {
   mark(done);
   renderPlans(screen);
   try {
-    await mutate(`plans/${p.id}`, 'PUT', { done });
-    if (done) toast('Ура! Отмечено ✓');
+    const r = await mutate(`plans/${p.id}`, 'PUT', { done });
+    if (!done) return;
+    const cur = data.ours.find((x) => x.id === p.id);
+    if (cur) cur.mem = r.mem || null;
+    const m = await album();
+    if (m && cur?.mem) m.openTicket(cur, { tear: !cur.mem.mine }); else toast('Ура! Отмечено ✓');
   } catch {
     mark(prev);
     if (alive(screen)) renderPlans(screen);

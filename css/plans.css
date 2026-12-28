@@ -438,3 +438,56 @@
 [data-side="vin"] .plan-reel { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1.5px rgba(237, 185, 73, .35); }
 [data-side="vin"] .plan-reel::after { border-color: var(--star); }
 [data-side="vin"] .reel-strip li { color: var(--cream); }
+
+/* «🎞 Наши билеты» (js/album.js) */
+.plan-album { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; width: 100%; min-height: 52px; margin: 14px 0 0; padding: 8px 18px; border: 0; border-radius: 18px; background: linear-gradient(120deg, #FFF3DC, #FFDDBE); color: #4A2545; font: 600 1rem/1.2 var(--ui); text-align: left; cursor: pointer; }
+.plan-album small { margin-left: auto; color: #8E2B59; font: 600 .8rem/1.2 var(--ui); }
+.alb { position: fixed; inset: 0; z-index: 20; overflow-y: auto; overscroll-behavior: contain; padding: max(12px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); background: linear-gradient(#2a1a3e, #5b3560 60%, #7d4966); color: #FFF3DC; font-family: var(--ui); }
+.alb.is-ticket h2 { font-size: 1.8rem; }
+.alb-body { max-width: 480px; margin: 0 auto; }
+.alb-close { background: rgba(255, 243, 220, .14); color: #FFF3DC; }
+.alb h2 { margin: 4px 48px 2px; color: #FFF3DC; font: 700 2.1rem/1.05 var(--hand); text-align: center; overflow-wrap: anywhere; }
+.alb-sub { margin: 4px 0 14px; font: 500 .95rem/1.35 var(--ui); text-align: center; opacity: .92; }
+.alb-btn { display: block; width: 100%; min-height: 52px; margin: 12px 0 0; padding: 0 16px; border: 0; border-radius: 999px; background: #FFDDBE; color: #4A2545; font: 700 1.05rem/1.15 var(--ui); cursor: pointer; }
+.alb-btn.is-line { border: 1.5px solid #FFDDBE; background: none; color: #FFF3DC; }
+.alb-btn:disabled { opacity: .6; }
+.alb :focus-visible { outline: 2px solid #FFF3DC; outline-offset: 2px; }
+.alb-list { display: grid; gap: 14px; margin: 18px 0 0; padding: 0; list-style: none; }
+.alb-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); width: 100%; min-height: 116px; padding: 0; overflow: hidden; border: 0; border-radius: 16px; background: linear-gradient(120deg, #FFF3DC, #FFDDBE); color: #4A2545; text-align: left; cursor: pointer; }
+.alb-thumb { position: relative; display: grid; place-items: center; background: rgba(168, 58, 108, .1); font-size: 2.6rem; }
+.alb-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.alb-info { display: block; padding: 10px 12px; border-left: 2px dashed rgba(120, 60, 60, .35); }
+.alb-info > * { display: block; }
+.alb-info small { font: 600 .8rem/1.2 var(--ui); opacity: .82; }
+.alb-info b { margin: 2px 0 5px; font: 700 1.45rem/1.05 var(--hand); overflow-wrap: anywhere; }
+.alb-line { display: -webkit-box !important; overflow: hidden; margin-top: 2px; font: 500 .87rem/1.3 var(--ui); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.alb-line u { color: #8E2B59; font-weight: 700; text-decoration: none; }
+.alb-line.is-wait { font-weight: 600; }
+.alb .is-gold:is(.alb-row), .tk2.is-gold .tk2-half, .tear.is-gold .tear-piece { background: linear-gradient(120deg, #FFE9A8, #F0BE4E 55%, #FFE9A8); }
+.is-gold .alb-line u, .is-gold .tk2-half small { color: #6B2F0C; }
+.tk2 { position: relative; }
+.tk2-pic { display: grid; place-items: center; height: min(20dvh, 170px); overflow: hidden; border-radius: 20px 20px 0 0; background: linear-gradient(120deg, #FFE7CB, #F8C9BE); font-size: 5rem; }
+.tk2-pic:has(img) { height: min(32dvh, 280px); }
+.tk2:has(.tk2-field) .tk2-pic:has(img) { height: min(22dvh, 220px); }
+.tk2-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; min-height: 0; }
+.tk2-stamp { position: absolute; top: 12px; right: 12px; padding: 7px 9px; border: 2px solid #FFB3CF; border-radius: 8px; background: rgba(60, 20, 50, .66); color: #FFE3EE; font: 700 .85rem/1 var(--ui); rotate: 8deg; }
+.tk2-halves { display: grid; grid-template-columns: 1fr 1fr; color: #4A2545; }
+.tk2-half { min-width: 0; min-height: 132px; padding: 14px; background: linear-gradient(120deg, #FFF3DC, #FFDDBE); }
+.tk2-half.is-l { border-right: 2px dashed rgba(120, 60, 60, .4); border-radius: 0 0 0 20px; }
+.tk2-half.is-r { border-radius: 0 0 20px; }
+.tk2-half small { color: #8E2B59; font: 700 .82rem/1.2 var(--ui); }
+.tk2-half p { margin: 8px 0 0; font: 700 1.3rem/1.15 var(--hand); overflow-wrap: anywhere; }
+.tk2-half .is-blur { filter: blur(6px); user-select: none; }
+.tk2-half .is-none { font: 500 .9rem/1.3 var(--ui); opacity: .8; }
+.tk2-field { display: block; box-sizing: border-box; width: 100%; height: 112px; margin: 8px 0 0; padding: 8px 10px; border: 1.5px dashed #A83A6C; border-radius: 12px; background: rgba(255, 255, 255, .55); color: #4A2545; font: 700 1.3rem/1.15 var(--hand); resize: none; }
+.tk2-field::placeholder { color: #7A4A66; opacity: 1; }
+.alb .tk2-field:focus-visible { outline-color: #A83A6C; }
+.tk2-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; margin-top: 14px; }
+.tk2-tools button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 243, 220, .12); color: #FFF3DC; font: 600 .87rem/1.1 var(--ui); cursor: pointer; }
+.tear { display: grid; grid-template-columns: 1.15fr 1fr; margin: 56px 6px 60px; }
+.tear-piece { display: grid; align-content: center; justify-items: center; gap: 8px; min-width: 0; min-height: 190px; padding: 16px 20px; box-sizing: border-box; background: linear-gradient(120deg, #FFF3DC, #FFDDBE); color: #4A2545; text-align: center; }
+.tear-piece small { font: 600 .82rem/1.2 var(--ui); opacity: .85; }
+.tear-piece b { max-width: 100%; font: 700 1.6rem/1.05 var(--hand); overflow-wrap: anywhere; }
+.tear-piece span { font-size: 3rem; line-height: 1; }
+.tear-piece.is-l { border-radius: 20px 0 0 20px; transform: translate(-5px, 6px) rotate(-7deg); clip-path: polygon(0 0, 100% 0, 95% 8%, 100% 16%, 95% 24%, 100% 32%, 95% 40%, 100% 48%, 95% 56%, 100% 64%, 95% 72%, 100% 80%, 95% 88%, 100% 100%, 0 100%); }
+.tear-piece.is-r { margin-left: -5%; border-radius: 0 20px 20px 0; transform: translate(5px, 14px) rotate(7deg); clip-path: polygon(5% 0, 100% 0, 100% 100%, 5% 100%, 0 88%, 5% 80%, 0 72%, 5% 64%, 0 56%, 5% 48%, 0 40%, 5% 32%, 0 24%, 5% 16%, 0 8%); }

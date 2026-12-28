@@ -3399,6 +3399,79 @@ async function planWhen(db, side, r, b, notify) {
   notify.send(them, { title: `🎟 ${sender(side, 'Он зовёт тебя', 'Она зовёт тебя')}`, body: `«${r.title}», ${whenWords(at)}. Идёшь?`, tag: 'plan-date', go: 'plans' });
   return reply();
 }
+// «🎞 Наши билеты»: памʼять про зроблений план — doc plan-mem:<id> { no, day, at, words: { side: { t, at } }, img, by }.
+// Чуже слово видно, коли написали обоє (або минув тиждень від першого запису) — t приходить уже зашифрованим;
+// фото — imgs t-<id>, маленьке для списку — ts-<id>
+const PLAN_MEM = 'plan-mem:';
+const MEM_WAIT = 7 * DAY_MS;
+async function planMems(db) {
+  const { results } = await db.prepare("SELECT k, v FROM docs WHERE k >= 'plan-mem:' AND k < 'plan-mem;'").all();
+  return new Map(results.map((r) => [r.k.slice(PLAN_MEM.length), JSON.parse(r.v)]));
+}
+function memGlued(d) {
+  const { vona, vin } = d.words;
+  if (vona && vin) return true;
+  const one = vona || vin;
+  return !!one && Date.now() > one.at + MEM_WAIT;
+}
+function memView(d, side) {
+  if (!d) return null;
+  const open = memGlued(d);
+  const theirs = d.words[other(side)];
+  return { no: d.no, day: d.day, open, mine: d.words[side]?.t || null, wrote: !!theirs, theirs: open && theirs ? theirs.t : null, img: d.img || null };
+}
+// Номер — наступний за найбільшим, тим самим запитом: двоє натиснули разом — квиток один
+const memStart = async (db, id, day) => !!(await db.prepare(`INSERT INTO docs (k, v, updated)
+  SELECT ?1, json_object('no', (SELECT COALESCE(MAX(json_extract(v, '$.no')), 0) + 1 FROM docs WHERE k >= 'plan-mem:' AND k < 'plan-mem;'), 'day', ?2, 'at', ?3, 'words', json('{}')), ?3
+  WHERE NOT EXISTS (SELECT 1 FROM docs WHERE k = ?1)`).bind(PLAN_MEM + id, day, Date.now()).run()).meta?.changes;
+const memImg = (id, small) => `${small ? 'ts' : 't'}-${id}`;
+async function planMem(req, db, side, id, sub, notify) {
+  const r = await db.prepare('SELECT * FROM ideas WHERE id = ?').bind(id).first();
+  if (!r) throw fail(404, 'not found');
+  const key = PLAN_MEM + id;
+  if (req.method === 'GET' && sub === 'photo') {
+    const row = await db.prepare('SELECT type, data FROM imgs WHERE name = ?').bind(memImg(id, new URL(req.url).searchParams.has('small'))).first();
+    if (!row) throw fail(404, 'not found');
+    return new Response(JSON.stringify(row), { headers: { 'content-type': 'application/json', 'cache-control': 'private, max-age=31536000, immutable' } });
+  }
+  if (!bothLike(r) || !r.done) throw fail(409, 'done');
+  const reply = async () => json({ ok: true, mem: memView(await getDoc(db, key), side) });
+  const now = Date.now();
+  if (req.method === 'PUT' && sub === 'mem') {
+    const text = (await readJson(req))?.text;
+    if (typeof text !== 'string' || !text.trim() || text.length > 2000) throw fail(400, 'text');
+    // Зроблене ще до альбому — номер отримує, коли його вперше дописали; дня вже не знаємо
+    await memStart(db, id, null);
+    const was = await getDoc(db, key);
+    if (was.words[side] && memGlued(was)) throw fail(409, 'glued');
+    await db.prepare(`UPDATE docs SET v = json_set(v, '$.words.${side}', json(?)), updated = ? WHERE k = ?`).bind(JSON.stringify({ t: text, at: was.words[side]?.at || now }), now, key).run();
+    const cur = await getDoc(db, key);
+    if (cur.words[other(side)]) {
+      notify.send(other(side), { title: '💞 Билет склеился', body: `«${r.title}»: ${sender(side, 'он тоже написал', 'она тоже написала')} — можно читать`, tag: 'plan-mem', go: 'album' });
+    } else if (!was.words[side]) {
+      notify.send(other(side), { title: '🎞 Твоя половинка ждёт', body: `${sender(side, 'Он записал', 'Она записала')}, чем запомнилось «${r.title}». Напиши своё — и откроется`, tag: 'plan-mem', go: 'album' });
+    }
+    return reply();
+  }
+  if (req.method === 'PUT' && sub === 'photo') {
+    const b = await readJson(req, MAX_B64 + 4096);
+    const type = String(b?.type || '');
+    const data = [String(b?.data || ''), String(b?.small || '')];
+    if (!/^image\/(webp|jpeg)$/.test(type)) throw fail(415, 'type');
+    if (data.some((x) => !x || x.length > MAX_B64 || !/^[A-Za-z0-9+/]+=*$/.test(x))) throw fail(413, 'size');
+    await memStart(db, id, null);
+    await db.batch([
+      ...data.map((x, i) => db.prepare('INSERT INTO imgs (name, type, data, updated) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET type = excluded.type, data = excluded.data, updated = excluded.updated').bind(memImg(id, i === 1), type, x, now)),
+      db.prepare("UPDATE docs SET v = json_set(v, '$.img', ?), updated = ? WHERE k = ?").bind(now, now, key),
+    ]);
+    return reply();
+  }
+  if (req.method === 'DELETE' && sub === 'photo') {
+    await db.batch([dropImg(db, memImg(id)), dropImg(db, memImg(id, true)), db.prepare("UPDATE docs SET v = json_remove(v, '$.img'), updated = ? WHERE k = ?").bind(now, key)]);
+    return reply();
+  }
+  throw fail(405, 'method');
+}
 // Нагадування обом про домовлене: напередодні о 20:00 за Києвом і за годину. Домовились пізніше — те нагадування вже не потрібне
 export async function planReminders(env, now = Date.now()) {
   const dates = [...await planDates(env.DB)].filter(([, d]) => d.ok && d.at > now && d.at < now + 2 * DAY_MS && !(d.eve && d.hour));
@@ -3479,10 +3552,10 @@ async function plansRoute(req, db, side, rest, notify) {
   const them = VOTE_COL[other(side)];
 
   if (m === 'GET' && !rest) {
-    const [{ results }, dates] = await Promise.all([db.prepare('SELECT * FROM ideas ORDER BY created DESC, id').all(), planDates(db)]);
+    const [{ results }, dates, mems] = await Promise.all([db.prepare('SELECT * FROM ideas ORDER BY created DESC, id').all(), planDates(db), planMems(db)]);
     return json({
       deck: results.filter((r) => r[me] == null).reverse().map((r) => ideaView(r, side)),
-      ours: results.filter(bothLike).sort((a, b) => b.matched - a.matched).map((r) => ({ ...matchView(r, side), when: r.done ? null : whenView(dates.get(r.id), side) })),
+      ours: results.filter(bothLike).sort((a, b) => b.matched - a.matched).map((r) => ({ ...matchView(r, side), when: r.done ? null : whenView(dates.get(r.id), side), mem: r.done ? memView(mems.get(r.id), side) : null })),
       // Мої ❤️ без збігу — однаково, що б другий не відповів: ні «✕», ні «⏳» назовні не виходять
       mine: results.filter((r) => r[me] === 1 && !bothLike(r)).map((r) => ideaView(r, side)),
       // «Отложенные» — мої ⏳ (автор про них не знає); мій ✕ (-1) у мене ніде не показується
@@ -3577,6 +3650,8 @@ async function plansRoute(req, db, side, rest, notify) {
     return json(ideaView(row, side), 201);
   }
 
+  const half = /^([a-z0-9]{1,32})\/(mem|photo)$/.exec(rest);
+  if (half) return planMem(req, db, side, half[1], half[2], notify);
   if (!PLAN_ID.test(rest)) throw fail(404, 'not found');
   const r = await db.prepare('SELECT * FROM ideas WHERE id = ?').bind(rest).first();
   if (!r) throw fail(404, 'not found');
@@ -3604,8 +3679,19 @@ async function plansRoute(req, db, side, rest, notify) {
       if (!bothLike(r)) throw fail(409, 'match');
       const done = b.done ? 1 : 0;
       await db.prepare('UPDATE ideas SET done = ? WHERE id = ?').bind(done, r.id).run();
-      if (done) await db.prepare('DELETE FROM docs WHERE k = ?').bind(PLAN_DATE + r.id).run();
-      return json({ ok: true, done: !!done });
+      const key = PLAN_MEM + r.id;
+      if (!done) {
+        // Повернули в плани: порожній квиток зникає, дописаний чекає наступного «Сделали»
+        const mem = r.done ? await getDoc(db, key) : null;
+        if (mem && !mem.img && !Object.keys(mem.words).length) await db.prepare('DELETE FROM docs WHERE k = ?').bind(key).run();
+        return json({ ok: true, done: false });
+      }
+      const when = await getDoc(db, PLAN_DATE + r.id);
+      const now = Date.now();
+      const fresh = !r.done && await memStart(db, r.id, when?.ok && when.at && when.at <= now ? when.at : now);
+      await db.prepare('DELETE FROM docs WHERE k = ?').bind(PLAN_DATE + r.id).run();
+      if (fresh) notify.send(other(side), { title: '🎞 Было!', body: `«${r.title}» — половинка билета твоя. Запиши, чем запомнилось`, tag: 'plan-mem', go: 'album' });
+      return json({ ok: true, done: true, mem: memView(await getDoc(db, key), side) });
     }
     throw fail(400, 'json');
   }

@@ -482,6 +482,7 @@ function goTo(go) {
   if (go === 'hot') { if (tab !== 'letter') selectTab('letter'); openHot(); return true; }
   if (go === 'berry') { if (tab !== 'letter') selectTab('letter'); openBerry(); return true; }
   if (go === 'wheel') { showWheel(); go = 'plans'; } else if (go === 'deck') { showDeck(); go = 'plans'; } else if (go === 'plans') showOurs();
+  else if (go === 'album') { showOurs(); go = 'plans'; loadPlans().catch(() => {}).then(() => import('./album.js')).then((m) => m.openAlbum()).catch(() => {}); }
   // «💭 Намёк» — у «Хотелки», її список, підсвічена саме та хотілка
   if (String(go || '').startsWith('wish:')) { focusWish(go.slice(5)); go = 'wish'; }
   if (!GO_TABS.includes(go)) return false;
