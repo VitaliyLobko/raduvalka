@@ -191,6 +191,10 @@ export const hotOffers = () => offers;
 // «📌 Закреплённое» — { key, mine, at, t, letter | meme } або null; приходить із найсвіжішою сторінкою
 let pin = null;
 export const pinned = () => pin;
+// «🎟 Билет»: запрошення мені й домовлене на сьогодні (js/planticket.js)
+let tickets = [];
+export const planTickets = () => tickets;
+export function setTickets(next) { tickets = next; }
 export function setPin(next) {
   pin = next || null;
   document.dispatchEvent(new CustomEvent('radovalka:pin'));
@@ -204,6 +208,7 @@ function load() {
         due = p.due || [];
         offers = p.offers || [];
         pin = p.pin || null;
+        tickets = p.tickets || [];
         stale = false;
         seenAt = { memes: memesSeen(), replies: repliesSeen() };
       })

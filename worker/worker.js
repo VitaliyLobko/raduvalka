@@ -257,6 +257,7 @@ export default {
       }
       // Новий рік: о 23:58 за Києвом — обом «загадуємо бажання», раз на рік
       await nyCall(env, at).catch((e) => console.error('ny-call', e));
+      await planReminders(env, at).catch((e) => console.error('plan-date', e));
       if (!all) return;
       await wishReminders(env);
       await sosCleanup(env.DB);
@@ -523,8 +524,8 @@ async function route(req, env, ctx, info = {}) {
     // Купони до виконання — лише з найсвіжішою сторінкою
     // offers — окремо від due: стара версія на телефоні намалювала б пропозицію як предʼявлений купон
     const old = url.searchParams.get('before');
-    const [page, due, offers, pin] = await Promise.all([feedPage(env.DB, side, url), ...(old ? [] : [dueCoupons(env.DB, side), hotOffers(env.DB, side), pinOf(env.DB, side)])]);
-    return json(due ? { ...page, due, offers, pin } : page);
+    const [page, due, offers, pin, tickets] = await Promise.all([feedPage(env.DB, side, url), ...(old ? [] : [dueCoupons(env.DB, side), hotOffers(env.DB, side), pinOf(env.DB, side), planTickets(env.DB, side)])]);
+    return json(due ? { ...page, due, offers, pin, tickets } : page);
   }
 
   // «Вместе» окремо — щоб відкритий застосунок дотягував дату зустрічі без повного boot
@@ -3338,6 +3339,85 @@ function ideaView(r, side) {
 
 const matchView = (r, side) => ({ ...ideaView(r, side), matched: r.matched });
 
+// «🎟 Билет»: дата спільного плану — doc plan-date:<id> { at | null, meet, by, ok, okAt, wait: {side}, eve, hour }.
+// by кличе, другий згоджується (ok); meet — «когда встретимся», без дати й відповіді
+const PLAN_DATE = 'plan-date:';
+const PLAN_LASTS = 2 * 3600e3;
+async function planDates(db) {
+  const { results } = await db.prepare("SELECT k, v FROM docs WHERE k >= 'plan-date:' AND k < 'plan-date;'").all();
+  return new Map(results.map((r) => [r.k.slice(PLAN_DATE.length), { raw: r.v, ...(JSON.parse(r.v) || {}) }]));
+}
+const whenView = (d, side) => (d && (d.at || d.meet)
+  ? { at: d.at || null, meet: !!d.meet, mine: d.by === side, ok: !!d.ok, wait: !!d.wait?.[side], waits: !!d.wait?.[other(side)] } : null);
+// Для чату: запрошення мені без відповіді й домовлене на сьогодні
+async function planTickets(db, side, now = Date.now()) {
+  const near = [...await planDates(db)].filter(([, d]) => d.at && (d.ok ? kyivDay(d.at) === kyivDay(now) && d.at + PLAN_LASTS > now : d.by !== side && d.at > now))
+    .sort((a, b) => a[1].at - b[1].at).slice(0, 5);
+  if (!near.length) return [];
+  const { results } = await db.prepare(`SELECT id, title, cat FROM ideas WHERE done = 0 AND id IN (${near.map(() => '?').join(', ')})`).bind(...near.map(([id]) => id)).all();
+  return near.map(([id, d]) => { const r = results.find((x) => x.id === id); return r && { id, title: r.title, cat: r.cat, when: whenView(d, side) }; }).filter(Boolean);
+}
+const whenWords = (at) => new Intl.DateTimeFormat('ru', { timeZone: STOCK_TZ, weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(at));
+// Замінити, лише якщо запис не змінився відтоді, як ми його прочитали (двоє відповіли разом, cron наклався)
+const swapDate = async (db, id, raw, next) => !!(await db.prepare('UPDATE docs SET v = ?, updated = ? WHERE k = ? AND v = ?')
+  .bind(JSON.stringify(next), Date.now(), PLAN_DATE + id, raw).run()).meta?.changes;
+async function planWhen(db, side, r, b, notify) {
+  if (!bothLike(r) || r.done) throw fail(409, 'match');
+  const { raw, ...cur } = (await planDates(db)).get(r.id) || {};
+  const now = Date.now();
+  const them = other(side);
+  const reply = async () => json({ ok: true, when: whenView((await planDates(db)).get(r.id), side) });
+  const agree = async () => {
+    if (!await swapDate(db, r.id, raw, { ...cur, ok: true, okAt: now })) throw fail(409, 'when');
+    notify.send(them, { title: '🎟 Договорились!', body: `${sender(side, 'Он идёт', 'Она идёт')}: «${r.title}», ${whenWords(cur.at)}`, tag: 'plan-date', go: 'plans' });
+    return reply();
+  };
+  if (b.go) {
+    // at — що саме бачив той, хто погоджується: дату могли щойно змінити
+    if (!cur.at || cur.ok || cur.by === side || cur.at !== b.at || cur.at <= now) throw fail(409, 'when');
+    return agree();
+  }
+  if (b.wait) {
+    if (!cur.ok || !cur.at || kyivDay(cur.at) !== kyivDay(now)) throw fail(409, 'when');
+    if (!cur.wait?.[side] && await swapDate(db, r.id, raw, { ...cur, wait: { ...cur.wait, [side]: now } })) {
+      notify.send(them, { title: sender(side, 'Он уже ждёт 🥰', 'Она уже ждёт 🥰'), body: `«${r.title}» сегодня`, tag: 'plan-date', go: 'letter' });
+    }
+    return reply();
+  }
+  if (b.when === null) {
+    await db.prepare('DELETE FROM docs WHERE k = ?').bind(PLAN_DATE + r.id).run();
+    if (cur.at > now) notify.send(them, { title: '🎟 Дату сняли', body: `«${r.title}» — пока без дня. Можно предложить свой`, tag: 'plan-date', go: 'plans' });
+    return reply();
+  }
+  if (b.when === 'meet') { await putDoc(db, PLAN_DATE + r.id, { at: null, meet: true, by: side, ok: true, set: now }); return reply(); }
+  const at = Number(b.when);
+  if (!Number.isInteger(at) || at <= now || at > now + 370 * DAY_MS) throw fail(400, 'when');
+  // Назвав той самий час, що й другий, — це згода; своє ж удруге — нічого не змінює
+  if (cur.at === at && !cur.ok && cur.by === them) return agree();
+  if (cur.at === at) return reply();
+  await putDoc(db, PLAN_DATE + r.id, { at, meet: false, by: side, ok: false, set: now });
+  notify.send(them, { title: `🎟 ${sender(side, 'Он зовёт тебя', 'Она зовёт тебя')}`, body: `«${r.title}», ${whenWords(at)}. Идёшь?`, tag: 'plan-date', go: 'plans' });
+  return reply();
+}
+// Нагадування обом про домовлене: напередодні о 20:00 за Києвом і за годину. Домовились пізніше — те нагадування вже не потрібне
+export async function planReminders(env, now = Date.now()) {
+  const dates = [...await planDates(env.DB)].filter(([, d]) => d.ok && d.at > now && d.at < now + 2 * DAY_MS && !(d.eve && d.hour));
+  for (const [id, { raw, ...d }] of dates) {
+    const [hh, mm] = new Intl.DateTimeFormat('en-GB', { timeZone: STOCK_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(d.at)).split(':').map(Number);
+    const midnight = d.at - (hh * 60 + mm) * 60e3;
+    const eve = midnight - 4 * 3600e3;
+    const hour = d.at - 3600e3;
+    const kind = !d.hour && now >= hour && d.okAt < hour ? 'hour' : !d.eve && now >= eve && now < midnight && d.okAt < eve ? 'eve' : null;
+    if (!kind) continue;
+    const r = await env.DB.prepare('SELECT title, done FROM ideas WHERE id = ?').bind(id).first();
+    if (!r || r.done || !await swapDate(env.DB, id, raw, { ...d, [kind]: now })) continue;
+    const time = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    const note = kind === 'eve' ? { title: `🎟 Завтра в ${time}`, body: `«${r.title}» — вы оба идёте`, tag: 'plan-date', go: 'plans' }
+      : { title: '🎟 Через час', body: `«${r.title}» в ${time}`, tag: 'plan-date', go: 'letter', ttl: 3000 };
+    await Promise.all(SIDES.map((side) => pushSide(env, side, note)));
+  }
+}
+
 function ideaInsert(db, side, f, ai, created) {
   const id = newId();
   const col = VOTE_COL[side];
@@ -3399,10 +3479,10 @@ async function plansRoute(req, db, side, rest, notify) {
   const them = VOTE_COL[other(side)];
 
   if (m === 'GET' && !rest) {
-    const { results } = await db.prepare('SELECT * FROM ideas ORDER BY created DESC, id').all();
+    const [{ results }, dates] = await Promise.all([db.prepare('SELECT * FROM ideas ORDER BY created DESC, id').all(), planDates(db)]);
     return json({
       deck: results.filter((r) => r[me] == null).reverse().map((r) => ideaView(r, side)),
-      ours: results.filter(bothLike).sort((a, b) => b.matched - a.matched).map((r) => matchView(r, side)),
+      ours: results.filter(bothLike).sort((a, b) => b.matched - a.matched).map((r) => ({ ...matchView(r, side), when: r.done ? null : whenView(dates.get(r.id), side) })),
       // Мої ❤️ без збігу — однаково, що б другий не відповів: ні «✕», ні «⏳» назовні не виходять
       mine: results.filter((r) => r[me] === 1 && !bothLike(r)).map((r) => ideaView(r, side)),
       // «Отложенные» — мої ⏳ (автор про них не знає); мій ✕ (-1) у мене ніде не показується
@@ -3519,10 +3599,12 @@ async function plansRoute(req, db, side, rest, notify) {
       // Без збігу — лише false: ні «ще не дивився», ні «✕» назовні не виходить
       return json(after && bothLike(after) ? { match: true, idea: matchView(after, side) } : { match: false });
     }
+    if ('when' in b || b.go === true || b.wait === true) return planWhen(db, side, r, b, notify);
     if ('done' in b) {
       if (!bothLike(r)) throw fail(409, 'match');
       const done = b.done ? 1 : 0;
       await db.prepare('UPDATE ideas SET done = ? WHERE id = ?').bind(done, r.id).run();
+      if (done) await db.prepare('DELETE FROM docs WHERE k = ?').bind(PLAN_DATE + r.id).run();
       return json({ ok: true, done: !!done });
     }
     throw fail(400, 'json');
@@ -4198,7 +4280,7 @@ function planMatchNote(title) {
 export const nyWishOpen = (now = Date.now()) => ['01-01', '01-02', '01-03']
   .includes(new Intl.DateTimeFormat('en-CA', { timeZone: STOCK_TZ }).format(new Date(now + 5 * 60e3)).slice(5));
 // День за Києвом: «одне обертання на день» міняється опівночі в них, а не за UTC
-const kyivDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: STOCK_TZ }).format(new Date());
+const kyivDay = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: STOCK_TZ }).format(new Date(t));
 
 async function todaySpin(db) {
   const s = await getDoc(db, 'plan-spin');

@@ -15,6 +15,7 @@ import { check as checkLive } from './live.js';
 import { ask, petNote } from './ask.js';
 import { deliver, pendingVotes } from './outbox.js';
 import { isTogether } from './couponbar.js';
+import { ticketEl, openWhen, inviteActs, isInvite, isPast, liveWhen, whenText, LASTS } from './planticket.js';
 import { withPending as withQueue, offerHot, doerOf, doerText, doerMark } from './couponact.js';
 
 export const CATS = [
@@ -42,7 +43,7 @@ const CAT_GROUPS = [
   ['Большое', 'is-big', ['holidays', 'dreams', 'craft']],
   ['', 'is-else', ['other']],
 ];
-const catOf = (key) => CATS.find(([k]) => k === key) || CATS[CATS.length - 1];
+export const catOf = (key) => CATS.find(([k]) => k === key) || CATS[CATS.length - 1];
 
 const WHEEL_MAX = 12;
 const SPIN_MS = 3200;
@@ -207,7 +208,17 @@ export async function refreshPlans(screen) {
   await loadPlans();
   markPlans();
   if (view === 'wheel' && !spinning && alive(screen) && JSON.stringify(data) !== before) renderPlans(screen);
+  // «Наши планы» — лише коли змінилась дата: другий покликав, погодився чи передумав
+  if (view === 'ours' && alive(screen) && datesOf(data) !== datesOf(JSON.parse(before))) renderPlans(screen);
 }
+const datesOf = (d) => JSON.stringify((d?.ours || []).map((p) => [p.id, p.when, p.done]));
+document.addEventListener('radovalka:plan-when', (e) => {
+  const { id, when } = e.detail || {};
+  const screen = document.querySelector('.plan-screen')?.parentElement;
+  const p = data?.ours.find((x) => x.id === id);
+  if (p) { gen += 1; p.when = when; }
+  if (view === 'ours' && screen && alive(screen)) { if (id) renderPlans(screen); else reload(screen); }
+});
 
 export async function loadPlans() {
   const before = gen;
@@ -564,13 +575,13 @@ function waitRow(screen, p) {
   return li;
 }
 
-function planRow(p, action, tag = 'li') {
+function planRow(p, action, tag = 'li', extra = null) {
   const [, emoji] = catOf(p.cat);
   return h(tag, { class: `plan-row${p.done ? ' is-done' : ''}` },
     h('span', { class: 'plan-row-emoji', 'aria-hidden': 'true' }, emoji),
     h('span', { class: 'plan-row-text' },
       h('span', { class: 'plan-row-title' }, p.title),
-      p.note ? h('span', { class: 'plan-row-note' }, p.note) : null),
+      p.note ? h('span', { class: 'plan-row-note' }, p.note) : null, extra),
     action);
 }
 
@@ -761,7 +772,27 @@ function oursView(screen, me, pet) {
   markSeen(data.ours.map((p) => p.id));
   // Обраний колесом («Идём!») — угорі
   const nextId = data.next?.id;
-  const open = data.ours.filter((p) => !p.done).sort((a, b) => (b.id === nextId) - (a.id === nextId));
+  // Білетами вгорі: запрошення мені, найближче домовлене й те, що вже минуло («сделали?»); решта — рядками:
+  // спершу з датою, далі без неї, наприкінці — «когда встретимся»
+  const all = data.ours.filter((p) => !p.done).map((p) => ({ ...p, when: liveWhen(p.when) }));
+  const invites = all.filter((p) => isInvite(p.when)).sort((a, b) => a.when.at - b.when.at);
+  const past = all.filter((p) => isPast(p.when)).sort((a, b) => b.when.at - a.when.at).slice(0, 1);
+  const soon = all.filter((p) => p.when?.ok && p.when.at && p.when.at + LASTS > Date.now()).sort((a, b) => a.when.at - b.when.at).slice(0, 1);
+  const top = [...invites, ...soon, ...past];
+  const rank = (p) => (p.when?.at ? 0 : p.when?.meet ? 2 : 1);
+  const open = all.filter((p) => !top.includes(p)).sort((a, b) => rank(a) - rank(b) || (a.when?.at || 0) - (b.when?.at || 0) || (b.id === nextId) - (a.id === nextId));
+  const tickets = top.map((p) => {
+    const emoji = catOf(p.cat)[1];
+    if (isInvite(p.when)) return ticketEl(p, emoji, { top: `💌 ${me.partner === 'она' ? 'Она' : 'Он'} зовёт тебя`, acts: inviteActs(p) });
+    if (isPast(p.when)) {
+      return ticketEl(p, emoji, { top: '✨ Сделали?', acts: [
+        h('button', { type: 'button', class: 'is-main', onclick: (e) => { burst(e.currentTarget, '🎉', 10); setDone(screen, p, true); } }, 'Сделали ✓'),
+        h('button', { type: 'button', onclick: () => openWhen(p) }, 'Новая дата')] });
+    }
+    return ticketEl(p, emoji, { top: '🎟 Ближайшее', onTap: () => openWhen(p) });
+  });
+  const chip = (p) => h('button', { type: 'button', class: `plan-when${p.when ? ' is-set' : ''}`, onclick: () => openWhen(p) },
+    ...[!p.when ? '📅 Когда?' : p.when.meet ? (isTogether() ? '💞 вы рядом!' : '💞 когда встретимся') : [whenText(p.when.at, true), p.when.ok ? null : h('small', {}, 'ждём ответ')]].flat().filter(Boolean));
   const done = data.ours.filter((p) => p.done);
   const doneBtn = (p) => h('button', {
     type: 'button', class: 'plan-done', 'aria-pressed': String(p.done), onclick: () => setDone(screen, p, !p.done),
@@ -776,15 +807,16 @@ function oursView(screen, me, pet) {
   return [
     coupons,
     matches,
-    open.length >= 2 ? h('button', { type: 'button', class: 'btn btn-primary plan-wide', onclick: () => { view = 'wheel'; renderPlans(screen); } }, data.spin ? '🎰 Что выпало' : '🎰 Выбрать наугад') : null,
+    ...tickets,
+    all.length >= 2 ? h('button', { type: 'button', class: 'btn btn-primary plan-wide', onclick: () => { view = 'wheel'; renderPlans(screen); } }, data.spin ? '🎰 Что выпало' : '🎰 Выбрать наугад') : null,
     open.length
       ? h('ul', { class: 'plan-list' }, ...open.map((p) => {
-        const row = swipeRow(screen, p, doneBtn(p));
+        const row = swipeRow(screen, p, doneBtn(p), chip(p));
         if (fresh.has(p.id)) row.firstChild.append(h('span', { class: 'plan-new' }, 'новое'));
         if (p.id === nextId) row.firstChild.append(h('span', { class: 'plan-new plan-go' }, '🎡 идём'));
         return row;
       }))
-      : h('p', { class: 'mk-wait' }, 'Всё, что совпало, уже сделано 🎉 В «Идеях» найдутся новые.'),
+      : top.length ? null : h('p', { class: 'mk-wait' }, 'Всё, что совпало, уже сделано 🎉 В «Идеях» найдутся новые.'),
     done.length ? fold('done', `Сделали · ${done.length}`,
       h('ul', { class: 'plan-list' }, ...done.map((p) => swipeRow(screen, p, doneBtn(p))))) : null,
     h('p', { class: 'hint' }, `«Сделали» видите и ты, и ${me.partner}.`),
@@ -792,8 +824,8 @@ function oursView(screen, me, pet) {
 }
 
 // Спільний план: змах вправо — «сделали» (з конфеті), у «Сделали» змах уліво — повернути
-function swipeRow(screen, p, action) {
-  const row = planRow(p, action, 'div');
+function swipeRow(screen, p, action, extra = null) {
+  const row = planRow(p, action, 'div', extra);
   const li = h('li', { class: 'plan-swipe' }, row);
   swipeable(li, row, p.done
     ? { canRight: () => false, fold: false, onLeft: () => setDone(screen, p, false) }
@@ -804,7 +836,7 @@ function swipeRow(screen, p, action) {
 async function setDone(screen, p, done) {
   const prev = p.done;
   // Шукаємо за id у поточних даних — після фонового оновлення p може бути старою копією
-  const mark = (value) => { const cur = data.ours.find((x) => x.id === p.id); if (cur) cur.done = value; };
+  const mark = (value) => { const cur = data.ours.find((x) => x.id === p.id); if (cur) { cur.done = value; cur.when = value ? null : p.when; } };
   mark(done);
   renderPlans(screen);
   try {

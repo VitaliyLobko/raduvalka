@@ -8863,3 +8863,43 @@ html.is-still .wx-real.is-fog i { animation: none; }
 .own-pick .own-opt { text-align: left; }
 .react-pick .pin-opt { grid-column: 1 / -1; margin-top: 4px; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); border-radius: 0 0 20px 20px; }
 @media (max-height: 700px) { body.is-typing .pinbar { display: none; } }
+
+/* «🎟 Билет» — дата спільного плану (js/planticket.js): вирізи на лінії відриву — маскою, тож видно справжнє тло */
+.tkt { position: relative; display: grid; grid-template-columns: 1fr 92px; margin: 0 0 12px; border-radius: 20px; color: #4A2545; background: linear-gradient(120deg, #FFF3DC, #FFDDBE); font-family: var(--ui);
+  -webkit-mask: radial-gradient(circle 9px at calc(100% - 92px) 0, transparent 97%, #000) 0 0 / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 92px) 100%, transparent 97%, #000) 0 100% / 100% 50% no-repeat;
+  mask: radial-gradient(circle 9px at calc(100% - 92px) 0, transparent 97%, #000) 0 0 / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 92px) 100%, transparent 97%, #000) 0 100% / 100% 50% no-repeat; }
+.tkt-l { display: block; min-width: 0; padding: 13px 10px 13px 18px; border: 0; background: none; color: inherit; text-align: left; font: inherit; }
+button.tkt-l { cursor: pointer; border-radius: 20px 0 0 20px; }
+.tkt-l > * { display: block; }
+.tkt small { font: 600 .8rem/1.2 var(--ui); opacity: .8; }
+.tkt-title { margin: 3px 0 5px; font: 700 1.6rem/1.05 var(--hand); overflow-wrap: anywhere; }
+.tkt b { font: 700 .95rem/1.25 var(--ui); }
+.tkt-r { display: grid; place-content: center; justify-items: center; gap: 2px; margin: 12px 0; border-left: 2px dashed rgba(120, 60, 60, .35); }
+.tkt-r i { font: 700 2rem/1 var(--ui); color: #A83A6C; }
+.tkt-r span { font: 600 .8rem/1.1 var(--ui); text-align: center; }
+.tkt-acts { grid-column: 1 / -1; display: flex; gap: 8px; padding: 0 14px 14px; }
+.tkt-acts button { flex: 1; min-height: 44px; padding: 0 8px; border: 1.5px solid #A83A6C; border-radius: 999px; background: none; color: #7E2450; font: 700 .95rem/1.1 var(--ui); cursor: pointer; }
+.tkt-acts .is-main { background: #A83A6C; color: #fff; }
+.tkt-acts button:disabled { opacity: .65; cursor: default; }
+.tkt :is(button):focus-visible { outline: 2px solid #A83A6C; outline-offset: -3px; }
+.tkt-fold { position: absolute; top: 2px; right: 2px; width: 40px; height: 40px; border: 0; background: none; color: inherit; font: 700 1.1rem/1 var(--ui); cursor: pointer; }
+.plan-when { display: block; width: fit-content; min-height: 32px; margin-top: 6px; padding: 4px 12px; border: 1.5px dashed color-mix(in srgb, #A83A6C 65%, transparent); border-radius: 999px; background: none; color: inherit; font: 600 .8125rem/1.15 var(--ui); text-align: left; cursor: pointer; }
+.plan-when small { display: block; font: 500 .75rem/1.2 var(--ui); }
+.plan-when.is-set { border: 0; background: linear-gradient(120deg, #FFF3DC, #FFDDBE); color: #4A2545; }
+.when-ask { margin: 4px 0 0; }
+.when-sheet .plan-sheet-note { margin: 0; color: var(--ink); opacity: .85; }
+.when-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.when-opt { min-height: 56px; padding: 6px 10px; border: 1.5px solid color-mix(in srgb, var(--ink) 25%, transparent); border-radius: 16px; background: none; color: var(--ink); font: 700 .95rem/1.2 var(--ui); cursor: pointer; }
+.when-opt small { display: block; margin-top: 2px; font: 500 .8rem/1.2 var(--ui); opacity: .8; }
+.when-opt.is-wide { grid-column: 1 / -1; }
+.when-opt.is-off { min-height: 44px; border-style: dashed; font-weight: 600; }
+.when-opt:active { background: var(--chip); }
+.screen.is-chat > .tkbar { flex: none; margin: 0 0 8px; }
+.tkbar[hidden] { display: none; }
+.tkbar .tkt { margin: 0; }
+.tkbar-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 4px 14px; border: 0; border-radius: 16px; background: linear-gradient(120deg, #FFF3DC, #FFDDBE); color: #4A2545; text-align: left; cursor: pointer; }
+.tkbar-ico { font-size: 1.2rem; }
+.tkbar-text { flex: 1; min-width: 0; } .tkbar-text > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tkbar-text small { font: 600 .75rem/1.25 var(--ui); opacity: .82; } .tkbar-text span { font: 700 .95rem/1.25 var(--ui); }
+.tkbar-left { flex: none; color: #8E2B59; font: 700 .85rem/1 var(--ui); }
+.screen.is-chat:has(.cbar-text:focus) .tkbar .tkt-acts { display: none; }
