@@ -3,7 +3,7 @@
 // а тоді новорічна печенька. Відкрили застосунок 1.01 до третьої ночі й салюту ще не бачили — так само раз. Лише transform/opacity (WAAPI)
 import { h, reduceMotion, toast } from './ui.js';
 import { sfx } from './sound.js';
-import { maybeCookie, previewCookie } from './cookie.js';
+import { maybeCookie, previewCookie, preloadNyWish } from './cookie.js';
 import { DATA } from './data.js';
 import { get, send } from './api.js';
 
@@ -84,7 +84,14 @@ let row = null;
 function midnight(y) {
   if (seen(y)) return;
   markSeen(y);
+  // Незакрита денна печенька не має заступити новорічну
+  document.querySelector('.cookie-layer')?.remove();
   salute(() => thenCookie(() => maybeCookie({ now: true }), null));
+}
+// Новорічна ніч (31.12 з 22:00 до 3:00): «Карта дня» сама не вискакує — не затуляє ялинку й салют, чекає в чаті
+export function nyNight() {
+  const [m, d, sec] = kyiv();
+  return (m === 12 && d === 31 && sec >= 22 * 3600) || (m === 1 && d === 1 && sec < 3 * 3600);
 }
 export function checkNewYear() {
   const [m, d, sec, y] = kyiv();
@@ -120,6 +127,7 @@ let wishBox = null;
 let wishShut = false;
 function openWish(end, onEnd, { preview = false, onShut = null } = {}) {
   if (wishBox) return;
+  if (!preview) preloadNyWish(end);
   const time = h('p', { class: 'ny-make-time', role: 'timer' });
   const candle = h('button', { type: 'button', class: 'ny-candle', 'aria-label': 'Зажечь свечу' },
     h('span', { class: 'ny-halo' }), h('span', { class: 'ny-flame' }), h('span', { class: 'ny-wax' }));

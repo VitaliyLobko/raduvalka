@@ -169,6 +169,7 @@ const fortuneFor = (day, side, gold) => {
   const list = listOf(gold); return list[hash(`${day}:${side}`) % list.length];
 };
 const isNewYearDay = (day) => day.slice(5) === '01-01';
+const lastHour = () => isNewYearDay(KYIV_DAY.format(new Date(Date.now() + 3600e3))) && !isNewYearDay(kyivDay());
 
 const seenKey = () => `radovalka:cookie:${DATA.side}`;
 const seenToday = (day) => { try { return localStorage.getItem(seenKey()) === day; } catch { return true; } };
@@ -182,9 +183,12 @@ const cookieHtml = () => '<span class="ck-half ck-l">🥠</span><span class="ck-
 // bday — клич із bday.js: у день народження печенька є завжди, святкова, але лише після торта й перших шариків
 export function maybeCookie({ force = false, gold: forceGold = null, now = false, bday = false } = {}) {
   if (!DATA.side || document.querySelector('.cookie-layer')) return;
+  lateNyWish();
   const day = kyivDay();
   // 1 січня печенька є завжди — новорічна
   const ny = isNewYearDay(day);
+  // Остання година року — для свічки й салюту: звичайна печенька не вискакує, інакше опівночі затулила б новорічну
+  if (!force && !ny && lastHour()) return;
   const bd = !ny && bdayToday();
   if (bd && !force) { if (!bday || seenToday(day)) return; } else if (!force && ((!ny && !isCookieDay(day)) || seenToday(day))) return;
   // Не поверх знайомства, привітання, відкритої шторки чи салюту — спробуємо трохи пізніше
@@ -195,11 +199,39 @@ export function maybeCookie({ force = false, gold: forceGold = null, now = false
   show(day, forceGold ?? (ny ? 'ny' : bd ? 'bday' : isGolden(day)));
 }
 const fromPartner = () => (who().partner === 'он' ? 'от него' : 'от неё');
+// Побажання другого: текст, '' — не писав, undefined — не дізнались (нема зв'язку)
+let wishGot;
+async function loadNyWish() {
+  if (wishGot !== undefined) return wishGot;
+  const r = await get('ny-wish').catch(() => null);
+  if (r) wishGot = typeof r.theirs === 'string' ? r.theirs.trim() : '';
+  return wishGot;
+}
+// Останню хвилину року — взяти заздалегідь: опівночі мережа перевантажена
+export async function preloadNyWish(until) {
+  while (Date.now() < until && await loadNyWish() === undefined) await new Promise((ok) => { setTimeout(ok, 5000); });
+}
+const WISH_LATE = 'radovalka:ny-wish-late';
+const wishDays = () => ['01-01', '01-02', '01-03'].includes(kyivDay().slice(5));
 async function nyWish() {
-  try {
-    const r = await Promise.race([get('ny-wish'), new Promise((ok) => { setTimeout(() => ok(null), 4000); })]);
-    return typeof r?.theirs === 'string' && r.theirs.trim() ? r.theirs.trim() : null;
-  } catch { return null; }
+  const w = await Promise.race([loadNyWish(), new Promise((ok) => { setTimeout(ok, 4000); })]);
+  // Не дізнались — печенька поки з фразою зі списку, а побажання покажемо, щойно з'явиться зв'язок (до 3.01)
+  if (w === undefined) { try { localStorage.setItem(WISH_LATE, '1'); } catch { /* приватне вікно */ } lateNyWish(); }
+  return w || null;
+}
+let lateOn = false;
+async function lateNyWish() {
+  const waits = () => { try { return localStorage.getItem(WISH_LATE) === '1'; } catch { return false; } };
+  if (lateOn || !waits()) return;
+  lateOn = true;
+  while (wishDays()) {
+    const w = await loadNyWish();
+    if (w === '') break;
+    if (w && !document.querySelector('.cookie-layer, .tour, .welcome, .sheet, .reader, .ny-salute, .recap')) { show(kyivDay(), 'ny', w, false, fromPartner()); break; }
+    await new Promise((ok) => { setTimeout(ok, w ? 4000 : 20000); });
+  }
+  try { localStorage.removeItem(WISH_LATE); } catch { /* приватне вікно */ }
+  lateOn = false;
 }
 
 // Перегляд для нього в меню: печенька з випадковим текстом — справжню печеньку дня не чіпає і нікуди не шле

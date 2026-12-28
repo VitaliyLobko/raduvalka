@@ -659,7 +659,7 @@ async function route(req, env, ctx, info = {}) {
     if (m === 'GET') {
       const [mine, theirs] = await Promise.all([getDoc(env.DB, `ny-wish:${side}`), getDoc(env.DB, `ny-wish:${other(side)}`)]);
       // has — другий уже загадав (лише так/ні, без тексту): для підказки улюбленця «он уже загадал тебе пожелание»
-      return json({ mine: mine?.text || null, theirs: kyivDay().slice(5) === '01-01' ? theirs?.text || null : null, has: !!theirs?.text });
+      return json({ mine: mine?.text || null, theirs: nyWishOpen() ? theirs?.text || null : null, has: !!theirs?.text });
     }
   }
 
@@ -4194,6 +4194,9 @@ function planMatchNote(title) {
   return { title: 'Совпало! 💞', body: `Вы оба хотите: «${title}»`, tag: 'plan-match', go: 'plans' };
 }
 
+// Побажання другого віддаємо з 23:55 31.12 (телефон бере його заздалегідь: опівночі мережа перевантажена) по 3.01
+export const nyWishOpen = (now = Date.now()) => ['01-01', '01-02', '01-03']
+  .includes(new Intl.DateTimeFormat('en-CA', { timeZone: STOCK_TZ }).format(new Date(now + 5 * 60e3)).slice(5));
 // День за Києвом: «одне обертання на день» міняється опівночі в них, а не за UTC
 const kyivDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: STOCK_TZ }).format(new Date());
 

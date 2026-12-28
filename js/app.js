@@ -47,7 +47,7 @@ import { setSwap, swapRow } from './swap.js';
 import { maybeCookie } from './cookie.js';
 import { burst, loadFxLive } from './fx.js';
 import { markFestive, writeDecor, arrowArrived, moonArrived } from './depth.js';
-import { checkNewYear, nyWishMonth, openNyWish, capsuleRow, recapOpenNow, recapDue, recapYear } from './newyear.js';
+import { checkNewYear, nyNight, nyWishMonth, openNyWish, capsuleRow, recapOpenNow, recapDue, recapYear } from './newyear.js';
 import { ask } from './ask.js';
 
 // Небо його половини — під усім, фіксоване; на її половині сховане стилем
@@ -790,7 +790,7 @@ function tarotToday() {
     document.dispatchEvent(new CustomEvent('radovalka:marked'));
     // Перший за день захід — Поліна виносить карту на весь екран; зайнято іншим вікном — лишається в чаті.
     // У день народження будь-кого з двох — теж лише в чаті: в іменинника першим сам з'являється торт, у другого — шарики
-    if (!r.tday.opened && !bdayToday()) {
+    if (!r.tday.opened && !bdayToday() && !nyNight()) {
       setTimeout(() => {
         if (document.querySelector('.sheet, .ask, .welcome, .tour, .recap')) return;
         import('./tarotday.js').then((m) => m.tdayPop(r.tday)).catch(() => {});
