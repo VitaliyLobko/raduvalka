@@ -1010,7 +1010,7 @@ export function startDepth() {
   root = box;
   // Будь-яке вікно поверх (шторка, читання, печенька, знайомство) — прикраси фону на паузу:
   // під вікном їх не видно, а рух забирав би процесор і відеокарту в самого вікна. Дивимось лише прямих дітей body
-  const OVER = '.backdrop, .reader, .cookie-layer, .sheet, .photo-view, .plan-match, .tour, .cw-stage';
+  const OVER = '.film, .backdrop, .reader, .cookie-layer, .sheet, .photo-view, .plan-match, .tour, .cw-stage';
   const cover = () => document.documentElement.classList.toggle('is-covered', [...document.body.children].some((el) => el.matches(OVER)));
   new MutationObserver(cover).observe(document.body, { childList: true });
   document.documentElement.classList.toggle('is-still', isStill());

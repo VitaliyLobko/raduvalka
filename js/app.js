@@ -467,9 +467,13 @@ function goTo(go) {
   // «🎲 Играть» зі Звонилки посеред розмови (games:call — обрана гра кличе другого) і запрошення «Зовёт: …»
   if (go === 'games' || go === 'games:call') {
     if (tab !== 'letter') selectTab('letter');
-    import('./games.js').then((m) => { if (go === 'games:call') m.markInCall(); m.openGames(); }).catch(() => {});
+    // Посеред розмови й сеансу «Смотрим вместе» — одразу у фільм
+    if (go === 'games:call') import('./games.js').then((m) => m.markInCall()).catch(() => {});
+    const film = go === 'games:call' ? import('./film.js').then((m) => m.resumeFilm()).catch(() => false) : Promise.resolve(false);
+    film.then((on) => (on ? null : import('./games.js').then((m) => m.openGames()))).catch(() => {});
     return true;
   }
+  if (go === 'film') { if (tab !== 'letter') selectTab('letter'); import('./film.js').then((m) => m.openFilm()).catch(() => {}); return true; }
   if (go === 'jig') { if (tab !== 'letter') selectTab('letter'); import('./surprise.js').then((m) => m.openJigsaw()).catch(() => {}); return true; }
   if (go === 'tarot') { if (tab !== 'letter') selectTab('letter'); import('./tarot.js').then((m) => m.openTarot()).catch(() => {}); return true; }
   if (go === 'capsule') { import('./capsule.js').then((m) => m.openCapsule()).catch(() => {}); return true; }

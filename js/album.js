@@ -17,6 +17,15 @@ const she = () => who().partner === 'она';
 const They = () => cap(who().partner);
 const word = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? few : many);
 const label = (p) => [p.mem?.no ? `№ ${p.mem.no}` : '', p.mem?.day ? dayMonth(p.mem.day) : ''].filter(Boolean).join(' · ') || 'из первых планов';
+// Квиток із «Смотрим вместе»: скільки дивились, оцінки й чим реагували
+const glyphOf = (p) => (p.mem?.film ? '🍿' : catOf(p.cat)[1]);
+const filmLen = (min) => [min >= 60 ? `${Math.floor(min / 60)} ч` : '', min % 60 || !min ? `${Math.max(1, min % 60)} мин` : ''].filter(Boolean).join(' ');
+function filmLine(f, p) {
+  const { me, them, wrote } = f.stars;
+  const marks = me && them ? `ты ${me} ★ · ${who().partner} ${them} ★` : me ? `ты ${me} ★${wrote ? '' : ` · ${who().partner} ещё думает`}` : '';
+  const rx = Object.entries(f.rx).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([e, n]) => `${e} ${n}`).join('  ');
+  return h('p', { class: 'tk2-film' }, f.title && f.title !== p.title ? h('span', {}, `«${f.title}»`) : null, h('b', {}, `🎬 ${filmLen(f.min)}${marks ? ` · ${marks}` : ''}`), rx ? h('span', {}, rx) : null);
+}
 const isGold = (p) => !!p.mem?.no && p.mem.no % 10 === 0;
 
 // Фото: версія в адресі — раз завантажене лишається в кеші браузера; розшифроване — лише в памʼяті
@@ -39,7 +48,7 @@ const seen = new IntersectionObserver((list) => {
 }, { rootMargin: '300px' });
 // Без фото (чи поки вантажиться) — значок плану
 function picture(p, cls, small = false) {
-  const box = h('div', { class: cls }, h('span', { 'aria-hidden': 'true' }, catOf(p.cat)[1]));
+  const box = h('div', { class: cls }, h('span', { 'aria-hidden': 'true' }, glyphOf(p)));
   if (p.mem?.img) {
     box.load = () => photoUrl(p, small).then(async (src) => {
       const img = h('img', { src, alt: `Фото: ${p.title}` });
@@ -101,7 +110,7 @@ const half = (cls, name, ...body) => h('div', { class: `tk2-half ${cls}` }, h('s
 function tearStage(p, next, later) {
   const piece = (cls, ...body) => h('div', { class: `tear-piece ${cls}` }, ...body);
   const a = piece('is-l', h('small', {}, label(p)), h('b', {}, p.title), h('small', {}, 'половинка твоя'));
-  const b = piece('is-r', h('small', {}, `№ ${p.mem.no}`), h('span', { 'aria-hidden': 'true' }, catOf(p.cat)[1]), h('small', {}, `половинка ${she() ? 'её' : 'его'}`));
+  const b = piece('is-r', h('small', {}, `№ ${p.mem.no}`), h('span', { 'aria-hidden': 'true' }, glyphOf(p)), h('small', {}, `половинка ${she() ? 'её' : 'его'}`));
   if (!reduceMotion) {
     const go = { duration: 900, delay: 350, easing: 'cubic-bezier(.3, 1.3, .5, 1)', fill: 'backwards' };
     a.animate([{ transform: 'none' }, { transform: 'translate(-5px, 6px) rotate(-7deg)' }], go);
@@ -191,6 +200,7 @@ export function openTicket(first, { tear = false } = {}) {
       h('h2', {}, p.title),
       h('p', { class: 'alb-sub' }, label(p)),
       h('div', { class: `tk2${isGold(p) ? ' is-gold' : ''}` }, picture(p, 'tk2-pic'), m.day ? h('span', { class: 'tk2-stamp', 'aria-hidden': 'true' }, 'БЫЛО') : null, halves),
+      m.film ? filmLine(m.film, p) : null,
       field && m.wrote && !m.open ? h('p', { class: 'alb-sub' }, `${she() ? 'Её' : 'Его'} слова откроются, когда напишешь свои 🔒`) : null,
       saveBtn,
       h('div', { class: 'tk2-tools' },

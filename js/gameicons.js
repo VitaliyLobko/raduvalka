@@ -7,6 +7,10 @@ const he = (x, y, r) => `<g class="gi-he"><circle cx="${x}" cy="${y}" r="${r}"/>
 const she = (x, y, r) => `<g class="gi-she"><circle cx="${x}" cy="${y}" r="${r}"/><path d="M${x} ${y + r}v${r * 1.1}m${-r * 0.55} ${-r * 0.5}h${r * 1.1}"/></g>`;
 
 export const GAME_ICONS = {
+  // Відро попкорну зі смужками
+  film: svg(`
+    <g fill="#FFE9B0" stroke="#D9A441" stroke-width="1.6"><circle cx="20" cy="22" r="7"/><circle cx="44" cy="22" r="7"/><circle cx="27" cy="14" r="7.5"/><circle cx="38" cy="14" r="7"/><circle cx="32" cy="22" r="8"/></g>
+    <path d="M13 26h38l-5 32H18z" fill="#FFF6E6"/><path d="M13 26h8l3 32h-6zM28 26h8v32h-6zM43 26h8l-5 32h-5z" fill="#D9405A"/><path d="M13 26h38" stroke="#A82A44" stroke-width="2.4" stroke-linecap="round"/>`),
   // Камінець, ножиці й аркушик
   rps: svg(`
     <path class="gi-paper" d="M30 10h16l6 6v22H30z"/><path class="gi-fold" d="M46 10v6h6"/><path class="gi-lines" d="M34 22h12M34 28h12M34 34h8"/>

@@ -213,6 +213,11 @@ export async function refreshPlans(screen) {
 }
 const datesOf = (d) => JSON.stringify((d?.ours || []).map((p) => [p.id, p.when, p.done, p.mem]));
 // «🎞 Наши билеты» (js/album.js): зроблені плани, запис на половинці, повернення в плани
+// Плани, з яких можна почати «Смотрим вместе» (js/film.js)
+const FILMY = /кино(?!лог)|фильм|сериал|мультик|кіно(?!лог)|фільм|серіал/i;
+export const isFilmy = (p) => FILMY.test(`${p.title} ${p.note || ''}`);
+export const filmPlans = () => (data?.ours || []).filter((p) => !p.done && isFilmy(p));
+export const openFilmOf = (p) => import('./film.js').then((m) => m.openFilm({ plan: p })).catch(() => toast('Не загрузилось — нет связи'));
 export const donePlans = () => (data?.ours || []).filter((p) => p.done);
 export async function saveMem(id, path, method, body) {
   const { mem } = await mutate(`plans/${id}/${path}`, method, body);
@@ -804,11 +809,12 @@ function oursView(screen, me, pet) {
         h('button', { type: 'button', class: 'is-main', onclick: (e) => { burst(e.currentTarget, '🎉', 10); setDone(screen, p, true); } }, 'Сделали ✓'),
         h('button', { type: 'button', onclick: () => openWhen(p) }, 'Новая дата')] });
     }
-    return ticketEl(p, emoji, { top: '🎟 Ближайшее', onTap: () => openWhen(p) });
+    return ticketEl(p, emoji, { top: '🎟 Ближайшее', onTap: () => openWhen(p), acts: isFilmy(p) ? [h('button', { type: 'button', class: 'is-main', onclick: () => openFilmOf(p) }, '🍿 Смотрим вместе')] : [] });
   });
   const chip = (p) => h('button', { type: 'button', class: `plan-when${p.when ? ' is-set' : ''}`, onclick: () => openWhen(p) },
     ...[!p.when ? '📅 Когда?' : p.when.meet ? (isTogether() ? '💞 вы рядом!' : '💞 когда встретимся') : [whenText(p.when.at, true), p.when.ok ? null : h('small', {}, 'ждём ответ')]].flat().filter(Boolean));
   const done = data.ours.filter((p) => p.done);
+  const filmBtn = (p) => (isFilmy(p) ? h('button', { type: 'button', class: 'plan-when', onclick: () => openFilmOf(p) }, '🍿 Смотрим') : null);
   const doneBtn = (p) => h('button', {
     type: 'button', class: 'plan-done', onclick: () => setDone(screen, p, true),
   }, 'сделали ✓');
@@ -826,7 +832,7 @@ function oursView(screen, me, pet) {
     all.length >= 2 ? h('button', { type: 'button', class: 'btn btn-primary plan-wide', onclick: () => { view = 'wheel'; renderPlans(screen); } }, data.spin ? '🎰 Что выпало' : '🎰 Выбрать наугад') : null,
     open.length
       ? h('ul', { class: 'plan-list' }, ...open.map((p) => {
-        const row = swipeRow(screen, p, doneBtn(p), chip(p));
+        const row = swipeRow(screen, p, doneBtn(p), chip(p), filmBtn(p));
         if (fresh.has(p.id)) row.firstChild.append(h('span', { class: 'plan-new' }, 'новое'));
         if (p.id === nextId) row.firstChild.append(h('span', { class: 'plan-new plan-go' }, '🎡 идём'));
         return row;
@@ -839,8 +845,9 @@ function oursView(screen, me, pet) {
 }
 
 // Спільний план: змах вправо — «сделали» (з конфеті); повернути — з квитка в альбомі
-function swipeRow(screen, p, action, extra = null) {
+function swipeRow(screen, p, action, extra = null, more = null) {
   const row = planRow(p, action, 'div', extra);
+  if (more) extra.after(more);
   const li = h('li', { class: 'plan-swipe' }, row);
   swipeable(li, row, { onRight: () => { burst(row, '🎉', 8); setDone(screen, p, true); } });
   return li;

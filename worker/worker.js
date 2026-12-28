@@ -321,7 +321,7 @@ async function route(req, env, ctx, info = {}) {
   if (m === 'GET' && path === 'pulse') {
     // here=1 шле лише відкрита на екрані Радовалка (не push і не Звонилка)
     if (url.searchParams.get('here') === '1') await markHere(env.DB, side);
-    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon, seenAt, clink, here] = await Promise.all([
+    const [v, partnerPush, sos, bell, swap, bellAns, arrow, call, free, duo, place, pop, moon, seenAt, clink, here, film] = await Promise.all([
       getDoc(env.DB, `pulse:${side}`),
       hasPush(env.DB, other(side)),
       // «Нужна помощь» — окрема мітка: телефон малює її одразу, навіть коли решта оновлення чекає
@@ -346,9 +346,11 @@ async function route(req, env, ctx, info = {}) {
       // «Чокнуться» наживо: другий відкрив екран із келихами й чекає
       getDoc(env.DB, `clink:${other(side)}`),
       hereOf(env.DB, side),
+      // «Смотрим вместе»: йде сеанс
+      getDoc(env.DB, 'film'),
     ]);
     return json({ here, seenAt: seenAt || 0, v: v || 0, partnerPush, sos: sos || 0, bell: bell?.at || 0, swap: liveSwap(swap), bellAns: bellAns || null, arrow: arrow?.at || 0, arrowArt: arrow?.art || null,
-      call: ringingFor(call, side), free, duo: duoBrief(duo), place: place || 0, pop: pop || null, moon: moon?.at || 0, clink: clinkCall(clink) });
+      call: ringingFor(call, side), free, duo: duoBrief(duo), place: place || 0, pop: pop || null, moon: moon?.at || 0, clink: clinkCall(clink), film: filmBrief(film, side) });
   }
 
   if (path === 'push-key' || path === 'push' || path === 'push-test' || path === 'push-got' || path === 'push-seen') return pushRoute(req, env, side, path);
@@ -500,6 +502,7 @@ async function route(req, env, ctx, info = {}) {
 
   if (path === 'wishes' || path.startsWith('wishes/')) return wishesRoute(req, env.DB, side, path.slice(7), notify);
   if (path === 'plans' || path.startsWith('plans/')) return plansRoute(req, env.DB, side, path.slice(6), notify);
+  if (path === 'film' || path.startsWith('film/')) return filmRoute(req, env, side, path.slice(5), notify, url);
   if (m === 'POST' && path === 'plan-ideas') return planIdeas(req, env, side);
   // Пристрої — поки лише там, де їх увімкнено (тестовий worker, локально): на бойовому перший доказ секрету не закріпити ключем із посилання
   if (path === 'devices' || path.startsWith('devices/')) {
@@ -788,7 +791,7 @@ async function imgVersions(db, mascots) {
 // Мітка змін для живого оновлення: відкрита Радовалка раз на 15 с питає її й дотягує свіже, коли змінилась.
 // Ставиться після кожного запису й перед кожним push (так і cron). Підписка на push, ШІ-підказки й розбір
 // посилань нічого спільного не міняють — інакше два відкриті телефони будили б один одного без кінця
-const QUIET = /^(seen|seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/offer|call\/restart|call\/reanswer|call\/kick|call\/game|call\/log|call\/usage|clink|duo(\/(move|pick|leave))?)$/;
+const QUIET = /^(seen|seal|seal-img|seal\/todo|push|push-key|push-test|push-got|push-seen|letter-ideas|meme-ideas|plan-ideas|wish-from-url|wish-image|ny-wish|call\/beat|call\/offer|call\/restart|call\/reanswer|call\/kick|call\/game|call\/log|call\/usage|clink|film(\/(?!ticket)\w+)?|duo(\/(move|pick|leave))?)$/;
 async function bumpPulse(db, sides) {
   const now = Date.now();
   await Promise.all(sides.map((s) => putDoc(db, `pulse:${s}`, now)));
@@ -2497,7 +2500,7 @@ async function feedPage(db, side, url) {
       .bind(side, side, cut, before, take).all()),
     // Новини в чаті: другий додав хотілку чи план (ідеї від ШІ — не новина)
     db.prepare("SELECT 'wish' AS kind, id, title, NULL AS cat, created AS t FROM wishes WHERE owner = ? AND gone IS NULL AND created < ? "
-      + "UNION ALL SELECT 'plan' AS kind, id, title, cat, created AS t FROM ideas WHERE author = ? AND ai = 0 AND created < ? "
+      + "UNION ALL SELECT 'plan' AS kind, id, title, cat, created AS t FROM ideas WHERE author = ? AND ai = 0 AND created < ? AND id NOT LIKE 'film%' "
       + 'ORDER BY t DESC LIMIT ?').bind(other(side), before, other(side), before, take).all(),
     // «Я в порядке» і «Как ты?» обох — рядками в чаті
     db.prepare('SELECT kind, id, side, mood, at AS t FROM marks WHERE at < ? ORDER BY at DESC LIMIT ?').bind(before, take).all(),
@@ -3418,7 +3421,8 @@ function memView(d, side) {
   if (!d) return null;
   const open = memGlued(d);
   const theirs = d.words[other(side)];
-  return { no: d.no, day: d.day, open, mine: d.words[side]?.t || null, wrote: !!theirs, theirs: open && theirs ? theirs.t : null, img: d.img || null };
+  return { no: d.no, day: d.day, open, mine: d.words[side]?.t || null, wrote: !!theirs, theirs: open && theirs ? theirs.t : null, img: d.img || null,
+    ...(d.film ? { film: { title: d.film.title, min: d.film.min, rx: d.film.rx, stars: starsView(d.film.stars, side) } } : {}) };
 }
 // Номер — наступний за найбільшим, тим самим запитом: двоє натиснули разом — квиток один
 const memStart = async (db, id, day) => !!(await db.prepare(`INSERT INTO docs (k, v, updated)
@@ -3545,6 +3549,140 @@ async function sameIdea(db, side, title) {
 
 // deck — чого я ще не оцінив(ла); ours — збіги; mine — мої ❤️ без збігу.
 // mine однаковий і коли другий натиснув ✕, і коли ще не дивився — так і задумано
+// «🍿 Смотрим вместе» (js/film.js): один сеанс на двох — doc film { id, title, link, plan, by, at, state, base, start, ready, seen, … }.
+// state: lobby → run ⇄ pause → end. Час фільму на обох телефонах — base + (тепер − start) за годинником сервера; start
+// призначаємо наперед (FILM_LEAD), щоб відлік 3-2-1 почався водночас. Зміни — json_set з умовою: двоє тиснуть разом
+const FILM_LEAD = 6000;
+const FILM_IDLE = 3 * 3600e3;
+const FILM_RX = ['😂', '😱', '🥹', '❤️', '🍿'];
+const FILM_WHY = ['tea', 'minute', 'busy', 'talk'];
+const filmPos = (d, now) => d.base + (d.state === 'run' ? Math.max(0, now - d.start) : 0);
+const filmLive = (d, now = Date.now()) => !!d && d.state !== 'end' && now - Math.max(d.at, d.seen?.vin || 0, d.seen?.vona || 0) < FILM_IDLE;
+const filmBrief = (d, side) => (filmLive(d) ? { id: d.id, title: d.title, state: d.state, mine: d.by === side } : null);
+// Зірки другого — лише коли поставили обоє
+const starsView = (s = {}, side) => ({ me: s[side] || 0, wrote: !!s[other(side)], them: s[side] && s[other(side)] ? s[other(side)] : 0 });
+function filmView(d, side, talk, from = 0) {
+  const now = Date.now();
+  if (!d || (d.state !== 'end' && !filmLive(d, now)) || (d.state === 'end' && now - d.endAt > DAY_MS / 2)) return { film: null, now, talk };
+  const them = other(side);
+  return { now, talk, film: {
+    id: d.id, title: d.title, link: d.link || null, state: d.state, mine: d.by === side, base: d.base, start: d.start || 0,
+    ready: { me: !!d.ready[side], them: !!d.ready[them] }, here: now - (d.seen[them] || 0) < 25e3,
+    pause: d.pause ? { mine: d.pause.by === side, why: d.pause.why || null } : null,
+    shift: d.shift ? { mine: d.shift.by === side, d: d.shift.d, at: d.shift.at } : null,
+    rxn: d.rx.length, rx: d.rx.slice(from).map((x) => [x.s === side ? 1 : 0, x.e, x.p]),
+    stars: starsView(d.stars, side), ticket: d.ticket || null,
+  } };
+}
+async function filmRoute(req, env, side, act, notify, url) {
+  const db = env.DB;
+  const m = req.method;
+  const now = Date.now();
+  const them = other(side);
+  const b = m === 'POST' ? await readJson(req) : null;
+  if (b && (typeof b !== 'object' || Array.isArray(b))) throw fail(400, 'json');
+  const from = Math.max(0, Math.trunc(Number(b ? b.rxn : url.searchParams.get('rxn'))) || 0);
+  const [d, call] = await Promise.all([getDoc(db, 'film'), getDoc(db, 'call')]);
+  const talk = call?.state === 'live';
+  const reply = async (fresh) => json(filmView(fresh === undefined ? await getDoc(db, 'film') : fresh, side, talk, from));
+  // Зміна лише того самого сеансу в тому самому стані; false — хтось випередив
+  const patch = async (set, args, cond = '', more = []) => !!(await db.prepare(`UPDATE docs SET v = ${set}, updated = ? WHERE k = 'film' AND json_extract(v, '$.id') = ? ${cond}`)
+    .bind(...args, now, d.id, ...more).run()).meta?.changes;
+
+  if (m === 'GET' && !act) {
+    // «Тут» — не на кожне опитування: раз на 10 с
+    if (d && now - (d.seen[side] || 0) > 10e3 && (d.state === 'end' || filmLive(d, now))) {
+      await patch(`json_set(v, '$.seen.${side}', ?)`, [now]);
+      d.seen[side] = now;
+    }
+    return reply(d);
+  }
+  if (m !== 'POST') throw fail(405, 'method');
+  const link = (v) => { const s = String(v || '').trim(); if (s && !/^(e1\.|https?:\/\/)/.test(s)) throw fail(400, 'link'); return s.slice(0, 3000) || null; };
+
+  if (!act) {
+    const plan = b.plan ? await db.prepare('SELECT * FROM ideas WHERE id = ?').bind(String(b.plan)).first() : null;
+    const title = String(b.title || plan?.title || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!title) throw fail(400, 'title');
+    const doc = { id: newId(), title, link: link(b.link), plan: plan && bothLike(plan) && !plan.done ? plan.id : null, by: side, at: now, state: 'lobby',
+      base: 0, start: 0, ready: {}, seen: { [side]: now }, pause: null, shift: null, rx: [], stars: {} };
+    // Сеанс уже йде (другий покликав щойно) — приєднуємось до нього, а не перекриваємо
+    const made = await db.prepare(`INSERT INTO docs (k, v, updated) VALUES ('film', ?1, ?2) ON CONFLICT (k) DO UPDATE SET v = excluded.v, updated = excluded.updated
+      WHERE docs.v = 'null' OR json_extract(docs.v, '$.state') = 'end' OR docs.updated < ?3`).bind(JSON.stringify(doc), now, now - FILM_IDLE).run();
+    if (made.meta?.changes) {
+      // Посеред розмови кличе сама «Звонилка» — друге сповіщення зайве
+      if (talk) await putLiveCall(db, { ...call, game: { by: side, key: 'film', at: now } });
+      else notify.send(them, { title: `🍿 ${sender(side, 'Он зовёт', 'Она зовёт')} смотреть кино`, body: title, tag: 'film', go: 'film' });
+    }
+    return reply();
+  }
+  if (!d || b.id !== d.id) throw fail(409, 'film');
+
+  if (act === 'link') {
+    await patch("json_set(v, '$.link', ?)", [link(b.link)]);
+  } else if (act === 'ready') {
+    await patch(`json_set(v, '$.ready.${side}', ?)`, [b.on === false ? null : now], "AND json_extract(v, '$.state') IN ('lobby', 'pause')");
+    await patch("json_set(v, '$.state', 'run', '$.start', ?, '$.ready', json('{}'), '$.pause', NULL)", [now + FILM_LEAD],
+      "AND json_extract(v, '$.state') IN ('lobby', 'pause') AND json_extract(v, '$.ready.vin') IS NOT NULL AND json_extract(v, '$.ready.vona') IS NOT NULL");
+  } else if (act === 'pause') {
+    const why = FILM_WHY.includes(b.why) ? b.why : null;
+    if (d.state === 'run') {
+      await patch("json_set(v, '$.state', 'pause', '$.base', ?, '$.ready', json('{}'), '$.pause', json(?))", [filmPos(d, now), JSON.stringify({ by: side, why })],
+        "AND json_extract(v, '$.state') = 'run' AND json_extract(v, '$.start') = ?", [d.start]);
+    } else if (why && d.pause?.by === side) await patch("json_set(v, '$.pause.why', ?)", [why], "AND json_extract(v, '$.state') = 'pause'");
+  } else if (act === 'shift') {
+    const by = Math.trunc(Number(b.d));
+    if (!Number.isFinite(by) || !by || Math.abs(by) > 6 * 3600e3) throw fail(400, 'shift');
+    if (d.state === 'lobby' || d.state === 'end') throw fail(409, 'state');
+    await patch("json_set(v, '$.base', MAX(json_extract(v, '$.base') + ?, ?), '$.shift', json(?))",
+      [by, d.state === 'run' ? -Math.max(0, now - d.start) : 0, JSON.stringify({ by: side, d: by, at: now })]);
+  } else if (act === 'rx') {
+    if (!FILM_RX.includes(b.e)) throw fail(400, 'rx');
+    if (d.state === 'run' || d.state === 'pause') {
+      await patch("json_insert(v, '$.rx[#]', json(?))", [JSON.stringify({ s: side, e: b.e, p: Math.round(filmPos(d, now) / 1000) })], "AND json_array_length(v, '$.rx') < 500");
+    }
+  } else if (act === 'end') {
+    // Ще не почали — просто скасувати; інакше — титри
+    if (d.state === 'lobby') await db.prepare("DELETE FROM docs WHERE k = 'film' AND json_extract(v, '$.id') = ? AND json_extract(v, '$.state') = 'lobby'").bind(d.id).run();
+    else await patch("json_set(v, '$.state', 'end', '$.base', ?, '$.endAt', ?)", [filmPos(d, now), now], "AND json_extract(v, '$.state') IN ('run', 'pause')");
+  } else if (act === 'stars') {
+    const n = Number(b.n);
+    if (![1, 2, 3, 4, 5].includes(n)) throw fail(400, 'stars');
+    // Обидві оцінки відкриті — вже не змінити
+    if (d.state !== 'end' || (d.stars.vin && d.stars.vona)) throw fail(409, 'stars');
+    await patch(`json_set(v, '$.stars.${side}', ?)`, [n], "AND (json_extract(v, '$.stars.vin') IS NULL OR json_extract(v, '$.stars.vona') IS NULL)");
+    const cur = await getDoc(db, 'film');
+    if (cur?.ticket) await db.prepare("UPDATE docs SET v = json_set(v, '$.film.stars', json(?)), updated = ? WHERE k = ? AND json_extract(v, '$.film.id') = ?")
+      .bind(JSON.stringify(cur.stars), now, PLAN_MEM + cur.ticket, d.id).run();
+  } else if (act === 'ticket') {
+    if (d.state !== 'end') throw fail(409, 'state');
+    return json({ ...filmView(await filmTicket(db, side, d, notify), side, talk, from), ticket: true });
+  } else throw fail(404, 'path');
+  return reply();
+}
+// Квиток у «Наши билеты»: план, з якого почали, стає зробленим; без плану — свій рядок ideas (id film…, у чат не йде).
+// Кожен крок можна повторити: натиснули обоє чи обірвався звʼязок — квиток один
+async function filmTicket(db, side, d, notify) {
+  const now = Date.now();
+  const plan = d.plan && await db.prepare('SELECT id FROM ideas WHERE id = ?').bind(d.plan).first('id');
+  const id = plan || `film${d.id.slice(0, 12)}`;
+  if (plan) {
+    await db.batch([db.prepare('UPDATE ideas SET done = 1 WHERE id = ?').bind(id), db.prepare('DELETE FROM docs WHERE k = ?').bind(PLAN_DATE + id)]);
+  } else {
+    await db.prepare("INSERT OR IGNORE INTO ideas (id, author, cat, title, note, vote_vona, vote_vin, ai, done, matched, created) VALUES (?, ?, 'home', ?, NULL, 1, 1, 0, 1, ?, ?)")
+      .bind(id, d.by, d.title, d.at, d.at).run();
+  }
+  const fresh = await memStart(db, id, d.at);
+  const rx = {};
+  for (const x of d.rx) rx[x.e] = (rx[x.e] || 0) + 1;
+  const { stars } = await getDoc(db, 'film') || d;
+  await db.batch([
+    db.prepare("UPDATE docs SET v = json_set(v, '$.film', json(?)), updated = ? WHERE k = ?").bind(JSON.stringify({ id: d.id, title: d.title, min: Math.round(d.base / 60e3), rx, stars }), now, PLAN_MEM + id),
+    db.prepare("UPDATE docs SET v = json_set(v, '$.ticket', ?), updated = ? WHERE k = 'film' AND json_extract(v, '$.id') = ?").bind(id, now, d.id),
+  ]);
+  if (fresh) notify.send(other(side), { title: '🎞 Билет в кино — в альбоме', body: `«${d.title}» — половинка твоя. Запиши, чем запомнилось`, tag: 'plan-mem', go: 'album' });
+  return getDoc(db, 'film');
+}
 async function plansRoute(req, db, side, rest, notify) {
   const m = req.method;
   await migrateWishes(db);
@@ -3683,7 +3821,7 @@ async function plansRoute(req, db, side, rest, notify) {
       if (!done) {
         // Повернули в плани: порожній квиток зникає, дописаний чекає наступного «Сделали»
         const mem = r.done ? await getDoc(db, key) : null;
-        if (mem && !mem.img && !Object.keys(mem.words).length) await db.prepare('DELETE FROM docs WHERE k = ?').bind(key).run();
+        if (mem && !mem.img && !mem.film && !Object.keys(mem.words).length) await db.prepare('DELETE FROM docs WHERE k = ?').bind(key).run();
         return json({ ok: true, done: false });
       }
       const when = await getDoc(db, PLAN_DATE + r.id);
@@ -7470,7 +7608,7 @@ function ringingFor(doc, side) {
 const CALL_GAMES = {
   rps: ['Камень-ножницы', 'duel:rps'], ttt: ['Крестики-нолики', 'duel:ttt'], c4: ['Четыре в ряд', 'duel:c4'],
   bs: ['Морской бой', 'duel:bs'], db: ['Точки и квадраты', 'duel:db'], mm: ['Найди пару', 'duel:mm'],
-  jig: ['Пазл вместе', 'jig'], tarot: ['Таро', 'tarot'], same: ['Совпадёт?', 'same'],
+  jig: ['Пазл вместе', 'jig'], tarot: ['Таро', 'tarot'], same: ['Совпадёт?', 'same'], film: ['🍿 Смотрим вместе', 'film'],
 };
 const CALL_GAME_MS = 10 * 60e3;
 function callGame(doc, side) {

@@ -70,7 +70,7 @@ export async function check() {
   last = Date.now();
   try {
     // Мітку питаємо й тоді, коли оновлення чекає, — інакше «Нужна помощь» не дійшла б, поки відкрито лист
-    const { v, partnerPush, sos, bell, swap, bellAns, arrow, arrowArt, call, free, duo, place, pop, moon, seenAt, clink, here } = await get('pulse?here=1');
+    const { v, partnerPush, sos, bell, swap, bellAns, arrow, arrowArt, call, free, duo, place, pop, moon, seenAt, clink, here, film } = await get('pulse?here=1');
     // «Была в 14:32» / «сейчас тут»; старий сервер поля не має
     if (here) setHere(here);
     // Інший мій пристрій щось уже бачив — врахувати до показу нового; своє бачене — на сервер
@@ -99,6 +99,8 @@ export async function check() {
     if (clink || document.getElementById('clk-invite')) {
       Promise.all([import('./clink.js'), import('./feed.js')]).then(([c, f]) => c.clinkInvite(clink, f.clinkOpts)).catch(() => {});
     }
+    // «Смотрим вместе»: йде сеанс — плашка з дверима туди (старий сервер поля не має)
+    if (film || document.getElementById('film-pill')) import('./film.js').then((m) => m.filmPill(film)).catch(() => {});
     // «Могу говорить» — одразу (у мене й у другого); старий сервер поля не має
     // «🧩 Собираем вместе?» — картка одразу; старий сервер поля не має
     if (duo !== undefined) duoArrived(duo);

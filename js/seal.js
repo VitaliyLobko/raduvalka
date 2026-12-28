@@ -124,6 +124,8 @@ const FIELDS = [
   [/^berry\/wish$/, { text: 300 }],
   // «⏳ Капсула времени» (js/capsule.js): лист, що відкриється за рік
   [/^capsule$/, { text: 4000 }],
+  // «🍿 Смотрим вместе» (js/film.js): посилання на фільм
+  [/^film(\/link)?$/, { link: 2000 }],
   // «🎞 Наши билеты» (js/album.js): слова на половинці й фото
   [/^plans\/[a-z0-9]+\/mem$/, { text: 200 }],
   [/^plans\/[a-z0-9]+\/photo$/, { data: 'bin', small: 'bin' }],

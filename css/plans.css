@@ -447,6 +447,7 @@
 .alb-body { max-width: 480px; margin: 0 auto; }
 .alb-close { background: rgba(255, 243, 220, .14); color: #FFF3DC; }
 .alb h2 { margin: 4px 48px 2px; color: #FFF3DC; font: 700 2.1rem/1.05 var(--hand); text-align: center; overflow-wrap: anywhere; }
+.tk2-film { display: grid; gap: 4px; margin: 12px 0 0; font: 500 .95rem/1.3 var(--ui); text-align: center; }
 .alb-sub { margin: 4px 0 14px; font: 500 .95rem/1.35 var(--ui); text-align: center; opacity: .92; }
 .alb-btn { display: block; width: 100%; min-height: 52px; margin: 12px 0 0; padding: 0 16px; border: 0; border-radius: 999px; background: #FFDDBE; color: #4A2545; font: 700 1.05rem/1.15 var(--ui); cursor: pointer; }
 .alb-btn.is-line { border: 1.5px solid #FFDDBE; background: none; color: #FFF3DC; }
@@ -491,3 +492,63 @@
 .tear-piece span { font-size: 3rem; line-height: 1; }
 .tear-piece.is-l { border-radius: 20px 0 0 20px; transform: translate(-5px, 6px) rotate(-7deg); clip-path: polygon(0 0, 100% 0, 95% 8%, 100% 16%, 95% 24%, 100% 32%, 95% 40%, 100% 48%, 95% 56%, 100% 64%, 95% 72%, 100% 80%, 95% 88%, 100% 100%, 0 100%); }
 .tear-piece.is-r { margin-left: -5%; border-radius: 0 20px 20px 0; transform: translate(5px, 14px) rotate(7deg); clip-path: polygon(5% 0, 100% 0, 100% 100%, 5% 100%, 0 88%, 5% 80%, 0 72%, 5% 64%, 0 56%, 5% 48%, 0 40%, 5% 32%, 0 24%, 5% 16%, 0 8%); }
+
+/* «🍿 Смотрим вместе» (js/film.js): темна зала; праворуч унизу — місце під віконце розмови (.is-talk) */
+.film { position: fixed; inset: 0; z-index: 20; overflow-y: auto; overscroll-behavior: contain; background: radial-gradient(ellipse at 50% 30%, #542A4C, #1B0D26 78%); color: #FFF3D6; font-family: var(--ui); text-align: center; --pip: 0px; }
+.film.is-talk { --pip: clamp(120px, 40vw, 168px); }
+.film-body { display: flex; flex-direction: column; box-sizing: border-box; min-height: 100%; max-width: 440px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom)); }
+.film-close { position: fixed; z-index: 2; top: max(10px, env(safe-area-inset-top)); left: auto; right: 10px; background: rgba(255, 243, 214, .14); color: #FFF3D6; }
+.film h2 { margin: 2px 44px 0; color: #FFF3D6; font: 700 1.85rem/1.1 var(--hand); overflow-wrap: anywhere; }
+.film-sub { margin: 6px 0 12px; font: 500 .93rem/1.35 var(--ui); opacity: .9; }
+.film-note { margin: 8px 0; font: 500 .87rem/1.35 var(--ui); opacity: .85; }
+.film-big { margin: 10px 0; font: 700 1.1rem/1.3 var(--ui); }
+.film-time { margin-top: 12px; font: 800 clamp(3.2rem, 17.5vw, 4.6rem)/1 var(--ui); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.film-time.is-pause { color: #FFB27A; }
+.film-count { margin: auto 0 8px; font: 800 9rem/1 var(--ui); }
+.film-count.is-go { font-size: 3.4rem; color: #F3CD85; margin-bottom: auto; }
+.film-two { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.film-st { padding: 9px 6px; border-radius: 16px; background: rgba(255, 255, 255, .12); }
+.film-st small { display: block; margin-bottom: 3px; font: 500 .82rem/1.2 var(--ui); opacity: .9; }
+.film-st b { font: 700 .98rem/1.2 var(--ui); }
+.film-st.is-ok { background: #236B45; }
+.film-st.is-hot { background: #A83A6C; }
+.film-tip { margin-top: 12px; padding: 10px 14px; border-radius: 16px; background: rgba(255, 255, 255, .09); font: 500 .9rem/1.35 var(--ui); text-align: left; }
+.film-tip b { display: block; margin-bottom: 2px; font-weight: 700; }
+.film-low { display: grid; gap: 9px; margin: auto var(--pip) 0 0; padding-top: 14px; }
+.film-btn { width: 100%; min-height: 48px; padding: 6px 12px; border: 0; border-radius: 999px; background: #FFDDBE; color: #4A2545; font: 700 1rem/1.15 var(--ui); cursor: pointer; }
+.film-btn.is-line { border: 1.5px solid #FFDDBE; background: none; color: #FFF3D6; }
+.film-btn:disabled { opacity: .5; }
+.film-link { min-height: 40px; border: 0; background: none; color: #FFF3D6; font: 500 .9rem/1.2 var(--ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.film-rx { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; justify-items: center; }
+.film.is-talk .film-rx { grid-template-columns: repeat(3, 1fr); }
+.film-rx button { width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .13); font-size: 1.65rem; cursor: pointer; }
+.film-rx button:active { transform: scale(.88); }
+.film-field { box-sizing: border-box; width: 100%; min-height: 50px; margin-top: 10px; padding: 0 16px; border: 1.5px solid rgba(255, 221, 190, .55); border-radius: 16px; background: rgba(255, 255, 255, .1); color: #FFF3D6; font: 500 1.05rem/1.2 var(--ui); }
+.film-field::placeholder { color: rgba(255, 243, 214, .7); }
+.film-links, .film-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 12px; }
+.film-chips { margin: 12px 0; }
+.film-links > *, .film-chips button { display: inline-flex; align-items: center; min-height: 40px; max-width: 100%; padding: 4px 14px; border: 1.5px solid rgba(255, 221, 190, .6); border-radius: 999px; background: none; color: #FFF3D6; font: 600 .9rem/1.15 var(--ui); text-decoration: none; cursor: pointer; }
+.film-chips [aria-pressed="true"] { background: #FFDDBE; color: #4A2545; }
+.film-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
+.film-steps button { min-height: 48px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .13); color: #FFF3D6; font: 700 .98rem/1 var(--ui); cursor: pointer; }
+.film-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; text-align: left; }
+.film-list li { padding: 9px 14px; border-radius: 14px; background: rgba(255, 255, 255, .1); font: 500 .97rem/1.3 var(--ui); }
+.film-list b { margin-right: 6px; font-variant-numeric: tabular-nums; }
+.film-stars { display: flex; justify-content: center; gap: 4px; }
+.film-stars button { width: 50px; height: 50px; padding: 0; border: 0; background: none; color: rgba(255, 243, 214, .32); font-size: 2.3rem; line-height: 1; cursor: pointer; }
+.film-stars .is-on { color: #F6C968; }
+.film-off { margin: 10px 0 0; font: 600 .88rem/1.3 var(--ui); color: #FFC9A0; }
+.film :focus-visible { outline: 2px solid #FFF3D6; outline-offset: 2px; }
+.film-sky { position: fixed; z-index: 1; right: 0; bottom: 0; width: 170px; height: 100%; pointer-events: none; overflow: hidden; }
+.film-sky span { position: absolute; right: 56px; bottom: 26vh; font-size: 2.7rem; line-height: 1; }
+.film-sky .is-mine { font-size: 1.9rem; }
+.film-wake { display: none; }
+/* Притухло: лишається тьмяний час на чорному; перший дотик лише повертає кнопки */
+.film.is-dim { background: #050308; }
+.film.is-dim :is(h2, .film-two, .film-low, .film-close, .film-tip, .film-sub span:first-child) { visibility: hidden; }
+.film.is-dim .film-sub span:first-child { display: none; }
+.film.is-dim .film-wake { display: inline; }
+.film.is-dim :is(.film-time, .film-sub) { opacity: .45; }
+.film-pill { position: fixed; z-index: 960; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; align-items: center; gap: 8px; max-width: 440px; margin: 0 auto; padding: 9px 4px 9px 12px; border-radius: 22px; background: linear-gradient(180deg, #54304E, #2A1730); color: #FFF3D6; box-shadow: 0 0 0 1px rgba(255, 221, 190, .4), 0 14px 30px -10px rgba(20, 6, 26, .8); }
+.film-pill i { font: normal 1.7rem/1 var(--ui); }
+.film-pill span { flex: 1; min-width: 0; font: 600 .95rem/1.2 var(--ui); overflow-wrap: anywhere; }
