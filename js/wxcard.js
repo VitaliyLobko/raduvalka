@@ -132,7 +132,8 @@ function bodyOf(w, them) {
 // Відмінки другого: «у него» / «напомни ему»
 const THEM = { 'он': { gen: 'него', dat: 'ему' }, 'она': { gen: 'неё', dat: 'ей' } };
 
-export function openWxCard() {
+// geo — рядок про магнітну бурю, якщо вона зараз є
+export function openWxCard(geo = '') {
   document.querySelector('.sheet-wx')?.remove();
   document.querySelector('.backdrop-wx')?.remove();
   const mine = readWx();
@@ -147,7 +148,8 @@ export function openWxCard() {
   const seg = tabs.length ? h('div', { class: 'wxc-seg', role: 'tablist', 'aria-label': 'Чья погода' }, ...tabs) : null;
   function show(two) {
     tabs.forEach((t, i) => { t.setAttribute('aria-selected', String(!!i === two)); t.classList.toggle('is-on', !!i === two); });
-    inner.replaceChildren(...[seg, ...bodyOf(two ? theirs : mine, two ? them : null)].filter(Boolean));
+    const [top, ...rest] = bodyOf(two ? theirs : mine, two ? them : null);
+    inner.replaceChildren(...[seg, top, geo ? h('p', { class: 'wxc-warn is-geo', role: 'note' }, h('span', { 'aria-hidden': 'true' }, '🧲'), geo) : null, ...rest].filter(Boolean));
   }
   show(!mine);
   const onKey = (e) => { if (e.key === 'Escape') close(); };

@@ -5933,14 +5933,6 @@ html.is-winter[data-side="vona"] .env-slot .env-meta { width: fit-content; max-w
 html.is-winter[data-side="vona"] main :is(.hint, .mk-wait) { --halo: #F6F0FB; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
 html.is-winter[data-side="vona"][data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #1D1C48; }
 html.is-winter[data-side="vona"] .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
-html.is-winter[data-side="vona"] .chat-free-btn { border-color: color-mix(in srgb, #6F62CC 60%, transparent); background: rgba(255, 253, 254, .88); color: #44398F; }
-html.is-winter[data-side="vona"][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #DCDCFF 55%, transparent); background: color-mix(in srgb, #25245A 80%, transparent); color: #DCDCFF; }
-html.is-winter[data-side="vona"] .chat-head.is-me-free .chat-free-btn, html.is-winter[data-side="vona"][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #6F62CC, #4A3EA2); color: #FFFFFF; }
-html.is-winter[data-side="vona"] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
-html.is-newyear[data-side="vona"] .chat-free-btn { border-color: color-mix(in srgb, #D8456A 60%, transparent); background: rgba(255, 253, 254, .88); color: #A3213F; }
-html.is-newyear[data-side="vona"][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD0DA 55%, transparent); background: color-mix(in srgb, #3C1C48 80%, transparent); color: #FFD0DA; }
-html.is-newyear[data-side="vona"] .chat-head.is-me-free .chat-free-btn, html.is-newyear[data-side="vona"][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #D8456A, #A3213F); color: #FFFFFF; }
-html.is-newyear[data-side="vona"] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-winter[data-side="vona"] .depth .sgr-label { fill-opacity: .3; }
 html.is-winter[data-side="vona"] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-winter[data-side="vona"] .dv-mid { background: url("../art/season/winter-day.webp") center bottom / cover no-repeat; }
@@ -6446,18 +6438,6 @@ html.is-still .fr-fx :is(.fr-sparks, .fr-fly, .fr-smoke) { display: none; }
 html[data-side="vin"]:is(.is-aurora, .is-milky, .is-ocean, .is-forest) .sky-link { display: none; }
 /* Мерехтливі зірки й сузірʼя — лише в небі, не на землі */
 .ds-near .sky { inset: 0 0 auto; height: max(20%, calc(100% - var(--ih) * .60)); }
-html[data-side="vin"] .chat-free-btn { border-color: color-mix(in srgb, #B9791F 60%, transparent); background: rgba(12, 52, 66, .8); color: #FFE0A0; }
-html[data-side="vin"][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFE0A0 55%, transparent); background: color-mix(in srgb, #0C3442 80%, transparent); color: #FFE0A0; }
-html[data-side="vin"] .chat-head.is-me-free .chat-free-btn, html[data-side="vin"][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #B9791F, #8A5410); color: #FFFFFF; }
-html[data-side="vin"] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
-html[data-side="vin"].is-aurora .chat-free-btn { border-color: color-mix(in srgb, #1F8A68 60%, transparent); background: rgba(12, 52, 66, .8); color: #A8F0D4; }
-html[data-side="vin"].is-aurora[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #A8F0D4 55%, transparent); background: color-mix(in srgb, #0C3442 80%, transparent); color: #A8F0D4; }
-html[data-side="vin"].is-aurora .chat-head.is-me-free .chat-free-btn, html[data-side="vin"].is-aurora[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #1F8A68, #12634B); color: #FFFFFF; }
-html[data-side="vin"].is-aurora .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
-html[data-side="vin"].is-milky .chat-free-btn { border-color: color-mix(in srgb, #3A7FA3 60%, transparent); background: rgba(12, 52, 66, .8); color: #C9E4F4; }
-html[data-side="vin"].is-milky[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #C9E4F4 55%, transparent); background: color-mix(in srgb, #0C3442 80%, transparent); color: #C9E4F4; }
-html[data-side="vin"].is-milky .chat-head.is-me-free .chat-free-btn, html[data-side="vin"].is-milky[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #3A7FA3, #235A78); color: #FFFFFF; }
-html[data-side="vin"].is-milky .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html[data-side="vin"] .depth .sgr { left: 44%; top: 17%; width: min(35%, 165px); }
 html[data-side="vin"].is-aurora .depth .sgr { left: 34%; top: 27%; width: min(30%, 145px); }
 html[data-side="vin"].is-milky .depth .sgr { left: 7%; top: 18%; }
@@ -6484,10 +6464,6 @@ html.is-love[data-side] .env-slot .env-meta { width: fit-content; max-width: 100
 html.is-love[data-side] main :is(.hint, .mk-wait) { --halo: #2A0C20; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
 html.is-love[data-side][data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #2A0C20; }
 html.is-love[data-side] .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
-html.is-love[data-side] .chat-free-btn { border-color: color-mix(in srgb, #E0574A 60%, transparent); background: rgba(255, 253, 254, .88); color: #FFD9BE; }
-html.is-love[data-side][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD9BE 55%, transparent); background: color-mix(in srgb, #3A1024 80%, transparent); color: #FFD9BE; }
-html.is-love[data-side] .chat-head.is-me-free .chat-free-btn, html.is-love[data-side][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #E0574A, #B02E48); color: #FFFFFF; }
-html.is-love[data-side] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-love[data-side] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-love[data-side] .depth .sgr { left: 54%; top: 17%; width: min(35%, 165px); }
 html.is-love[data-side] :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/love-b.webp") center bottom / cover no-repeat; }
@@ -6519,10 +6495,6 @@ html.is-bday[data-side] .env-slot .env-meta { width: fit-content; max-width: 100
 html.is-bday[data-side] main :is(.hint, .mk-wait) { --halo: #260C2A; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
 html.is-bday[data-side][data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #260C2A; }
 html.is-bday[data-side] .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
-html.is-bday[data-side] .chat-free-btn { border-color: color-mix(in srgb, #E04C8A 60%, transparent); background: rgba(255, 253, 254, .88); color: #FFD3E4; }
-html.is-bday[data-side][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD3E4 55%, transparent); background: color-mix(in srgb, #3A1038 80%, transparent); color: #FFD3E4; }
-html.is-bday[data-side] .chat-head.is-me-free .chat-free-btn, html.is-bday[data-side][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #E04C8A, #B02A66); color: #FFFFFF; }
-html.is-bday[data-side] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-bday[data-side] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-bday[data-side] .depth .sgr { left: 54%; top: 17%; width: min(35%, 165px); }
 html.is-bday[data-side] :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/bday-fest.webp?v=1") center bottom / cover no-repeat; }
@@ -6538,10 +6510,6 @@ html.is-bday[data-side].is-hisday .env-slot .env-meta { width: fit-content; max-
 html.is-bday[data-side].is-hisday main :is(.hint, .mk-wait) { --halo: #0E1024; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
 html.is-bday[data-side].is-hisday[data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #0E1024; }
 html.is-bday[data-side].is-hisday .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
-html.is-bday[data-side].is-hisday .chat-free-btn { border-color: color-mix(in srgb, #E8873A 60%, transparent); background: rgba(255, 253, 254, .88); color: #FFE0B0; }
-html.is-bday[data-side].is-hisday[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFE0B0 55%, transparent); background: color-mix(in srgb, #1C1E40 80%, transparent); color: #FFE0B0; }
-html.is-bday[data-side].is-hisday .chat-head.is-me-free .chat-free-btn, html.is-bday[data-side].is-hisday[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #E8873A, #B85420); color: #FFFFFF; }
-html.is-bday[data-side].is-hisday .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-bday[data-side].is-hisday :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-bday[data-side].is-hisday .depth .sgr { left: 54%; top: 17%; width: min(35%, 165px); }
 html.is-bday[data-side].is-hisday :is(.dv-mid, .ds-pic) { opacity: 1; background: url("../art/season/bday-fest.webp?v=1") center bottom / cover no-repeat; }
@@ -6653,20 +6621,12 @@ html.is-summer[data-side="vona"] .env-slot .env-meta { width: fit-content; max-w
 html.is-summer[data-side="vona"] main :is(.hint, .mk-wait) { --halo: #F4F8F6; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
 html.is-summer[data-side="vona"][data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #1B1D48; }
 html.is-summer[data-side="vona"] .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
-html.is-summer[data-side="vona"] .chat-free-btn { border-color: color-mix(in srgb, #2B8CA3 60%, transparent); background: rgba(255, 253, 254, .88); color: #1F5F78; }
-html.is-summer[data-side="vona"][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD3C0 55%, transparent); background: color-mix(in srgb, #25264F 80%, transparent); color: #FFD3C0; }
-html.is-summer[data-side="vona"] .chat-head.is-me-free .chat-free-btn, html.is-summer[data-side="vona"][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #2B8CA3, #1D667D); color: #FFFFFF; }
-html.is-summer[data-side="vona"] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .feed-mark { --halo: #F8EFFC; background: color-mix(in srgb, var(--halo) 60%, transparent); border-radius: 999px; text-shadow: 0 0 2px var(--halo), 0 0 6px var(--halo); }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .env-label { --halo: #F8EFFC; text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 8px var(--halo), 0 0 12px var(--halo); }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .env-slot .env-meta { width: fit-content; max-width: 100%; margin-left: -7px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--halo) 80%, transparent); }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) main :is(.hint, .mk-wait) { --halo: #F8EFFC; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn)[data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #1F1840; }
 html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
-html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .chat-free-btn { border-color: color-mix(in srgb, #8C62D2 60%, transparent); background: rgba(255, 253, 254, .88); color: #5E379E; }
-html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn)[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #E8D6FF 55%, transparent); background: color-mix(in srgb, #2A2050 80%, transparent); color: #E8D6FF; }
-html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .chat-head.is-me-free .chat-free-btn, html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn)[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #8C62D2, #653CAE); color: #FFFFFF; }
-html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-summer[data-side="vona"] :is(.me-seal, .seal, .write-seal, .compose-seal) svg, html.is-lavender[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn) :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-summer[data-side="vona"] .dv-mid { background: url("../art/season/sea-day.webp") center bottom / cover no-repeat; }
 html.is-summer[data-side="vona"] .dv-front { opacity: 1; background: url("../art/season/palm-day.webp") left -72px bottom 0 / 324px 564px no-repeat; }
@@ -6834,10 +6794,6 @@ html.is-autumn[data-side="vona"] .env-slot .env-meta { width: fit-content; max-w
 html.is-autumn[data-side="vona"] main :is(.hint, .mk-wait) { --halo: #FFF6EA; width: fit-content; padding: 1px 8px; border-radius: 12px; background: color-mix(in srgb, var(--halo) 74%, transparent); }
 html.is-autumn[data-side="vona"][data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #24182F; }
 html.is-autumn[data-side="vona"] .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
-html.is-autumn[data-side="vona"] .chat-free-btn { border-color: color-mix(in srgb, #C4661F 60%, transparent); background: rgba(255, 253, 254, .88); color: #8C4210; }
-html.is-autumn[data-side="vona"][data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD2A4 55%, transparent); background: color-mix(in srgb, #3A2436 80%, transparent); color: #FFD2A4; }
-html.is-autumn[data-side="vona"] .chat-head.is-me-free .chat-free-btn, html.is-autumn[data-side="vona"][data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #C4661F, #96450F); color: #FFFFFF; }
-html.is-autumn[data-side="vona"] .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html.is-autumn[data-side="vona"] :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html.is-autumn[data-side="vona"] .dv-mid { background: url("../art/season/autumn-b-day.webp") center bottom / cover no-repeat; }
 html.is-autumn[data-side="vona"] .dv-front { opacity: 1; background: url("../art/season/pumpkin-day.webp") right 44px bottom calc(var(--ih) * .415 - 238px) / 108px 94px no-repeat; }
@@ -6989,10 +6945,6 @@ html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-l
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday)[data-dark] :is(.feed-mark, .env-label, .env-slot .env-meta, main .hint, main .mk-wait, main h2.title) { --halo: #251A44; }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .depth .sgr { left: 46%; top: 15%; width: min(35%, 165px); }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .depth .sgr { left: 38%; top: 14%; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .chat-free-btn { border-color: color-mix(in srgb, #D65C8C 60%, transparent); background: rgba(255, 253, 254, .88); color: #8A2F5E; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday)[data-dark] .chat-free-btn { border-color: color-mix(in srgb, #FFD6E6 55%, transparent); background: color-mix(in srgb, #3A2254 80%, transparent); color: #FFD6E6; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .chat-head.is-me-free .chat-free-btn, html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday)[data-dark] .chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #D65C8C, #A83A72); color: #FFFFFF; }
-html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .chat-head.is-me-free .chat-free-btn::before { background: #5BE08F; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) :is(.me-seal, .seal, .write-seal, .compose-seal) svg { filter: none; }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .dv-mid { opacity: 1; background: url("../art/season/sakura-day.webp") center bottom / cover no-repeat; }
 html[data-side="vona"]:not(.is-winter):not(.is-summer):not(.is-autumn):not(.is-lavender):not(.is-love):not(.is-bday) .dv-front { background: none; }
@@ -7516,14 +7468,14 @@ body.is-calling > .toast.has-act { top: calc(env(safe-area-inset-top, 0px) + 96p
 .feed-call-ic { display: inline-flex; flex: none; }
 .feed-call-ic svg { width: 17px; height: 17px; }
 /* Кнопки дзвінка над чатом: золоті, як ❤️ угорі — помітні в обох темах */
-.chat-head-acts { display: flex; align-items: center; gap: 8px; }
-.chat-call.is-voice svg { width: 21px; height: 21px; }
-.chat-call { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
-  background: linear-gradient(135deg, #FFD36E, #F2B33D); color: #5A2A12; cursor: pointer; -webkit-tap-highlight-color: transparent;
+.chat-head-acts { flex: none; display: flex; align-items: center; height: 44px; border-radius: 22px; background: linear-gradient(135deg, #FFD36E, #F2B33D); color: #5A2A12;
   box-shadow: 0 0 0 3px rgba(255, 211, 110, .25), 0 4px 14px rgba(242, 179, 61, .45); }
+.chat-head-acts > button { flex: none; height: 44px; padding: 0; border: 0; border-radius: 22px; background: none; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chat-head-acts > button:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; }
+.chat-call { display: grid; place-items: center; width: 46px; }
 .chat-call svg { width: 24px; height: 24px; }
-.chat-call:active { transform: scale(.94); }
-.chat-call:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
+.chat-call.is-voice svg { width: 21px; height: 21px; }
+.chat-call:active svg, .chat-free-btn:active svg { transform: scale(.88); }
 .call-btn-ic svg { width: 26px; height: 26px; }
 .call-acts.is-incoming .call-btn-ic svg { width: 30px; height: 30px; }
 .call-ring-ic svg { width: 54px; height: 54px; }
@@ -7564,34 +7516,65 @@ body.is-test::before {
 
 /* «Могу говорить»: я вільний — зелена крапка на 📞 */
 .screen.is-chat > .chat-head.is-calls { flex-wrap: wrap; row-gap: 4px; }
-.chat-call { position: relative; }
-.chat-head.is-me-free .chat-call.is-voice::after { content: ''; position: absolute; top: 1px; right: 1px; width: 12px; height: 12px; border-radius: 50%;
-  background: #2FB36B; border: 2px solid #fff; box-shadow: 0 0 0 2px rgba(47, 179, 107, .3); }
-/* Другий вільний: його можна набрати — золоті кнопки стають зеленими, під ними підпис */
-.chat-head.is-their-free .chat-call { background: linear-gradient(135deg, #5BD68A, #2FB36B); color: #fff; box-shadow: 0 0 0 3px rgba(47, 179, 107, .25), 0 4px 14px rgba(47, 179, 107, .45); }
-.chat-free-note { flex: 1; min-width: 0; margin: 0; font: 600 .8rem/1.25 var(--ui); color: #1F8A4C; }
-.chat-free-btn { flex: none; margin-right: auto; min-height: 36px; padding: 0 14px 0 12px; border: 1.5px solid rgba(47, 179, 107, .55); border-radius: 18px; background: rgba(255, 255, 255, .7); color: #1F8A4C; font: 700 .85rem var(--ui); white-space: nowrap; cursor: pointer; position: relative; }
-.chat-free-btn::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #2FB36B; vertical-align: 1px; }
-.chat-free-btn::after { content: ''; position: absolute; inset: -4px 0; }
-.chat-head.is-me-free .chat-free-btn { border-color: transparent; background: linear-gradient(135deg, #5BD68A, #2FB36B); color: #fff; }
-.chat-head.is-me-free .chat-free-btn::before { background: #fff; }
-.chat-free-btn:active { transform: scale(.96); }
-.chat-free-btn:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
-[data-dark] .chat-free-btn { background: rgba(255, 255, 255, .08); color: #7BE3A4; border-color: rgba(123, 227, 164, .5); }
-[data-dark] .chat-head.is-me-free .chat-free-btn { color: #fff; }
+/* Другий вільний: його можна набрати — золотий блок стає зеленим, у ньому «Свободна до 18:30» */
+.chat-head.is-their-free .chat-head-acts { background: linear-gradient(135deg, #2C9A5E, #1B7A47); color: #fff; box-shadow: 0 0 0 3px rgba(47, 179, 107, .25), 0 4px 14px rgba(47, 179, 107, .45); }
+.chat-free-note { flex: none; margin: 0; padding: 0 9px 0 2px; font: 700 .78rem/1.2 var(--ui); color: inherit; }
+/* Стрілка «Могу говорить» у блоці дзвінків: коли вільний я — зелена крапка й «до 18:30» */
+.chat-free-btn { position: relative; display: flex; align-items: center; gap: 4px; min-width: 42px; justify-content: center; font: 700 .8rem/1 var(--ui); white-space: nowrap; }
+.chat-head-acts > .chat-free-btn { padding: 0 11px 0 9px; }
+.chat-free-btn::before { content: ''; position: absolute; left: 0; top: 11px; bottom: 11px; width: 1px; background: currentColor; opacity: .3; }
+.chat-free-arrow svg { display: block; width: 18px; height: 18px; }
+.chat-free-label:empty { display: none; }
+.chat-free-label::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: #1F9A55; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
+.chat-menu-head { margin: 0; padding: 8px 14px 4px; font: 700 .875rem/1.2 var(--ui); }
+/* «Ты обещал» — кружок 💌 з лічильником праворуч від дзвінків */
+.chat-prom { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 4px 0 2px; padding: 0; border: 0; border-radius: 50%; background: linear-gradient(150deg, #E88BB0, #B8477C); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .45), 0 3px 10px rgba(184, 71, 124, .35); font-size: 1.15rem; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chat-prom[hidden] { display: none; }
+[data-dark] .chat-prom { background: linear-gradient(150deg, #C4557F, #7E2450); }
+/* Лічильник 💌 і «🧲7» — однакові кремові значки */
+.chat-prom b, .chat-sky-geo { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #FFF6E3; color: #4A2545; font: 700 .7rem/18px var(--ui); text-align: center; box-shadow: 0 1px 4px rgba(60, 20, 60, .35); }
+.chat-prom[aria-expanded="true"] { box-shadow: inset 0 0 0 2px #FFF6E3, 0 0 0 3px rgba(232, 139, 176, .5); }
+.chat-prom:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
+.chat-prom:not([data-grow="0"]) { animation: cdue-nag 7s ease-in-out infinite; }
+.cdue-card + .cdue-card { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .chat-prom { animation: none !important; } }
+.chat-more { margin-left: auto; }
+/* Погода кружком: значок, під ним градуси; буря — «🧲7» на краю */
+.chat-sky { position: relative; flex: none; display: grid; place-content: center; justify-items: center; gap: 2px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: linear-gradient(170deg, #7FB4F0, #3A68B8 75%); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .45), 0 3px 10px rgba(58, 104, 184, .35); color: #fff; font: 700 .75rem/1 var(--ui); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+[data-dark] .chat-sky { background: linear-gradient(170deg, #5C8FD8, #2B4F96 75%); }
+.chat-sky[hidden] { display: none; }
+.chat-sky-ic { font-size: 1.05rem; }
+.chat-sky-geo { top: -10px; right: -8px; padding: 0 5px 0 3px; }
+.chat-sky:active { transform: scale(.94); }
+.chat-sky:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
+.wxc-warn.is-geo { background: color-mix(in srgb, #7A5BE0 22%, transparent); }
+@media (max-width: 379px) {
+  .screen.is-chat > .chat-head.is-calls { column-gap: 5px; }
+  .chat-call { width: 40px; }
+  .chat-head-acts > .chat-free-btn { min-width: 38px; padding: 0 9px 0 7px; }
+  .chat-prom { margin: 0 2px 0 0; }
+  .chat-free-note { padding-right: 6px; font-size: .72rem; }
+  .chat-head .chat-more { width: 36px; }
+}
+@media (max-width: 340px) {
+  .chat-head:is(.is-their-free, .is-me-free) .chat-prom:not([hidden]) + .chat-sky { display: none; }
+  .screen.is-chat > .chat-head.is-calls { column-gap: 4px; }
+  .chat-call { width: 38px; }
+  .chat-head-acts > .chat-free-btn { min-width: 36px; padding: 0 8px 0 7px; }
+  .cdue-card.is-strip[data-grow] .cdue-title { font-size: .8rem; }
+  .is-strip .cdue-btn { padding: 0 9px; font-size: .69rem; }
+}
 .chat-free-note > span { display: block; white-space: nowrap; }
-.chat-head.is-their-free .chat-free-btn { width: 44px; height: 44px; padding: 0; border-radius: 50%; }
-.chat-head.is-their-free .chat-free-label { display: none; }
-.chat-head.is-their-free .chat-free-btn::before { width: 12px; height: 12px; margin: 0; vertical-align: middle; }
-[data-dark] .chat-free-note { color: #7BE3A4; }
+.chat-head.is-their-free .chat-free-label { font-size: 0; }
+.chat-head.is-their-free .chat-free-label::before { margin-right: 0; background: #FFD36E; }
 .chat-free-note:empty { display: none; }
-/* «была в 14:32» — коли другий востаннє заходив; «может говорить» займає це місце */
-.chat-here { flex: none; display: grid; justify-items: center; align-content: center; min-height: 44px; margin-right: auto; padding: 0 2px; border: 0; background: none; color: var(--ink-soft); font: 600 .75rem/1.2 var(--ui); white-space: nowrap; cursor: pointer; }
-.chat-free-btn:has(~ .chat-here:not([hidden])) { margin-right: 0; }
+/* «была в 14:32» — у плашці з пульсом, після рисочки */
+.chat-here { position: relative; margin-left: 3px; padding: 0 0 0 9px; border: 0; background: none; color: var(--ink); font: 600 1em/1.3 var(--ui); white-space: nowrap; cursor: pointer; }
+.chat-here::before { content: ''; position: absolute; left: 0; top: 1px; bottom: 1px; width: 1px; background: currentColor; opacity: .3; }
+.chat-here::after { content: ''; position: absolute; inset: -10px -8px; }
 .chat-here.is-on { color: #1F8A4C; }
 [data-dark] .chat-here.is-on { color: #7BE3A4; }
-.chat-here[hidden], .chat-head.is-their-free .chat-here { display: none; }
-@media (max-width: 379px) { .chat-here { font-size: .69rem; padding: 0; } .chat-head:not(.is-their-free) .chat-free-btn { padding: 0 9px 0 8px; font-size: .8rem; } .chat-free-btn::before { margin-right: 5px; } }
+.chat-here[hidden] { display: none; }
 /* Фото-сюрприз: кнопка в редакторі, закрите фото в чаті, пазл і стирашка (js/surprise.js) */
 .ph-wrap { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: rgba(255, 255, 255, .86); font-size: 1.375rem; line-height: 1; cursor: pointer; }
 .ph-wrap.is-on { border-color: #F2B53A; background: #FFF4D6; box-shadow: 0 0 0 3px rgba(242, 181, 58, .3); }
@@ -8183,17 +8166,12 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
   border: 0; border-radius: 50%; background: none; font-size: .9375rem; line-height: 1; cursor: pointer;
 }
 .checkin-nopush.is-icon:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; }
-/* «🧲 7» — магнітна буря зараз (js/checkin.js geoChip); «☁️ +3°» — своя погода (wxChip) */
-.checkin-row .checkin-status > .checkin-wx { flex-basis: auto; }
-.checkin-wx:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; border-radius: 8px; }
 .checkin-row .checkin-status > .checkin-loveoff { flex-basis: auto; }
-.checkin-wx, .checkin-loveoff, .checkin-geo { display: inline-flex; align-items: center; gap: 2px; min-height: 30px; margin: 0; padding: 0 9px; border: 1px solid color-mix(in srgb, var(--beat) 35%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--paper) 82%, transparent); color: var(--ink); font: 600 .875rem/1 var(--ui); white-space: nowrap; cursor: pointer; }
-[data-dark] :is(.checkin-wx, .checkin-loveoff, .checkin-geo) { background: color-mix(in srgb, var(--night) 78%, transparent); }
+.checkin-loveoff { display: inline-flex; align-items: center; gap: 2px; min-height: 30px; margin: 0; padding: 0 9px; border: 1px solid color-mix(in srgb, var(--beat) 35%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--paper) 82%, transparent); color: var(--ink); font: 600 .875rem/1 var(--ui); white-space: nowrap; cursor: pointer; }
+[data-dark] .checkin-loveoff { background: color-mix(in srgb, var(--night) 78%, transparent); }
 .checkin-loveoff:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; border-radius: 8px; }
-.checkin-row .checkin-status > .checkin-geo { flex-basis: auto; }
-.checkin-geo:focus-visible { outline: 2px solid var(--wax); outline-offset: -2px; border-radius: 8px; }
-/* Пігулки погоди, 🧲 і 💐 ✕ переносяться рядом — між рядами зазор, щоб не злипались */
-.checkin-row .checkin-status:has(.checkin-wx, .checkin-geo, .checkin-loveoff) { row-gap: 6px; column-gap: 8px; }
+/* Пігулка 💐 ✕ переноситься рядом — між рядами зазор, щоб не злипались */
+.checkin-row .checkin-status:has(.checkin-loveoff) { row-gap: 6px; column-gap: 8px; }
 /* Стрілка ˄ у правому верхньому куті ширша за 40px відступу — короткий рядок не налазить на неї */
 .checkin-row .checkin-status.is-short { padding-right: 52px; }
 /* «Так увидит она» — js/fmt.js fmtPreview: лише коли в листі є оформлення */
@@ -8576,13 +8554,13 @@ html.is-thunder .depth > .dv-rain { display: none !important; }
   background: rgba(28, 30, 54, .92); color: #E8ECFF; box-shadow: 0 0 0 1px rgba(160, 175, 255, .35), 0 10px 24px -10px rgba(0, 0, 0, .7); }
 .storm-note small { display: block; margin-top: 3px; font-weight: 500; font-size: .84rem; color: rgba(232, 236, 255, .74); }
 /* У другого гроза — дзвінки сірі (тап скаже чому) */
-html.is-storm-them .chat-call { filter: grayscale(1) brightness(.75); opacity: .55; }
+html.is-storm-them .chat-head-acts { filter: grayscale(1) brightness(.75); opacity: .55; }
 /* Гроза у виборі настрою — першою, на темному кружку */
 .mood-pick .react-opt.is-storm { background: rgba(28, 30, 54, .85); box-shadow: 0 0 0 1px rgba(160, 175, 255, .45); }
 .ok-btn.is-storm .ok-face { filter: drop-shadow(0 0 4px rgba(170, 190, 255, .8)); }
 /* Світла тема в грозі: шапка лежить на темному небі — назва й рядок відміток світлі (у розгорнутому блоці на картці — як були) */
 html.is-thunder:not([data-dark]) .top .wordmark { color: #F1EEFF; text-shadow: 0 1px 8px rgba(10, 12, 30, .55); }
-html.is-thunder:not([data-dark]) .top-status :is(.checkin-theirs b, .checkin-when, .checkin-theirs > span, .checkin-mine, .checkin-nopush, .checkin-wait, .checkin-asked) { color: #EEF0FF; }
+html.is-thunder:not([data-dark]) .top-status :is(.checkin-theirs b, .checkin-when, .checkin-theirs > span, .chat-here:not(.is-on), .checkin-mine, .checkin-nopush, .checkin-wait, .checkin-asked) { color: #EEF0FF; }
 html.is-thunder:not([data-dark]) .top-status .checkin-theirs { background: rgba(28, 30, 54, .55); border-color: rgba(160, 175, 255, .4); }
 /* Веселка після грози (js/storm.js rainbow) — угорі неба до кінця дня; низ дуг розчиняється */
 .rainbow-sky { position: fixed; left: -15%; right: -15%; top: 4vh; height: 42vh; z-index: -1; pointer-events: none; opacity: .55; filter: blur(.5px);

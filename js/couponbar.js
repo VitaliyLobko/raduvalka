@@ -1,6 +1,6 @@
 // «💌 Он предъявил купон» — плашка вгорі чату в того, хто виконує: не змахується, з кожним днем без відповіді неспокійніша.
 // Без відповіді — спершу вузька смужка із заголовком, тап розгортає кнопки.
-// «Исполню» — вузька смужка до «Исполнено ✓» другого; «При встрече» — спить до дня зустрічі (уже разом — «На днях», 3 дні); «Не сейчас» — тиждень тиші.
+// «Исполню» — кружок 💌 у шапці чату (тап — смужки обіцяного) до «Исполнено ✓» другого; «При встрече» — спить до дня зустрічі (уже разом — «На днях», 3 дні); «Не сейчас» — тиждень тиші.
 // Тексту купона (18+) тут нема — лише за «Посмотреть»
 import { DATA, who } from './data.js';
 import { get } from './api.js';
@@ -39,6 +39,10 @@ let shown = '';
 let open = '';
 // Смужку тапнули — розгорнуто назад у картку (змінити відповідь чи подивитись)
 let wide = '';
+// Обіцяне згорнуте в кружок 💌 біля дзвінків; тап показує смужки на місці плашки
+let promOpen = false;
+let prom = null;
+const PROM_MAX = 3;
 const idOf = (c) => `${c.src}:${c.id}`;
 
 async function view(c) {
@@ -114,58 +118,85 @@ function stubborn(card) {
   card.addEventListener('click', (e) => { if (Math.abs(dx) >= 8) { e.stopPropagation(); e.preventDefault(); dx = 0; } }, true);
 }
 
-function draw() {
-  if (!box) return;
-  // Спершу свіжа пропозиція (доба), далі купони без відповіді, давніші пропозиції й обіцяне; серед рівних — найдавніший
-  const rank = ({ c, look }) => (look.mode === 'offer' ? (Date.now() - c.at < DAY ? 0 : 2) : look.mode === 'ask' ? 1 : 3);
-  const up = [...dueCoupons().map((c) => withPending(c)).filter((c) => !c.done)
-    .map((c) => ({ c, look: lookOf(c, DATA.together?.meet) })).filter((x) => x.look),
-  ...hotOffers().map((c) => ({ c: { ...c, src: 'offer', asked: c.at }, look: { mode: 'offer', grow: 0 } }))]
-    .sort((a, b) => rank(a) - rank(b) || (a.c.asked || 0) - (b.c.asked || 0));
-  const top = up[0];
-  const p = who().partner;
-  const sig = top ? JSON.stringify([idOf(top.c), top.look, up.length, wide, open, peek, nudgedLately(top.c), p, isTogether()]) : '';
-  if (sig === shown && box.childElementCount === (top ? 1 : 0)) return;
-  shown = sig;
-  box.hidden = !top;
-  if (!top) { box.replaceChildren(); return; }
-  const { c, look } = top;
-  const she = p === 'она';
-  const more = up.length > 1 ? ` · ещё ${up.length - 1}` : '';
-  if (look.mode === 'offer') { box.replaceChildren(offerCard(c, she, more)); return; }
-  const strip = look.mode === 'strip' && wide !== idOf(c);
-  const mini = !strip && open !== idOf(c) && wide !== idOf(c);
-  const card = h('div', { class: `cdue-card${strip ? ' is-strip' : ''}${mini ? ' is-mini' : ''}`, 'data-grow': String(look.grow), role: 'group', 'aria-label': 'Предъявленный купон' });
-  if (strip) {
-    const done = nudgedLately(c);
-    card.append(
-      h('button', { type: 'button', class: 'cdue-title', onclick: () => { wide = idOf(c); draw(); } }, `${look.meet ? '💌 Встреча! Твой ход' : `💌 Ты обещал${she ? '' : 'а'}`}${more}`),
-      h('button', { type: 'button', class: 'cdue-btn is-main', disabled: done, onclick: async (e) => { e.currentTarget.disabled = true; await nudgeCoupon(c); draw(); } }, done ? 'Напомнили ✓' : `Сделано — напомни ${she ? 'ей' : 'ему'}`),
-    );
-  } else {
-    card.append(
-      h('button', { type: 'button', class: 'cdue-title', 'aria-expanded': String(!mini), onclick: () => {
-        open = mini ? idOf(c) : '';
-        wide = '';
-        // Розгорнутий «Я в порядке» й плашка з кнопками разом не влазять на малий екран
-        if (mini) document.dispatchEvent(new CustomEvent('radovalka:fold-checkin'));
-        draw();
-      } }, `💌 ${she ? 'Она предъявила' : 'Он предъявил'} купон${mini ? more : ''}`),
-      ...(mini ? [] : [h('p', { class: 'cdue-sub' }, h('button', { type: 'button', class: 'cdue-view', onclick: () => view(c) }, '👁 Посмотреть'), ` · делаешь ты 😏${more}`),
+// Кружок «Ты обещал»: скільки обіцяно — цифрою, давнє — похитується
+function paintProm(list) {
+  if (!prom) return;
+  prom.hidden = !list.length;
+  if (!list.length) return;
+  const n = list.length;
+  prom.dataset.grow = String(Math.max(...list.map((x) => x.look.grow)));
+  prom.setAttribute('aria-expanded', String(promOpen));
+  prom.setAttribute('aria-label', `Ты обещал${who().partner === 'она' ? '' : 'а'}: ${n}`);
+  prom.lastChild.textContent = String(n);
+}
+export function promiseBtn() {
+  prom = h('button', {
+    type: 'button', class: 'chat-prom', hidden: true, 'aria-expanded': 'false',
+    onclick: () => { promOpen = !promOpen; wide = ''; draw(); },
+  }, h('span', { 'aria-hidden': 'true' }, '💌'), h('b', { 'aria-hidden': 'true' }));
+  return prom;
+}
+
+function stripCard(c, look, she, more) {
+  const done = nudgedLately(c);
+  return h('div', { class: 'cdue-card is-strip', 'data-grow': String(look.grow), role: 'group', 'aria-label': 'Обещанный купон' },
+    h('button', { type: 'button', class: 'cdue-title', onclick: () => { wide = idOf(c); draw(); } }, `${look.meet ? '💌 Встреча! Твой ход' : `💌 Ты обещал${she ? '' : 'а'}`}${more}`),
+    h('button', { type: 'button', class: 'cdue-btn is-main', disabled: done, onclick: async (e) => { e.currentTarget.disabled = true; await nudgeCoupon(c); draw(); } }, done ? 'Напомнили ✓' : `Сделано — напомни ${she ? 'ей' : 'ему'}`));
+}
+
+function askCard(c, look, she, more) {
+  const mini = open !== idOf(c) && wide !== idOf(c);
+  return h('div', { class: `cdue-card${mini ? ' is-mini' : ''}`, 'data-grow': String(look.grow), role: 'group', 'aria-label': 'Предъявленный купон' },
+    h('button', { type: 'button', class: 'cdue-title', 'aria-expanded': String(!mini), onclick: () => {
+      open = mini ? idOf(c) : '';
+      wide = '';
+      // Розгорнутий «Я в порядке» й плашка з кнопками разом не влазять на малий екран
+      if (mini) document.dispatchEvent(new CustomEvent('radovalka:fold-checkin'));
+      draw();
+    } }, `💌 ${she ? 'Она предъявила' : 'Он предъявил'} купон${mini ? more : ''}`),
+    ...(mini ? [] : [h('p', { class: 'cdue-sub' }, h('button', { type: 'button', class: 'cdue-view', onclick: () => view(c) }, '👁 Посмотреть'), ` · делаешь ты 😏${more}`),
       h('div', { class: 'cdue-acts' }, ...answers().map(([ans, text]) => h('button', {
-        type: 'button', class: `cdue-btn${ans === 'yes' ? ' is-main' : ''}`, onclick: async () => {
-          card.querySelectorAll('.cdue-btn').forEach((b) => { b.disabled = true; });
+        type: 'button', class: `cdue-btn${ans === 'yes' ? ' is-main' : ''}`, onclick: async (e) => {
+          e.currentTarget.parentElement.querySelectorAll('.cdue-btn').forEach((b) => { b.disabled = true; });
           await answerCoupon(c, ans);
           wide = '';
           open = '';
+          promOpen = false;
           shown = '';
           draw();
         },
-      }, text)))]),
-    );
-  }
-  stubborn(card);
-  box.replaceChildren(card);
+      }, text)))]));
+}
+
+function draw() {
+  if (!box) return;
+  // Спершу свіжа пропозиція (доба), далі купони без відповіді й давніші пропозиції; серед рівних — найдавніший
+  const rank = ({ c, look }) => (look.mode === 'offer' ? (Date.now() - c.at < DAY ? 0 : 2) : 1);
+  const all = [...dueCoupons().map((c) => withPending(c)).filter((c) => !c.done)
+    .map((c) => ({ c, look: lookOf(c, DATA.together?.meet) })).filter((x) => x.look),
+  ...hotOffers().map((c) => ({ c: { ...c, src: 'offer', asked: c.at }, look: { mode: 'offer', grow: 0 } }))]
+    .sort((a, b) => rank(a) - rank(b) || (a.c.asked || 0) - (b.c.asked || 0));
+  const promised = all.filter((x) => x.look.mode === 'strip');
+  const up = all.filter((x) => x.look.mode !== 'strip');
+  if (!promised.length) promOpen = false;
+  paintProm(promised);
+  // Змінюють відповідь на обіцяне — лише його картка
+  const one = promOpen && promised.find((x) => wide === idOf(x.c));
+  const list = one ? [one] : promOpen ? promised.slice(0, PROM_MAX) : up.slice(0, 1);
+  const rest = one ? 0 : (promOpen ? promised : up).length - list.length;
+  const p = who().partner;
+  const sig = list.length ? JSON.stringify([list.map((x) => [idOf(x.c), x.look, nudgedLately(x.c)]), rest, wide, open, peek, p, isTogether()]) : '';
+  if (sig === shown && box.childElementCount === list.length) return;
+  shown = sig;
+  box.hidden = !list.length;
+  const she = p === 'она';
+  box.replaceChildren(...list.map(({ c, look }, i) => {
+    const more = rest && i === list.length - 1 ? ` · ещё ${rest}` : '';
+    if (look.mode === 'offer') return offerCard(c, she, more);
+    const card = look.mode === 'strip' && !one ? stripCard(c, look, she, more) : askCard(c, look, she, more);
+    stubborn(card);
+    return card;
+  }));
 }
 
 export function couponBar() {

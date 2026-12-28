@@ -8,6 +8,7 @@ import { burst } from './fx.js';
 import { sosSlider, sosShown } from './sos.js';
 import { stormKp } from './theme.js';
 import { wxNow } from './realwx.js';
+import { hereNote, dayShort } from './free.js';
 
 const FRESH = 48 * 3600 * 1000;
 const isToday = (ms) => new Date(ms).toDateString() === new Date().toDateString();
@@ -73,27 +74,24 @@ function markSeen(at) {
 let lastTheirs = null;
 let flashUntil = 0;
 
-// Дрібний рядок над кнопками: відмітка другого (свіжість — кольором пульсу), моя відмітка, сповіщення, черга
-// Магнітна буря зараз — чип «🧲 7» поруч із відміткою (обоє бачать); тап — що за бал
+// Кружок у шапці чату: своя погода «☁️ +3°» і магнітна буря значком «🧲7» на краю; тап — шторка з прогнозом.
+// Погоди нема, а буря є — кружок самої бурі
 const GEO_WORDS = ['', '', '', '', '', 'слабая', 'умеренная', 'сильная', 'очень сильная', 'экстремальная'];
-function geoChip() {
-  const k = stormKp();
-  if (!(k >= 5)) return null;
-  const n = Math.min(9, Math.round(k));
-  return h('button', {
-    type: 'button', class: 'checkin-geo', 'aria-label': `Магнитная буря: ${n} из 9`,
-    onclick: () => toast(`🧲 Магнитная буря: ${n} из 9 — ${GEO_WORDS[n]}. Чем сильнее, тем ярче сияние`),
-  }, `🧲 ${n}`);
-}
-// Своя погода за вікном — «☁️ +3°»; тап — шторка з погодою: зараз, найближчі години, три дні, схід і захід
-function wxChip() {
+export function skyBtn() {
   const w = wxNow();
-  if (!w) return null;
+  const k = stormKp();
+  const n = k >= 5 ? Math.min(9, Math.round(k)) : 0;
+  const geo = n ? `Магнитная буря: ${n} из 9 — ${GEO_WORDS[n]}` : '';
   return h('button', {
-    type: 'button', class: 'checkin-wx', 'aria-label': `У тебя ${w.temp}, ${w.word}. Прогноз`, 'aria-haspopup': 'dialog',
-    onclick: () => import('./wxcard.js').then((m) => m.openWxCard()).catch(() => toast('Прогноз не открылся — нет связи')),
-  }, `${w.icon} ${w.temp}`);
+    type: 'button', class: 'chat-sky', hidden: !w && !n,
+    'aria-label': [w ? `У тебя ${w.temp}, ${w.word}. Прогноз` : '', geo].filter(Boolean).join('. '), 'aria-haspopup': w ? 'dialog' : 'false',
+    onclick: () => (w ? import('./wxcard.js').then((m) => m.openWxCard(geo)).catch(() => toast('Прогноз не открылся — нет связи'))
+      : toast(`🧲 ${geo}. Чем сильнее, тем ярче сияние`)),
+  }, ...(w || n ? [h('span', { class: 'chat-sky-ic' }, w ? w.icon : '🧲'), h('span', { class: 'chat-sky-t' }, w ? w.temp : String(n)),
+    w && n ? h('b', { class: 'chat-sky-geo' }, `🧲${n}`) : null].filter(Boolean) : []));
 }
+const paintSky = () => document.querySelector('.chat-sky')?.replaceWith(skyBtn());
+// Дрібний рядок над кнопками: відмітка другого (свіжість — кольором пульсу), моя відмітка, сповіщення, черга
 function statusLine() {
   const me = who();
   const c = DATA.checkins || {};
@@ -117,21 +115,22 @@ function statusLine() {
     onclick: () => toast(`👌 Твоя отметка в ${hhmm(c.mine)} — ${seenWord}`),
   }, `Ты ${MOODS[c.mineMood] ? `${c.mineMood} ` : ''}${hhmm(c.mine)}`, c.mineSeen ? h('b', { 'aria-hidden': 'true' }, ' ✓') : null) : null;
   return h('div', { class: `checkin-status${short ? ' is-short' : ''}` },
-    h('span', { class: `checkin-theirs is-${age}${Date.now() < flashUntil ? ' is-fresh' : ''}` },
+    // Коротко «вчера» / «21 дек», а повністю — тапом
+    h('span', { class: `checkin-theirs is-${age}${Date.now() < flashUntil ? ' is-fresh' : ''}`,
+      onclick: (e) => { if (at && !e.target.closest('.chat-here')) toast(`👌 ${she ? 'Она отметилась' : 'Он отметился'} ${isToday(at) ? `сегодня в ${hhmm(at)}` : when(at)}`); } },
       h('span', { class: 'checkin-pulse', html: fresh ? PULSE : FLAT }),
       // Коротко: «Он 👌», а з настроєм — його значок замість 👌 і слово поруч (у згорнутому слово ховається)
       fresh ? h('b', { 'aria-label': `${she ? 'Она' : 'Он'} в порядке` }, h('span', { class: 'checkin-who' }, `${she ? 'Она' : 'Он'} `), MOODS[c.theirsMood] ? c.theirsMood : '👌',
         MOODS[c.theirsMood] ? h('span', { class: 'checkin-moodword' }, ` ${MOODS[c.theirsMood][she ? 1 : 0]}`) : null)
         : h('span', {}, at ? (she ? 'Отмечалась' : 'Отмечался') : 'Отметок пока не было'),
       // «сегодня в» у згорнутому рядку ховається — лишається час
-      at ? h('span', { class: 'checkin-when' }, ...(isToday(at) ? [h('span', { class: 'checkin-day' }, 'сегодня в '), hhmm(at)] : [when(at)])) : null),
+      at ? h('span', { class: 'checkin-when' }, ...(isToday(at) ? [h('span', { class: 'checkin-day' }, 'сегодня в '), hhmm(at)] : [new Date(at).toDateString() === new Date(Date.now() - 864e5).toDateString() ? 'вчера' : dayShort(at)])) : null,
+      hereNote()),
     // На пробу: «уведомления выключены» — значком 🔕 одразу за його пігулкою, повний текст — тапом
     short && DATA.partnerPush === false ? h('button', {
       type: 'button', class: 'checkin-nopush is-icon', 'aria-label': `У ${she ? 'неё' : 'него'} выключены уведомления`,
       onclick: () => toast(`🔕 У ${she ? 'неё' : 'него'} выключены уведомления: ${she ? 'она' : 'он'} увидит, только когда откроет Радовалку`),
     }, '🔕') : null,
-    wxChip(),
-    geoChip(),
     loveOffChip(),
     mineShort,
     // Спитали «как ты?» — відповісти одним тапом смайликом (це й відмітка «в порядке» з настроєм)
@@ -523,5 +522,5 @@ export function paint() {
 
 document.addEventListener('radovalka:outbox', paint);
 document.addEventListener('radovalka:partner-push', paint);
-document.addEventListener('radovalka:geostorm', paint);
-document.addEventListener('radovalka:wx', paint);
+document.addEventListener('radovalka:geostorm', paintSky);
+document.addEventListener('radovalka:wx', paintSky);

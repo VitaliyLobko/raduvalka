@@ -11,9 +11,9 @@ import { mascotImg, petFor, petName, firstPose, letterPose } from './icons.js';
 import { flyOut, collapse, burst, petRun, loveRain, captainSalute, reactFx, reactFxQueued, openFx, liveGlyph, liveOf } from './fx.js';
 import { sfx } from './sound.js';
 import { saveMeme } from './memesave.js';
-import { moodWord } from './checkin.js';
+import { moodWord, skyBtn } from './checkin.js';
 import { ask } from './ask.js';
-import { freeMe, saveFree, paintFree, hereNote } from './free.js';
+import { freeMe, saveFree, paintFree } from './free.js';
 import { duelCard, duelSig, openDuel, gwishCard, duelKind } from './duelfeed.js';
 import { ticketCard } from './ticket.js';
 import { safeCard } from './safecard.js';
@@ -31,6 +31,7 @@ import { LOCKED_TEXT } from './seal.js';
 import { rich, plain, scratchOf } from './rich.js';
 import { mediaBlock, isMediaLink, mediaUrls } from './medialink.js';
 import { togglePin } from './pinbar.js';
+import { promiseBtn } from './couponbar.js';
 
 const SWIPE = 70;
 // Від краю екрана Android гортає «Назад» — там свайп не починаємо
@@ -491,15 +492,12 @@ export function chatTitle() {
     type: 'button', class: `chat-call${voice ? ' is-voice' : ''}`, 'aria-label': voice ? 'Позвонить голосом' : 'Видеозвонок',
     html: voice ? PHONE_ICON : VIDEO_ICON, onclick: () => import('./call.js').then((m) => m.startCall({ voice })),
   });
-  // «Могу говорить» — кнопка поруч із дзвінками: немає позначки — вибір часу, є — «до 18:30 ✕» знімає;
-  // у другого кнопки дзвінка зелені й підпис у тому ж рядку
-  const free = h('button', {
-    type: 'button', class: 'chat-free-btn',
-    onclick: (e) => { if (freeMe()) saveFree(0); else freeMenu(e.currentTarget); },
-  });
+  // Дзвінки й «Могу говорить» — один блок: стрілка відкриває вибір часу; обіцяні купони — кружком праворуч
+  const free = h('button', { type: 'button', class: 'chat-free-btn', 'aria-haspopup': 'menu', onclick: (e) => freeMenu(e.currentTarget) },
+    h('span', { class: 'chat-free-label' }), h('span', { class: 'chat-free-arrow', html: CHEVRON }));
   const head = h('div', { class: 'chat-head is-calls', role: 'group', 'aria-label': 'Письма' },
-    h('div', { class: 'chat-head-acts' }, callBtn(true), callBtn(false)), free,
-    h('p', { class: 'chat-free-note', 'aria-live': 'polite' }), hereNote(), more);
+    h('div', { class: 'chat-head-acts' }, callBtn(true), callBtn(false), h('p', { class: 'chat-free-note', 'aria-live': 'polite' }), free),
+    promiseBtn(), skyBtn(), more);
   paintFree(head);
   return head;
 }
@@ -515,11 +513,14 @@ function freeMenu(anchor) {
     const t = await pickDateTime({ value: Math.ceil((now + 3600e3) / 300e3) * 300e3, min: now, max: now + 12 * 3600e3, title: 'Могу говорить до' });
     if (t && t > Date.now()) saveFree(t);
   };
+  const me = freeMe();
   popMenu(anchor, 'Могу говорить', (close) => [
+    h('p', { class: 'chat-menu-head' }, me ? `🟢 Могу говорить до ${hhmm(me)}` : '🟢 Могу говорить'),
+    me ? item('✕ Снять отметку', () => saveFree(0), close) : null,
     ...FREE_FOR.map(([min, label]) => item(label, () => saveFree(Date.now() + min * 60e3), close)),
     item('До…', until, close),
     h('p', { class: 'chat-menu-note' }, `${cap(who().partner)} увидит и получит уведомление`),
-  ]);
+  ].filter(Boolean));
 }
 
 // Спливне меню під кнопкою: items — кнопки-пункти (кожна закриває меню сама через close)
