@@ -14,6 +14,7 @@ import { composeBar, composeReply, composeFocus, composeLeave, composeShare } fr
 import { isMediaLink, cleanMediaLink, mediaBlock } from './medialink.js';
 import { rich, plain, scratchOf } from './rich.js';
 import { couponBar } from './couponbar.js';
+import { pinBar } from './pinbar.js';
 import { letterFeed, chatTitle, refreshFeed, invalidateFeed, feedFresh, findLetter, feedLoaded, redrawFeed, feedToLatest, autoOpen, setAutoOpen } from './feed.js';
 import { renderWishes, loadWishes, wishFromShare, linkIn, markWishes, forgetFreshWishes, focusWish } from './wishes.js';
 import { h, toast, cap, reduceMotion, aboutGroup, aboutRow, aboutRowBody, waxSeal, SAGITTARIUS_GLYPH, signLine, ENV_POCKET as POCKET, hhmm } from './ui.js';
@@ -194,7 +195,7 @@ const FEED_OPS = {
 };
 
 function renderLetter() {
-  const parts = [chatTitle(), couponBar(), stormNote(), pushAsk(), envHint(() => selectTab('envelopes')), letterFeed(FEED_OPS)].filter(Boolean);
+  const parts = [chatTitle(), pinBar(), couponBar(), stormNote(), pushAsk(), envHint(() => selectTab('envelopes')), letterFeed(FEED_OPS)].filter(Boolean);
   // Рядок «Написать…» — той самий вузол: перемальовуємо все навколо, а його не виймаємо з екрана,
   // інакше поле втратить фокус і клавіатура сховається посеред набору
   const bar = composeBar();

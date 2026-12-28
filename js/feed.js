@@ -30,6 +30,7 @@ import { isCircle, circleCard, circleMark, circleFrom, sexIcon, sexMark } from '
 import { LOCKED_TEXT } from './seal.js';
 import { rich, plain, scratchOf } from './rich.js';
 import { mediaBlock, isMediaLink, mediaUrls } from './medialink.js';
+import { togglePin } from './pinbar.js';
 
 const SWIPE = 70;
 // Від краю екрана Android гортає «Назад» — там свайп не починаємо
@@ -186,6 +187,13 @@ export const dueCoupons = () => due;
 // «Можно попробовать»: другий пропонує, чекає моєї відповіді
 let offers = [];
 export const hotOffers = () => offers;
+// «📌 Закреплённое» — { key, mine, at, t, letter | meme } або null; приходить із найсвіжішою сторінкою
+let pin = null;
+export const pinned = () => pin;
+export function setPin(next) {
+  pin = next || null;
+  document.dispatchEvent(new CustomEvent('radovalka:pin'));
+}
 
 function load() {
   if (!loading) {
@@ -194,6 +202,7 @@ function load() {
         merge(p);
         due = p.due || [];
         offers = p.offers || [];
+        pin = p.pin || null;
         stale = false;
         seenAt = { memes: memesSeen(), replies: repliesSeen() };
       })
@@ -772,7 +781,8 @@ const pairIo = 'IntersectionObserver' in self ? new IntersectionObserver((list) 
   markPair(pairKey);
   setTimeout(() => pairFx(pairGlyph), 300);
 }), { threshold: 0.6 }) : null;
-function holdToReact(bubble, it, open = openReactions) {
+// click — чи відкривати те саме звичайним кліком миші (на смужці закріпленого клік веде до повідомлення)
+function holdToReact(bubble, it, open = openReactions, click = true) {
   let timer = 0;
   let x0 = 0;
   let y0 = 0;
@@ -785,7 +795,12 @@ function holdToReact(bubble, it, open = openReactions) {
     y0 = e.clientY;
     timer = setTimeout(() => {
       // Після довгого натискання клік не має ще й розгорнути лист
-      bubble.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
+      const eat = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+      bubble.addEventListener('click', eat, { capture: true, once: true });
+      // Клік міг дістатись шару меню, а не пузирю, — тоді ковтати наступний, уже справжній тап не можна
+      const free = () => { removeEventListener('pointerup', free, true); removeEventListener('pointercancel', free, true); setTimeout(() => bubble.removeEventListener('click', eat, true), 350); };
+      addEventListener('pointerup', free, true);
+      addEventListener('pointercancel', free, true);
       navigator.vibrate?.(15);
       open(bubble, it);
     }, 450);
@@ -795,6 +810,7 @@ function holdToReact(bubble, it, open = openReactions) {
   bubble.addEventListener('pointercancel', stop);
   // На компʼютері мишею не тримають — правий клік відкриває ті самі смайлики
   bubble.addEventListener('contextmenu', (e) => { e.preventDefault(); stop(); if (!e.target.closest('.feed-voice')) open(bubble, it); });
+  if (!click) return;
   // І звичайний клік мишею — теж. Як раніше лишаються: кнопки, фото, цитата, ще не прочитаний лист,
   // згорнутий довгий текст (клік його розкриває) і вже розкритий (клік згортає)
   bubble.addEventListener('click', (e) => {
@@ -811,18 +827,29 @@ function holdToReact(bubble, it, open = openReactions) {
 }
 // Свій лист у чаті можна виправити до доби після відправки (сервер — EDIT_MS): довге натискання — «✏️ Изменить»
 const EDIT_MS = 24 * 3600 * 1000;
+// Закріпити можна те, що вже бачать обоє: без конвертів, запечатаного й нерозгаданих сюрпризів
+const canPin = (it) => {
+  const t = replyTarget(it);
+  return !!t && !t.tpl && it.l?.kind !== 'env' && !(it.type === 'in' && sealed(it.l)) && !(it.type === 'meme' && it.m.wrap && !it.m.solved);
+};
+const pinWord = (it) => (pin?.key === it.key ? '📌 Открепить' : '📌 Закрепить');
 const canEdit = (it) => it.type === 'out' && !!it.l.id && ['now', 'morning'].includes(it.l.kind) && hasText(it.l.text)
   && Date.now() - (it.l.created || it.at) < EDIT_MS;
-function openOwnMenu(bubble, it) {
+const openOwnMenu = (bubble, it) => openMenu(bubble, [
+  canEdit(it) ? ['✏️ Изменить', async () => (await import('./compose.js')).composeEdit(it.l)] : null,
+  canPin(it) ? [pinWord(it), () => togglePin(it.key)] : null,
+], 'Своё письмо');
+// Довге натискання (на компі — правий клік) відкриває меню з кнопок: items() → [[напис, дія], …]
+export const holdMenu = (el, items, label) => holdToReact(el, null, () => openMenu(el, items(), label), false);
+function openMenu(bubble, items, label) {
   document.querySelector('.react-layer')?.remove();
   const r = bubble.getBoundingClientRect();
   const opened = Date.now();
   const close = () => layer.remove();
-  const edit = h('button', {
-    type: 'button', role: 'menuitem', class: 'own-opt',
-    onclick: async (ev) => { ev.stopPropagation(); close(); (await import('./compose.js')).composeEdit(it.l); },
-  }, '✏️ Изменить');
-  const pick = h('div', { class: 'react-pick own-pick', role: 'menu', 'aria-label': 'Своё письмо' }, edit);
+  const opts = items.filter(Boolean).map(([text, run]) => h('button', {
+    type: 'button', role: 'menuitem', class: 'own-opt', onclick: (ev) => { ev.stopPropagation(); close(); run(); },
+  }, text));
+  const pick = h('div', { class: 'react-pick own-pick', role: 'menu', 'aria-label': label }, ...opts);
   const layer = h('div', { class: 'react-layer', onclick: () => { if (Date.now() - opened > 500) close(); } }, pick);
   document.body.append(layer);
   const w = pick.offsetWidth;
@@ -867,7 +894,8 @@ function openReactions(bubble, it) {
       place();
     },
   }, h('span', { 'aria-hidden': 'true', html: CHEVRON }));
-  const pick = h('div', { class: 'react-pick', role: 'menu', 'aria-label': 'Реакция' }, ...topReactions(cur).map(opt), more);
+  const pick = h('div', { class: 'react-pick', role: 'menu', 'aria-label': 'Реакция' }, ...topReactions(cur).map(opt), more,
+    canPin(it) ? h('button', { type: 'button', role: 'menuitem', class: 'own-opt pin-opt', onclick: (ev) => { ev.stopPropagation(); close(); togglePin(it.key); } }, pinWord(it)) : null);
   // Палець, що щойно відпустили після довгого натискання, теж «клацає» — перші пів секунди шар не закривається
   const opened = Date.now();
   const layer = h('div', { class: 'react-layer', onclick: () => { if (Date.now() - opened > 500) close(); } }, pick);
@@ -954,7 +982,7 @@ function row(it) {
     }, paired && pairable ? doubleFace(reaction) : reactFace(reaction)));
   }
   if (!closed && canReact(it)) holdToReact(bubble, it);
-  else if (canEdit(it)) holdToReact(bubble, it, openOwnMenu);
+  else if (canEdit(it) || (mine && canPin(it))) holdToReact(bubble, it, openOwnMenu, canEdit(it));
   const li = h('li', { class: `feed-row ${mine ? 'is-mine' : 'is-theirs'}${it.type === 'meme' ? ' is-meme' : ''}${closed ? ' is-sealed' : ''}`, 'data-key': it.key }, bubble);
   // Моя парна реакція, на яку відповіли: показати пару, коли повідомлення вперше на екрані
   if (paired && heart && pairIo && Date.now() - paired < 7 * DAY_PAIR && !pairSeen().includes(`${it.key}:${reaction}`)) {
@@ -1038,7 +1066,9 @@ function showFound(found) {
     const row = rows.get(found.key)?.el;
     if (!row?.isConnected) return;
     stuck = false;
-    row.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+    // Далеко — одразу: довгу плавну прокрутку збивало б перше ж оновлення стрічки, і до місця вона не доїхала б
+    const near = Math.abs(row.getBoundingClientRect().top - box.getBoundingClientRect().top) < box.clientHeight * 3;
+    row.scrollIntoView({ block: 'center', behavior: reduceMotion || !near ? 'auto' : 'smooth' });
     const b = row.querySelector('.feed-bubble') || row;
     b.classList.remove('is-found');
     void b.offsetWidth;
@@ -1090,9 +1120,30 @@ export function chatMedia() {
 export const feedReady = () => (cache ? Promise.resolve() : load());
 export const feedHasMore = () => !!page?.more;
 // Наступна (старіша) сторінка з сервера — пошук іде по всій історії
-export async function loadOlderLetters() {
+export async function loadOlderLetters(n = 0) {
   if (!page?.more) return;
-  merge(await get(`feed?before=${page.horizon}&berry=1&call=1&ticket=1&safe=1&tarot=4&umb=1`), true);
+  merge(await get(`feed?before=${page.horizon}${n ? `&limit=${n}` : ''}&berry=1&call=1&ticket=1&safe=1&tarot=4&umb=1`), true);
+}
+// Напис на смужці: ще не відкритий лист і сюрприз не видаємо
+export function pinLabel({ mine, letter, meme }) {
+  if (meme) return meme.wrap && !meme.solved ? '🎁 Сюрприз' : plain(memeSaid(meme));
+  if (!mine && !letter.mine && sealed(letter)) return '💌 Письмо — ещё не открыто';
+  return plain(letter.text || '') || '🖼 Письмо с вложением';
+}
+// До закріпленого: давнє — догортати історію з сервера, поки його сторінка не прийде
+export async function toPinned({ key, t }) {
+  try {
+    // По 100 — найбільша сторінка сервера; межа — щоб збій не крутив запити без кінця
+    for (let i = 0; i < 100 && page?.more && page.horizon > t && !items().some((it) => it.key === key); i += 1) {
+      if (i === 1) toast('Ищу выше в переписке…');
+      // eslint-disable-next-line no-await-in-loop
+      await loadOlderLetters(100);
+    }
+  } catch { toast('Не загрузилось — нет связи'); return; }
+  const found = items().find((it) => it.key === key);
+  const c = cleared();
+  if (found && c && !keptAfterClear(found, c)) { toast('Оно выше очищенного. Вернуть чат — через ⋯'); return; }
+  jumpToLetter(key);
 }
 export function jumpToLetter(key) {
   const found = items().find((it) => it.key === key);

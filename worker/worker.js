@@ -523,8 +523,8 @@ async function route(req, env, ctx, info = {}) {
     // Купони до виконання — лише з найсвіжішою сторінкою
     // offers — окремо від due: стара версія на телефоні намалювала б пропозицію як предʼявлений купон
     const old = url.searchParams.get('before');
-    const [page, due, offers] = await Promise.all([feedPage(env.DB, side, url), old ? null : dueCoupons(env.DB, side), old ? null : hotOffers(env.DB, side)]);
-    return json(due ? { ...page, due, offers } : page);
+    const [page, due, offers, pin] = await Promise.all([feedPage(env.DB, side, url), ...(old ? [] : [dueCoupons(env.DB, side), hotOffers(env.DB, side), pinOf(env.DB, side)])]);
+    return json(due ? { ...page, due, offers, pin } : page);
   }
 
   // «Вместе» окремо — щоб відкритий застосунок дотягував дату зустрічі без повного boot
@@ -602,6 +602,7 @@ async function route(req, env, ctx, info = {}) {
     if (reaches) notify.send(other(side), captainNote(side, quote));
     return json({ reaches, sent: reaches && notify.on });
   }
+  if (m === 'POST' && path === 'pin') return pinRoute(req, env.DB, side, notify);
   if (path === 'duel' || path.startsWith('duel/')) return duelRoute(req, env.DB, side, path.slice(4), notify);
   if (path === 'same' || path.startsWith('same/')) return sameRoute(req, env.DB, side, path.slice(4), notify);
   if (path === 'hot' || path.startsWith('hot/')) return hotRoute(req, env, side, path.slice(3), notify);
@@ -8271,6 +8272,38 @@ function hotNote(from, what) {
 function offerNote(from, act) {
   if (act === 'yes') return { tag: 'hot-offer', go: 'plans', title: '🔥 Давай!', body: sender(from, 'Он согласен попробовать — купон в «Планах»', 'Она согласна попробовать — купон в «Планах»') };
   return { tag: 'hot-offer', go: 'letter', title: '✨ Попробуем?', body: sender(from, 'Он кое-что предлагает — посмотри в чате', 'Она кое-что предлагает — посмотри в чате') };
+}
+
+// «📌 Закреплённое»: doc pin { key: 'l:<id>' | 'm:<id>', by, at } — одне на двох. Саме повідомлення (шифроване) — разом зі стрічкою:
+// воно буває давнішим за першу сторінку. Видалене чи ще не видиме цій половині — ніби не закріплене
+async function pinRow(db, side, key) {
+  const [, kind, id] = /^([lm]):([\w-]{1,64})$/.exec(String(key || '')) || [];
+  if (kind === 'm') {
+    const [r, cut] = await Promise.all([db.prepare('SELECT * FROM memes WHERE id = ?').bind(id).first(), stormCut(db, side)]);
+    return r && (r.src === side || r.created < cut) ? { t: r.created, meme: view(r, side) } : null;
+  }
+  const r = kind && await db.prepare("SELECT * FROM letters WHERE id = ? AND kind IN ('now', 'morning', 'date') AND at <= ?").bind(id, Date.now()).first();
+  return r ? { t: r.at, letter: { id: r.id, mine: r.src === side, kind: r.kind, text: r.text, quote: r.quote || null, reply: r.reply, opened: !!r.opened, media: mediaOf(r) } } : null;
+}
+async function pinOf(db, side) {
+  const p = await getDoc(db, 'pin');
+  const row = p?.key ? await pinRow(db, side, p.key) : null;
+  return row ? { key: p.key, mine: p.by === side, at: p.at, ...row } : null;
+}
+async function pinRoute(req, db, side, notify) {
+  const b = await readJson(req);
+  const cur = await pinOf(db, side);
+  if (!b.on) {
+    if (cur?.key === b.key) await putDoc(db, 'pin', null);
+    return json({ pin: cur?.key === b.key ? null : cur });
+  }
+  if (!(await pinRow(db, side, b.key))) throw fail(404, 'not found');
+  if (cur && cur.key !== b.key && !b.swap) throw fail(409, 'pinned');
+  if (cur?.key !== b.key) {
+    await putDoc(db, 'pin', { key: b.key, by: side, at: Date.now() });
+    notify.send(other(side), { tag: 'pin', go: 'letter', silent: true, title: '📌 Закреплено', body: sender(side, 'Он закрепил сообщение вверху чата', 'Она закрепила сообщение вверху чата') });
+  }
+  return json({ pin: await pinOf(db, side) });
 }
 
 function captainNote(from, quote) {

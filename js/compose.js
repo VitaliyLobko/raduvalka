@@ -40,9 +40,6 @@ const PLUS_IC = {
   games: line('<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/>'),
 };
 // Що натискали останнім у «＋» — ця клітинка підсвічена: звичне — одразу під пальцем
-const PLUS_LAST = 'radovalka:plus-last';
-const plusLast = () => { try { return localStorage.getItem(PLUS_LAST) || 'gallery'; } catch { return 'gallery'; } };
-const markPlus = (k) => { try { localStorage.setItem(PLUS_LAST, k); } catch { /* приватне вікно */ } };
 const FILE_ACCEPT = 'application/*,text/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.rtf,.txt,.csv,.zip,.rar,.7z';
 
 let ui = null;
@@ -593,20 +590,19 @@ function openPlus() {
   const camera = input({ accept: 'image/*', capture: 'environment' }, (file) => composeMeme(file, sent, re));
   // Без картинок і відео в accept Android одразу відкриває файли, а не «Камера / Видеокамера»
   const filePicker = input({ accept: FILE_ACCEPT }, asFile);
-  // Два ряди одразу над «＋» (до будь-чого — один тап): знизу, ближче до пальця, — прикріпити; вище — особливе.
-  // Над рядами — затемнення до рядка «Написать…»: тап по ньому закриває, сам рядок і «✕» лишаються видимими
-  const last = plusLast();
-  const cell = (key, body) => { body.classList.add('cbar-tile'); if (key === last) body.classList.add('is-last'); body.dataset.k = key; return body; };
-  const fileTile = (key, el, label) => cell(key, h('label', { onclick: () => markPlus(key) }, el, h('span', { class: 'cbar-svg', html: PLUS_IC[key] }), label));
-  const tile = (key, label, onclick) => cell(key, h('button', { type: 'button', onclick: () => { markPlus(key); onclick(); } }, h('span', { class: 'cbar-svg', html: PLUS_IC[key] }), label));
-  const row = (caption, list) => { const tiles = list.filter(Boolean); return tiles.length ? [h('p', { class: 'cbar-plus-label' }, caption), h('div', { class: 'cbar-tiles', role: 'group', 'aria-label': caption }, ...tiles)] : []; };
+  // Список у два стовпчики над «＋» (до будь-чого — один тап): ліворуч особливе, праворуч прикріпити, найчастіше — внизу.
+  // Над ним — затемнення до рядка «Написать…»: тап по ньому закриває, сам рядок і «✕» лишаються видимими
+  const cell = (key, body) => { body.classList.add('cbar-tile'); body.dataset.k = key; return body; };
+  const fileTile = (key, el, label) => cell(key, h('label', {}, el, h('span', { class: 'cbar-svg', html: PLUS_IC[key] }), label));
+  const tile = (key, label, onclick) => cell(key, h('button', { type: 'button', onclick }, h('span', { class: 'cbar-svg', html: PLUS_IC[key] }), label));
+  const col = (caption, list) => h('div', { class: 'cbar-tiles', role: 'group', 'aria-label': caption }, ...list.filter(Boolean));
   const envs = DATA.partnerEnvelopes || [];
   const top = ui.row.getBoundingClientRect().top;
   const panel = h('div', { class: 'cbar-plus cbar-rows', role: 'dialog', 'aria-label': 'Ещё' },
     h('button', { type: 'button', class: 'sheet-close visually-hidden', 'aria-label': 'Закрыть', onclick: () => closePlus() }),
     h('div', { class: 'cbar-dim', onclick: () => closePlus() }),
     h('div', { class: 'cbar-rows-box' },
-      ...row('Особое', [
+      col('Особое', [
         tile('later', 'Позже', () => pickTime()),
         envs.length ? tile('envelope', 'В конверт', () => big({ where: 'env' })) : null,
         reply ? null : tile('festive', 'Праздник', () => big({ festive: true })),
@@ -614,12 +610,12 @@ function openPlus() {
         placeOn() && !reply ? tile('place', 'Место', () => { closePlus(); openPlace(); }) : null,
         reply ? null : tile('games', 'Игры', () => { closePlus(); openGames(); }),
       ]),
-      ...row('Прикрепить', [
-        fileTile('gallery', gallery, 'Галерея'),
-        fileTile('camera', camera, 'Камера'),
-        DATA.files && canRecord ? tile('circle', 'Кружок', async () => { closePlus(); (await import('./circlerec.js')).recordCircle({ re, sent }); }) : null,
+      col('Прикрепить', [
         tile('gif', 'Гифка', () => { closePlus(); openGifs((gif) => composeGif(gif, sent, re), { onImage: (file) => composeMeme(file, sent, re) }); }),
         DATA.files ? fileTile('file', filePicker, 'Файл') : null,
+        DATA.files && canRecord ? tile('circle', 'Кружок', async () => { closePlus(); (await import('./circlerec.js')).recordCircle({ re, sent }); }) : null,
+        fileTile('camera', camera, 'Камера'),
+        fileTile('gallery', gallery, 'Галерея'),
       ])));
   // Висота — до верху рядка «Написать…»: рядок над затемненням, чат під ним не стискається
   panel.style.height = `${Math.max(0, Math.round(top) - 4)}px`;
