@@ -386,7 +386,11 @@ function draw(force = false, older = false) {
   const hiddenOld = all.length > shown.length;
   // Найновіше змінилось — донизу, до нього (і своє, і від другого)
   const top = shown[0];
-  const arrived = !older && newest && top && top.key !== newest ? top : null;
+  // Лист «Ко времени», що ще в дорозі, стоїть найнижче — тож окремо дивимось і на найновіше з уже доставленого
+  const live = shown.find((it) => !it.later);
+  const arrived = older || !newest ? null
+    : top && top.key !== newest ? top
+      : live && live !== top && !heard.has(live.key) ? live : null;
   if (top) newest = top.key;
   // Найновішим міг лишитись мій лист «Ко времени», що ще в дорозі, — тоді чужий новий лист приходив беззвучно
   const fromThem = !older && heard.size > 0 && shown.some((it) => !heard.has(it.key) && (it.type === 'in' || (it.type === 'meme' && !it.m.mine)));
