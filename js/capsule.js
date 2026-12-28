@@ -5,9 +5,12 @@ import { h, toast, cap, dayMonthYear, signLine, waxSeal, LINE_IC } from './ui.js
 import { get, send } from './api.js';
 import { DATA, SIDES } from './data.js';
 import { ask } from './ask.js';
-import { capsuleRemember } from './newyear.js';
+import { capsuleRemember, keepDraft } from './newyear.js';
 import { envPocket } from './envelopes.js';
 import { writeDecor } from './depth.js';
+import { sealFly } from './sealfly.js';
+
+const draft = keepDraft('radovalka:capsule-draft');
 
 function prompts(year) {
   const he = DATA.side === 'vin';
@@ -36,7 +39,12 @@ export async function openCapsule() {
   const toThem = he ? 'ей' : 'ему';
   let editing = false;
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  const close = () => { document.removeEventListener('keydown', onKey); box.remove(); backdrop.remove(); };
+  const close = () => {
+    document.removeEventListener('keydown', onKey);
+    box.remove();
+    backdrop.remove();
+    if (draft.get(data.open)) toast('Черновик сохранён — допишешь, когда захочешь');
+  };
   const body = h('div', { class: 'sheet-inner' });
   const title = h('div', { class: 'write-head' }, h('h2', {}, 'Капсула времени'),
     h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: () => close() }, '✕'));
@@ -49,12 +57,15 @@ export async function openCapsule() {
       class: 'write-text cap-field', maxlength: 4000,
       placeholder: `Что ты хочешь сказать ${toThem} через год?`, 'aria-label': `Письмо ${toThem} в капсулу времени`,
     });
-    field.value = own?.text || '';
+    field.value = draft.get(data.open) || own?.text || '';
+    const keep = () => draft.set(data.open, field.value.trim() === (own?.text || '') ? '' : field.value);
+    field.addEventListener('input', keep);
     const chips = h('div', { class: 'cap-prompts', role: 'group', 'aria-label': 'С чего начать' }, ...prompts(year).map((p) => h('button', {
       type: 'button', class: 'mk-chip',
       onclick: () => {
         const sep = field.value && !/\s$/.test(field.value) ? '\n\n' : '';
         field.value = `${field.value}${sep}${p}`;
+        keep();
         field.focus();
         field.setSelectionRange(field.value.length, field.value.length);
       },
@@ -66,13 +77,25 @@ export async function openCapsule() {
       go.disabled = true;
       try {
         await send('capsule', 'PUT', { text });
-        editing = false;
-        toast(`Запечатано — ${them} прочтёт ${until(data.open)} ⏳`);
-        await reload();
       } catch (e) {
         go.disabled = false;
         toast(e.status === 403 ? 'Капсула уже закрыта для писем' : 'Не сохранилось — нет связи');
+        return;
       }
+      draft.set(data.open, '');
+      editing = false;
+      // Аркуш їде в конверт, а під ним уже чекають закриті конверти
+      const flown = sealFly({ page: body.querySelector('.write-page'), text, look: 'kraft', emoji: '⏳', stay: true });
+      body.classList.add('is-sealing');
+      const got = get('capsule').catch(() => null);
+      await flown;
+      body.classList.remove('is-sealing');
+      toast(`Запечатано — ${them} прочтёт ${until(data.open)} ⏳`);
+      const fresh = await got;
+      if (!fresh) { close(); return; }
+      data = fresh;
+      capsuleRemember(data);
+      draw();
     });
     return [
       h('div', { class: 'write-page' },
@@ -81,7 +104,7 @@ export async function openCapsule() {
       h('div', { class: 'write-pocket cap-pocket' }, envPocket(), seal(),
         h('div', { class: 'write-dock' },
           ...(others.length ? others : [`${cap(them)} ещё не ${he ? 'положила' : 'положил'} письмо`]).map((t) => h('p', { class: 'cap-who' }, t)),
-          h('div', { class: 'write-send' }, own ? h('button', { type: 'button', class: 'btn write-drop', onclick: () => { editing = false; draw(); } }, 'Отмена') : null, go))),
+          h('div', { class: 'write-send' }, own ? h('button', { type: 'button', class: 'btn write-drop', onclick: () => { draft.set(data.open, ''); editing = false; draw(); } }, 'Отмена') : null, go))),
     ];
   };
 
@@ -104,10 +127,10 @@ export async function openCapsule() {
           type: 'button', class: 'btn',
           onclick: async () => {
             if (!await ask({ title: 'Убрать письмо из капсулы?', yes: 'Убрать' })) return;
-            try { await send('capsule', 'DELETE'); await reload(); } catch { toast('Не удалилось — нет связи'); }
+            try { await send('capsule', 'DELETE'); draft.set(data.open, ''); await reload(); } catch { toast('Не удалилось — нет связи'); }
           },
         }, 'Убрать моё'),
-        h('button', { type: 'button', class: 'btn btn-primary', onclick: () => { editing = true; draw(); } }, 'Изменить моё')));
+        h('button', { type: 'button', class: 'btn btn-primary', onclick: () => { editing = true; draw(); } }, draft.get(data.open) ? 'Продолжить правку' : 'Изменить моё')));
     }
     body.replaceChildren(title, ...parts);
   }

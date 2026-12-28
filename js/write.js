@@ -10,6 +10,7 @@ import { mountHelper } from './helper.js';
 import { composeMeme, composeGif } from './memes.js';
 import { openGifs } from './maker.js';
 import { writeDecor } from './depth.js';
+import { sealFly, canSeal } from './sealfly.js';
 import { openGames } from './games.js';
 import { newCid } from './outbox.js';
 import { fmtKit } from './fmt.js';
@@ -350,6 +351,22 @@ export function openWrite(preset = {}) {
     emoBtn.setAttribute('aria-expanded', 'true');
     sheet.classList.add('has-emoji');
   }
+  // Лист пішов: аркуш запечатується й летить; стрічка оновлюється й тост — після, щоб рух не смикався
+  const sealAway = (quiet) => {
+    const page = sheet.querySelector('.write-page');
+    const e = where === 'env' ? envOf() : null;
+    const ok = onPage && canSeal();
+    const flown = ok ? sealFly({
+      page, text: area.value.trim(), look: festive ? 'fest' : '', emoji: e?.emoji || (festive ? '🎉' : ''),
+      tint: envTint(e ? Math.max(0, envs.indexOf(e)) : 0), onFly: () => sfx('sent'),
+    }) : (sfx('sent'), null);
+    close(ok);
+    const after = () => {
+      document.dispatchEvent(new CustomEvent('radovalka:sent'));
+      if (!quiet) toast(sentToast(pet));
+    };
+    if (flown) flown.then(after); else after();
+  };
   const close = (fast = false) => {
     closeEmo();
     document.removeEventListener('keydown', onKey);
@@ -454,10 +471,7 @@ export function openWrite(preset = {}) {
     }
     if (!reply) draft.set('');
     sentOk = true;
-    close();
-    document.dispatchEvent(new CustomEvent('radovalka:sent'));
-    sfx('sent');
-    if (!quiet) toast(sentToast(pet));
+    sealAway(quiet);
   };
 
   // Правка: текст, прибрані й нові вкладення — по черзі; 409 — вона вже відкрила, правити пізно
@@ -551,15 +565,13 @@ export function openWrite(preset = {}) {
       if (!reply) draft.set('');
       reply?.sent?.();
       sentOk = true;
-      close();
       // Без зв'язку лист лежить у черзі телефона — чесно кажемо, коли він піде
       if (r.queued) {
+        close();
         toast(QUEUED);
         return;
       }
-      document.dispatchEvent(new CustomEvent('radovalka:sent'));
-      sfx('sent');
-      if (!quiet) toast(sentToast(pet));
+      sealAway(quiet);
     } catch {
       go.disabled = false;
       toast('Не отправилось. Текст сохранён — попробуй ещё раз.');

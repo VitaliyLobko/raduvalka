@@ -13,6 +13,12 @@ const SEEN = 'radovalka:ny-salute';
 // «Моё пожелание … на Новый год» (у «Наше», у грудні): до 200 знаків, зашифроване; другий прочитає його в новорічній
 // печеньці опівночі 1 січня — з підписом «от него» / «от неё» замість фрази зі списку
 export const nyWishMonth = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', month: 'numeric' }).format(new Date())) === 12;
+// Недописане в капсулі чи побажанні: лежить у телефоні, доки не збережуть. mark — рік чи день відкриття: торішнє не підставляємо
+export const keepDraft = (key) => ({
+  get: (mark) => { try { const d = JSON.parse(localStorage.getItem(key) || 'null'); return d?.mark === mark ? d.text : ''; } catch { return ''; } },
+  set: (mark, text) => { try { if (text.trim()) localStorage.setItem(key, JSON.stringify({ mark, text })); else localStorage.removeItem(key); } catch { /* приватне вікно */ } },
+});
+const wishDraft = keepDraft('radovalka:ny-wish-draft');
 export async function openNyWish() {
   const her = DATA.side === 'vin';
   const they = her ? 'она' : 'он';
@@ -31,14 +37,22 @@ export async function openNyWish() {
     field.style.height = `${field.scrollHeight}px`;
     left.textContent = field.value.length >= 150 ? `${field.value.length} из 200` : '';
   }
-  field.value = mine;
+  const year = kyiv()[3];
+  field.value = wishDraft.get(year) || mine;
+  field.addEventListener('input', () => wishDraft.set(year, text() === mine ? '' : field.value));
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  const close = () => { document.removeEventListener('keydown', onKey); box.remove(); backdrop.remove(); };
+  const close = (saved = false) => {
+    document.removeEventListener('keydown', onKey);
+    box.remove();
+    backdrop.remove();
+    if (saved !== true && wishDraft.get(year)) toast('Черновик сохранён — допишешь, когда захочешь');
+  };
   const save = async (words) => {
     try {
       await send('ny-wish', 'PUT', { text: words });
+      wishDraft.set(year, '');
       toast(words ? `Сохранено — откроется у ${her ? 'неё' : 'него'} 1 января 🎄` : 'Убрано — будет фраза из списка');
-      close();
+      close(true);
     } catch { toast('Не сохранилось — нет связи'); }
   };
   const backdrop = h('div', { class: 'backdrop', onclick: close });

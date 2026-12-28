@@ -8824,6 +8824,29 @@ html.is-still .wx-real.is-fog i { animation: none; }
   .cap-prompts { margin-inline: -14px; padding: 4px 14px; }
 }
 
+/* «Письмо запечатывается» (js/sealfly.js) */
+.seal-fly { position: fixed; inset: 0; z-index: 190; overflow: hidden; touch-action: none; }
+.sf-veil { position: absolute; inset: 0; background: rgba(42, 23, 48, .5); }
+.is-stay .sf-veil { background: none; }
+.sf-env { position: absolute; will-change: transform; }
+.sf-env .mini-env { margin: 0; aspect-ratio: 3 / 2; perspective: none; transition: none; }
+.sf-env :is(.me-flap, .me-seal) { transition: none; }
+.sf-env .me-seal { width: 62px; height: 62px; margin: -31px 0 0 -31px; }
+.sf-env .me-emoji { font-size: 1.4rem; }
+/* Низ аркуша ховається за дном конверта, з боків і зверху — вільно */
+.sf-clip { position: absolute; z-index: 1; inset: -100vh -100vw 3%; overflow: hidden; pointer-events: none; }
+.sf-paper { position: absolute; left: 100vw; top: 100vh; box-sizing: border-box; overflow: hidden; padding: 38px 16px 0; border-radius: 6px; background: #FDF8FF; color: #4A2545; transform-origin: 0 0; will-change: transform; }
+.sf-paper p { margin: 0; height: 100%; font: 400 1.6rem/40px var(--msg-font, var(--hand)); font-size: calc(1.6rem * var(--msg-fk, 1)); white-space: pre-wrap; overflow-wrap: anywhere; background: repeating-linear-gradient(180deg, transparent 0 39px, rgba(201, 182, 242, .55) 39px 40px); }
+.seal-fly.is-fest .me-pocket { fill: #F2CC72; }
+.seal-fly.is-fest .me-flap-fill { fill: #E8B84A; }
+.seal-fly.is-fest .me-back { background: #C9952F; }
+.seal-fly.is-kraft .me-pocket { fill: #E3C897; }
+.seal-fly.is-kraft .me-flap-fill { fill: #D8B983; }
+.seal-fly.is-kraft .me-back { background: #B8935A; }
+.seal-fly:is(.is-fest, .is-kraft) :is(.me-fold, .me-flap-edge) { stroke: #8A6538; stroke-opacity: .5; }
+html[data-side] .seal-fly.is-kraft .me-seal svg { filter: hue-rotate(28deg) saturate(1.3); }
+.sheet-inner.is-sealing { visibility: hidden; }
+
 /* «📊 Наш <рік>» — підсумки року історіями (js/recap.js) */
 .recap { position: fixed; inset: 0; z-index: 980; display: grid; grid-template-rows: auto 1fr; padding: calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); color: #FFF3D6; background: radial-gradient(ellipse at 50% 30%, var(--rc-a), var(--rc-b) 75%); outline: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; animation: fade .4s; --rc-a: #4A1E46; --rc-b: #12081C; }
 .recap[data-n="1"] { --rc-a: #1E3A5C; --rc-b: #081222; }
