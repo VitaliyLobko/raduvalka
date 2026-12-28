@@ -152,8 +152,9 @@ export function openPlace() {
       : 'Место обновляется, пока Радовалка открыта на этом телефоне.'} Оно зашифровано — его видите только вы двое.`),
       h('div', { class: 'place-spans' }, ...SPANS.map(([m, label]) => h('button', { type: 'button', class: 'btn place-span', onclick: () => start(m, label, close) }, label)))];
   const el = h('div', { class: 'ask place-ask', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Поделиться местом' },
-    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
-    h('div', { class: 'ask-card place-sheet' }, h('h2', { class: 'title' }, pin(), 'Поделиться местом'), ...body));
+    h('div', { class: 'ask-card place-sheet' },
+      h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
+      h('h2', { class: 'title' }, pin(), 'Поделиться местом'), ...body));
   document.body.append(el);
 }
 

@@ -329,7 +329,7 @@
 /* Шторки «Своя идея» і «Подкинуть идеи» */
 .plan-cats { margin-bottom: 4px; }
 .plan-form input[type="text"] { margin-top: 8px; }
-.plan-sheet-note { margin: 10px 0 0; font-size: .875rem; line-height: 1.4; color: #7a5a78; }
+.plan-sheet-note { margin: 10px 0 0; font-size: .875rem; line-height: 1.4; color: var(--ink-soft); }
 .plan-sheet-note:empty { display: none; }
 .plan-ai-out:empty { display: none; }
 

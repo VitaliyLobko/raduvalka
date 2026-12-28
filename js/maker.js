@@ -51,7 +51,7 @@ const AREA_VALUE = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype
 export function captionField() {
   const el = h('textarea', {
     class: 'ph-caption', rows: '1', 'data-voice': true, maxlength: '300', enterkeyhint: 'send',
-    placeholder: 'Подпись (можно без)', 'aria-label': 'Подпись',
+    placeholder: 'Подпись…', 'aria-label': 'Подпись',
   });
   const grow = () => {
     el.style.height = 'auto';

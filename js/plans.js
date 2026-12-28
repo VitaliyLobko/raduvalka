@@ -1184,7 +1184,6 @@ function editIdea(screen) {
     if (!addNew(screen, r)) toast(r.dup ? 'Такая идея уже ждёт ответа' : `Готово — ${me.partner} увидит её в колоде`);
     if (alive(screen)) renderPlans(screen);
   });
-  title.focus();
 }
 
 const AI_ERRORS = {

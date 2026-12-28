@@ -217,8 +217,8 @@ function showWaiting(id, alone = false) {
   let timer = 0;
   const close = () => { clearInterval(timer); el.remove(); };
   const el = h('div', { class: 'ask dev-wait', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Подключить устройство' },
-    required ? null : h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
     h('div', { class: 'ask-card dev-card' },
+      required ? null : h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
       h('h2', { class: 'title' }, '🔐 Подключить это устройство'),
       h('p', { class: 'dev-sub' }, required
         ? 'Радовалка открывается только на подключённых устройствах. Подтверди это с уже подключённого.'
@@ -267,8 +267,8 @@ export async function openDevices() {
   const list = h('div', { class: 'dev-rows' }, h('p', { class: 'dev-note' }, 'Загружаю…'));
   const close = () => el.remove();
   const el = h('div', { class: 'ask dev-list', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Устройства' },
-    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
     h('div', { class: 'ask-card dev-card' },
+      h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
       h('h2', { class: 'title' }, '🔐 Устройства'),
       h('p', { class: 'dev-sub' }, 'Новое устройство получит ключ переписки только после подтверждения.'),
       list));
@@ -338,8 +338,8 @@ function askOff(d, label, devices, done) {
     done?.();
   };
   const el = h('div', { class: 'ask dev-confirm', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Отключить устройство' },
-    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
     h('div', { class: 'ask-card dev-card' },
+      h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
       h('h2', { class: 'title' }, `Отключить «${label}»?`),
       h('p', { class: 'dev-sub' }, offText(d, devices)),
       h('div', { class: 'dev-actions' },
@@ -389,8 +389,8 @@ async function confirmDevice(d, done) {
     done?.();
   };
   const el = h('div', { class: 'ask dev-confirm', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Подтвердить устройство' },
-    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
     h('div', { class: 'ask-card dev-card' },
+      h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
       h('h2', { class: 'title' }, 'Сверь смайлы'),
       h('p', { class: 'dev-sub' }, `${d.name || 'Устройство'} показывает на экране:`),
       h('p', { class: 'dev-code' }, code),
