@@ -9190,3 +9190,10 @@ button.tkt-l { cursor: pointer; border-radius: 20px 0 0 20px; }
 [data-feed-up] { transition: opacity .2s, visibility .2s; }
 [data-feed-up="away"] { opacity: 0; visibility: hidden; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .screen.is-chat .feed-box, [data-feed-up] { transition: none; } }
+
+/* «Снежок» ❄️ */
+.snow-fx { position: fixed; inset: 0; z-index: 60; width: 100%; height: 100%; pointer-events: none; }
+.feed-text.is-emoji .snow-ball { display: inline-block; user-select: none; -webkit-user-select: none; width: 84px; height: 84px; margin: 2px; vertical-align: middle; filter: drop-shadow(0 5px 6px rgba(40, 52, 110, .4)); }
+.feed-text.is-emoji-2 .snow-ball { width: 72px; height: 72px; }
+.feed-text.is-emoji-3 .snow-ball { width: 58px; height: 58px; }
+.emo-cell .snow-ball { display: block; width: 1.15em; height: 1.15em; margin: auto; filter: drop-shadow(0 1px 1.5px rgba(40, 52, 110, .55)); pointer-events: none; }

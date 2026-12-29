@@ -6,6 +6,7 @@ import { usPhoto, US, HER, HIS } from './usphoto.js';
 import { GALAXY } from './galaxy.js';
 import { milkyLayers } from './sky.js';
 import { DUR } from './fx.js';
+import { throwSnow } from './snowfx.js';
 
 // «💞 Люблю тебя!» побачили вперше: рядок б'ється, як серце, і з нього злітають угору сердечка, погойдуючись
 const LOVE = ['💞', '❤️', '💗', '💖', '💕', '💘'];
@@ -901,13 +902,14 @@ function albumWait(el, glyph) {
 
 // Ключ реакції (r:<повідомлення>:<смайлик>) — для вибору фото з альбому, однакового в обох; рухи сцени синхронні
 let fxSeed = null;
+let fxQuiet = false;
 // quiet — лист «🤫 Тихо»: без вібрації
 export function reactFx(el, glyph, waited = false, seed = null, quiet = false) {
   const wait = !waited && albumWait(el, glyph);
   if (wait) { wait.then(() => reactFx(el, glyph, true, seed, quiet)); return; }
   if (glyph && el?.isConnected) {
-    sfx('react');
-    if (!quiet) buzz(glyph);
+    sfx(glyph === '❄️' ? 'snowfly' : 'react');
+    if (!quiet && glyph !== '❄️') buzz(glyph);
   }
   if (reduceMotion || !el?.isConnected || !glyph) return;
   release();
@@ -927,6 +929,7 @@ export function reactFx(el, glyph, waited = false, seed = null, quiet = false) {
     return animate.call(this, frames, typeof o === 'number' ? o * SLOW : { ...o, duration: (o?.duration || 0) * SLOW, delay: (o?.delay || 0) * SLOW });
   };
   fxSeed = seed;
+  fxQuiet = quiet;
   try {
     QUAKE[glyph]?.(el);
     if (fx) fx(el, x, y, r);
@@ -1004,6 +1007,9 @@ REACT_FX['😘'] = (el, x, y) => {
   ], { duration: 2000, delay: 700, easing: 'ease-out', fill: 'backwards' }));
   spray(x + 44, y - 50, ['💕', '💗', '✨'], 8, { dist: 110, size: '1.3rem', delay: 1500 });
 };
+
+// «Снежок» ❄️: своє полотно, без спільних смайликів (snowfx.js)
+REACT_FX['❄️'] = (el) => { throwSnow(el, { mine: !!el.closest('.is-mine'), count: el.querySelectorAll('.snow-ball').length || 1, quiet: fxQuiet }); };
 
 // «Хлопавка» 🎉: хлопавка бахкає, з неї віялом летить конфеті, а згори на весь екран сиплеться кольорове
 REACT_FX['🎉'] = (el, x, y) => {
