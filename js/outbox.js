@@ -53,12 +53,22 @@ export function undoRate(qid) {
   return true;
 }
 
+// SOS: повтор того самого сигналу (той самий id) не дублює його в черзі
+const sameSos = (x, item) => item.kind === 'sos' && x.kind === 'sos' && x.body?.id === item.body?.id;
+export const sosWaits = (id) => read().some((x) => x.kind === 'sos' && x.body?.id === id);
+
+// «Отбой», поки сигнал не дійшов: прибираємо його з черги; якщо він уже летить чи дійшов без відповіді — відбій піде слідом
+export function recallSos(id) {
+  write(read().filter((x) => x.qid === sending || !(x.kind === 'sos' && x.body?.id === id)));
+  enqueue({ qid: newCid(), kind: 'sos-ok', path: `sos/${id}/ok`, side: DATA.side, at: Date.now(), method: 'POST' });
+}
+
 const changed = () => document.dispatchEvent(new CustomEvent('radovalka:outbox'));
 
 function enqueue(item) {
   // Відмітка й «Люблю тебя» — лише останні: дві однакові з черги нічого не додають
   // Відповідь на ту саму ідею — теж лише остання (path у кожної свій)
-  const list = read().filter((x) => !(['checkin', 'love'].includes(item.kind) && x.kind === item.kind && x.side === item.side) && !sameVote(x, item) && !sameCoupon(x, item));
+  const list = read().filter((x) => !(['checkin', 'love'].includes(item.kind) && x.kind === item.kind && x.side === item.side) && !sameVote(x, item) && !sameCoupon(x, item) && !sameSos(x, item));
   write([...list, item]);
   changed();
   schedule(0);
@@ -72,6 +82,7 @@ export async function deliver(kind, path, body, method = 'POST', extra = {}) {
     const r = await send(path, method, item.body, { timeout: TIMEOUT });
     // Стара відповідь на цю ідею в черзі вже не потрібна — не має перекрити свіжу
     if (kind === 'plan-vote') write(read().filter((x) => !sameVote(x, item)));
+    if (kind === 'sos') write(read().filter((x) => !sameSos(x, item)));
     return r;
   } catch (e) {
     if (!offline(e)) throw e;

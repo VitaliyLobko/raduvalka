@@ -2,7 +2,8 @@
 // під вітрилами-сердечками, його нічне бірюзове з місячною доріжкою й корабликами під золотими вітрилами з ліхтариком.
 // Розстановка без перетягування, постріли, потоплення, записки. Стан гри й черга — у duel.js; тут лише те, що видно.
 // Анімації — лише transform/opacity (Web Animations API чи CSS), без filter; reduceMotion — без руху
-import { h, reduceMotion, sky, toast } from './ui.js';
+import { h, reduceMotion, sky, toast, ribbon, LINE_IC } from './ui.js';
+import { writeDecor } from './depth.js';
 import { sfx } from './sound.js';
 
 export const W = 6;
@@ -423,7 +424,7 @@ function flip(el, old, turn = 0) {
     { duration: 460, easing: 'ease-in-out' });
 }
 
-// Розстановка: «🎲 Расставить» — нова випадкова, тап по кораблику — повернути; під полем — записки (необов'язково)
+// Розстановка: «Расставить» — нова випадкова, тап по кораблику — повернути; записки (необов'язково) — на своєму екрані
 export function placer(world) {
   let ships = randomFleet();
   const notes = FLEET.map(() => '');
@@ -503,7 +504,7 @@ export function placer(world) {
         if (!next) {
           if (!reduceMotion) el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 260 });
           // Повернутому ніде немає місця (поле тісне) — кажемо, що робити, а не мовчки трусимось
-          toast('Повёрнутому тут негде встать — нажми «🎲 Расставить» или поверни соседа');
+          toast('Повёрнутому тут негде встать — нажми «Расставить» или поверни соседа');
           return;
         }
         ships = next;
@@ -515,16 +516,16 @@ export function placer(world) {
     });
   };
   paint();
-  const dice = h('button', { type: 'button', class: 'btn bs-dice', onclick: () => {
+  const dice = h('button', { type: 'button', class: 'bs-link bs-dice', onclick: () => {
     const old = [...board.querySelectorAll('.bs-ship')].map((s) => s.getBoundingClientRect());
     ships = randomFleet();
     paint();
     board.querySelectorAll('.bs-ship').forEach((s, k) => flip(s, old[k]));
-  } }, '🎲 Расставить');
+  } }, h('span', { 'aria-hidden': 'true', html: LINE_IC.games }), 'Расставить');
   // Записки: поле на кожен корабель; готові варіанти — у поле, де курсор (чи в перше порожнє)
   let focus = null;
   const inputs = FLEET.map((len, k) => {
-    const inp = h('input', { type: 'text', class: 'duel-own bs-note-input', maxlength: '120', placeholder: 'Записка — если хочешь', 'aria-label': `Записка в кораблик на ${len}` });
+    const inp = h('input', { type: 'text', class: 'craft-line is-small bs-note-input', maxlength: '120', placeholder: 'Записка', 'aria-label': `Записка в кораблик на ${len}` });
     inp.addEventListener('focus', () => { focus = k; });
     inp.addEventListener('input', () => { notes[k] = inp.value; });
     return inp;
@@ -540,14 +541,14 @@ export function placer(world) {
   };
   // Готові записки — за темами: вкладки й варіанти обраної
   const ideas = h('div', { class: 'bs-ideas', role: 'group', 'aria-label': 'Готовые записки' });
-  const tabs = h('div', { class: 'bs-idea-tabs', role: 'group', 'aria-label': 'Темы записок' });
+  const tabs = h('div', { class: 'mk-chips bs-idea-tabs', role: 'group', 'aria-label': 'Темы записок' });
   let theme = 0;
   const pick = (i) => {
     theme = i;
     tabs.querySelectorAll('.bs-idea-tab').forEach((t, j) => t.setAttribute('aria-pressed', String(j === i)));
     ideas.replaceChildren(...[...NOTE_SETS[i][1]].sort(() => Math.random() - 0.5).slice(0, 6).map((t) => h('button', { type: 'button', class: 'bs-idea', onclick: () => put(t) }, t)));
   };
-  tabs.append(...NOTE_SETS.map(([name], i) => h('button', { type: 'button', class: 'bs-idea-tab', 'aria-pressed': 'false', onclick: () => pick(i) }, name)));
+  tabs.append(...NOTE_SETS.map(([name], i) => h('button', { type: 'button', class: 'mk-chip bs-idea-tab', 'aria-pressed': 'false', onclick: () => pick(i) }, name)));
   pick(0);
   const rows = FLEET.map((len, k) => h('label', { class: 'bs-note-row' }, h('span', { class: `bs-note-ship is-${world}`, 'aria-hidden': 'true', style: `--len:${len}`, html: shipSvg(world, shipCells(0, len, false)) }), inputs[k],
     // Кубик — випадкова записка з обраної теми, якої ще немає в інших корабликах
@@ -557,11 +558,41 @@ export function placer(world) {
       if (!free.length) return;
       focus = k;
       put(free[Math.floor(Math.random() * free.length)]);
-    } }, '🎲')));
+    } }, h('span', { 'aria-hidden': 'true', html: LINE_IC.games }))));
+  // Записки — окреме вікно: «Назад» і Esc закривають лише його; поля живуть тут, тож написане не губиться
+  const they = world === 'vona' ? 'он' : 'она';
+  const count = h('span', { class: 'bs-mail-n' });
+  const written = () => { count.textContent = `${notes.filter((n) => n.trim()).length} из ${FLEET.length}`; };
+  written();
+  const noteCard = h('div', { class: 'craft-paper craft-card' }, ...rows, tabs, ideas);
+  let shut = () => {};
+  let ribboned = false;
+  const openNotes = () => {
+    const close = () => { document.removeEventListener('keydown', onKey, true); sheet.remove(); shut = () => {}; written(); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); } };
+    const sheet = h('div', { class: 'sheet sheet-full sheet-craft bs-notes', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Записки в корабликах' },
+      writeDecor(),
+      h('div', { class: 'sheet-inner' },
+        h('div', { class: 'write-head' }, h('h2', {}, 'Записки'), h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕')),
+        noteCard,
+        h('p', { class: 'hint duel-hint' }, `Спрячь в кораблики записки: ${they} прочитает, когда потопит. Можно и без них.`),
+        h('div', { class: 'sheet-actions' }, h('button', { type: 'button', class: 'btn btn-primary', onclick: close }, 'Готово'))));
+    shut = close;
+    focus = null;
+    document.addEventListener('keydown', onKey, true);
+    document.body.append(sheet);
+    if (!ribboned) { ribboned = true; ribbon(tabs); }
+  };
   return {
     board,
-    tools: h('div', { class: 'bs-tools' }, dice, h('span', { class: 'bs-turn-hint' }, '↻ Тап — повернуть, потяни — переставить')),
-    notes: [h('p', { class: 'hint duel-hint' }, `Спрячь в кораблики записки — ${world === 'vona' ? 'он' : 'она'} прочитает, когда потопит.`), ...rows, tabs, ideas],
+    card: h('div', { class: 'craft-paper craft-card bs-card' },
+      h('div', { class: 'bs-tools' }, h('span', { class: 'bs-turn-hint' }, 'Тап — повернуть, потяни — сдвинуть'), dice),
+      h('button', { type: 'button', class: 'bs-mail', onclick: openNotes },
+        h('span', { 'aria-hidden': 'true', html: LINE_IC.env }),
+        h('span', { class: 'bs-mail-text' }, 'Записки в корабликах', h('small', {}, `${they === 'он' ? 'Он' : 'Она'} прочитает, когда потопит`)),
+        h('span', { class: 'bs-link' }, count, ' ›'))),
+    // Гру під вікном записок закрили чи перемалювали
+    shut: () => shut(),
     fleet: () => ships.map((s, k) => ({ cells: s.cells, note: notes[k].replace(/\s+/g, ' ').trim() || undefined })),
   };
 }

@@ -2984,10 +2984,6 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 @keyframes sos-wait { 50% { opacity: .25; } }
 @keyframes sos-seen-pop { 0% { transform: scale(.85); } 45% { transform: scale(1.08); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .sos-badge.is-wait::before, .sos-badge.is-new { animation: none; } }
-.sos-sheet .sos-line { margin: 0 0 10px; line-height: 1.35; }
-.sos-sheet .sos-line.is-bad { color: #C4283E; font-weight: 600; }
-[data-dark] .sos-sheet .sos-line.is-bad { color: #FF8A9A; }
-.sos-actions { flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) {
   .sos-slider.is-called { animation: none; }
   .sos-slider:not(.is-drag) .sos-thumb { transition: none; }
@@ -5085,24 +5081,10 @@ html.is-still .top-ok.is-asked::after { animation: none; }
 .bs-final-sub { font-size: .875rem; opacity: .8; }
 .bs-final-bit { position: absolute; bottom: 8%; z-index: 5; font-style: normal; font-size: 1.3rem; line-height: 1; pointer-events: none; }
 /* Розстановка: кубик, підказка, записки з корабликами, готові варіанти за темами */
-.bs-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; margin-top: 12px; }
-.bs-dice { min-height: 44px; padding: 0 18px; font-weight: 700; }
-.bs-turn-hint { padding: 7px 12px; border-radius: 999px; background: color-mix(in srgb, var(--powder) 35%, transparent); color: var(--ink-soft); font-size: .8125rem; font-weight: 600; }
-[data-dark] .bs-turn-hint { background: rgba(255, 255, 255, .07); }
-.bs-note-row { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 14px; }
-.bs-note-row:focus-within { background: color-mix(in srgb, var(--powder) 30%, transparent); }
-[data-dark] .bs-note-row:focus-within { background: rgba(255, 255, 255, .06); }
 .bs-note-ship { display: grid; place-items: center start; min-height: 30px; }
 .bs-note-ship svg { display: block; width: calc(var(--len, 1) * 22px); height: auto; overflow: visible; }
-.bs-note-input { min-height: 42px; font-size: 1.15rem; }
-.bs-idea-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.bs-idea-tab { flex: none; padding: 6px 12px; border: 0; border-radius: 999px; background: none; color: var(--ink-soft); font: inherit; font-size: .8125rem; font-weight: 700; cursor: pointer; }
-.bs-idea-tab[aria-pressed="true"] { background: linear-gradient(135deg, #FF6FA3, #B24A7E); color: #fff; }
-[data-dark] .bs-idea-tab[aria-pressed="true"] { background: var(--star); color: var(--night); }
 .bs-ideas { display: flex; flex-wrap: wrap; gap: 6px; }
-.bs-idea { padding: 7px 11px; border: 1.5px solid var(--lavender); border-radius: 999px; background: var(--paper); color: inherit; font: inherit; font-size: .8125rem; text-align: left; }
 .bs-idea:active { transform: scale(.96); }
-[data-dark] .bs-idea { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .18); }
 @media (prefers-reduced-motion: reduce) {
   .bs-waves, .bs-sky i, .bs-glints i, .bs-moon, .bs-ship svg, .bs-flag, .bs-lamp, .bs-mark.is-fire, .bs-stage.is-aim .bs-board::after, .bs-status::before { animation: none !important; }
 }
@@ -5281,9 +5263,6 @@ html.is-still .bs-spark { animation: none; }
 .bs-score .bs-found-title { font-size: .75rem; }
 
 /* Кубик у рядку записки — випадкова з обраної теми */
-.bs-note-row { grid-template-columns: 72px 1fr auto; }
-.bs-note-dice { width: 40px; height: 40px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--lavender) 35%, transparent); font-size: 1.25rem; cursor: pointer; }
-[data-dark] .bs-note-dice { background: rgba(255, 255, 255, .08); }
 .bs-note-dice:active { transform: rotate(-20deg) scale(.92); }
 .bs-moon::after { inset: 0 18% 0; background: radial-gradient(50% 70% at 50% 0%, rgba(255, 236, 170, .2), rgba(255, 236, 170, .07) 55%, transparent 85%); }
 /* «Потоплено» корабликами: потоплені — кольорові, решта — бліді сірі */
@@ -9104,4 +9083,71 @@ button.tkt-l { cursor: pointer; border-radius: 20px 0 0 20px; }
   .gif-dock { padding-top: 6px; }
   .gif-dock > .me-front, .gif-card .gif-tools, .gif-card .mk-google-hint { display: none; }
   .gif-page { margin-bottom: 0; padding-bottom: 12px; }
+}
+
+/* «Нужна помощь»: три рядки стану, велика кнопка, дві менші */
+.sos-sheet { max-height: 100dvh; overflow-y: auto; }
+.sos-sheet .sheet-inner { display: flex; flex-direction: column; gap: 10px; }
+.sos-line { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent); font: 600 1rem/1.25 var(--ui); }
+.sos-line:last-child { border-bottom: 0; }
+.sos-line > b { margin-left: auto; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.sos-ic { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: color-mix(in srgb, currentColor 12%, transparent); }
+.sos-ic svg, .sos-big svg { display: block; width: 22px; height: 22px; }
+.sos-txt { flex: 1; min-width: 0; }
+.sos-txt small { display: block; margin-top: 1px; font-size: .8125rem; font-weight: 400; line-height: 1.3; opacity: .88; }
+.sos-line.is-ok .sos-ic { background: #1F8A4C; color: #fff; }
+.sos-line:is(.is-bad, .is-rec) .sos-ic { background: #C4283E; color: #fff; }
+.sos-line.is-bad { color: #B01F35; }
+[data-dark] .sos-line.is-bad { color: #FF9AA8; }
+.sos-bar { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: linear-gradient(#E0465A, #E0465A) 0 / calc(var(--p, 0) * 100%) 100% no-repeat color-mix(in srgb, currentColor 18%, transparent); }
+.sos-big { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 58px; padding: 0 16px; border: 0; border-radius: 29px; background: #1F8A4C; color: #fff; font: 700 1.1rem/1.15 var(--ui); cursor: pointer; }
+.sos-big.is-again { background: #C4283E; }
+.sos-big:active { transform: scale(.985); }
+.sos-big:disabled { opacity: .6; }
+.sos-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sos-two .btn { min-height: 50px; margin: 0; padding: 0 8px; font-size: .9375rem; line-height: 1.15; }
+.pin-lock ~ .call { z-index: 162; }
+
+/* «Морской бой»: розстановка на один екран, записки — на своєму */
+.is-placing .sheet-inner { flex: 1; }
+.duel-sheet.is-placing { display: flex; flex-direction: column; }
+.is-placing .sheet-inner { width: 100%; }
+.is-placing .duel-body { display: flex; flex: 1; flex-direction: column; gap: 10px; }
+.is-placing .duel-body > * { flex: none; margin-block: 0; }
+.is-placing .bs-board { width: min(100%, 340px, max(206px, calc(100dvh - 356px))); margin-inline: auto; }
+.is-placing .duel-go { margin-top: auto; min-height: 50px; }
+.is-placing .duel-hint { font-size: .8125rem; line-height: 1.3; }
+.is-placing .duel-cancel { padding: 6px 10px; margin-inline: auto; }
+.bs-stake { padding: 8px 12px; }
+.bs-stake .mk-chip, .bs-notes .bs-idea-tab { flex: none; white-space: nowrap; }
+.bs-stake-own { display: flex; align-items: center; gap: 10px; min-height: 38px; }
+.sheet.sheet-craft .bs-stake-own input.craft-line { flex: 1; min-height: 38px; }
+.bs-link { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--wax); font: 600 .875rem/1 var(--ui); white-space: nowrap; cursor: pointer; }
+.bs-link svg, .bs-mail > span > svg { display: block; width: 20px; height: 20px; }
+.bs-card { padding: 0 12px; }
+.bs-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bs-turn-hint { font: 400 .8125rem/1.25 var(--ui); color: var(--ink-soft); }
+.bs-mail { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 4px 0; border: 0; border-top: 1px dashed var(--lavender); background: none; color: inherit; font: 600 .9375rem/1.2 var(--ui); text-align: left; cursor: pointer; }
+.bs-mail-text { flex: 1; min-width: 0; }
+.bs-mail small { display: block; margin-top: 2px; color: var(--ink-soft); font-size: .78rem; font-weight: 400; }
+.bs-notes { z-index: 24; }
+.bs-note-row { display: grid; grid-template-columns: 62px 1fr 44px; align-items: center; gap: 8px; border-bottom: 1.5px solid var(--lavender); }
+.bs-note-row:focus-within { border-bottom-color: var(--wax); }
+.sheet.sheet-craft .bs-note-row input.craft-line { border-bottom: 0; }
+.bs-note-ship svg { width: calc(var(--len, 1) * 20px); }
+.bs-note-dice { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--wax); cursor: pointer; }
+.bs-note-dice svg { display: block; width: 22px; height: 22px; }
+.bs-notes .rib-wrap { margin-top: 10px; }
+.bs-idea-tab[aria-pressed="true"] { background: var(--plum); border-color: var(--plum); color: var(--on-plum); }
+.bs-ideas { margin-top: 8px; }
+.bs-idea { min-height: 36px; padding: 6px 12px; border: 1.5px solid var(--lavender); border-radius: 18px; background: none; color: inherit; font: 400 .8125rem/1.25 var(--ui); text-align: left; cursor: pointer; }
+.sos-two .btn:disabled { opacity: .5; }
+.is-placing .mk-ribbon, .bs-notes .mk-ribbon { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; touch-action: pan-x pan-y; }
+:is(.is-placing, .bs-notes) .mk-ribbon::-webkit-scrollbar { display: none; }
+@media (max-height: 720px) { .bs-ideas > :nth-child(n+5) { display: none; } }
+@media (max-height: 600px) {
+  .bs-ideas > :nth-child(n+4) { display: none; }
+  .is-placing .duel-body, .duel-sheet.is-placing .sheet-inner, .bs-notes .sheet-inner { gap: 6px; }
+  .bs-notes .duel-hint { font-size: .8125rem; line-height: 1.3; }
+  .is-placing .duel-cancel { padding: 2px 10px; }
 }

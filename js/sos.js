@@ -2,8 +2,8 @@
 // У другого — червона картка вгорі «Писем» з картою й голосом; у того, хто натиснув, — «увидел» і «Отбой»
 import { DATA, who } from './data.js';
 import { get, send, getBlob, placeOn, dialerPlaces } from './api.js';
-import { h, toast, cap, hhmm } from './ui.js';
-import { deliver, newCid } from './outbox.js';
+import { h, toast, cap, hhmm, LINE_IC } from './ui.js';
+import { deliver, newCid, recallSos, sosWaits } from './outbox.js';
 import { hasSecret, seal } from './seal.js';
 import { sosAlarm } from './sound.js';
 import { recType } from './voicemsg.js';
@@ -13,6 +13,7 @@ const REC_MAX = 30;
 const PLACE_EVERY = 30_000;
 const PLACE_MOVE = 25;
 const PLACE_FOR = 30 * 60_000;
+const PLACE_RETRY = 10_000;
 // Відстань між двома точками в метрах (гаверсинус)
 export function metres(a, b) {
   const R = 6371000;
@@ -98,62 +99,130 @@ export function sosSlider(onDone = openSos) {
   return track;
 }
 
-// Сигнал пішов — далі шторка: стан сигналу, місце, запис голосу
+// Рядок стану у шторці SOS: значок, текст, дрібний підпис, праворуч — ✓ чи час
+function sosLine(icon, text) {
+  const title = h('span', {}, text);
+  const sub = h('small', { hidden: true });
+  const end = h('b');
+  const el = h('div', { class: 'sos-line' }, h('span', { class: 'sos-ic', 'aria-hidden': 'true', html: LINE_IC[icon] }), h('div', { class: 'sos-txt' }, title, sub), end);
+  // state: '' | 'ok' | 'bad' | 'rec'
+  const set = (state, t, small = '', right = state === 'ok' ? '✓' : '') => {
+    el.className = `sos-line${state ? ` is-${state}` : ''}`;
+    title.textContent = t;
+    sub.hidden = !small;
+    sub.textContent = small;
+    end.textContent = right;
+  };
+  return { el, set };
+}
+const blob64 = (blob) => new Promise((res, rej) => {
+  const fr = new FileReader();
+  fr.onload = () => res(String(fr.result).split(',')[1] || '');
+  fr.onerror = rej;
+  fr.readAsDataURL(blob);
+});
+
+// Сигнал пішов — далі шторка: стан сигналу, місце, запис голосу, дзвінок
 export async function openSos() {
   const me = who();
   const id = newCid();
   const at = Date.now();
-  const lineSignal = h('p', { class: 'sos-line' }, '🚨 Отправляю сигнал…');
-  const linePlace = h('p', { class: 'sos-line' }, '📍 Ищу, где ты…');
-  const lineVoice = h('p', { class: 'sos-line' }, '🎙 Включаю микрофон…');
+  const lineSignal = sosLine('signal', 'Отправляю сигнал…');
+  const linePlace = sosLine('pin', 'Ищу, где ты…');
+  const lineVoice = sosLine('mic', 'Включаю микрофон…');
+  lineSignal.el.setAttribute('role', 'status');
+  const bar = h('i', { class: 'sos-bar', hidden: true });
+  lineVoice.el.querySelector('.sos-txt').append(bar);
+  const big = (cls, icon, text) => h('button', { type: 'button', class: `sos-big ${cls}` }, h('span', { 'aria-hidden': 'true', html: LINE_IC[icon] }), text);
+  const callBtn = big('is-call', 'tel', `Позвонить ${me.toWhom}`);
+  const againBtn = big('is-again', 'again', 'Отправить ещё раз');
+  againBtn.hidden = true;
   const stopBtn = h('button', { type: 'button', class: 'btn btn-primary', disabled: true }, 'Отправить голосовое');
   const okBtn = h('button', { type: 'button', class: 'btn' }, 'Отбой: всё хорошо');
-  const closeBtn = h('button', { type: 'button', class: 'btn' }, 'Закрыть');
+  const closeBtn = h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть' }, '✕');
   const backdrop = h('div', { class: 'backdrop' });
   const sheet = h('div', { class: 'sheet sos-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Нужна помощь' },
     h('div', { class: 'sheet-inner' },
-      h('h2', {}, 'Нужна помощь'),
-      lineSignal, linePlace, lineVoice,
-      h('p', { class: 'hint' }, `Если можешь — сразу позвони ${me.toWhom}.`),
-      h('div', { class: 'sheet-actions sos-actions' }, stopBtn, okBtn, closeBtn)));
+      h('div', { class: 'write-head' }, h('h2', {}, 'Нужна помощь'), closeBtn),
+      h('div', { class: 'sos-lines' }, lineSignal.el, linePlace.el, lineVoice.el),
+      callBtn, againBtn,
+      h('div', { class: 'sos-two' }, stopBtn, okBtn)));
   document.body.append(backdrop, sheet);
 
+  let up = false; // сигнал на сервері
+  let over = false; // «Отбой»: більше нічого не шлемо
+  let calling = false;
   let rec = null;
   let stream = null;
   let timer = null;
+  let voice = null; // записане, що ще не пішло
   const stopMic = () => { clearInterval(timer); stream?.getTracks().forEach((t) => t.stop()); stream = null; };
   let stopPlace = () => {};
-  const close = () => { if (rec?.state === 'recording') rec.stop(); stopMic(); stopPlace(); sheet.remove(); backdrop.remove(); loadSos(); };
-  closeBtn.addEventListener('click', close);
+  let pushPlace = () => {};
 
-  // 1. Сигнал — одразу, нічого не чекаючи
-  const signal = deliver('sos', 'sos', { id, at }).then((r) => {
-    if (r.queued) {
-      lineSignal.textContent = '❗ Нет связи — сигнал НЕ ушёл. Уйдёт сам, как появится интернет. Позвони, если можешь';
-      lineSignal.classList.add('is-bad');
+  // 1. Сигнал — одразу, нічого не чекаючи. Повтор — з тим самим id: сервер другого не створить
+  let attempt = null;
+  let queued = false; // чекає в черзі без зв'язку
+  const trySignal = () => {
+    if (up || over) return Promise.resolve(up);
+    if (attempt) return attempt;
+    againBtn.disabled = true;
+    lineSignal.set('', 'Отправляю сигнал…');
+    attempt = deliver('sos', 'sos', { id, at }).then((r) => {
+      if (r.queued) {
+        lineSignal.set('bad', 'Сигнал не ушёл', 'Нет связи. Уйдёт сам, как появится интернет. Можешь — звони обычным звонком');
+        return false;
+      }
+      up = true;
+      if (r.reaches) lineSignal.set('ok', 'Сигнал ушёл', `${cap(me.partner)} получит уведомление`);
+      else lineSignal.set('bad', 'Сигнал ушёл, но без уведомления', `У ${me.partner === 'она' ? 'неё' : 'него'} они выключены — увидит, когда откроет Радовалку. Позвони!`, '✓');
+      if (over) return true;
+      // Місце до «Отбоя» (до 8 год) — і коли шторку закрили чи телефон у кишені (на Android шле Звонилка)
+      import('./place.js').then((m) => m.sosShare(id)).catch(() => {});
+      pushPlace();
+      sendVoice();
+      return true;
+    }).catch(() => {
+      lineSignal.set('bad', 'Сигнал не ушёл', 'Нажми «Отправить ещё раз» или позвони');
       return false;
-    }
-    lineSignal.textContent = r.reaches
-      ? `🚨 Сигнал ушёл ✓ ${cap(me.partner)} получит уведомление`
-      : `🚨 Сигнал ушёл ✓ Но у ${me.partner === 'она' ? 'неё' : 'него'} выключены уведомления — увидит, когда откроет Радовалку. Позвони!`;
-    if (!r.reaches) lineSignal.classList.add('is-bad');
-    // Місце до «Отбоя» (до 8 год) — і коли шторку закрили чи телефон у кишені (на Android шле Звонилка)
-    import('./place.js').then((m) => m.sosShare(id)).catch(() => {});
-    return true;
-  }).catch(() => {
-    lineSignal.textContent = '❗ Сигнал не ушёл. Попробуй ещё раз или позвони';
-    lineSignal.classList.add('is-bad');
-    return false;
-  });
+    }).finally(() => {
+      attempt = null;
+      queued = !up && sosWaits(id);
+      againBtn.hidden = up;
+      againBtn.disabled = false;
+      callBtn.hidden = queued;
+    });
+    return attempt;
+  };
+  // Черга віднесла сигнал сама — питаємо сервер тим самим id і оновлюємо рядок
+  const onOutbox = () => { if (queued && !up && !attempt && !sosWaits(id)) trySignal(); };
+  document.addEventListener('radovalka:outbox', onOutbox);
+  againBtn.addEventListener('click', trySignal);
+  trySignal();
+
+  // Закрили посеред запису — сказане все одно йде (крім «Отбоя»)
+  const close = () => {
+    if (rec?.state === 'recording') rec.stop();
+    stopMic();
+    stopPlace();
+    document.removeEventListener('radovalka:outbox', onOutbox);
+    sheet.remove();
+    backdrop.remove();
+    loadSos();
+  };
+  closeBtn.addEventListener('click', close);
 
   okBtn.addEventListener('click', async () => {
     okBtn.disabled = true;
-    if (!(await signal)) { close(); return; }
+    over = true;
+    if (attempt) await attempt;
+    if (!up) { recallSos(id); toast('Отбой ❤️'); close(); return; }
     try {
       await send(`sos/${id}/ok`, 'POST');
       toast('Отбой отправлен ❤️');
       close();
     } catch {
+      over = false;
       okBtn.disabled = false;
       toast('Не отправилось — нет связи');
     }
@@ -167,23 +236,25 @@ export async function openSos() {
     let sending = false;
     let later = 0;
     const push = async () => {
-      if (sending || !pending || !sheet.isConnected) return;
+      if (sending || !pending || over || !sheet.isConnected) return;
+      if (!up) { linePlace.set('', 'Место найдено', 'Уйдёт вместе с сигналом'); return; }
       const p = pending;
       pending = null;
       sending = true;
       try {
-        if (!(await signal)) { linePlace.textContent = '📍 Место есть, но без связи не ушло'; return; }
         // Із секретом — одним зашифрованим рядком: сервер не знає, де ти
         await send(`sos/${id}`, 'PUT', hasSecret() ? { loc: await seal(JSON.stringify({ lat: p.lat, lon: p.lon, acc: p.acc })) } : { lat: p.lat, lon: p.lon, acc: p.acc });
         const first = !last;
         last = { ...p, t: Date.now() };
-        linePlace.classList.remove('is-bad');
-        linePlace.textContent = first ? `📍 Место ушло ✓ (±${p.acc} м), ${placeOn() && hasSecret() && dialerPlaces() ? 'будет обновляться до «Отбоя»' : 'обновляется, пока Радовалка открыта'}`
-          : `📍 Место обновлено в ${hhmm(last.t)} ✓ (±${p.acc} м)`;
+        const how = placeOn() && hasSecret() && dialerPlaces() ? 'обновляется до «Отбоя»' : 'обновляется, пока Радовалка открыта';
+        linePlace.set('ok', first ? 'Место ушло' : `Место обновлено в ${hhmm(last.t)}`, `±${p.acc} м, ${how}`);
       } catch {
-        if (!last) linePlace.textContent = '📍 Место не ушло — нет связи';
+        pending ||= p;
+        if (!last) linePlace.set('bad', 'Место не ушло', 'Нет связи, пробую ещё');
+        if (sheet.isConnected) { clearTimeout(later); later = setTimeout(push, PLACE_RETRY); }
       } finally { sending = false; }
     };
+    pushPlace = push;
     const watch = navigator.geolocation.watchPosition((pos) => {
       const p = { lat: pos.coords.latitude, lon: pos.coords.longitude, acc: Math.round(pos.coords.accuracy) };
       if (last && !(metres(last, p) >= PLACE_MOVE || p.acc * 2 <= last.acc)) return;
@@ -192,61 +263,77 @@ export async function openSos() {
       clearTimeout(later);
       if (wait > 0) later = setTimeout(push, wait); else push();
     }, (e) => {
-      if (last) return;
-      linePlace.textContent = e.code === 1 ? '📍 Место не получилось: нет разрешения или GPS' : '📍 Ищу место… (GPS пока молчит)';
-      if (e.code === 1) linePlace.classList.add('is-bad');
+      if (last || pending) return;
+      if (e.code === 1) linePlace.set('bad', 'Место не получилось', 'Нет разрешения или выключен GPS');
+      else linePlace.set('', 'Ищу место…', 'GPS пока молчит');
     }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
-    stopPlace = () => { navigator.geolocation.clearWatch(watch); clearTimeout(later); clearTimeout(placeEnd); };
     const placeEnd = setTimeout(() => stopPlace(), PLACE_FOR);
+    stopPlace = () => { navigator.geolocation.clearWatch(watch); clearTimeout(later); clearTimeout(placeEnd); };
   } else {
-    linePlace.textContent = '📍 Телефон не даёт место';
+    linePlace.set('bad', 'Телефон не даёт место');
   }
 
-  // 3. Голос — запис до 30 с, «Отправить голосовое» — раніше
+  // 3. Голос — запис до 30 с, «Отправить голосовое» — раніше; без зв'язку чекає сигналу
+  let voiceBusy = false;
+  async function sendVoice() {
+    if (!voice || voiceBusy || over) return;
+    stopBtn.disabled = true;
+    if (!up) { lineVoice.set('', 'Голосовое записано', 'Уйдёт вместе с сигналом'); return; }
+    voiceBusy = true;
+    lineVoice.set('', 'Отправляю голосовое…');
+    try {
+      await send(`sos/${id}`, 'PUT', { audio: { type: voice.type.split(';')[0], data: await blob64(voice) } }, { timeout: 30000 });
+      voice = null;
+      lineVoice.set('ok', 'Голосовое ушло');
+    } catch {
+      lineVoice.set('bad', 'Голосовое не ушло', 'Нет связи. Нажми «Отправить голосовое» ещё раз');
+      stopBtn.disabled = false;
+    } finally { voiceBusy = false; }
+  }
+  stopBtn.addEventListener('click', () => { if (rec?.state === 'recording') rec.stop(); else sendVoice(); });
+
+  // Мікрофон один: спершу дописуємо й шлемо голосове, тоді дзвонимо
+  callBtn.addEventListener('click', async () => {
+    if (!DATA.checkins?.theirsStorm) {
+      calling = true;
+      if (rec?.state === 'recording') rec.stop();
+      else if (!rec) lineVoice.set('', 'Без голосового', 'Ты звонишь');
+      stopMic();
+    }
+    try { (await import('./call.js')).startCall({ voice: true, sos: true }); } catch { toast('Не получилось начать звонок'); }
+  });
+
   try {
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('no mic');
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    if (!sheet.isConnected) { stopMic(); return; }
+    if (!sheet.isConnected || calling) { stopMic(); return; }
     const type = recType();
     rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32000 });
     const parts = [];
     rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
-    rec.onstop = async () => {
+    rec.onstop = () => {
       stopMic();
+      bar.hidden = true;
       stopBtn.disabled = true;
-      if (!sheet.isConnected || !parts.length) return;
-      const blob = new Blob(parts, { type: rec.mimeType || type || 'audio/webm' });
-      lineVoice.textContent = '🎙 Отправляю голосовое…';
-      if (!(await signal)) { lineVoice.textContent = '🎙 Без связи голосовое не ушло'; return; }
-      try {
-        const data = await new Promise((res, rej) => {
-          const fr = new FileReader();
-          fr.onload = () => res(String(fr.result).split(',')[1] || '');
-          fr.onerror = rej;
-          fr.readAsDataURL(blob);
-        });
-        await send(`sos/${id}`, 'PUT', { audio: { type: blob.type.split(';')[0], data } }, { timeout: 30000 });
-        lineVoice.textContent = '🎙 Голосовое ушло ✓';
-      } catch {
-        lineVoice.textContent = '🎙 Голосовое не ушло — нет связи';
-        lineVoice.classList.add('is-bad');
-      }
+      if (over || !parts.length) return;
+      voice = new Blob(parts, { type: rec.mimeType || type || 'audio/webm' });
+      sendVoice();
     };
     rec.start(1000);
     const t0 = Date.now();
     stopBtn.disabled = false;
+    bar.hidden = false;
     const tick = () => {
-      const s = Math.floor((Date.now() - t0) / 1000);
-      lineVoice.textContent = `🎙 Говори: запись 0:${String(s).padStart(2, '0')} из 0:${REC_MAX}`;
+      const s = Math.min(REC_MAX, Math.floor((Date.now() - t0) / 1000));
+      lineVoice.set('rec', 'Говори, я записываю', '', `0:${String(s).padStart(2, '0')}`);
+      bar.style.setProperty('--p', String(s / REC_MAX));
       if (s >= REC_MAX && rec.state === 'recording') rec.stop();
     };
     tick();
     timer = setInterval(tick, 500);
-    stopBtn.addEventListener('click', () => { if (rec.state === 'recording') rec.stop(); });
   } catch {
     stopMic();
-    lineVoice.textContent = '🎙 Микрофон не включился — нет разрешения';
-    lineVoice.classList.add('is-bad');
+    if (!calling) lineVoice.set('bad', 'Микрофон не включился', 'Нет разрешения');
   }
 }
 

@@ -577,10 +577,11 @@ export async function resumeCall(call) {
 // «⛈️ Злюсь» у другого: дзвінок не піде (сервер теж не пустить)
 const stormSays = () => '⛈️ Идёт гроза';
 
-export async function startCall({ voice = false } = {}) {
+// sos — дзвінок із «Нужна помощь»: можна й поверх замка
+export async function startCall({ voice = false, sos = false } = {}) {
   if (cur) return;
   if (DATA.checkins?.theirsStorm) { toast(stormSays()); return; }
-  if (!ready()) return;
+  if (!(sos ? DATA.side : ready())) return;
   if (dialerOn()) { openDialer(voice ? 'voice' : 'video'); return; }
   if (!webCall()) { noDialer(); return; }
   if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) { toast('Этот браузер не умеет звонить'); return; }

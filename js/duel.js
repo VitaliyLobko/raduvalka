@@ -2,7 +2,8 @@
 // Камінь-ножиці: хід другого відкривається, коли сходили обидва; хрестики — по черзі, кожен хід видно
 import { DATA, who } from './data.js';
 import { get, send, getAltKey } from './api.js';
-import { h, toast, cap, reduceMotion } from './ui.js';
+import { h, toast, cap, reduceMotion, ribbon } from './ui.js';
+import { writeDecor } from './depth.js';
 import { burst, boardWin, boardLose, boardDraw } from './fx.js';
 import { sfx, swapInstruments } from './sound.js';
 import { petFileImg } from './icons.js';
@@ -83,6 +84,7 @@ export async function openDuel({ game = 'rps' } = {}) {
   const title = h('h2', {}, gameName(game));
   const close = () => {
     clearInterval(open?.timer);
+    placing(null);
     const was = actAs;
     playAs(false);
     open = null;
@@ -108,7 +110,7 @@ export async function openDuel({ game = 'rps' } = {}) {
     title.textContent = gameName(kind);
     el.setAttribute('aria-label', GAMES[kind].name);
   };
-  open = { body, close, state: '', busy: false, timer: 0, gameId: null, kind: game, setKind, flip: () => { if (asMark) asMark.textContent = actAs ? '🎭 за неё' : '🪐 за себя'; } };
+  open = { el, body, close, state: '', busy: false, timer: 0, gameId: null, kind: game, setKind, flip: () => { if (asMark) asMark.textContent = actAs ? '🎭 за неё' : '🪐 за себя'; } };
   document.body.append(backdrop, el);
   document.addEventListener('keydown', onKey);
   body.append(h('p', { class: 'hint duel-hint' }, 'Загружаю…'));
@@ -139,9 +141,23 @@ async function refresh(first = false, flipped = false) {
   show(r.duel || last, !r.duel && !last);
 }
 
+// Розстановка флоту — на папері з прикрасами, як інші редактори; решта гри — звичайна шторка. null — розстановку прибрано
+let placed = null;
+function placing(fleet) {
+  placed?.shut();
+  placed = fleet;
+  const el = open?.el;
+  if (!el) return;
+  el.classList.toggle('sheet-craft', !!fleet);
+  el.classList.toggle('is-placing', !!fleet);
+  el.querySelector(':scope > .write-decor')?.remove();
+  if (fleet) { el.prepend(writeDecor()); el.scrollTop = 0; }
+}
+
 // g — гра (чинна чи щойно дограна) або null; fresh — одразу «новий спор»
 async function show(g, fresh) {
   const { body } = open;
+  placing(null);
   open.gameId = fresh || !g ? null : g.id;
   if (fresh || !g) { open.bsShown = null; open.setKind(open.kind); body.replaceChildren(...setup()); return; }
   // «Сыграть ещё» після неї — та сама гра
@@ -261,6 +277,25 @@ function movesRow(onPick, picked = null) {
   return row;
 }
 
+// Ставка одним рядком: стрічка готових, остання — «Своя…»: замість стрічки поле, «Список» вертає назад
+function stakeCard({ own, sync, get, set }) {
+  own.className = 'craft-line is-small';
+  own.placeholder = 'Своя ставка…';
+  const chips = h('div', { class: 'mk-chips', role: 'radiogroup', 'aria-label': 'На что играем' });
+  const paint = () => chips.querySelectorAll('[data-k]').forEach((c) => c.setAttribute('aria-checked', String(c.dataset.k === get())));
+  const list = h('div', { class: 'bs-stake-list' }, chips);
+  const mine = h('div', { class: 'bs-stake-own', hidden: true }, own,
+    h('button', { type: 'button', class: 'bs-link', onclick: () => { own.value = ''; swap(false); choose('free'); } }, 'Список'));
+  const swap = (on) => { list.hidden = on; mine.hidden = !on; };
+  const choose = (k) => { set(k); paint(); sync(); };
+  chips.append(...Object.entries(PRESETS).map(([k, p]) => h('button', {
+    type: 'button', class: 'mk-chip', role: 'radio', 'aria-checked': String(k === get()), 'aria-label': p.label, 'data-k': k, onclick: () => choose(k),
+  }, `${p.icon} ${p.short}`)),
+  h('button', { type: 'button', class: 'mk-chip', onclick: () => { swap(true); choose(null); own.focus(); } }, 'Своя…'));
+  ribbon(chips);
+  return h('div', { class: 'craft-paper craft-card bs-stake' }, list, mine);
+}
+
 // Нова гра (тієї, що в open.kind): на що граємо (готове чи своє, спершу «Просто так») і одразу свій перший хід
 function setup() {
   let preset = 'free';
@@ -308,7 +343,7 @@ function setup() {
     c4: ['Ты — ', sym(mySex()), `, твой ход первый. Нужно четыре в ряд, можно и наискосок. Ничья — новая партия, начинает ${who().partner}.`],
     db: ['Ты — ', sym(mySex()), ', твой ход первый. Проводите черты по очереди: замкнёшь клетку — она твоя, и ходишь ещё. У кого больше клеток, тот и победил.'],
     mm: `16 карточек с нашими питомцами, 8 пар. За ход открываешь две: совпали — пара твоя, и ходишь ещё. Начинаешь ты, а ${who().partner} увидит открытые тобой карточки.`,
-    bs: `Поле 6×6, флот: 3, 2, 2 и 1 клетка. Попал — стреляешь ещё. Твой выстрел первый, а ${who().partner} расставит свой флот, когда примет вызов.`,
+    bs: 'Попал — стреляешь ещё. Твой выстрел первый.',
   };
   const hint = h('p', { class: 'hint duel-hint' }, ...[HINT[kind]].flat());
   const pick = h('div', { class: 'duel-pick' });
@@ -330,7 +365,8 @@ function setup() {
   };
   if (fleet) {
     sync();
-    return [block('На что играем', chips, own), block(`Расставь ${WORLD[DATA.side].ships}`, fleet.board, fleet.tools), block('Записки', ...fleet.notes), hint, go];
+    placing(fleet);
+    return [stakeCard({ own, sync, get: () => preset, set: (k) => { preset = k; } }), fleet.board, fleet.card, hint, go];
   }
   if (kind === 'mm') { sync(); return [block('На что играем', chips, own), hint, go]; }
   paintPick();
@@ -718,7 +754,7 @@ function bsAccept(g) {
       open.busy = false;
       go.disabled = false;
       if (e.status === 409) { toast('Эта игра уже закончилась или отменена'); open.state = ''; refresh(); return; }
-      toast(e.status === 400 ? 'Расстановка не подошла — нажми «🎲 Расставить»' : 'Не ушло — нет связи');
+      toast(e.status === 400 ? 'Расстановка не подошла — нажми «Расставить»' : 'Не ушло — нет связи');
       return;
     }
     document.dispatchEvent(new CustomEvent('radovalka:marked'));
@@ -728,9 +764,10 @@ function bsAccept(g) {
     open.state = '';
     show(r.duel, false);
   });
+  placing(fleet);
   open.body.replaceChildren(
-    h('p', { class: 'hint duel-hint' }, `${cap(who().partner)} ${theyDid('позвал', 'позвала')} в морской бой и уже ${theyDid('расставил', 'расставила')} флот. Расставь свой — первый выстрел за ${theyDid('ним', 'ней')}.`),
-    section(`Расставь ${WORLD[DATA.side].ships}`, fleet.board, fleet.tools), section('Записки', ...fleet.notes), go,
+    h('p', { class: 'hint duel-hint' }, `${cap(who().partner)} ${theyDid('позвал', 'позвала')} в бой: расставь ${WORLD[DATA.side].ships}. Первый выстрел за ${theyDid('ним', 'ней')}, попал — стреляешь ещё.`),
+    fleet.board, fleet.card, go,
     h('button', { type: 'button', class: 'duel-cancel', onclick: () => cancel(g) }, 'Отменить игру'));
 }
 
