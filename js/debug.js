@@ -288,6 +288,15 @@ function demoDrawing(dark) {
   return { v: 1, dark: dark ? 1 : 0, bg: null, s: [line(1, 28, 70, heart), line(4, 28, 3, (t) => [310, 330 + t * 40]), line(4, 28, 3, (t) => [490, 330 + t * 40]), line(4, 14, 22, (t) => [290 + 220 * t, 440 + 80 * Math.sin(t * 3.14)]), line(2, 14, 30, (t) => [140 + 520 * t, 820 + 26 * Math.sin(t * 18)])] };
 }
 
+// «2027» і сердечко — для бенгальського вогню
+function demoFire() {
+  const line = (color, q, dt = 26) => [color, 28, q.flatMap(([x, y], i) => [Math.round(x), Math.round(y), i ? dt : 0]), 'pen'];
+  const two = (x) => [[x, 250], [x + 6, 225], [x + 25, 200], [x + 50, 187], [x + 78, 187], [x + 102, 203], [x + 113, 230], [x + 107, 262], [x + 88, 295], [x + 62, 326], [x + 32, 360], [x + 2, 392], [x + 60, 389], [x + 122, 390]];
+  const zero = (x) => Array.from({ length: 21 }, (_, i) => { const a = -1.5 - i / 20 * 6.283; return [x + 62 + 56 * Math.cos(a), 290 + 102 * Math.sin(a)]; });
+  const seven = [[570, 200], [600, 198], [632, 196], [662, 195], [692, 194], [677, 226], [662, 260], [647, 294], [632, 330], [622, 362], [615, 395]];
+  const heart = Array.from({ length: 60 }, (_, i) => { const a = 0.05 + i / 59 * 6.18; return [400 + 208 * Math.sin(a) ** 3, 670 - 13 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))]; });
+  return { v: 1, dark: 1, bg: null, s: [line(2, two(105)), line(2, zero(258)), line(2, two(415)), line(2, seven), line(1, heart)] };
+}
 // Те саме пензлями: маркер, перо, блискітки, штампи
 function demoBrushes(dark) {
   const line = (color, w, n, kind, at, dt = () => 16) => [color, w, Array.from({ length: n + 1 }, (_, i) => [...at(i / n).map(Math.round), i ? Math.round(dt(i / n)) : 0]).flat(), kind];
@@ -321,6 +330,7 @@ function openChatShow() {
       })),
       aboutRow('✏️', 'Рисунок на глазах', 'Светлый лист: как рисунок появляется линия за линией', later(() => close(), () => viewDrawing(demoDrawing(false), 'proba', true))),
       aboutRow('🌙', 'Рисунок на тёмном листе', 'То же, линии светятся', later(() => close(), () => viewDrawing(demoDrawing(true), 'proba', true))),
+      aboutRow('🎇', 'Бенгальский огонь', 'Так она видит рисунок на тёмном листе с 15 декабря по 14 января', later(() => close(), () => viewDrawing(demoFire(), 'proba', true, true))),
       aboutRow('✨', 'Блёстки и штампы', 'Все кисти на светлом листе', later(() => close(), () => viewDrawing(demoBrushes(false), 'proba', true))),
       aboutRow('🌟', 'Блёстки на тёмном листе', 'То же, линии светятся', later(() => close(), () => viewDrawing(demoBrushes(true), 'proba', true)))),
     aboutGroup('Замёрзшее стекло',

@@ -2,6 +2,7 @@
 import { h, toast, reduceMotion, LINE_IC } from './ui.js';
 import { API, authFetch } from './api.js';
 import { openBlob } from './seal.js';
+import { newYear } from './icons.js';
 
 export const DRAW_TYPE = 'application/x-rad-draw';
 export const isDraw = (m) => m?.file?.t === DRAW_TYPE;
@@ -59,7 +60,7 @@ export function drawCard(m) {
   let busy = false;
   const word = (t) => { again.lastChild.textContent = t; };
   const rest = () => { showing.delete(m.id); word('ещё раз'); };
-  const play = () => { showing.set(m.id, card); word('рисует…'); p.play(rest); };
+  const play = () => { showing.set(m.id, card); word('рисует…'); p.play(rest, newYear() && !reduceMotion); };
   const start = async () => {
     if (p || busy) return;
     busy = true;
@@ -100,8 +101,8 @@ export function drawCard(m) {
 }
 
 const showDrawing = async (m) => viewDrawing(await drawingOf(m), m.id.slice(-6));
-// live — одразу малюється на очах (проба з «Отладки»)
-export async function viewDrawing(d, name, live = false) {
+// live — одразу малюється на очах, flame — з бенгальським вогнем (проби з «Отладки»)
+export async function viewDrawing(d, name, live = false, flame = newYear() && !reduceMotion) {
   const { painter, drawingBlob } = await import('./drawink.js');
   const canvas = h('canvas', { class: 'doodle-full', role: 'img', 'aria-label': 'Рисунок от руки' });
   const p = painter(canvas);
@@ -125,7 +126,7 @@ export async function viewDrawing(d, name, live = false) {
   const view = h('div', { class: 'photo-view feed-full', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Рисунок', onclick: close },
     h('div', { class: 'feed-full-frame' }, canvas),
     d.glass ? h('p', { class: 'doodle-wipe' }, 'Стекло можно протереть пальцем') : null,
-    h('div', { class: 'feed-full-acts' }, act('↻ Ещё раз', async () => { mine = null; if (d.glass) await p.set(own(), true); p.play(); }), act('⬇ Сохранить', async () => {
+    h('div', { class: 'feed-full-acts' }, act('↻ Ещё раз', async () => { mine = null; if (d.glass) await p.set(own(), true); p.play(undefined, flame); }), act('⬇ Сохранить', async () => {
       try {
         const url = URL.createObjectURL(await drawingBlob(d));
         const a = h('a', { href: url, download: `radovalka-risunok-${name}.jpg`, hidden: true });
@@ -139,6 +140,6 @@ export async function viewDrawing(d, name, live = false) {
   p.size(canvas.clientWidth);
   await p.set(own(), live);
   if (!view.isConnected) return;
-  if (live) p.play();
+  if (live) p.play(undefined, flame);
   view.querySelector('.photo-view-close').focus();
 }

@@ -1,5 +1,6 @@
 // Рисунок від руки: формат і малювання (екран — draw.js, картка в чаті — drawcard.js).
 // Дані: { v: 1, dark, bg, s: [[колір, товщина, [x, y, dt, …], пензель]] } — аркуш W×H, dt — мс від попередньої точки; колір −1 — гумка
+import { sparkler } from './drawfire.js';
 import { brush, isBrush, isTrail, sparksOf, drawSparks } from './drawbrush.js';
 
 export const W = 800;
@@ -16,6 +17,7 @@ const PAPER = { light: '#FFFDF8', dark: '#170F2B' };
 const REPLAY_MS = 5500;
 const GAP_MS = 140;
 const SHINE_MS = 1400;
+const FIRE_MS = 900;
 
 // Чуже може бути зіпсоване — лишаємо тільки те, що вміємо намалювати
 export function cleanDrawing(d) {
@@ -91,6 +93,7 @@ export function painter(canvas) {
   const direct = (s) => s[0] < 0 || (!pane && isTrail(s[3]));
   let sparks = [];
   let shown = [0, 0];
+  let fire = null;
   let raf = 0;
   const flat = () => {
     if (pane) {
@@ -111,6 +114,13 @@ export function painter(canvas) {
     x.drawImage(layer, 0, 0);
     if (live) { x.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); ink(x, live.s, d.dark, live.to, { open: true, st: steps(live.s) }); }
     if (sparks.length) { x.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); drawSparks(x, sparks, shown[0], shown[1], performance.now(), d.dark); }
+    if (fire) {
+      const [i, to] = shown;
+      const s = d.s[i];
+      const on = s && s[0] >= 0 && to > 0;
+      x.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      fire(x, on ? [s[2][to * 3 - 3], s[2][to * 3 - 2]] : null, on ? s[2] : null, to, performance.now());
+    }
   };
   const later = () => { raf ||= requestAnimationFrame(() => { raf = 0; flat(); }); };
   const scale = () => { l.setTransform(layer.width / W, 0, 0, layer.height / H, 0, 0); e.setTransform(layer.width / W, 0, 0, layer.height / H, 0, 0); };
@@ -156,11 +166,12 @@ export function painter(canvas) {
     // Лінія, яку ведуть зараз; гумку видно лише на шарі, тож вона стирає одразу
     drag(s) { if (direct(s)) { lay(s); live = null; } else live = { s }; later(); },
     commit(s) { live = null; lay(s); born[d.s.indexOf(s)] = performance.now(); later(); },
-    redraw() { live = null; sparks = []; born = []; frozen = 1; all(); flat(); },
-    stop() { cancelAnimationFrame(timer); timer = 0; if (live || api.playing) { api.playing = false; live = null; sparks = []; born = []; frozen = 1; all(); flat(); } },
+    redraw() { live = null; sparks = []; fire = null; born = []; frozen = 1; all(); flat(); },
+    stop() { cancelAnimationFrame(timer); timer = 0; if (live || api.playing) { api.playing = false; live = null; sparks = []; fire = null; born = []; frozen = 1; all(); flat(); } },
     playing: false,
     // Програти, як малювали: паузи між лініями короткі, довгий рисунок — швидше, разом не довше REPLAY_MS
-    play(done = () => {}) {
+    // flame — лінію веде бенгальський вогонь (лише темний аркуш)
+    play(done = () => {}, flame = false) {
       cancelAnimationFrame(timer);
       const times = d.s.map(([, , p]) => { let t = 0; const at = []; for (let i = 0; i < p.length; i += 3) { t += Math.min(120, Math.max(0, p[i + 2])); at.push(t); } return at; });
       const sum = times.reduce((n, a) => n + a.at(-1) + GAP_MS, 0) || 1;
@@ -169,7 +180,8 @@ export function painter(canvas) {
       let last = 0; let i = 0; let from = 0; const t0 = performance.now() + cold;
       born = d.s.map(() => Infinity); frozen = pane ? 0 : 1;
       sparks = pane ? [] : sparksOf(d.s); shown = [0, 0];
-      let tail = sparks.length ? SHINE_MS : 0;
+      fire = flame && d.dark && !pane ? sparkler() : null;
+      let tail = Math.max(sparks.length ? SHINE_MS : 0, fire ? FIRE_MS : 0);
       api.playing = true; live = null; all(0); flat();
       const step = (now) => {
         if (now < t0) { frozen = Math.max(0, 1 - (t0 - now) / cold); flat(); timer = requestAnimationFrame(step); return; }
@@ -179,7 +191,7 @@ export function painter(canvas) {
         // Домальовано — блискітки ще трохи іскрять
         if (i >= d.s.length && tail) { tail = Math.max(0, tail - (now - last)); last = now; shown = [i, 0]; flat(); timer = requestAnimationFrame(step); return; }
         last = now;
-        if (i >= d.s.length) { sparks = []; api.playing = false; live = null; flat(); done(); return; }
+        if (i >= d.s.length) { sparks = []; fire = null; api.playing = false; live = null; flat(); done(); return; }
         const to = times[i].filter((a) => a <= t - from).length;
         shown = [i, to];
         if (direct(d.s[i])) { if (to) lay(d.s[i], to); live = null; } else live = to ? { s: d.s[i], to } : null;
