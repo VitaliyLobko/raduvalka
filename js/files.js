@@ -5,6 +5,7 @@ import { seal, sealFile, openBlob, openDeep } from './seal.js';
 import { h, toast } from './ui.js';
 import { DATA } from './data.js';
 import { sexIcon } from './circle.js';
+import { DRAW_TYPE } from './drawcard.js';
 
 export const MAX_FILE = 25 * 1024 * 1024;
 
@@ -53,8 +54,9 @@ export async function sendFile(file, done, re = null, voice = null, circle = nul
   if (!file.size) { toast('Файл пустой'); return false; }
   if (file.size > MAX_FILE) { toast(`Файл ${fileSize(file.size)} — можно до 25 МБ`); return false; }
   const name = (file.name || 'файл').slice(0, 200);
+  const drawn = file.type === DRAW_TYPE;
   let xhr = null;
-  const bar = progress(name, () => xhr?.abort(), voice ? '🎤' : circle ? sexIcon(DATA.side) : '📎');
+  const bar = progress(name, () => xhr?.abort(), voice ? '🎤' : circle ? sexIcon(DATA.side) : drawn ? '✏️' : '📎');
   try {
     const [body, n, quote, w, p] = await Promise.all([
       sealFile(file),
@@ -88,7 +90,7 @@ export async function sendFile(file, done, re = null, voice = null, circle = nul
     const meme = await retryAuth(up);
     await openDeep(meme);
     DATA.memes = [meme, ...(DATA.memes || [])];
-    toast(voice ? 'Голосовое отправлено 🎤' : circle ? `Кружочек отправлен ${sexIcon(DATA.side)}` : 'Файл отправлен 📎');
+    toast(voice ? 'Голосовое отправлено 🎤' : circle ? `Кружочек отправлен ${sexIcon(DATA.side)}` : drawn ? 'Рисунок отправлен ✏️' : 'Файл отправлен 📎');
     done?.();
     return true;
   } catch (e) {

@@ -1,0 +1,169 @@
+// Екран «Рисунок»: світлий чи темний аркуш, фото під ним, кольори, товщина, гумка, скасування; чернетка лишається в телефоні
+import { DATA, who } from './data.js';
+import { h, toast, LINE_IC, lineIcon } from './ui.js';
+import { writeDecor } from './depth.js';
+import { painter, cleanDrawing, COLORS, WIDTHS, W, H } from './drawink.js';
+import { DRAW_TYPE } from './drawcard.js';
+
+const IC = {
+  rub: lineIcon('<path d="m4 15 9-10 7 6-8 9H8z"/><path d="m8.5 10 7 6M6 20h14"/>'),
+  undo: lineIcon('<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5.5 5.500 0 0 1 0 11H9"/>'),
+  moon: lineIcon('<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>'),
+};
+const NAMES = ['Тёмный', 'Розовый', 'Жёлтый', 'Зелёный', 'Голубой', 'Фиолетовый'];
+const draftKey = () => `radovalka:draw-draft:${DATA.side}`;
+// Точку ближче не беремо: менше даних, а лінія та сама
+const STEP = 3;
+
+// Фото під аркуш: обрізане по центру під W×H
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const i = new Image();
+    i.src = url;
+    await i.decode();
+    const c = h('canvas', { width: String(W), height: String(H) });
+    const k = Math.max(W / i.naturalWidth, H / i.naturalHeight);
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, W, H);
+    x.drawImage(i, (W - i.naturalWidth * k) / 2, (H - i.naturalHeight * k) / 2, i.naturalWidth * k, i.naturalHeight * k);
+    return c.toDataURL('image/jpeg', 0.82);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+export async function openDraw({ sent, re = null } = {}) {
+  if (document.querySelector('.doodle-sheet')) return;
+  let d = { v: 1, dark: 0, bg: null, s: [] };
+  try { d = cleanDrawing(JSON.parse(localStorage.getItem(draftKey()))); } catch { /* чернетки нема */ }
+  let color = 1;
+  let width = 1;
+  let rub = false;
+  let stroke = null;
+  let pid = null;
+  let lastT = 0;
+  let sending = false;
+
+  const canvas = h('canvas', { class: 'doodle-pad', 'aria-label': 'Лист для рисунка' });
+  const p = painter(canvas);
+  const go = h('button', { type: 'button', class: 'btn btn-primary' }, `Отправить ${who().toWhom}`);
+  const btn = (label, icon, run) => h('button', { type: 'button', class: 'doodle-tool', 'aria-label': label, title: label, html: icon, onclick: run });
+  const dots = COLORS.light.map((c, i) => h('button', { type: 'button', class: 'doodle-color', role: 'radio', 'aria-label': NAMES[i], onclick: () => { color = i; rub = false; paint(); } }));
+  const sizes = WIDTHS.map((w, i) => h('button', { type: 'button', class: 'doodle-tool doodle-size', role: 'radio', 'aria-label': ['Тонкая', 'Средняя', 'Толстая'][i], onclick: () => { width = i; paint(); } }, h('i', { style: `--d:${6 + i * 5}px` })));
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
+    const f = file.files[0];
+    file.value = '';
+    if (!f) return;
+    try { d.bg = await shrinkPhoto(f); await p.set(d); keep(); paint(); } catch { toast('Это фото не открылось'); }
+  } });
+  const photo = btn('Фото под рисунок', LINE_IC.gallery, async () => { if (!d.bg) { file.click(); return; } d.bg = null; await p.set(d); keep(); paint(); toast('Фото убрано'); });
+  const moon = btn('Тёмный лист', IC.moon, () => { d.dark = d.dark ? 0 : 1; p.redraw(); keep(); paint(); });
+  const eraser = btn('Ластик', IC.rub, () => { rub = !rub; paint(); });
+  const undo = btn('Отменить последнюю линию', IC.undo, () => { if (stroke) return; d.s.pop(); p.redraw(); keep(); paint(); });
+
+  // Чернетка: з фото може не влізти в сховище — тоді без нього
+  let keepT = 0;
+  const keepNow = () => {
+    clearTimeout(keepT); keepT = 0;
+    try {
+      if (!d.s.length && !d.bg) { localStorage.removeItem(draftKey()); return; }
+      try { localStorage.setItem(draftKey(), JSON.stringify(d)); } catch { localStorage.setItem(draftKey(), JSON.stringify({ ...d, bg: null })); }
+    } catch { /* сховище недоступне */ }
+  };
+  const keep = () => { clearTimeout(keepT); keepT = setTimeout(keepNow, 400); };
+
+  const paint = () => {
+    const pal = d.dark ? COLORS.dark : COLORS.light;
+    dots.forEach((b, i) => { b.style.setProperty('--c', pal[i]); b.setAttribute('aria-checked', String(!rub && i === color)); });
+    dots[0].setAttribute('aria-label', d.dark ? 'Белый' : NAMES[0]);
+    sizes.forEach((b, i) => b.setAttribute('aria-checked', String(i === width)));
+    moon.setAttribute('aria-pressed', String(!!d.dark));
+    eraser.setAttribute('aria-pressed', String(rub));
+    photo.setAttribute('aria-pressed', String(!!d.bg));
+    photo.setAttribute('aria-label', d.bg ? 'Убрать фото' : 'Фото под рисунок');
+    undo.disabled = !d.s.length;
+    go.disabled = sending || !d.s.some((s) => s[0] >= 0);
+  };
+
+  const add = (e) => {
+    const r = canvas.getBoundingClientRect();
+    const x = Math.round((e.clientX - r.left) / r.width * W);
+    const y = Math.round((e.clientY - r.top) / r.height * H);
+    const pts = stroke[2];
+    const n = pts.length;
+    if (n && Math.hypot(x - pts[n - 3], y - pts[n - 2]) < STEP) return;
+    const t = e.timeStamp || performance.now();
+    pts.push(x, y, n ? Math.max(0, Math.min(500, Math.round(t - lastT))) : 0);
+    lastT = t;
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (pid !== null || sending || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    pid = e.pointerId;
+    canvas.setPointerCapture?.(pid);
+    stroke = [rub ? -1 : color, WIDTHS[width] * (rub ? 2.4 : 1), []];
+    add(e);
+    p.drag(stroke);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== pid || !stroke) return;
+    const more = e.getCoalescedEvents?.() || [];
+    (more.length ? more : [e]).forEach(add);
+    p.drag(stroke);
+  });
+  const end = (e) => {
+    if (e.pointerId !== pid || !stroke) return;
+    d.s.push(stroke);
+    p.commit(stroke);
+    stroke = null;
+    pid = null;
+    keep();
+    paint();
+  };
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  const pad = h('div', { class: 'doodle-room' }, canvas);
+  const fit = () => {
+    const w = Math.floor(Math.min(pad.clientWidth, pad.clientHeight * W / H));
+    if (w < 1) return;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${Math.round(w * H / W)}px`;
+    p.size(w);
+  };
+  const ro = new ResizeObserver(fit);
+  const close = () => { if (sheet.isConnected) keepNow(); ro.disconnect(); sheet.remove(); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onHide); };
+  const onKey = (e) => {
+    if (e.key === 'Escape') close();
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !undo.disabled) { e.preventDefault(); undo.click(); }
+  };
+  const onHide = () => { if (document.visibilityState === 'hidden') keepNow(); };
+  go.addEventListener('click', async () => {
+    if (go.disabled) return;
+    sending = true;
+    paint();
+    keepNow();
+    const { sendFile } = await import('./files.js');
+    const ok = await sendFile(new File([JSON.stringify(d)], 'Рисунок', { type: DRAW_TYPE }), sent, re);
+    sending = false;
+    if (!ok) { paint(); return; }
+    d = { v: 1, dark: 0, bg: null, s: [] };
+    close();
+  });
+  const sheet = h('div', { class: 'sheet sheet-full sheet-craft doodle-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Рисунок' },
+    writeDecor(),
+    h('div', { class: 'sheet-inner' },
+      h('div', { class: 'write-head' }, h('h2', {}, 'Рисунок'), h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕')),
+      pad,
+      h('div', { class: 'craft-paper doodle-row', role: 'radiogroup', 'aria-label': 'Цвет' }, ...dots),
+      h('div', { class: 'craft-paper doodle-row' }, h('div', { class: 'doodle-sizes', role: 'radiogroup', 'aria-label': 'Толщина' }, ...sizes), photo, moon, eraser, undo, file),
+      h('div', { class: 'sheet-actions' }, go)));
+  document.addEventListener('keydown', onKey);
+  document.addEventListener('visibilitychange', onHide);
+  document.body.append(sheet);
+  paint();
+  await p.set(d);
+  fit();
+  ro.observe(pad);
+}

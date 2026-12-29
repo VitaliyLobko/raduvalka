@@ -31,6 +31,7 @@ const PLUS_IC = {
   camera: lineIcon('<path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/>'),
   circle: lineIcon('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/>'),
   gif: LINE_IC.gif,
+  draw: lineIcon('<path d="m4 20 1-4L16.500 4.500l3 3L8 19z"/><path d="m14 7 3 3M12 20.500c1.500-1.500 2.500 1 4.500-.3s2 .3 3.500.3"/>'),
   file: lineIcon('<path d="m20 11.5-7.8 7.8a5 5 0 0 1-7-7L13 4.5a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.7a1.7 1.7 0 0 1-2.3-2.3l7.1-7.1"/>'),
   later: LINE_IC.later,
   envelope: lineIcon('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/>'),
@@ -611,6 +612,7 @@ function openPlus() {
       ]),
       col('Прикрепить', [
         tile('gif', 'Гифка', () => { closePlus(); openGifs((gif) => composeGif(gif, sent, re), { onImage: (file) => composeMeme(file, sent, re) }); }),
+        DATA.files ? tile('draw', 'Рисунок', async () => { closePlus(); (await import('./draw.js')).openDraw({ re, sent }); }) : null,
         DATA.files ? fileTile('file', filePicker, 'Файл') : null,
         DATA.files && canRecord ? tile('circle', 'Кружок', async () => { closePlus(); (await import('./circlerec.js')).recordCircle({ re, sent }); }) : null,
         fileTile('camera', camera, 'Камера'),
