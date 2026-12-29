@@ -25,6 +25,7 @@ import { berryCard, berrySig, openBerry } from './berryfeed.js';
 import { loveConstellation } from './depth.js';
 import { bdayToday } from './theme.js';
 import { drawCard, isDraw } from './drawcard.js';
+import { roomy } from './roomy.js';
 import { voiceCard, isVoice, voiceSecs, mmss, holdToRecord, canRecord } from './voicemsg.js';
 import { MIC } from './voice.js';
 import { isCircle, circleCard, circleMark, circleFrom, sexIcon, sexMark } from './circle.js';
@@ -266,6 +267,7 @@ export function letterFeed(o) {
     if (reactWait.size) paintReactJump();
   }, { passive: true });
   const section = h('section', { class: 'feed', 'aria-label': 'Переписка' }, box, down, reactJump);
+  roomy(section, box);
   // Секцію ще не вставлено в сторінку — малюємо в неї примусово
   if (cache) draw(true);
   else foot.append(h('p', { class: 'mk-wait' }, 'Загружаю…'));
