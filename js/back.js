@@ -36,6 +36,23 @@ function closeLayer(n) {
   if (n.isConnected) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 }
 
+// Щипок збільшує всю сторінку. Якщо чат збільшили ще до фото, history.back() вертає той масштаб, і шапка з чатом
+// лишаються обрізаними — після фото вертаємо 1:1.
+// Прямого способу нема: maximum-scale=1 на мить стискає сторінку, далі щипок знову дозволено
+const viewport = document.querySelector('meta[name=viewport]');
+const VIEWPORT = viewport?.content;
+function unzoom() {
+  if (!viewport || !(window.visualViewport?.scale > 1.01)) return;
+  viewport.content = `${VIEWPORT}, maximum-scale=1`;
+  setTimeout(() => {
+    viewport.content = VIEWPORT;
+    // Без зміни розміру сторінки Chrome тримає стару межу, і щипок більше не працює
+    const root = document.documentElement.style;
+    root.paddingBottom = '1px';
+    requestAnimationFrame(() => requestAnimationFrame(() => { root.paddingBottom = ''; }));
+  }, 300);
+}
+
 export function initBack(showTab) {
   history.replaceState({ tab: HOME }, '');
   // Сторінку повернули з кешу браузера (bfcache) — вона могла бути іншою половиною чи до виходу: лише наново
@@ -49,6 +66,7 @@ export function initBack(showTab) {
         push({ layer: true });
       });
       r.removedNodes.forEach((n) => {
+        if (n.nodeType === 1 && n.matches('.photo-view, .tr-deck-view')) unzoom();
         const i = layers.indexOf(n);
         if (i < 0) return;
         // Закрили кнопкою — прибираємо і свій запис, щоб «Назад» не клацав уже порожнім
