@@ -89,7 +89,10 @@ const heard = new Set();
 // Кругла «↓» справа внизу: прокрутили вгору далі за пів екрана — до найновішого одним тапом
 let down = null;
 let reactJump = null;
-const sizes = new ResizeObserver(() => { if (stuck && box?.isConnected) box.scrollTop = box.scrollHeight; });
+// lowAt — де стояли, коли востаннє були внизу
+let lowAt = -1;
+const toLow = () => { box.scrollTop = box.scrollHeight; lowAt = box.scrollTop; };
+const sizes = new ResizeObserver(() => { if (stuck && box?.isConnected) toLow(); });
 // З app.js: open(l) — шторка листа; welcome() — привітальний лист-заготовка (або null); like/reply — для нього
 let ops = {};
 // Листи, розкриті з конверта, — цілим і після перемальовки; живе оновлення через них не стає (is-open — лише ручне розгортання)
@@ -253,9 +256,11 @@ export function letterFeed(o) {
   box = h('div', { class: 'feed-box' }, head, list, foot);
   down = h('button', { type: 'button', class: 'feed-down', hidden: true, 'aria-label': 'К последнему сообщению', onclick: toEnd }, '↓');
   reactJump = h('button', { type: 'button', class: 'feed-jump feed-react-jump', hidden: true, onclick: toReaction });
-  // Гортання рукою: дійшла донизу — знову прилипли
+  // Гортання: дійшла донизу — знову прилипли; з місця не рушили, а внизу підросло фото — лишаємось прилиплі
   box.addEventListener('scroll', () => {
-    stuck = gap(box) < 40;
+    const low = gap(box) < 40;
+    if (low) lowAt = box.scrollTop;
+    stuck = low || (stuck && Math.abs(box.scrollTop - lowAt) <= 1);
     paintDown();
     if (reactWait.size) paintReactJump();
   }, { passive: true });
@@ -367,7 +372,8 @@ function keepPlace(more) {
   const top = box.isConnected ? box.scrollTop : fromTop;
   return () => requestAnimationFrame(() => {
     if (!box.isConnected) return;
-    if (more || was < 40) box.scrollTop = box.scrollHeight - box.clientHeight - (more ? was : 0);
+    if (!more && was < 40) toLow();
+    else if (more) box.scrollTop = box.scrollHeight - box.clientHeight - was;
     else box.scrollTop = top;
   });
 }
@@ -457,7 +463,8 @@ function draw(force = false, older = false) {
     const live = arrived.type === 'out' && Date.now() - (arrived.l.created || arrived.at) < 60000 ? liveOf(plain(arrived.l.text)) : null;
     if (live) setTimeout(() => reactFx(rows.get(arrived.key)?.el.querySelector('.feed-bubble'), live), 350);
   }
-  paintDown();
+  // У кадрі, слідом за restore: одразу після вставки рядків це зайвий повний перерахунок розкладки
+  requestAnimationFrame(paintDown);
   // Прийшло від другого — шкатулка. «Пішло» грає сама відправка (тут своє могло й не стати найновішим)
   if (fromThem) sfx('letter', 0, 'them');
   // Новий лист від другого — курʼєр підбігає до нього
@@ -1071,8 +1078,8 @@ function showFound(found) {
   if (idx >= limit) limit = idx + 3;
   openDay(dayTitle(found.at));
   draw(false, true);
-  // Після того, як draw поверне прокрутку на місце, — до знайденого, і воно коротко світиться
-  setTimeout(() => {
+  // Після того, як draw поверне прокрутку на місце (його кадр — раніше за наш), — до знайденого, і воно коротко світиться
+  requestAnimationFrame(() => setTimeout(() => {
     const row = rows.get(found.key)?.el;
     if (!row?.isConnected) return;
     stuck = false;
@@ -1084,7 +1091,7 @@ function showFound(found) {
     void b.offsetWidth;
     b.classList.add('is-found');
     setTimeout(() => b.classList.remove('is-found'), 1800);
-  }, 60);
+  }, 60));
 }
 
 // ── Пошук по листах: лише те, що й так видно в чаті, — тексти листів і підписи до фото й гіфок.

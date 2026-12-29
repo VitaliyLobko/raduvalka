@@ -46,7 +46,9 @@ const tone = (t) => {
 // М'яка S-крива контрасту (0→0, 1→1)
 const sig = (t) => 1 / (1 + Math.exp(-4.5 * (t - 0.5)));
 const curve = (t) => (sig(t) - sig(0)) / (sig(1) - sig(0));
-async function engrave(src) {
+// Точок ~150 тисяч, а відтінків яскравості мало: криву й тони рахуємо таблицями, не для кожної точки
+const TONE_N = 1023;
+export async function engrave(src) {
   const img = new Image();
   img.src = src;
   await img.decode();
@@ -60,23 +62,26 @@ async function engrave(src) {
   x.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, n, n);
   const d = x.getImageData(0, 0, n, n);
   const a = d.data;
-  const lum = (i) => 0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2];
+  const lums = new Uint8Array(n * n);
   const hist = new Uint32Array(256);
-  for (let i = 0; i < a.length; i += 4) hist[Math.round(lum(i))] += 1;
+  for (let p = 0, i = 0; i < a.length; p += 1, i += 4) { lums[p] = 0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2] + 0.5; hist[lums[p]] += 1; }
   const at = (share) => { let sum = 0; for (let v = 0; v < 256; v += 1) { sum += hist[v]; if (sum >= share * n * n) return v; } return 255; };
   const lo = at(0.01);
   const hi = at(0.99);
-  for (let i = 0; i < a.length; i += 4) {
-    const p = i / 4;
-    const dx = (p % n) / n - 0.5;
-    const dy = Math.floor(p / n) / n - 0.5;
-    const r = Math.sqrt(dx * dx + dy * dy) / 0.5;
-    const vignette = 1 - 0.55 * Math.max(0, r - 0.55) / 0.45;
-    const t = curve(Math.min(1, Math.max(0, (lum(i) - lo) / Math.max(1, hi - lo))) ** 0.85) * vignette;
-    const c3 = tone(t);
-    a[i] = c3[0];
-    a[i + 1] = c3[1];
-    a[i + 2] = c3[2];
+  const light = Float32Array.from({ length: 256 }, (_, v) => curve(Math.min(1, Math.max(0, (v - lo) / Math.max(1, hi - lo))) ** 0.85));
+  const tones = new Uint8ClampedArray((TONE_N + 1) * 3);
+  for (let k = 0; k <= TONE_N; k += 1) tones.set(tone(k / TONE_N), k * 3);
+  for (let y = 0, p = 0; y < n; y += 1) {
+    const dy = y / n - 0.5;
+    for (let col = 0; col < n; col += 1, p += 1) {
+      const dx = col / n - 0.5;
+      const r = Math.sqrt(dx * dx + dy * dy) / 0.5;
+      const vignette = r > 0.55 ? Math.max(0, 1 - 0.55 * (r - 0.55) / 0.45) : 1;
+      const k = Math.round(light[lums[p]] * vignette * TONE_N) * 3;
+      a[p * 4] = tones[k];
+      a[p * 4 + 1] = tones[k + 1];
+      a[p * 4 + 2] = tones[k + 2];
+    }
   }
   x.putImageData(d, 0, 0);
   return c.toDataURL('image/webp', 0.92);
@@ -89,6 +94,8 @@ export function polinaDeck() {
   deck = true;
   reader().then(async (r) => {
     if (!r?.imgs?.length) return;
+    // Картка Таро в чаті просить сорочку вже на старті — зачекаємо вільної миті
+    await new Promise((ok) => (window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 2500 }) : setTimeout(ok, 300)));
     const src = await engrave(pick(r.imgs)).catch(() => null);
     if (!src) return;
     document.documentElement.style.setProperty('--polina-back', `url("${src}")`);
