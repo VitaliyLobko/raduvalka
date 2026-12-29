@@ -33,7 +33,7 @@ export function captain({ shape, ring, spray, jolt }, el, x0, y) {
   move(flag, [[650, 'translateY(150px) scaleX(.15)', 0], [720, 'translateY(135px) scaleX(.5)', 1], [1250, 'translateY(-5px) scaleX(1)'], [1380, 'none'], [1750, 'skewY(-6deg) scaleX(.95)'], [2150, 'skewY(4deg)'], [2550, 'skewY(-6deg) scaleX(.95)'], [2950, 'skewY(4deg)'], [3350, 'skewY(-5deg) scaleX(.96)'], [LAST, 'skewY(3deg)']]);
   const bird = part('cp-bird', 240, 0, 40, 55, ART.parrot);
   move(bird, [[1950, 'translate(90px, -120px) rotate(-18deg)', 0], [2050, 'translate(66px, -90px) rotate(-18deg)', 1], [2450, 'translate(4px, -14px) rotate(-12deg)'], [2580, 'translate(0, 3px) scaleY(.93)'], [2680, 'none'], [2980, 'rotate(8deg)'], [3130, 'rotate(-6deg)'], [3280, 'none']], 'ease-out');
-  move(part('cp-wing', 0, 0, 40, 55, ART.wing, bird), [[1950, 'rotate(0)'], [2030, 'rotate(110deg)'], [2110, 'rotate(0)'], [2190, 'rotate(110deg)'], [2270, 'rotate(0)'], [2350, 'rotate(110deg)'], [2430, 'rotate(0)'], [2510, 'rotate(70deg)'], [2620, 'rotate(0)']]);
+  move(part('cp-wing', 0, 0, 40, 55, ART.wing, bird), [[1950, 'rotate(0)'], [2030, 'rotate(-110deg)'], [2110, 'rotate(0)'], [2190, 'rotate(-110deg)'], [2270, 'rotate(0)'], [2350, 'rotate(-110deg)'], [2430, 'rotate(0)'], [2510, 'rotate(-70deg)'], [2620, 'rotate(0)']]);
 
   // Пірат: присів, стрибнув, від пострілу здригнувся
   const body = part('cp-body', 116, 144, 124, 124);

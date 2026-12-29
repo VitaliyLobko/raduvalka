@@ -9235,7 +9235,7 @@ button.tkt-l { cursor: pointer; border-radius: 20px 0 0 20px; }
 .cp-mast::before { content: ''; position: absolute; left: -3px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFF1B8, #E0A534 60%, #A66A18); }
 .cp-flag { transform-origin: 100% 50%; }
 .cp-bird { transform-origin: 40% 80%; }
-.cp-wing { transform-origin: 18% 36%; }
+.cp-wing { transform-origin: 50% 38%; }
 .cp-barrel { transform-origin: 24% 55%; }
 .cp-fuse, .cp-flash { background: radial-gradient(circle, #fff 0 18%, #FFE27A 30%, #FF9A2E 55%, rgba(255, 110, 40, 0) 72%); border-radius: 50%; }
 .cp-smoke { border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, #DAD6E6 60%, rgba(200, 194, 216, 0) 74%); }
