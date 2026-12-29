@@ -67,7 +67,8 @@ export function drawCard(m) {
       const [{ painter }, d] = await Promise.all([import('./drawink.js'), drawingOf(m)]);
       const t = painter(canvas);
       t.size(canvas.clientWidth || 180);
-      card.classList.toggle('is-dark', !!d.dark);
+      card.classList.toggle('is-dark', !!d.dark && !d.glass);
+      card.classList.toggle('is-glass', !!d.glass);
       const show = !m.mine && !reduceMotion && !seen().includes(m.id);
       await t.set(d, show);
       p = t;
@@ -104,12 +105,27 @@ export async function viewDrawing(d, name, live = false) {
   const { painter, drawingBlob } = await import('./drawink.js');
   const canvas = h('canvas', { class: 'doodle-full', role: 'img', 'aria-label': 'Рисунок от руки' });
   const p = painter(canvas);
+  // Скло можна протерти пальцем: лише на цьому екрані, «Ещё раз» — знову замерзає
+  let mine = null;
+  const own = () => (now = { ...d, s: [...d.s] });
+  let now = null;
+  const spot = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 800, (e.clientY - r.top) / r.height * 1000, 0]; };
+  if (d.glass) {
+    canvas.classList.add('is-glass');
+    canvas.addEventListener('click', (e) => e.stopPropagation());
+    canvas.addEventListener('pointerdown', (e) => { if (p.playing || mine) return; canvas.setPointerCapture?.(e.pointerId); mine = [0, 46, spot(e)]; now.s.push(mine); p.drag(mine); });
+    canvas.addEventListener('pointermove', (e) => { if (!mine) return; (e.getCoalescedEvents?.() || [e]).forEach((q) => mine[2].push(...spot(q))); p.drag(mine); });
+    const up = () => { if (mine) p.commit(mine); mine = null; };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+  }
   const close = () => { p.stop(); view.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   const act = (text, run) => h('button', { type: 'button', class: 'feed-full-save', onclick: (e) => { e.stopPropagation(); run(e.currentTarget); } }, text);
   const view = h('div', { class: 'photo-view feed-full', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Рисунок', onclick: close },
     h('div', { class: 'feed-full-frame' }, canvas),
-    h('div', { class: 'feed-full-acts' }, act('↻ Ещё раз', () => p.play()), act('⬇ Сохранить', async () => {
+    d.glass ? h('p', { class: 'doodle-wipe' }, 'Стекло можно протереть пальцем') : null,
+    h('div', { class: 'feed-full-acts' }, act('↻ Ещё раз', async () => { mine = null; if (d.glass) await p.set(own(), true); p.play(); }), act('⬇ Сохранить', async () => {
       try {
         const url = URL.createObjectURL(await drawingBlob(d));
         const a = h('a', { href: url, download: `radovalka-risunok-${name}.jpg`, hidden: true });
@@ -121,7 +137,8 @@ export async function viewDrawing(d, name, live = false) {
   document.addEventListener('keydown', onKey);
   document.body.append(view);
   p.size(canvas.clientWidth);
-  await p.set(d, live);
+  await p.set(own(), live);
+  if (!view.isConnected) return;
   if (live) p.play();
   view.querySelector('.photo-view-close').focus();
 }

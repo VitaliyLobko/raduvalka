@@ -292,7 +292,16 @@ function demoDrawing(dark) {
 function openChatShow() {
   const stage = () => document.getElementById('screen');
   const show = (g) => reactFx(stage(), g);
-  const close = sheet('Чат', 'debug-sub', openDebug,
+  const photo = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
+    const f = photo.files[0];
+    if (!f) return;
+    try {
+      const bg = await (await import('./draw.js')).shrinkPhoto(f);
+      close();
+      viewDrawing({ ...demoDrawing(true), glass: 'photo', bg }, 'proba', true);
+    } catch { toast('Это фото не открылось'); }
+  } });
+  const close = sheet('Чат', 'debug-sub', openDebug, photo,
     h('h2', { class: 'title' }, 'Чат'),
     aboutGroup('Прислали',
       aboutRow('❄️', 'Снежок в меня', 'Как прилетит её снежок. Снег можно стереть пальцем', later(() => close(), () => show(SNOW))),
@@ -304,6 +313,10 @@ function openChatShow() {
       })),
       aboutRow('✏️', 'Рисунок на глазах', 'Светлый лист: как рисунок появляется линия за линией', later(() => close(), () => viewDrawing(demoDrawing(false), 'proba', true))),
       aboutRow('🌙', 'Рисунок на тёмном листе', 'То же, линии светятся', later(() => close(), () => viewDrawing(demoDrawing(true), 'proba', true)))),
+    aboutGroup('Замёрзшее стекло',
+      aboutRow('🎄', 'С огоньками', 'Замерзает, проступает рисунок, потом протри пальцем', later(() => close(), () => viewDrawing({ ...demoDrawing(true), glass: 'lights' }, 'proba', true))),
+      aboutRow('🌌', 'С сиянием', null, later(() => close(), () => viewDrawing({ ...demoDrawing(true), glass: 'aurora' }, 'proba', true))),
+      aboutRow('🖼', 'С фото', 'Выбери любое фото из галереи — оно никуда не уйдёт', () => photo.click())),
     h('h3', { class: 'about-group-title' }, 'Живые смайлы — тапни любой'),
     h('div', { class: 'emo-cells debug-live' }, ...[SNOW, ...LIVE.filter((e) => e !== SNOW)].map((e) => h('button', {
       type: 'button', class: 'emo-cell', 'aria-label': e === SNOW ? 'Снежок' : e, onclick: later(() => close(), () => show(e)),

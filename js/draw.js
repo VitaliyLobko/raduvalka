@@ -4,19 +4,22 @@ import { h, toast, LINE_IC, lineIcon } from './ui.js';
 import { writeDecor } from './depth.js';
 import { painter, cleanDrawing, COLORS, WIDTHS, W, H } from './drawink.js';
 import { DRAW_TYPE } from './drawcard.js';
+import { GLASS, viewUrl } from './drawglass.js';
+import { snowSeason } from './snowball.js';
 
 const IC = {
   rub: lineIcon('<path d="m4 15 9-10 7 6-8 9H8z"/><path d="m8.5 10 7 6M6 20h14"/>'),
   undo: lineIcon('<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5.5 5.500 0 0 1 0 11H9"/>'),
   moon: lineIcon('<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>'),
 };
+const FLAKE = lineIcon('<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500M4 11l3.300-.9-.9-3.300M20 13l-3.300.9.9 3.300M20 11l-3.300-.9.9-3.300M4 13l3.300.9-.9 3.300"/>');
 const NAMES = ['Тёмный', 'Розовый', 'Жёлтый', 'Зелёный', 'Голубой', 'Фиолетовый'];
 const draftKey = () => `radovalka:draw-draft:${DATA.side}`;
 // Точку ближче не беремо: менше даних, а лінія та сама
 const STEP = 3;
 
 // Фото під аркуш: обрізане по центру під W×H
-async function shrinkPhoto(file) {
+export async function shrinkPhoto(file) {
   const url = URL.createObjectURL(file);
   try {
     const i = new Image();
@@ -54,10 +57,14 @@ export async function openDraw({ sent, re = null } = {}) {
     const f = file.files[0];
     file.value = '';
     if (!f) return;
-    try { d.bg = await shrinkPhoto(f); await p.set(d); keep(); paint(); } catch { toast('Это фото не открылось'); }
+    try { d.bg = await shrinkPhoto(f); if (d.glass) d.glass = 'photo'; await p.set(d); keep(); paint(); } catch { toast('Это фото не открылось'); }
   } });
   const photo = btn('Фото под рисунок', LINE_IC.gallery, async () => { if (!d.bg) { file.click(); return; } d.bg = null; await p.set(d); keep(); paint(); toast('Фото убрано'); });
-  const moon = btn('Тёмный лист', IC.moon, () => { d.dark = d.dark ? 0 : 1; p.redraw(); keep(); paint(); });
+  const moon = btn('Тёмный лист', IC.moon, async () => { if (d.glass) { d.glass = ''; d.dark = 1; } else d.dark = d.dark ? 0 : 1; await p.set(d); keep(); paint(); });
+  // Скло: замість кольорів — що за вікном; темний аркуш лишаємо для тих, у кого ще стара Радовалка
+  const pickGlass = async (k) => { d.glass = k; if (k) d.dark = 1; keep(); paint(); await p.set(d); };
+  const flake = snowSeason() || d.glass ? btn('Замёрзшее стекло', FLAKE, async () => { if (d.glass) { d.dark = 0; await pickGlass(''); } else await pickGlass('lights'); }) : null;
+  const views = GLASS.map(([k, name]) => h('button', { type: 'button', class: `doodle-view${k === 'photo' ? ' is-photo' : ''}`, role: 'radio', style: k === 'photo' ? null : `--v:url(${viewUrl(k)})`, onclick: () => { if (k === 'photo' && (!d.bg || d.glass === 'photo')) file.click(); else pickGlass(k); } }, name));
   const eraser = btn('Ластик', IC.rub, () => { rub = !rub; paint(); });
   const undo = btn('Отменить последнюю линию', IC.undo, () => { if (stroke) return; d.s.pop(); p.redraw(); keep(); paint(); });
 
@@ -77,7 +84,12 @@ export async function openDraw({ sent, re = null } = {}) {
     dots.forEach((b, i) => { b.style.setProperty('--c', pal[i]); b.setAttribute('aria-checked', String(!rub && i === color)); });
     dots[0].setAttribute('aria-label', d.dark ? 'Белый' : NAMES[0]);
     sizes.forEach((b, i) => b.setAttribute('aria-checked', String(i === width)));
-    moon.setAttribute('aria-pressed', String(!!d.dark));
+    moon.setAttribute('aria-pressed', String(!!d.dark && !d.glass));
+    flake?.setAttribute('aria-pressed', String(!!d.glass));
+    views.forEach((b, i) => b.setAttribute('aria-checked', String(GLASS[i][0] === d.glass)));
+    colorRow.hidden = !!d.glass;
+    viewRow.hidden = !d.glass;
+    photo.hidden = !!d.glass;
     eraser.setAttribute('aria-pressed', String(rub));
     photo.setAttribute('aria-pressed', String(!!d.bg));
     photo.setAttribute('aria-label', d.bg ? 'Убрать фото' : 'Фото под рисунок');
@@ -124,6 +136,8 @@ export async function openDraw({ sent, re = null } = {}) {
   canvas.addEventListener('pointercancel', end);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  const colorRow = h('div', { class: 'craft-paper doodle-row', role: 'radiogroup', 'aria-label': 'Цвет' }, ...dots);
+  const viewRow = h('div', { class: 'craft-paper doodle-row doodle-views', role: 'radiogroup', 'aria-label': 'Что за окном', hidden: true }, ...views);
   const pad = h('div', { class: 'doodle-room' }, canvas);
   const fit = () => {
     const w = Math.floor(Math.min(pad.clientWidth, pad.clientHeight * W / H));
@@ -156,8 +170,8 @@ export async function openDraw({ sent, re = null } = {}) {
     h('div', { class: 'sheet-inner' },
       h('div', { class: 'write-head' }, h('h2', {}, 'Рисунок'), h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕')),
       pad,
-      h('div', { class: 'craft-paper doodle-row', role: 'radiogroup', 'aria-label': 'Цвет' }, ...dots),
-      h('div', { class: 'craft-paper doodle-row' }, h('div', { class: 'doodle-sizes', role: 'radiogroup', 'aria-label': 'Толщина' }, ...sizes), photo, moon, eraser, undo, file),
+      colorRow, viewRow,
+      h('div', { class: 'craft-paper doodle-row' }, h('div', { class: 'doodle-sizes', role: 'radiogroup', 'aria-label': 'Толщина' }, ...sizes), photo, moon, flake, eraser, undo, file),
       h('div', { class: 'sheet-actions' }, go)));
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', onHide);
