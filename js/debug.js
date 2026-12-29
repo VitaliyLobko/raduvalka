@@ -288,6 +288,14 @@ function demoDrawing(dark) {
   return { v: 1, dark: dark ? 1 : 0, bg: null, s: [line(1, 28, 70, heart), line(4, 28, 3, (t) => [310, 330 + t * 40]), line(4, 28, 3, (t) => [490, 330 + t * 40]), line(4, 14, 22, (t) => [290 + 220 * t, 440 + 80 * Math.sin(t * 3.14)]), line(2, 14, 30, (t) => [140 + 520 * t, 820 + 26 * Math.sin(t * 18)])] };
 }
 
+// Те саме пензлями: маркер, перо, блискітки, штампи
+function demoBrushes(dark) {
+  const line = (color, w, n, kind, at, dt = () => 16) => [color, w, Array.from({ length: n + 1 }, (_, i) => [...at(i / n).map(Math.round), i ? Math.round(dt(i / n)) : 0]).flat(), kind];
+  const heart = (k, cy) => (t) => { const a = t * 6.283; return [400 + k * 16 * Math.sin(a) ** 3, cy - k * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))]; };
+  const wave = (y, a) => (t) => [100 + 600 * t, y + a * Math.sin(t * 12)];
+  return { v: 1, dark: dark ? 1 : 0, bg: null, s: [line(3, 14, 60, 'snow', wave(90, 18)), line(1, 28, 90, 'glit', heart(17, 420)), line(1, 14, 60, 'heart', heart(9, 410)), line(2, 28, 24, 'mark', (t) => [150 + 500 * t, 800]), line(dark ? 0 : 5, 28, 70, 'pen', wave(800, 34), (t) => 5 + 26 * Math.sin(t * 12) ** 2), line(2, 14, 60, 'star', wave(930, 14))] };
+}
+
 // «Чат»: що бачить той, кому прислали, — сніжок, рисунок на очах, живі смайли. Нічого не надсилається
 function openChatShow() {
   const stage = () => document.getElementById('screen');
@@ -312,7 +320,9 @@ function openChatShow() {
         if (swap) setTimeout(() => { if (previewing()) previewTheme(null); }, 8000);
       })),
       aboutRow('✏️', 'Рисунок на глазах', 'Светлый лист: как рисунок появляется линия за линией', later(() => close(), () => viewDrawing(demoDrawing(false), 'proba', true))),
-      aboutRow('🌙', 'Рисунок на тёмном листе', 'То же, линии светятся', later(() => close(), () => viewDrawing(demoDrawing(true), 'proba', true)))),
+      aboutRow('🌙', 'Рисунок на тёмном листе', 'То же, линии светятся', later(() => close(), () => viewDrawing(demoDrawing(true), 'proba', true))),
+      aboutRow('✨', 'Блёстки и штампы', 'Все кисти на светлом листе', later(() => close(), () => viewDrawing(demoBrushes(false), 'proba', true))),
+      aboutRow('🌟', 'Блёстки на тёмном листе', 'То же, линии светятся', later(() => close(), () => viewDrawing(demoBrushes(true), 'proba', true)))),
     aboutGroup('Замёрзшее стекло',
       aboutRow('🎄', 'С огоньками', 'Замерзает, проступает рисунок, потом протри пальцем', later(() => close(), () => viewDrawing({ ...demoDrawing(true), glass: 'lights' }, 'proba', true))),
       aboutRow('🌌', 'С сиянием', null, later(() => close(), () => viewDrawing({ ...demoDrawing(true), glass: 'aurora' }, 'proba', true))),

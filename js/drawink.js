@@ -1,5 +1,7 @@
 // Рисунок від руки: формат і малювання (екран — draw.js, картка в чаті — drawcard.js).
-// Дані: { v: 1, dark, bg, s: [[колір, товщина, [x, y, dt, …]]] } — аркуш W×H, dt — мс від попередньої точки; колір −1 — гумка
+// Дані: { v: 1, dark, bg, s: [[колір, товщина, [x, y, dt, …], пензель]] } — аркуш W×H, dt — мс від попередньої точки; колір −1 — гумка
+import { brush, isBrush, isTrail, sparksOf, drawSparks } from './drawbrush.js';
+
 export const W = 800;
 export const H = 1000;
 export const COLORS = {
@@ -13,11 +15,12 @@ const GLASS_KIND = ['lights', 'aurora', 'photo'];
 const PAPER = { light: '#FFFDF8', dark: '#170F2B' };
 const REPLAY_MS = 5500;
 const GAP_MS = 140;
+const SHINE_MS = 1400;
 
 // Чуже може бути зіпсоване — лишаємо тільки те, що вміємо намалювати
 export function cleanDrawing(d) {
   if (d?.v !== 1 || !Array.isArray(d.s)) throw new Error('drawing');
-  const s = d.s.filter((x) => Array.isArray(x) && x[0] >= -1 && x[0] < COLORS.light.length && x[1] > 0 && x[1] <= 200 && Array.isArray(x[2]) && x[2].length >= 3 && x[2].every(Number.isFinite));
+  const s = d.s.filter((x) => Array.isArray(x) && x[0] >= -1 && x[0] < COLORS.light.length && x[1] > 0 && x[1] <= 200 && Array.isArray(x[2]) && x[2].length >= 3 && x[2].every(Number.isFinite)).map(([c, w, p, k]) => (c >= 0 && isBrush(k) ? [c, w, p, k] : [c, w, p]));
   const bg = /^data:image\/(jpeg|webp|png);base64,/.test(d.bg || '') ? d.bg : null;
   const glass = GLASS_KIND.includes(d.glass) && (d.glass !== 'photo' || bg) ? d.glass : '';
   return { v: 1, dark: d.dark ? 1 : 0, glass, bg, s };
@@ -36,8 +39,10 @@ function trace(x, pts, to) {
   }
   x.lineTo(pts[(to - 1) * 3], pts[(to - 1) * 3 + 1]);
 }
-function ink(x, [color, w, pts], dark, to = pts.length / 3) {
+function ink(x, s, dark, to = s[2].length / 3, more = {}) {
+  const [color, w, pts, kind] = s;
   if (to < 1) return;
+  if (kind) { brush(x, s, COLORS[dark ? 'dark' : 'light'][color], dark, { ...more, to }); return; }
   trace(x, pts, to);
   x.lineCap = 'round';
   x.lineJoin = 'round';
@@ -79,6 +84,13 @@ export function painter(canvas) {
   let born = [];
   let frozen = 1;
   let live = null;
+  // Блискітки й штампи: де зупинився кожен слід; іскри — лише поки показ
+  let walk = new WeakMap();
+  const steps = (s) => { if (!walk.has(s)) walk.set(s, { i: 0, left: 0, n: 0 }); return walk.get(s); };
+  // Лягає одразу на готовий шар: гумка й сліди
+  const direct = (s) => s[0] < 0 || (!pane && isTrail(s[3]));
+  let sparks = [];
+  let shown = [0, 0];
   let raf = 0;
   const flat = () => {
     if (pane) {
@@ -97,11 +109,12 @@ export function painter(canvas) {
       if (d.dark) { x.fillStyle = 'rgba(16, 9, 32, .5)'; x.fillRect(0, 0, canvas.width, canvas.height); }
     }
     x.drawImage(layer, 0, 0);
-    if (live) { x.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); ink(x, live.s, d.dark, live.to); }
+    if (live) { x.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); ink(x, live.s, d.dark, live.to, { open: true, st: steps(live.s) }); }
+    if (sparks.length) { x.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); drawSparks(x, sparks, shown[0], shown[1], performance.now(), d.dark); }
   };
   const later = () => { raf ||= requestAnimationFrame(() => { raf = 0; flat(); }); };
   const scale = () => { l.setTransform(layer.width / W, 0, 0, layer.height / H, 0, 0); e.setTransform(layer.width / W, 0, 0, layer.height / H, 0, 0); };
-  const lay = (s, to) => { if (pane) { trackIn(l, s, 0, to); trackIn(e, s, s[0] < 0 ? -6 : 9, to); } else ink(l, s, d.dark, to); };
+  const lay = (s, to) => { if (pane) { trackIn(l, s, 0, to); trackIn(e, s, s[0] < 0 ? -6 : 9, to); } else ink(l, s, d.dark, to, isTrail(s[3]) ? { st: steps(s) } : {}); };
   const glaze = async () => {
     if (!d.glass) return null;
     glassy ||= await import('./drawglass.js');
@@ -110,6 +123,7 @@ export function painter(canvas) {
   // Картинки їдуть мережею: спрацьовує лише останній вибір
   let turn = 0;
   const all = (n = d.s.length) => {
+    walk = new WeakMap();
     l.setTransform(1, 0, 0, 1, 0, 0);
     l.clearRect(0, 0, layer.width, layer.height);
     e.setTransform(1, 0, 0, 1, 0, 0);
@@ -140,10 +154,10 @@ export function painter(canvas) {
       pane = g; born = []; frozen = blank ? 0 : 1; all(blank ? 0 : undefined); if (blank) born = d.s.map(() => Infinity); flat();
     },
     // Лінія, яку ведуть зараз; гумку видно лише на шарі, тож вона стирає одразу
-    drag(s) { if (s[0] < 0) { lay(s); live = null; } else live = { s }; later(); },
+    drag(s) { if (direct(s)) { lay(s); live = null; } else live = { s }; later(); },
     commit(s) { live = null; lay(s); born[d.s.indexOf(s)] = performance.now(); later(); },
-    redraw() { live = null; born = []; frozen = 1; all(); flat(); },
-    stop() { cancelAnimationFrame(timer); timer = 0; if (live || api.playing) { api.playing = false; live = null; born = []; frozen = 1; all(); flat(); } },
+    redraw() { live = null; sparks = []; born = []; frozen = 1; all(); flat(); },
+    stop() { cancelAnimationFrame(timer); timer = 0; if (live || api.playing) { api.playing = false; live = null; sparks = []; born = []; frozen = 1; all(); flat(); } },
     playing: false,
     // Програти, як малювали: паузи між лініями короткі, довгий рисунок — швидше, разом не довше REPLAY_MS
     play(done = () => {}) {
@@ -152,17 +166,23 @@ export function painter(canvas) {
       const sum = times.reduce((n, a) => n + a.at(-1) + GAP_MS, 0) || 1;
       const k = Math.max(1, sum / REPLAY_MS);
       const cold = pane ? glassy.FREEZE_MS : 0;
-      let i = 0; let from = 0; const t0 = performance.now() + cold;
+      let last = 0; let i = 0; let from = 0; const t0 = performance.now() + cold;
       born = d.s.map(() => Infinity); frozen = pane ? 0 : 1;
+      sparks = pane ? [] : sparksOf(d.s); shown = [0, 0];
+      let tail = sparks.length ? SHINE_MS : 0;
       api.playing = true; live = null; all(0); flat();
       const step = (now) => {
         if (now < t0) { frozen = Math.max(0, 1 - (t0 - now) / cold); flat(); timer = requestAnimationFrame(step); return; }
         frozen = 1;
         const t = Math.max(0, now - t0) * k;
         while (i < d.s.length && t >= from + times[i].at(-1)) { lay(d.s[i]); born[i] = now; from += times[i].at(-1) + GAP_MS; i += 1; live = null; }
-        if (i >= d.s.length) { api.playing = false; live = null; flat(); done(); return; }
+        // Домальовано — блискітки ще трохи іскрять
+        if (i >= d.s.length && tail) { tail = Math.max(0, tail - (now - last)); last = now; shown = [i, 0]; flat(); timer = requestAnimationFrame(step); return; }
+        last = now;
+        if (i >= d.s.length) { sparks = []; api.playing = false; live = null; flat(); done(); return; }
         const to = times[i].filter((a) => a <= t - from).length;
-        if (d.s[i][0] < 0) { if (to) lay(d.s[i], to); live = null; } else live = to ? { s: d.s[i], to } : null;
+        shown = [i, to];
+        if (direct(d.s[i])) { if (to) lay(d.s[i], to); live = null; } else live = to ? { s: d.s[i], to } : null;
         flat();
         timer = requestAnimationFrame(step);
       };
