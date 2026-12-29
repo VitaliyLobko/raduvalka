@@ -12,6 +12,9 @@ import { skyNow } from './skylife.js';
 import { bdayNow } from './bday.js';
 import { CATS } from './plans.js';
 import { SAME_TOPICS } from './samefeed.js';
+import { LIVE, reactFx } from './fx.js';
+import { SNOW, snowFace } from './snowball.js';
+import { viewDrawing } from './drawcard.js';
 import { INSTRUMENTS, SOUND_NAMES, myInstrument, playAs, soundOn, soundParts } from './sound.js';
 import { previewTheme, previewing, HER_PATTERNS, auroraTry, herSeason } from './theme.js';
 
@@ -278,6 +281,35 @@ function openHerThemes() {
     h('div', { class: 'theme-tiles is-3 her-themes', role: 'group', 'aria-label': 'Узор' }, ...tiles));
 }
 
+// Пробний рисунок: сердечко й усмішка, ніби щойно намальовані пальцем
+function demoDrawing(dark) {
+  const line = (color, w, n, at) => [color, w, Array.from({ length: n + 1 }, (_, i) => [...at(i / n).map(Math.round), i ? 22 : 0]).flat()];
+  const heart = (t) => { const a = t * 6.283; return [400 + 17 * 16 * Math.sin(a) ** 3, 400 - 17 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))]; };
+  return { v: 1, dark: dark ? 1 : 0, bg: null, s: [line(1, 28, 70, heart), line(4, 28, 3, (t) => [310, 330 + t * 40]), line(4, 28, 3, (t) => [490, 330 + t * 40]), line(4, 14, 22, (t) => [290 + 220 * t, 440 + 80 * Math.sin(t * 3.14)]), line(2, 14, 30, (t) => [140 + 520 * t, 820 + 26 * Math.sin(t * 18)])] };
+}
+
+// «Чат»: що бачить той, кому прислали, — сніжок, рисунок на очах, живі смайли. Нічого не надсилається
+function openChatShow() {
+  const stage = () => document.getElementById('screen');
+  const show = (g) => reactFx(stage(), g);
+  const close = sheet('Чат', 'debug-sub', openDebug,
+    h('h2', { class: 'title' }, 'Чат'),
+    aboutGroup('Прислали',
+      aboutRow('❄️', 'Снежок в меня', 'Как прилетит её снежок. Снег можно стереть пальцем', later(() => close(), () => show(SNOW))),
+      aboutRow('☃️', 'Снежок у неё', 'Твой снежок на её дневной теме — потом вернётся твоя', later(() => close(), () => {
+        const swap = document.documentElement.dataset.side !== 'vona';
+        if (swap) previewTheme({ p: herSeason(), dark: false });
+        setTimeout(() => show(SNOW), swap ? 900 : 0);
+        if (swap) setTimeout(() => { if (previewing()) previewTheme(null); }, 8000);
+      })),
+      aboutRow('✏️', 'Рисунок на глазах', 'Светлый лист: как рисунок появляется линия за линией', later(() => close(), () => viewDrawing(demoDrawing(false), 'proba', true))),
+      aboutRow('🌙', 'Рисунок на тёмном листе', 'То же, линии светятся', later(() => close(), () => viewDrawing(demoDrawing(true), 'proba', true)))),
+    h('h3', { class: 'about-group-title' }, 'Живые смайлы — тапни любой'),
+    h('div', { class: 'emo-cells debug-live' }, ...[SNOW, ...LIVE.filter((e) => e !== SNOW)].map((e) => h('button', {
+      type: 'button', class: 'emo-cell', 'aria-label': e === SNOW ? 'Снежок' : e, onclick: later(() => close(), () => show(e)),
+    }, e === SNOW ? snowFace() : e))));
+}
+
 // «Печеньки»: пробні печеньки (справжню не тратять)
 function openCookies() {
   const close = sheet('Печеньки', 'debug-sub', openDebug,
@@ -298,6 +330,7 @@ export function openDebug() {
     aboutGroup('Посмотреть',
       aboutRow('🎉', 'Праздники', 'Новый год, дни рождения, 14 февраля, Хэллоуин', sub(openHolidays)),
       aboutRow('🌦', 'Небо и погода', 'Гроза, радуга, метель, жара, вихрь мыслей, цветы, звездопад, луна', sub(openSky)),
+      aboutRow('💬', 'Чат', 'Снежок, рисунок на глазах, все живые смайлы', sub(openChatShow)),
       aboutRow('🥠', 'Печеньки', 'Обычная, золотая, новогодняя — пробные', sub(openCookies)),
       aboutRow('🌸', 'Её темы', previewing() ? 'Сейчас на экране её тема' : 'Весна, лаванда, море, осень, зима, Новый год — днём и ночью', sub(openHerThemes))),
     previewing() ? aboutGroup('Сейчас', backRow(() => close())) : null,

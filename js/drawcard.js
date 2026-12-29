@@ -98,8 +98,10 @@ export function drawCard(m) {
   return card;
 }
 
-async function showDrawing(m) {
-  const [{ painter, drawingBlob }, d] = await Promise.all([import('./drawink.js'), drawingOf(m)]);
+const showDrawing = async (m) => viewDrawing(await drawingOf(m), m.id.slice(-6));
+// live — одразу малюється на очах (проба з «Отладки»)
+export async function viewDrawing(d, name, live = false) {
+  const { painter, drawingBlob } = await import('./drawink.js');
   const canvas = h('canvas', { class: 'doodle-full', role: 'img', 'aria-label': 'Рисунок от руки' });
   const p = painter(canvas);
   const close = () => { p.stop(); view.remove(); document.removeEventListener('keydown', onKey); };
@@ -110,7 +112,7 @@ async function showDrawing(m) {
     h('div', { class: 'feed-full-acts' }, act('↻ Ещё раз', () => p.play()), act('⬇ Сохранить', async () => {
       try {
         const url = URL.createObjectURL(await drawingBlob(d));
-        const a = h('a', { href: url, download: `radovalka-risunok-${m.id.slice(-6)}.jpg`, hidden: true });
+        const a = h('a', { href: url, download: `radovalka-risunok-${name}.jpg`, hidden: true });
         document.body.append(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
       } catch { toast('Не сохранилось'); }
@@ -119,6 +121,7 @@ async function showDrawing(m) {
   document.addEventListener('keydown', onKey);
   document.body.append(view);
   p.size(canvas.clientWidth);
-  await p.set(d);
+  await p.set(d, live);
+  if (live) p.play();
   view.querySelector('.photo-view-close').focus();
 }
