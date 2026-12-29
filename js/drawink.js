@@ -8,7 +8,7 @@ export const COLORS = {
   light: ['#4A2545', '#D6336C', '#E8A317', '#2F9E63', '#3B7DD8', '#8B5CF6'],
   dark: ['#FFFFFF', '#FF5C9A', '#FFD24A', '#5BE3A0', '#6CC4FF', '#B79BFF'],
 };
-export const WIDTHS = [7, 14, 28];
+export const WIDTHS = [7, 14, 28, 44];
 // На склі пальцем — ширше, ніж олівцем
 export const LINE_K = 1.3;
 const GLASS_KIND = ['lights', 'aurora', 'photo'];

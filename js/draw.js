@@ -59,7 +59,7 @@ export async function openDraw({ sent, re = null } = {}) {
   const go = h('button', { type: 'button', class: 'btn btn-primary' }, `Отправить ${who().toWhom}`);
   const btn = (label, icon, run) => h('button', { type: 'button', class: 'doodle-tool', 'aria-label': label, title: label, html: icon, onclick: run });
   const dots = COLORS.light.map((c, i) => h('button', { type: 'button', class: 'doodle-color', role: 'radio', 'aria-label': NAMES[i], onclick: () => { color = i; rub = false; paint(); } }));
-  const sizes = WIDTHS.map((w, i) => h('button', { type: 'button', class: 'doodle-tool doodle-size', role: 'radio', 'aria-label': ['Тонкая', 'Средняя', 'Толстая'][i], onclick: () => { width = i; paint(); } }, h('i', { style: `--d:${6 + i * 5}px` })));
+  const sizes = WIDTHS.map((w, i) => h('button', { type: 'button', class: 'doodle-tool doodle-size', role: 'radio', 'aria-label': ['Тонкая', 'Средняя', 'Толстая', 'Очень толстая'][i], onclick: () => { width = i; paint(); } }, h('i', { style: `--d:${6 + i * 5}px` })));
   const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
     const f = file.files[0];
     file.value = '';

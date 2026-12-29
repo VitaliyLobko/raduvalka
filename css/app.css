@@ -9201,7 +9201,7 @@ button.tkt-l { cursor: pointer; border-radius: 20px 0 0 20px; }
 .doodle-again { display: flex; align-items: center; gap: 5px; width: 100%; min-height: 36px; padding: 0 2px; border: 0; background: none; color: inherit; font: 500 .8125rem/1.2 var(--ui); text-align: left; cursor: pointer; }
 .doodle-again svg { display: block; width: 16px; height: 16px; }
 .doodle-full { display: block; width: min(94vw, 62dvh); aspect-ratio: 4 / 5; border-radius: 8px; }
-@media (max-width: 340px) { .doodle-row .doodle-tool { width: 35px; } .doodle-panel .doodle-tool { width: 42px; } .doodle-brush { padding: 0 4px; } .doodle-color { width: 40px; } }
+@media (max-width: 340px) { .doodle-row .doodle-tool { width: 35px; } .doodle-panel .doodle-tool { width: 37px; } .doodle-brush { padding: 0 4px; } .doodle-color { width: 40px; } }
 
 /* Гортаєш переписку вгору — відмітки й дзвінок ховаються, стрічка відкривається до шапки (roomy.js) */
 .screen.is-chat .feed-box {

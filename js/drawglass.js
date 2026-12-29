@@ -26,14 +26,14 @@ function cover(x, img, w, h) {
 function drips(s) {
   const out = [];
   s.forEach(([c, w, p], n) => {
-    if (c < 0 || w !== 28 || out.length > 2) return;
+    if (c < 0 || w < 28 || out.length > 2) return;
     let low = 0;
     let top = p[1];
     for (let i = 0; i < p.length; i += 3) { if (p[i + 1] > p[low + 1]) low = i; top = Math.min(top, p[i + 1]); }
     if (p[low + 1] - top < 60) return;
     const [x, y] = [p[low], p[low + 1]];
     const gone = s.slice(n + 1).some(([e, ew, q]) => (e < 0 || ew >= WIPE) && q.some((v, i) => i % 3 === 0 && Math.hypot(v - x, q[i + 1] - y) < ew));
-    if (!gone && y < 900 && !out.some((d) => Math.abs(d.x - x) < 60)) out.push({ n, x, y, len: 46 + ((x * 7 + y * 3) % 30), w: w * LINE_K });
+    if (!gone && y < 900 && !out.some((d) => Math.abs(d.x - x) < 60)) out.push({ n, x, y, len: 46 + ((x * 7 + y * 3) % 30), w: 28 * LINE_K });
   });
   return out;
 }
