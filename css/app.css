@@ -1949,11 +1949,6 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 
 .want-form input { margin-bottom: 8px; }
 
-/* Посилання й «Заповнити» — першими: зазвичай хотілку додають із магазину */
-.want-fillbox { display: grid; gap: 6px; margin-bottom: 12px; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--lavender) 25%, transparent); }
-.want-linkrow { display: flex; gap: 8px; }
-.want-linkrow input { flex: 1; min-width: 0; margin: 0; }
-.want-fill { flex: none; min-height: 46px; padding: 0 14px; }
 .want-status { margin: 0; font-size: .875rem; color: var(--ink-soft); }
 .want-status:empty { display: none; }
 .want-paste {
@@ -1967,26 +1962,6 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
   resize: vertical;
 }
 
-/* Назва з фото-квадратиком ліворуч */
-.want-titlerow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.want-pricerow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.want-pricerow > input { flex: 1; min-width: 0; max-width: 200px; margin: 0; -moz-appearance: textfield; appearance: textfield; }
-.want-pricerow > input::-webkit-inner-spin-button, .want-pricerow > input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.want-pricerow > .mk-chip { flex: none; }
-.want-titlerow > input { flex: 1; min-width: 0; margin: 0; }
-.want-pic { display: flex; flex: none; }
-.want-pic-frame { position: relative; flex: none; }
-.want-pic .want-img { width: 46px; height: 46px; border-radius: 12px; }
-.want-pic-add {
-  width: 46px;
-  height: 46px;
-  padding: 0;
-  border: 1.5px dashed var(--lavender);
-  border-radius: 12px;
-  background: var(--field);
-  font-size: 1.3rem;
-  cursor: pointer;
-}
 .want-pic-zoom { display: block; padding: 0; border: 0; border-radius: 12px; background: none; cursor: zoom-in; }
 
 .photo-view {
@@ -2016,18 +1991,6 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 @keyframes photo-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .photo-view { animation: none; } }
 
-.want-pic-del {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--plum);
-  color: #fff;
-  font-size: .8125rem;
-}
 .want-pic .mk-reroll { margin: 0; }
 .sheet input[type="number"], .sheet input[type="url"] {
   width: 100%;
@@ -2199,14 +2162,15 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 
 /* Помічник підпису (фото й гифка): сітка настроїв 4×3 — тап одразу дає варіанти на її місці; «‹» — назад */
 .cap-assist { display: grid; gap: 4px; margin-top: 6px; }
-.cap-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.cap-grid { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }
+.cap-grid::-webkit-scrollbar { display: none; }
+.cap-assist .rib-wrap:has(> .cap-grid[hidden]) { display: none; }
 .cap-grid[hidden], .cap-res[hidden], .cap-res-title[hidden], .cap-own[hidden] { display: none; }
 .cap-tile {
-  display: grid; place-items: center; gap: 2px; min-width: 0; min-height: 44px; padding: 4px 2px;
-  border: 1px solid var(--rule); border-radius: 12px; background: var(--field); color: inherit;
-  font: 500 .75rem/1.1 var(--ui); letter-spacing: -.01em; cursor: pointer;
+  flex: none; min-height: 40px; padding: 0 13px;
+  border: 1.5px solid var(--rule); border-radius: 20px; background: var(--field); color: inherit;
+  font: 500 .875rem/1 var(--ui); white-space: nowrap; cursor: pointer;
 }
-.cap-tile-ic { font-size: 1.05rem; line-height: 1; }
 .cap-res { display: grid; gap: 6px; }
 .cap-res-head { display: flex; align-items: center; gap: 6px; min-height: 40px; }
 .cap-back {
@@ -2381,18 +2345,6 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 .want-due-row { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 2px 16px; scrollbar-width: none; }
 .want-due-row::-webkit-scrollbar { display: none; }
 .want-due-row .mk-chip { flex: none; }
-/* «К дате» — картки: значок, назва, коли */
-.want-due-row .due-card {
-  display: grid;
-  justify-items: center;
-  gap: 1px;
-  min-width: 88px;
-  min-height: 0;
-  padding: 8px 10px 7px;
-  border-radius: 14px;
-  line-height: 1.15;
-}
-.due-emoji { font-size: 1.45rem; }
 /* Стрічка (ribbon): однакова всюди — краї тануть, стрілки ‹ › видно лише туди, куди є що гортати */
 /* Обгортка може опинитись у flex-рядку (конверти в «Написать») — тоді без width вона розтягується на весь вміст */
 .rib-wrap { position: relative; min-width: 0; width: 100%; max-width: 100%; flex: 1 1 100%; }
@@ -2451,9 +2403,6 @@ a.want-body:active { background: color-mix(in srgb, var(--lavender) 25%, transpa
 .sheet-full .space { width: min(100%, calc((100dvh - 19rem) * .75)); }
 
 .mk-ai-go { flex: none; border-style: dashed; border-color: var(--wax); color: var(--wax); font-weight: 600; }
-.mk-gif-moods { margin-bottom: 8px; }
-.mk-gif-moods .cap-tile { min-height: 50px; }
-.mk-gif-moods .cap-tile-ic { font-size: 1.2rem; }
 .mk-gif-moods .cap-tile[aria-checked="true"] { background: var(--plum); border-color: var(--plum); color: var(--on-plum); }
 .mk-ai-row { margin-top: 0; margin-bottom: 8px; }
 .mk-ai-idea { border-color: var(--wax); }
@@ -4955,7 +4904,7 @@ html.is-still .top-ok.is-asked::after { animation: none; }
 /* Клавіатура відкрита (вікно низьке) — без сітки настроїв, варіантів менше на виду, фото поменшає: поле й ➤ лишаються.
    Рядок «Своё» не ховаємо: клавіатура відкривається саме для нього, і поле зникало просто під пальцем */
 @media (max-height: 520px) {
-  .sheet-photo .cap-assist .cap-grid, .sheet-photo .ph-below { display: none; }
+  .sheet-photo .cap-assist .rib-wrap, .sheet-photo .ph-below { display: none; }
   .sheet-photo .cap-list { max-height: 80px; }
   .sheet-photo .ph-stage { min-height: 72px; }
   .sheet-photo .ph-top { min-height: 40px; }
@@ -5771,17 +5720,14 @@ input.is-picker::-webkit-calendar-picker-indicator { opacity: .55; cursor: point
 @keyframes wm-twinkle { 0%, 60%, 100% { transform: scale(.7) rotate(0); opacity: .65; } 72% { transform: scale(1.35) rotate(45deg); opacity: 1; } 84% { transform: scale(.9) rotate(90deg); opacity: .85; } }
 @media (prefers-reduced-motion: reduce) { .wm-sakura, .wm-planet > g, .wm-planet .wm-star { animation: none; } }
 html.is-still :is(.wm-sakura, .wm-planet > g, .wm-planet .wm-star), html.is-covered :is(.wm-sakura, .wm-planet > g, .wm-planet .wm-star) { animation-play-state: paused; }
-/* «Подкинуть идеи»: теми групами, у кожної групи — свій відтінок */
-.plan-cats { display: grid; gap: 10px; margin-bottom: 12px; }
-.plan-cat-group { --g: var(--lavender); padding: 8px 10px 10px; border-radius: 16px; background: color-mix(in srgb, var(--g) 16%, transparent); }
-.plan-cat-group.is-two { --g: #ff7aa8; } .plan-cat-group.is-out { --g: #5fbf8a; } .plan-cat-group.is-with { --g: #f2a541; } .plan-cat-group.is-big { --g: #8f7cf0; }
-.plan-cat-group.is-else { padding: 0; background: none; }
-.plan-cat-title { margin: 0 0 6px 4px; font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--g) 70%, var(--plum)); }
-.plan-cat-group .mk-chips { gap: 6px; }
-.plan-cat { gap: 6px; }
-.plan-cat-ic { font-size: 1.15em; }
-.plan-cat[aria-checked="true"] { background: var(--plum); color: var(--on-plum); border-color: var(--plum); }
-[data-dark] .plan-cat[aria-checked="true"] { background: var(--star); color: var(--night); border-color: var(--star); }
+/* Теми планів — сіткою 4 в ряд: видно всі одразу */
+.plan-cats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
+.plan-cat { display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 0; min-height: 60px; padding: 5px 1px; border: 1.5px solid transparent; border-radius: 12px; background: none; color: inherit; font: 500 .75rem/1.1 var(--ui); letter-spacing: -.01em; text-align: center; cursor: pointer; }
+.plan-cat-ic { font-size: 1.4rem; line-height: 1.1; }
+[data-dark] .plan-cat-ic { filter: drop-shadow(0 0 1px rgba(255, 255, 255, .55)); }
+.plan-cat[aria-checked="true"] { border-color: currentColor; background: color-mix(in srgb, currentColor 12%, transparent); font-weight: 700; }
+@media (max-width: 340px) { .plan-cat { font-size: .6875rem; letter-spacing: -.03em; } }
+.plan-cat:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
 .file-card-play { min-width: 44px; font-size: 1.1rem; }
 .file-card + .ea-player { margin-top: 8px; }
 /* Реплика улюбленця в «Хотелках» — на всю ширину, нижча й ширша облачком */
@@ -8233,7 +8179,11 @@ html .sf-sheet .btn-primary { background: linear-gradient(180deg, #F6D58E, #D9A4
 /* Пігулка 💐 ✕ переноситься рядом — між рядами зазор, щоб не злипались */
 .checkin-row .checkin-status:has(.checkin-loveoff) { row-gap: 6px; column-gap: 8px; }
 /* Стрілка ˄ у правому верхньому куті ширша за 40px відступу — короткий рядок не налазить на неї */
-.checkin-row .checkin-status.is-short { padding-right: 52px; }
+.checkin-row .checkin-status.is-short { padding-right: 40px; }
+.checkin-row .checkin-status.is-short .checkin-theirs { max-width: calc(100% + 4px); }
+/* Не влазить (довгий настрій, великий шрифт) — «была в 16:49» цілою переходить у другий рядок пігулки, а не обрізається */
+.checkin-theirs { flex-wrap: wrap; row-gap: 1px; border-radius: 18px; }
+.top-status .checkin-theirs { max-width: 100%; }
 /* «Так увидит она» — js/fmt.js fmtPreview: лише коли в листі є оформлення */
 /* «Гифка 3,2 МБ — уменьшить?» — js/gifshrink.js */
 .gif-shrink-sub { margin: 6px 0 0; font-size: .9375rem; line-height: 1.4; }
@@ -9058,3 +9008,100 @@ button.tkt-l { cursor: pointer; border-radius: 20px 0 0 20px; }
 .tkbar-text small { font: 600 .75rem/1.25 var(--ui); opacity: .82; } .tkbar-text span { font: 700 .95rem/1.25 var(--ui); }
 .tkbar-left { flex: none; color: #8E2B59; font: 700 .85rem/1 var(--ui); }
 .screen.is-chat:has(.cbar-text:focus) .tkbar .tkt-acts { display: none; }
+
+/* Папір поза листами: квиток «Идеи», бирка «Хочу…», гифки. Папір світлий і вночі */
+.sheet-craft { isolation: isolate; overflow-y: auto; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.sheet-craft .sheet-inner { gap: 10px; }
+.sheet-craft .sheet-inner > .write-head { flex: none; }
+.sheet-craft .sheet-inner > .sheet-actions { margin: auto 0 0; }
+.sheet-craft .sheet-actions .btn { flex: 1 1 auto; min-height: 50px; margin: 0; }
+.craft-paper {
+  --paper: #FDF8FF; --plum: #4A2545; --wax: #9C3D74; --ink-soft: #7a5a78; --lavender: #C9B6F2; --chip: rgba(74, 37, 69, .08);
+  --field: transparent; --rule: rgba(156, 130, 200, .55); --on-plum: #fff; color: #4A2545;
+}
+[data-dark] .sheet .craft-paper ::placeholder { color: var(--ink-soft); opacity: .85; }
+.sheet.sheet-craft .craft-paper input.craft-line {
+  width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0; border: 0; border-bottom: 1.5px solid var(--rule); border-radius: 0;
+  background: none; color: var(--plum); font: 400 1.5rem/1.2 var(--hand); outline: 0; box-shadow: none;
+}
+.sheet.sheet-craft .craft-paper input.craft-line.is-small { font-size: 1.25rem; }
+.sheet.sheet-craft .craft-paper input.craft-line:focus { border-bottom-color: var(--wax); }
+.craft-card { flex: none; padding: 10px 12px 12px; border-radius: 14px; background: var(--paper); }
+.craft-card .plan-cats { margin: 0 -4px 8px; }
+.craft-card .plan-sheet-note { font-size: .8125rem; }
+/* Стрілки стрічок на папері: світлі, а там, куди гортати нема, — жодної (лягали б на перше слово) */
+.craft-paper .rib-arrow { background: #fff; color: #4A2545; border-color: rgba(74, 37, 69, .2); }
+:is(.craft-paper, .cap-assist) .rib-wrap:not(.is-more-end) .rib-next, :is(.craft-paper, .cap-assist) .rib-wrap:not(.is-more-start) .rib-back, .gif-tools .rib-arrow { opacity: 0; pointer-events: none; }
+.gif-ic { display: inline-grid; flex: none; }
+.gif-ic svg { width: 18px; height: 18px; }
+
+/* «Идея» на квитку */
+.idea-tkt { flex: none; margin: 0; }
+.sheet.sheet-craft .idea-tkt input.craft-line.is-small { border-bottom: 0; }
+.sheet-craft .plan-sheet-note { margin: 0; }
+
+/* «Гифка»: гифки на аркуші, що гортається сам; вибір — у кишені конверта */
+.sheet-gifs { overflow: hidden; padding-bottom: 0; }
+.sheet-gifs .sheet-inner { min-height: 0; gap: 8px; }
+.gif-page { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-bottom: -48px; padding: 12px 12px 56px; border-radius: 6px; background: var(--paper); }
+.gif-list[hidden], .mk-gif-panel[hidden] { display: none; }
+.gif-page .mk-gifs { grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+.gif-page .mk-gif { aspect-ratio: 4 / 3; border: 4px solid #fff; border-radius: 4px; box-shadow: 0 5px 12px -6px rgba(42, 23, 48, .55); }
+.gif-page .mk-gif-cell:nth-child(4n + 1) { transform: rotate(-1deg); }
+.gif-page .mk-gif-cell:nth-child(4n) { transform: rotate(.8deg); }
+.gif-dock { --tint: var(--lavender); position: relative; z-index: 1; flex: none; margin: 0 -16px; padding: 40px 16px max(12px, env(safe-area-inset-bottom)); }
+[data-dark] .gif-dock { --tint: #3C78B0; }
+[data-side="vona"][data-dark] .gif-dock { --tint: #9A5A9C; }
+.gif-dock > .me-front { z-index: 0; border-radius: 0; overflow: visible; filter: drop-shadow(0 -3px 4px rgba(42, 23, 48, .2)); }
+.gif-card { position: relative; z-index: 1; padding: 8px 12px 4px; border-radius: 16px; background: var(--paper); box-shadow: 0 6px 14px -8px rgba(42, 23, 48, .5); }
+.gif-tools { display: flex; align-items: center; gap: 8px; }
+.gif-tools > .rib-wrap { flex: 1 1 0; width: auto; }
+.gif-tools .mk-gif-chips { margin: 0; padding: 0; gap: 12px; }
+.gif-tools .mk-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 42px; padding: 0 2px; border: 0; background: none; color: var(--wax); font-size: .8125rem; font-weight: 600; white-space: nowrap; }
+.gif-tools .mk-chip[aria-checked="true"] { color: var(--plum); text-decoration: underline; text-underline-offset: 4px; }
+.gif-tools .gif-mode { flex: none; margin-left: auto; }
+.gif-card .mk-google-hint { margin: 0 0 4px; }
+.gif-card .mk-gif-search { gap: 0; border-top: 1.5px solid var(--rule); }
+.sheet .gif-card .mk-gif-search input { min-height: 46px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--plum); font: 400 1.35rem/1.2 var(--hand); outline: 0; }
+.gif-card .mk-gif-search .btn { width: 46px; border: 0; background: none; color: var(--wax); }
+.gif-card .mk-gif-search svg { width: 22px; height: 22px; }
+
+/* «Хочу…» на подарунковій бирці */
+.want-tag { position: relative; flex: none; padding-top: 22px; }
+.want-string { position: absolute; z-index: 1; top: -10px; left: 50%; width: 80px; height: 58px; margin-left: -40px; pointer-events: none; }
+.want-tag-body { position: relative; padding: 34px 16px 10px; border-radius: 0 0 14px 14px; background: linear-gradient(160deg, #FFFDF6, #FBE6CC); clip-path: polygon(18% 0, 82% 0, 100% 44px, 100% 100%, 0 100%, 0 44px); }
+.want-tag-body::before { content: ''; position: absolute; top: 8px; left: 50%; width: 14px; height: 14px; margin-left: -10px; border: 3px solid #E8B84A; border-radius: 50%; background: #4A2545; box-sizing: content-box; }
+.want-pic { display: grid; }
+.want-pic-add { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 84px; border: 1.5px dashed rgba(156, 61, 116, .5); border-radius: 10px; background: rgba(255, 255, 255, .4); color: var(--wax); font: 600 .875rem/1 var(--ui); cursor: pointer; }
+.want-pic-add svg { width: 22px; height: 22px; }
+.want-pic-frame { position: relative; }
+.want-pic .want-pic-zoom { width: 100%; }
+.want-pic .want-img { display: block; width: 100%; height: 112px; border-radius: 10px; background: #fff; }
+.want-pic-del { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #fff; font-size: .8125rem; }
+.want-pic-del::before { content: ''; position: absolute; inset: 7px; z-index: -1; border-radius: 50%; background: rgba(42, 23, 48, .72); }
+.want-pic-del { z-index: 1; isolation: isolate; }
+.want-pricerow { display: flex; align-items: center; gap: 10px; }
+.want-pricerow > .mk-chip { margin-left: auto; }
+.want-cur { margin-left: -4px; font: 400 1.5rem/1.2 var(--hand); }
+.want-pricerow > input:placeholder-shown + .want-cur { display: none; }
+.sheet.sheet-craft .want-pricerow > input.craft-line { flex: 0 1 auto; width: 5em; border-bottom: 0; -moz-appearance: textfield; appearance: textfield; }
+.want-pricerow > input::-webkit-inner-spin-button, .want-pricerow > input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.want-pricerow > .mk-chip, .want-due-row .due-card { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 40px; white-space: nowrap; }
+.want-more { padding: 2px 16px 12px; }
+.want-linkrow { display: flex; align-items: center; gap: 8px; border-bottom: 1.5px solid var(--rule); }
+.want-linkrow > .gif-ic { color: var(--wax); }
+.sheet.sheet-craft .want-linkrow > input.craft-line { flex: 1; border-bottom: 0; }
+@supports (field-sizing: content) { .sheet.sheet-craft .want-pricerow > input.craft-line { width: auto; min-width: 2em; field-sizing: content; } }
+.want-fill { display: inline-flex; flex: none; align-items: center; gap: 4px; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--wax); font-size: .875rem; font-weight: 600; }
+.want-more .want-status { margin-top: 6px; }
+.want-more .want-paste { margin-top: 6px; }
+.want-more .want-due-label { margin: 8px 0 4px; color: var(--ink-soft); }
+.want-form .sheet-actions .btn { padding: 0 12px; }
+.want-form .sheet-actions :is(.want-remove, .want-had) { background: color-mix(in srgb, var(--paper) 88%, transparent); color: var(--ink); }
+
+/* Клавіатура чи лежачий телефон: гифкам — місце, вибір стискається до пошуку */
+@media (max-height: 460px) {
+  .gif-dock { padding-top: 6px; }
+  .gif-dock > .me-front, .gif-card .gif-tools, .gif-card .mk-google-hint { display: none; }
+  .gif-page { margin-bottom: 0; padding-bottom: 12px; }
+}

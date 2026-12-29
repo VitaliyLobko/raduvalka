@@ -8,7 +8,7 @@ import { HOT_LEVELS, MATCH } from './hotcard.js';
 import { learned, learn, nudge, hintBar } from './swipehint.js';
 import { burst } from './fx.js';
 import { sfx, sfxSpin } from './sound.js';
-import { flashConstellation } from './depth.js';
+import { flashConstellation, writeDecor } from './depth.js';
 import { swipeable } from './feed.js';
 import { chipLabel, chipFestive } from './together.js';
 import { check as checkLive } from './live.js';
@@ -35,14 +35,8 @@ export const CATS = [
   ['craft', '🎨', 'Творчество'],
   ['other', '✨', 'Другое'],
 ];
-// Теми групами — у виборі легше знайти потрібну; «Другое» — окремо внизу
-const CAT_GROUPS = [
-  ['Вдвоём', 'is-two', ['date', 'home', 'love', 'distance']],
-  ['Выбраться', 'is-out', ['culture', 'active', 'nature', 'trip', 'food']],
-  ['С кем-то', 'is-with', ['family', 'pets']],
-  ['Большое', 'is-big', ['holidays', 'dreams', 'craft']],
-  ['', 'is-else', ['other']],
-];
+// Порядок тем у виборі: вдвох, вибратися, з кимось, велике, інше
+const CAT_ORDER = ['date', 'home', 'love', 'distance', 'culture', 'active', 'nature', 'trip', 'food', 'family', 'pets', 'holidays', 'dreams', 'craft', 'other'];
 export const catOf = (key) => CATS.find(([k]) => k === key) || CATS[CATS.length - 1];
 
 const WHEEL_MAX = 12;
@@ -1120,19 +1114,20 @@ function catChips(current, choose) {
   const chip = (k) => {
     const [, emoji, label] = catOf(k);
     return h('button', {
-      type: 'button', role: 'radio', class: 'mk-chip plan-cat', 'aria-checked': String(current() === k),
-      onclick: () => { choose(k); draw(); },
+      type: 'button', role: 'radio', class: 'plan-cat', 'data-k': k, 'aria-checked': String(current() === k),
+      onclick: () => {
+        choose(k);
+        box.querySelectorAll('.plan-cat').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.k === k)));
+      },
     }, h('span', { class: 'plan-cat-ic', 'aria-hidden': 'true' }, emoji), label);
   };
-  const draw = () => box.replaceChildren(...CAT_GROUPS.map(([title, cls, keys]) => h('div', { class: `plan-cat-group ${cls}` },
-    title ? h('p', { class: 'plan-cat-title' }, title) : null,
-    h('div', { class: 'mk-chips' }, ...keys.map(chip)))));
-  draw();
+  box.append(...CAT_ORDER.map(chip));
   return box;
 }
 
 // Шторка з формою; після закриття (будь-яким способом) перемальовуємо екран — список міг змінитись
-function openSheet(screen, label, ...content) {
+// craft — заголовок для повноекранного вигляду (фон, як у листів), інакше звичайна шторка
+function openSheet(screen, label, { craft = '' }, ...content) {
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   const close = () => {
     sheet.remove();
@@ -1141,9 +1136,10 @@ function openSheet(screen, label, ...content) {
     if (alive(screen)) renderPlans(screen);
   };
   const backdrop = h('div', { class: 'backdrop', onclick: close });
-  const sheet = h('div', { class: 'sheet sheet-maker', role: 'dialog', 'aria-modal': 'true', 'aria-label': label },
-    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
-    h('div', { class: 'sheet-inner plan-form' }, ...content));
+  const x = h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕');
+  const sheet = h('div', { class: `sheet sheet-maker${craft ? ' sheet-full sheet-craft' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': label },
+    craft ? writeDecor() : x,
+    h('div', { class: 'sheet-inner plan-form' }, craft ? h('div', { class: 'write-head' }, h('h2', {}, craft), x) : null, ...content));
   stack(backdrop, sheet);
   document.addEventListener('keydown', onKey);
   return { close };
@@ -1160,14 +1156,18 @@ function stack(backdrop, sheet) {
 function editIdea(screen) {
   const me = who();
   let cat = 'date';
-  const title = h('input', { type: 'text', maxlength: '120', placeholder: 'Куда пойдём или что сделаем', 'aria-label': 'Идея' });
-  const note = h('input', { type: 'text', maxlength: '300', placeholder: 'Подробности — по желанию', 'aria-label': 'Подробности' });
+  const title = h('input', { type: 'text', class: 'craft-line', maxlength: '120', placeholder: 'Куда или что сделаем', 'aria-label': 'Идея' });
+  const note = h('input', { type: 'text', class: 'craft-line is-small', maxlength: '300', placeholder: 'Подробности', 'aria-label': 'Подробности' });
   const saveBtn = h('button', { type: 'button', class: 'btn btn-primary' }, 'Предложить');
-  const { close } = openSheet(screen, 'Новая идея',
-    h('h2', {}, 'Идея'),
-    catChips(() => cat, (k) => { cat = k; }),
-    title, note,
-    h('p', { class: 'plan-sheet-note' }, `${cap(me.partner)} увидит её у себя и ответит ❤️, ⏳ или ✕. Что ответит — узнаешь, только если совпадёт.`),
+  // Пишеш прямо на квитку; обрана тема стає на корінець
+  const stub = h('div', { class: 'tkt-r', 'aria-hidden': 'true' });
+  const drawStub = () => { const [, emoji, label] = catOf(cat); stub.replaceChildren(h('i', {}, emoji), h('span', {}, label)); };
+  drawStub();
+  const { close } = openSheet(screen, 'Новая идея', { craft: 'Идея' },
+    h('div', { class: 'tkt craft-paper idea-tkt' }, h('div', { class: 'tkt-l' }, title, note), stub),
+    h('div', { class: 'craft-paper craft-card' },
+      catChips(() => cat, (k) => { cat = k; drawStub(); }),
+      h('p', { class: 'plan-sheet-note' }, `${cap(me.partner)} увидит её у себя и ответит ❤️, ⏳ или ✕. Что ответит — узнаешь, только если совпадёт.`)),
     h('div', { class: 'sheet-actions' }, saveBtn));
   saveBtn.addEventListener('click', async () => {
     if (!title.value.trim()) { title.focus(); return; }
@@ -1201,7 +1201,7 @@ function askIdeas(screen) {
   const status = h('p', { class: 'plan-sheet-note', 'aria-live': 'polite' });
   const goBtn = h('button', { type: 'button', class: 'btn btn-primary plan-wide' }, '✨ Придумать');
   const out = h('div', { class: 'plan-ai-out' });
-  openSheet(screen, 'Подкинуть идеи',
+  openSheet(screen, 'Подкинуть идеи', {},
     h('h2', {}, 'Подкинуть идеи'),
     catChips(() => cat, (k) => { cat = k; shown.length = 0; goBtn.textContent = '✨ Придумать'; }),
     hint, goBtn, status, out);

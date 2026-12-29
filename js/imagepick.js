@@ -2,7 +2,7 @@
 // сітка превʼю, тап — картинка скачується, далі вона йде як звичайне фото (onFile → редактор).
 // «Найти в Google» — Google Картинки в браузері; звідти «Поделиться → Радовалка» (приймає share_target)
 import { get, send, postBlob } from './api.js';
-import { h, toast } from './ui.js';
+import { h, toast, LINE_IC } from './ui.js';
 import { DATA } from './data.js';
 
 const FULL = 20; // повна сторінка (Pixabay, Openverse) — може бути ще
@@ -65,8 +65,9 @@ async function fetchPicture(p) {
 
 export function imagePanel(onFile) {
   const input = h('input', { type: 'search', maxlength: '80', placeholder: 'Например, котик в пледе', 'aria-label': 'Найти картинку', enterkeyhint: 'search' });
-  const form = h('form', { class: 'mk-gif-search', role: 'search' }, input, h('button', { type: 'submit', class: 'btn', 'aria-label': 'Искать' }, '🔎'));
+  const form = h('form', { class: 'mk-gif-search', role: 'search' }, input, h('button', { type: 'submit', class: 'btn', 'aria-label': 'Искать', html: LINE_IC.search }));
   const google = h('a', { class: 'mk-chip mk-google', href: googleUrl(''), target: '_blank', rel: 'noopener noreferrer' }, 'Найти в Google');
+  const tools = h('div', { class: 'gif-tools' }, google);
   const googleHint = h('p', { class: 'mk-google-hint' }, 'Там зажми картинку → «Поделиться» → Радовалка');
   input.addEventListener('input', () => { google.href = googleUrl(input.value.trim()); });
   const grid = h('div', { class: 'mk-gifs mk-imgs' }, h('p', { class: 'mk-wait' }, 'Напиши, что найти, — картинка уйдёт как обычное фото.'));
@@ -135,6 +136,8 @@ export function imagePanel(onFile) {
   });
 
   return {
-    el: h('div', { class: 'mk-gif-panel mk-img-panel' }, form, h('div', { class: 'mk-google-row' }, google, googleHint), grid, more, by),
+    list: h('div', { class: 'gif-list' }, grid, more, by),
+    dock: h('div', { class: 'mk-gif-panel mk-img-panel' }, tools, googleHint, form),
+    tools,
   };
 }

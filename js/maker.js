@@ -1,9 +1,11 @@
 // Мемчики: вибір гифки (пошук російською, популярне, недавні, теми, підбір під настрій)
 // і помічник підпису для шторки «що надсилаю» — варіанти від ШІ одразу, настрій чипами
 import { send, get } from './api.js';
-import { h, toast, ribbon } from './ui.js';
+import { h, toast, ribbon, LINE_IC } from './ui.js';
 import { DATA } from './data.js';
 import { imagePanel } from './imagepick.js';
+import { envPocket } from './envelopes.js';
+import { writeDecor } from './depth.js';
 
 
 const RECENT_KEY = 'radovalka:gifs-recent';
@@ -108,9 +110,9 @@ export function captionHelper(field, { about = '', image = null, onPick }) {
     if (m) ask();
     else own.focus();
   };
-  const tile = (ic, label, onclick) => h('button', { type: 'button', class: 'cap-tile', onclick },
-    h('span', { class: 'cap-tile-ic', 'aria-hidden': 'true' }, ic), h('span', {}, label));
-  grid.append(...captionMoods().map((m) => tile(m.ic, m.label, () => open(m))), tile('✎', 'Своё', () => open(null)));
+  const tile = (label, onclick) => h('button', { type: 'button', class: 'cap-tile', onclick }, label);
+  grid.append(...captionMoods().map((m) => tile(m.label, () => open(m))), tile('Своё', () => open(null)));
+  ribbon(grid);
 
   // Фото ШІ роздивляється один раз, у фоні, щойно відкрився редактор: опис іде в усі настрої, «Ещё» і «Своё».
   // Не роздивився — як раніше, фото їде в кожному запиті
@@ -158,30 +160,38 @@ export function captionHelper(field, { about = '', image = null, onPick }) {
 
 // Шторка вибору гифки; onGif(gif) — обрали. onImage(file) — є вкладка «Картинки» (лише в чаті й коли на сервері
 // є ключ пошуку): обрану картинку віддаємо файлом, як фото з галереї
+const modeBtn = (icon, label, onclick) => h('button', { type: 'button', class: 'mk-chip gif-mode', onclick }, h('span', { class: 'gif-ic', 'aria-hidden': 'true', html: LINE_IC[icon] }), label);
 export function openGifs(onGif, { onImage } = {}) {
   const close = () => { sheet.remove(); backdrop.remove(); };
   const panel = gifPanel((g) => { close(); onGif(g); });
   const backdrop = h('div', { class: 'backdrop', onclick: close });
   const title = h('h2', {}, 'Гифка');
-  const body = h('div', { class: 'sheet-inner' }, title);
-  const sheet = h('div', { class: 'sheet sheet-maker', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Гифка' },
-    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'), body);
+  // Угорі — самі гифки на аркуші, унизу під великим пальцем — вибір і пошук
+  const page = h('div', { class: 'craft-paper gif-page' }, panel.list);
+  const card = h('div', { class: 'craft-paper gif-card' }, panel.dock);
+  const sheet = h('div', { class: 'sheet sheet-maker sheet-full sheet-craft sheet-gifs', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Гифка' },
+    writeDecor(),
+    h('div', { class: 'sheet-inner' },
+      h('div', { class: 'write-head' }, title, h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕')),
+      page, h('div', { class: 'gif-dock' }, envPocket(), card)));
   if (onImage && DATA.images) {
     let pics = null;
-    const tab = (v, label) => h('button', { type: 'button', role: 'tab', class: 'help-tab', 'data-v': v, onclick: () => show(v) }, label);
-    const tabs = h('div', { class: 'help-tabs mk-pick-tabs', role: 'tablist', 'aria-label': 'Что прислать' }, tab('gif', 'Гифки'), tab('pic', 'Картинки'));
-    const show = (v) => {
-      // Панель картинок — з першим переходом на вкладку
-      if (v === 'pic' && !pics) { pics = imagePanel((file) => { close(); onImage(file); }); body.append(pics.el); }
-      panel.el.hidden = v !== 'gif';
-      if (pics) pics.el.hidden = v !== 'pic';
-      title.textContent = v === 'pic' ? 'Картинка' : 'Гифка';
+    const show = (pic) => {
+      // Панель картинок — з першим переходом до неї
+      if (pic && !pics) {
+        pics = imagePanel((file) => { close(); onImage(file); });
+        pics.tools.append(modeBtn('gif', 'Гифки', () => show(false)));
+        page.append(pics.list);
+        card.append(pics.dock);
+      }
+      panel.list.hidden = panel.dock.hidden = pic;
+      if (pics) pics.list.hidden = pics.dock.hidden = !pic;
+      page.scrollTop = 0;
+      title.textContent = pic ? 'Картинка' : 'Гифка';
       sheet.setAttribute('aria-label', title.textContent);
-      tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === v)));
     };
-    body.append(tabs, panel.el);
-    show('gif');
-  } else body.append(panel.el);
+    panel.tools.append(modeBtn('gallery', 'Картинки', () => show(true)));
+  }
   document.body.append(backdrop, sheet);
   panel.start();
 }
@@ -239,10 +249,15 @@ function gifPanel(done) {
   const moods = h('div', { class: 'cap-grid mk-gif-moods', role: 'radiogroup', 'aria-label': 'Настроение' });
   // Одразу під плитками один рядок: «✨ Придумать» та ідеї ШІ першими (щоб їх було видно), далі недавні й популярне
   const aiRow = h('div', { class: 'mk-chips mk-gif-chips mk-ai-row', role: 'radiogroup', 'aria-label': 'Ещё гифки' });
+  ribbon(moods);
   ribbon(aiRow);
+  const tools = h('div', { class: 'gif-tools' }, aiRow);
   const input = h('input', { type: 'search', maxlength: '80', placeholder: 'Найти своими словами', 'aria-label': 'Найти гифку', enterkeyhint: 'search' });
-  const form = h('form', { class: 'mk-gif-search', role: 'search' }, input, h('button', { type: 'submit', class: 'btn', 'aria-label': 'Искать' }, '🔎'));
-  const aiGo = h('button', { type: 'button', class: 'mk-chip mk-ai-go' }, '✨ Придумать');
+  const form = h('form', { class: 'mk-gif-search', role: 'search' }, input, h('button', { type: 'submit', class: 'btn', 'aria-label': 'Искать', html: LINE_IC.search }));
+  const icon = (k) => h('span', { class: 'gif-ic', 'aria-hidden': 'true', html: LINE_IC[k] });
+  const aiGo = h('button', { type: 'button', class: 'mk-chip mk-ai-go' });
+  const aiSay = (text) => aiGo.replaceChildren(icon('spark'), text);
+  aiSay('Придумать');
 
   const keyOf = (s) => (s.mood ? `m:${s.mood.label}` : s.favs ? 'favs' : s.recent ? 'recent' : s.trending ? 'trending' : `q:${s.q}`);
   const pick = (src) => {
@@ -254,20 +269,18 @@ function gifPanel(done) {
   };
   const draw = () => {
     const now = keyOf(source);
-    const tile = (ic, label, on, onclick) => h('button', { type: 'button', role: 'radio', class: 'cap-tile', 'aria-checked': String(on), onclick },
-      h('span', { class: 'cap-tile-ic', 'aria-hidden': 'true' }, ic), h('span', {}, label));
-    moods.replaceChildren(...MOODS.map((m) => tile(m.ic, m.label, now === `m:${m.label}`, () => {
-      ai = []; ask += 1; moodFor = m; aiGo.textContent = '✨ Придумать'; pick({ mood: m });
-    })), tile('✎', 'Своё', !!source.q && !source.ai, () => input.focus()));
+    const tile = (label, on, onclick) => h('button', { type: 'button', role: 'radio', class: 'cap-tile', 'aria-checked': String(on), onclick }, label);
+    moods.replaceChildren(...MOODS.map((m) => tile(m.label, now === `m:${m.label}`, () => {
+      ai = []; ask += 1; moodFor = m; aiSay('Придумать'); pick({ mood: m });
+    })), tile('Популярное', now === 'trending', () => pick({ trending: true })), tile('Своё', !!source.q && !source.ai, () => input.focus()));
     const chip = (label, src, cls = 'mk-chip') => h('button', {
       type: 'button', role: 'radio', class: cls, 'aria-checked': String(now === keyOf(src)), onclick: () => pick(src),
-    }, label);
+    }, ...[label].flat());
     aiRow.replaceChildren(
       aiGo,
       ...ai.map((x) => chip(x.label, { q: x.q, fromChip: true, ai: true }, 'mk-chip mk-ai-idea')),
-      ...(favs?.length ? [chip('⭐ Избранное', { favs: true })] : []),
-      ...(recentGifs().length ? [chip('🕘 Недавние', { recent: true })] : []),
-      chip('🔥 Популярное', { trending: true }),
+      ...(favs?.length ? [chip([icon('star'), 'Избранное'], { favs: true })] : []),
+      ...(recentGifs().length ? [chip([icon('later'), 'Недавние'], { recent: true })] : []),
     );
   };
   form.addEventListener('submit', async (e) => {
@@ -302,7 +315,7 @@ function gifPanel(done) {
     const my = ++ask;
     const situation = m ? m.situation : words || 'просто так, порадовать';
     aiGo.disabled = true;
-    aiGo.textContent = 'Подбираю…';
+    aiSay('Подбираю…');
     try {
       const { queries } = await send('meme-ideas', 'POST', { kind: 'gif', situation, funny: m?.funny ?? 50, bold: m?.bold ?? 20, passion: m?.passion || 0 });
       if (!queries?.length) throw new Error('empty');
@@ -315,7 +328,7 @@ function gifPanel(done) {
       toast('Не получилось подобрать — попробуй ещё раз');
     }
     aiGo.disabled = false;
-    aiGo.textContent = ai.length ? '🎲 Ещё идеи' : '✨ Придумать';
+    aiSay(ai.length ? 'Ещё идеи' : 'Придумать');
   });
 
   let seq = 0;
@@ -369,6 +382,7 @@ function gifPanel(done) {
         type: 'button', class: 'mk-gif', 'aria-label': g.title ? `Гифка: ${g.title}` : 'Выбрать эту гифку', onclick: () => done(g),
       }, h('img', { src: g.preview, alt: '', loading: 'lazy', decoding: 'async' })), star);
     });
+    if (!append) grid.closest('.gif-page')?.scrollTo(0, 0);
     if (append) grid.append(...tiles);
     else grid.replaceChildren(...tiles);
     more.hidden = !full;
@@ -411,7 +425,20 @@ function gifPanel(done) {
   }, () => {});
 
   return {
-    el: h('div', { class: 'mk-gif-panel' }, moods, aiRow, form, grid, more, h('p', { class: 'mk-giphy' }, 'Powered by GIPHY и KLIPY')),
-    start() { offset = startOf(keyOf(source)); draw(); load(false); if (!favs) loadFavs(); },
+    list: h('div', { class: 'gif-list' }, grid, more, h('p', { class: 'mk-giphy' }, 'Powered by GIPHY и KLIPY')),
+    dock: h('div', { class: 'mk-gif-panel' }, moods, tools, form),
+    tools,
+    start() {
+      offset = startOf(keyOf(source));
+      draw();
+      // Типовий настрій — не перший у стрічці: підвозимо його на видне місце
+      // (після кадру: стрічка саме переїжджає у свою обгортку й скидає прокрутку)
+      requestAnimationFrame(() => {
+        const on = moods.querySelector('[aria-checked="true"]');
+        if (on) moods.scrollLeft += on.getBoundingClientRect().left - moods.getBoundingClientRect().left - 60;
+      });
+      load(false);
+      if (!favs) loadFavs();
+    },
   };
 }

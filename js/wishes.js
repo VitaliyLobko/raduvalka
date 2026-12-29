@@ -2,7 +2,8 @@
 import { DATA, who } from './data.js';
 import { get, send, save, postBlob, wishImageUrl, dropWishImages } from './api.js';
 import { mascotImg, petName, petFor, petLine, boxPet, firstPose } from './icons.js';
-import { h, toast, cap, showPhoto, ribbon, dayMonth, dateField } from './ui.js';
+import { h, toast, cap, showPhoto, ribbon, dayMonth, dateField, LINE_IC } from './ui.js';
+import { writeDecor } from './depth.js';
 import { prepare, prepareError, toBase64 } from './memes.js';
 import { swipeable } from './feed.js';
 import { ask } from './ask.js';
@@ -625,10 +626,11 @@ const FILL_ERRORS = {
 // Додати або змінити свою хотілку
 function editWish(screen, w, sharedLink = '') {
   const field = (attrs, value = '') => { const el = h('input', attrs); el.value = value ?? ''; return el; };
-  const link = field({ type: 'url', maxlength: '500', placeholder: 'Ссылка на товар', 'aria-label': 'Ссылка' }, w?.link || sharedLink);
-  const title = field({ type: 'text', maxlength: '120', placeholder: 'Что хочется', 'aria-label': 'Что хочется' }, w?.title);
-  const price = field({ type: 'number', inputmode: 'numeric', min: '0', step: '50', placeholder: 'Цена, ₴', 'aria-label': 'Примерная цена' }, w?.price);
-  const note = field({ type: 'text', maxlength: '500', placeholder: 'Размер, цвет, подробности', 'aria-label': 'Подробности' }, w?.note);
+  const link = field({ type: 'url', class: 'craft-line is-small', maxlength: '500', placeholder: 'Ссылка на товар', 'aria-label': 'Ссылка' }, w?.link || sharedLink);
+  const title = field({ type: 'text', class: 'craft-line', maxlength: '120', placeholder: 'Что хочется', 'aria-label': 'Что хочется' }, w?.title);
+  const price = field({ type: 'number', class: 'craft-line', inputmode: 'numeric', min: '0', step: '50', placeholder: 'Цена, ₴', 'aria-label': 'Примерная цена' }, w?.price);
+  const note = field({ type: 'text', class: 'craft-line is-small', maxlength: '500', placeholder: 'Размер, цвет, подробности', 'aria-label': 'Подробности' }, w?.note);
+  const icon = (k) => h('span', { class: 'gif-ic', 'aria-hidden': 'true', html: LINE_IC[k] });
   let hot = !!w?.hot;
   // «К дате»: свято одним дотиком (найближче), своя дата — календарем; ще дотик — без дати
   let due = w?.due || null;
@@ -645,17 +647,18 @@ function editWish(screen, w, sharedLink = '') {
   ].filter(([md], i, all) => all.findIndex(([x]) => x === md) === i) // той самий день — одна кнопка, свій ДР першим
     // Найближче свято — першим: так і видно, до чого встигнути
     .sort(([a], [b]) => daysTo(dateOf(a)) - daysTo(dateOf(b)));
-  // Картка дати: значок, назва, коли — «10 дек · через 22 дн.»
+  // Дата: назва й день; скільки лишилось — у підписі над рядком
+  const dayOf = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('ru', { day: 'numeric', month: 'short' }).replace('.', '');
   const when = (d) => {
     const n = daysTo(d);
-    const day = new Date(`${d}T00:00:00`).toLocaleDateString('ru', { day: 'numeric', month: 'short' }).replace('.', '');
-    return `${day} · ${n > 1 ? `через ${n} дн.` : n === 1 ? 'завтра' : 'сегодня'}`;
+    return `${dayOf(d)} · ${n > 1 ? `через ${n} дн.` : n === 1 ? 'завтра' : 'сегодня'}`;
   };
-  const card = (emoji, name, sub) => [
-    h('span', { class: 'due-emoji', 'aria-hidden': 'true' }, emoji),
+  const card = (name, sub) => [
     h('span', { class: 'due-name' }, name),
-    h('span', { class: 'due-when' }, sub)];
+    sub ? h('span', { class: 'due-when' }, sub) : null].filter(Boolean);
+  const dueLabel = h('span', { class: 'mk-label want-due-label' });
   const drawDue = () => {
+    dueLabel.textContent = due ? `К дате: ${when(due)}` : 'К дате';
     const preset = due && PRESETS.find(([md]) => (md.length > 5 ? due === md : due.slice(5) === md));
     const own = !!due && !preset;
     dueIn.hidden = !own;
@@ -669,18 +672,18 @@ function editWish(screen, w, sharedLink = '') {
           // Своя шторка календаря (та сама, що й тапом по полю)
           dueIn.click();
         },
-      }, ...card('📅', own ? 'Своя дата' : 'Дата', own ? when(due) : 'выбрать')),
-      ...PRESETS.map(([md, emoji, name]) => h('button', {
+      }, icon('later'), ...card(own ? 'Своя дата' : 'Дата', own ? dayOf(due) : '')),
+      ...PRESETS.map(([md, , name]) => h('button', {
         type: 'button', role: 'radio', class: 'mk-chip due-card', 'aria-checked': String(preset?.[0] === md),
         onclick: () => { due = preset?.[0] === md ? null : dateOf(md); drawDue(); },
-      }, ...card(emoji, name, when(dateOf(md))))));
+      }, ...card(name, dayOf(dateOf(md))))));
   };
   // Стрічка — спільна для всього застосунку (краї тануть, стрілки ‹ ›)
   ribbon(dueChips);
   dueIn.min = today().toLocaleDateString('sv');
   dueIn.addEventListener('change', () => { due = dueIn.value || null; drawDue(); });
   drawDue();
-  const hotBtn = h('button', { type: 'button', class: 'mk-chip', 'aria-checked': String(hot), onclick: () => { hot = !hot; hotBtn.setAttribute('aria-checked', String(hot)); } }, '🔥 очень хочу');
+  const hotBtn = h('button', { type: 'button', class: 'mk-chip', 'aria-checked': String(hot), onclick: () => { hot = !hot; hotBtn.setAttribute('aria-checked', String(hot)); } }, icon('fire'), 'очень хочу');
 
   // Фото: undefined — не чіпали, null — прибрали, Blob — нове
   let pic;
@@ -694,8 +697,8 @@ function editWish(screen, w, sharedLink = '') {
       img ? h('span', { class: 'want-pic-frame' },
         h('button', { type: 'button', class: 'want-pic-zoom', 'aria-label': 'Посмотреть фото крупно', onclick: () => { if (img.src) showPhoto(img.src, title.value || 'Фото'); } }, img),
         h('button', { type: 'button', class: 'want-pic-del', 'aria-label': 'Убрать фото', onclick: () => { pic = null; drawPic(); } }, '✕')) : null,
-      // Фото — квадратик біля назви, а не цілий рядок; змінити — прибрати ✕ і вибрати нове
-      img ? null : h('button', { type: 'button', class: 'want-pic-add', 'aria-label': 'Добавить фото', onclick: () => fileIn.click() }, '📷'),
+      // Змінити — прибрати ✕ і вибрати нове
+      img ? null : h('button', { type: 'button', class: 'want-pic-add', 'aria-label': 'Добавить фото', onclick: () => fileIn.click() }, icon('camera'), 'Добавить фото'),
     ].filter(Boolean));
   };
   const takeFile = async (blob) => {
@@ -712,7 +715,7 @@ function editWish(screen, w, sharedLink = '') {
   // «Заповнити»: сторінку читає Worker, ИИ складає назву, ціну й подробиці; людина перевіряє
   const status = h('p', { class: 'want-status', 'aria-live': 'polite' });
   const pasted = h('textarea', { class: 'want-paste', rows: '4', placeholder: 'Текст со страницы товара', 'aria-label': 'Текст со страницы товара', hidden: true });
-  const fillBtn = h('button', { type: 'button', class: 'btn btn-primary want-fill' }, '✨ Заполнить');
+  const fillBtn = h('button', { type: 'button', class: 'mk-chip want-fill' }, icon('spark'), 'Заполнить');
   const fill = async () => {
     const url = linkIn(link.value) || link.value.trim();
     const text = pasted.hidden ? '' : pasted.value.trim();
@@ -788,25 +791,27 @@ function editWish(screen, w, sharedLink = '') {
   };
 
   const backdrop = h('div', { class: 'backdrop', onclick: close });
-  const sheet = h('div', { class: 'sheet sheet-maker', role: 'dialog', 'aria-modal': 'true', 'aria-label': w ? 'Изменить хотелку' : 'Новая хотелка' },
-    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕'),
+  const sheet = h('div', { class: 'sheet sheet-maker sheet-full sheet-craft', role: 'dialog', 'aria-modal': 'true', 'aria-label': w ? 'Изменить хотелку' : 'Новая хотелка' },
+    writeDecor(),
     h('div', { class: 'sheet-inner want-form' },
-      h('h2', {}, w ? 'Хотелка' : 'Хочу…'),
-      h('div', { class: 'want-fillbox' },
-        h('div', { class: 'want-linkrow' }, link, fillBtn),
-        status, pasted),
+      h('div', { class: 'write-head' }, h('h2', {}, w ? 'Хотелка' : 'Хочу…'),
+        h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: close }, '✕')),
       fileIn,
-      h('div', { class: 'want-titlerow' }, title, picBox),
-      // Ціна — коротке поле, поруч «очень хочу»: обидва в один рядок
-      h('div', { class: 'want-pricerow' }, price, hotBtn),
-      note,
-      h('span', { class: 'mk-label want-due-label' }, 'К дате'),
-      dueChips, dueIn,
+      // Подарункова бирка на мотузці: фото, назва, подробиці, ціна
+      h('div', { class: 'want-tag' },
+        h('span', { class: 'want-string', 'aria-hidden': 'true', html: '<svg viewBox="0 0 80 58" fill="none" stroke="#C8384F" stroke-width="2.5"><path d="M40 50C20 30 14 8 34 4M40 50C60 30 66 8 46 4"/></svg>' }),
+        h('div', { class: 'craft-paper want-tag-body' },
+          picBox, title, note,
+          h('div', { class: 'want-pricerow' }, price, h('span', { class: 'want-cur', 'aria-hidden': 'true' }, '₴'), hotBtn))),
+      h('div', { class: 'craft-paper craft-card want-more' },
+        h('div', { class: 'want-linkrow' }, icon('link'), link, fillBtn),
+        status, pasted,
+        dueLabel,
+        dueChips, dueIn),
       h('div', { class: 'sheet-actions' },
         w ? h('button', { type: 'button', class: 'btn want-remove', onclick: remove }, 'Уже не хочу') : null,
         w ? h('button', { type: 'button', class: 'btn want-had', onclick: () => { close(); setHad(screen, w, true); } }, '✓ Уже есть') : null,
         saveBtn)));
   document.body.append(backdrop, sheet);
   if (sharedLink) fill();
-  else (w ? title : link).focus();
 }
