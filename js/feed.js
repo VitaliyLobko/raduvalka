@@ -25,7 +25,7 @@ import { berryCard, berrySig, openBerry } from './berryfeed.js';
 import { loveConstellation } from './depth.js';
 import { bdayToday } from './theme.js';
 import { drawCard, isDraw } from './drawcard.js';
-import { roomy } from './roomy.js';
+import { roomy, afterFrame } from './roomy.js';
 import { snowCount, snowFace } from './snowball.js';
 import { voiceCard, isVoice, voiceSecs, mmss, holdToRecord, canRecord } from './voicemsg.js';
 import { MIC } from './voice.js';
@@ -95,7 +95,8 @@ let reactJump = null;
 // lowAt — де стояли, коли востаннє були внизу
 let lowAt = -1;
 const toLow = () => { box.scrollTop = box.scrollHeight; lowAt = box.scrollTop; };
-const sizes = new ResizeObserver(() => { if (stuck && box?.isConnected) toLow(); });
+let scrolled = null;
+const sizes = new ResizeObserver(() => { scrolled?.now(); if (stuck && box?.isConnected) toLow(); });
 // З app.js: open(l) — шторка листа; welcome() — привітальний лист-заготовка (або null); like/reply — для нього
 let ops = {};
 // Листи, розкриті з конверта, — цілим і після перемальовки; живе оновлення через них не стає (is-open — лише ручне розгортання)
@@ -260,13 +261,17 @@ export function letterFeed(o) {
   down = h('button', { type: 'button', class: 'feed-down', hidden: true, 'aria-label': 'К последнему сообщению', onclick: toEnd }, '↓');
   reactJump = h('button', { type: 'button', class: 'feed-jump feed-react-jump', hidden: true, onclick: toReaction });
   // Гортання: дійшла донизу — знову прилипли; з місця не рушили, а внизу підросло фото — лишаємось прилиплі
-  box.addEventListener('scroll', () => {
-    const low = gap(box) < 40;
+  const mine = box;
+  scrolled = afterFrame(() => {
+    if (box !== mine || !box.isConnected) return;
+    const far = gap(box);
+    const low = far < 40;
     if (low) lowAt = box.scrollTop;
     stuck = low || (stuck && Math.abs(box.scrollTop - lowAt) <= 1);
-    paintDown();
+    paintDown(far);
     if (reactWait.size) paintReactJump();
-  }, { passive: true });
+  });
+  box.addEventListener('scroll', scrolled, { passive: true });
   const section = h('section', { class: 'feed', 'aria-label': 'Переписка' }, box, down, reactJump);
   roomy(section, box);
   // Секцію ще не вставлено в сторінку — малюємо в неї примусово
@@ -295,10 +300,11 @@ const fileIcon = (t = '') => (/^image\//.test(t) ? '🖼' : /^video\//.test(t) ?
   : /pdf$/.test(t) ? '📕' : /zip|rar|7z|tar|gzip/.test(t) ? '🗜' : /sheet|excel|csv/.test(t) ? '📊' : /word|document|text/.test(t) ? '📄' : '📎');
 
 // «↓» — коли до низу далі за пів екрана
-function paintDown() {
+function paintDown(far = box ? gap(box) : 0) {
   if (!down) return;
-  if (going && gap(box) < 40) going = false;
-  down.hidden = going || !box || gap(box) < box.clientHeight / 2;
+  if (going && far < 40) going = false;
+  const hide = going || !box || far < box.clientHeight / 2;
+  if (down.hidden !== hide) down.hidden = hide;
 }
 // Їдемо донизу після тапу — «↓» по дорозі не блимає
 let going = false;
@@ -468,7 +474,7 @@ function draw(force = false, older = false) {
     if (live) setTimeout(() => reactFx(rows.get(arrived.key)?.el.querySelector('.feed-bubble'), live), 350);
   }
   // У кадрі, слідом за restore: одразу після вставки рядків це зайвий повний перерахунок розкладки
-  requestAnimationFrame(paintDown);
+  requestAnimationFrame(() => paintDown());
   // Прийшло від другого — шкатулка. «Пішло» грає сама відправка (тут своє могло й не стати найновішим)
   if (fromThem) sfx('letter', 0, 'them');
   // Новий лист від другого — курʼєр підбігає до нього
@@ -1193,6 +1199,7 @@ function voiceReplyBtn(it) {
   if (!canRecord || !DATA.files || !target || target.tpl || (it.type === 'meme' && !isVoice(it.m))) return null;
   const b = h('button', { type: 'button', class: 'feed-act feed-voice', 'aria-label': 'Ответить голосовым — удерживай', html: MIC });
   holdToRecord(b, {
+    inFeed: true,
     busy: () => !!document.querySelector('.cbar-act.is-listening'),
     onTap: () => toast('Удерживай 🎤 и говори — уйдёт голосовым ответом'),
     onSend: async ({ file, d, w }) => {

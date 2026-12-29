@@ -9206,12 +9206,12 @@ button.tkt-l { cursor: pointer; border-radius: 20px 0 0 20px; }
 /* Гортаєш переписку вгору — відмітки й дзвінок ховаються, стрічка відкривається до шапки (roomy.js) */
 .screen.is-chat .feed-box {
   min-height: calc(160px + var(--room, 0px)); margin-top: calc(-1 * var(--room, 0px)); padding-top: var(--room, 0px); scroll-padding-top: var(--room, 0px);
-  clip-path: inset(var(--room, 0px) 0 0 0); transition: clip-path .2s ease-out;
+  clip-path: inset(var(--room, 0px) 0 0 0);
 }
 .screen.is-chat .feed-box.is-feed-up { clip-path: inset(0); }
 [data-feed-up] { transition: opacity .2s, visibility .2s; }
 [data-feed-up="away"] { opacity: 0; visibility: hidden; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .screen.is-chat .feed-box, [data-feed-up] { transition: none; } }
+@media (prefers-reduced-motion: reduce) { [data-feed-up] { transition: none; } }
 
 /* «Снежок» ❄️ */
 .snow-fx { position: fixed; inset: 0; z-index: 60; width: 100%; height: 100%; pointer-events: none; }

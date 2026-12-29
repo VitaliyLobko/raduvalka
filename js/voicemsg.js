@@ -36,14 +36,16 @@ function squeeze(levels) {
 }
 
 // btn — кнопка-мікрофон; onSend({ file, d, w }) → Promise<boolean> (пішло чи ні); onTap — короткий тап;
-// busy() — зараз не можна (диктовка, у полі текст)
-export function holdToRecord(btn, { onSend, onTap = null, busy = () => false }) {
-  btn.style.touchAction = 'none';
+// busy() — зараз не можна (диктовка, у полі текст); inFeed — кнопка в стрічці: рух до початку запису гортає чат
+export function holdToRecord(btn, { onSend, onTap = null, busy = () => false, inFeed = false }) {
+  btn.style.touchAction = inFeed ? 'pan-y' : 'none';
   let timer = 0;
   let x0 = 0;
   let y0 = 0;
   let down = false;
   let held = false;
+  // Запис уже йде — палець наш («вгору — замок»), прокрутці не віддаємо
+  if (inFeed) btn.addEventListener('touchmove', (e) => { if (held && e.cancelable) e.preventDefault(); }, { passive: false });
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
   btn.addEventListener('pointerdown', (e) => {
     held = false;
