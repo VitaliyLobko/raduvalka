@@ -4068,9 +4068,7 @@ html.is-still .top-ok.is-asked::after { animation: none; }
 .feed-mark.is-mine .feed-captain-text { justify-self: end; }
 .feed-captain .feed-quote { max-width: 62vw; overflow: hidden; font-size: .75rem; white-space: nowrap; text-overflow: ellipsis; }
 [data-dark] .feed-captain-text { color: var(--star); }
-.fx-cap { z-index: 61; line-height: 0; transform-origin: 30% 90%; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, .25)); }
 .fx-wave { z-index: 59; font-size: 1.5rem; }
-.fx-cap-big svg { width: 126px; height: 79px; }
 /* Реакції (reactFx): великий смайлик над повідомленням, з тінню, щоб читався на обох темах */
 .fx-react { z-index: 62; }
 /* Без filter: тінь навколо великого смайлика перераховувалась на кожному кадрі зміни розміру — звідси ривки */
@@ -4150,8 +4148,6 @@ html.is-still .top-ok.is-asked::after { animation: none; }
 .fx-rays { z-index: 61; width: 340px; height: 340px; border-radius: 50%;
   background: repeating-conic-gradient(rgba(255, 207, 92, .6) 0 9deg, transparent 9deg 24deg);
   -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%); mask: radial-gradient(circle, #000 18%, transparent 68%); }
-.fx-cannon { z-index: 62; line-height: 0; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, .3)); }
-.fx-ball { z-index: 62; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #77767f, #1c1a22); }
 .fx-scroll { z-index: 64; font-family: var(--hand); font-weight: 700; color: #5a3412; white-space: nowrap; padding: 4px 26px 6px; border-radius: 3px;
   background: linear-gradient(#f8ebc6, #ebd197); box-shadow: 0 8px 18px -8px rgba(60, 30, 10, .6); }
 .fx-scroll::before, .fx-scroll::after { content: ''; position: absolute; top: -5px; bottom: -5px; width: 12px; border-radius: 6px;
@@ -9219,3 +9215,31 @@ button.tkt-l { cursor: pointer; border-radius: 20px 0 0 20px; }
 .feed-text.is-emoji-2 .snow-ball { width: 72px; height: 72px; }
 .feed-text.is-emoji-3 .snow-ball { width: 58px; height: 58px; }
 .emo-cell .snow-ball { display: block; width: 1.15em; height: 1.15em; margin: auto; filter: drop-shadow(0 1px 1.5px rgba(40, 52, 110, .55)); pointer-events: none; }
+
+/* «Да, капитан!» 🫡: смайл-пірат і сценка (pirate.js, captain.js) */
+.cap-face { display: inline-block; width: 1.3em; height: 1.2em; vertical-align: -.22em; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.rx-face .cap-face { display: block; width: 116%; height: 108%; margin: -4% -8%; max-width: none; }
+.feed-text.is-emoji .cap-face { width: 97px; height: 90px; margin: 2px; vertical-align: middle; filter: drop-shadow(0 4px 5px rgba(60, 30, 70, .3)); }
+.feed-text.is-emoji-2 .cap-face { width: 78px; height: 72px; }
+.feed-text.is-emoji-3 .cap-face { width: 63px; height: 58px; }
+.emo-cell .cap-face { display: block; margin: auto; }
+.fx-pirate { z-index: 62; width: 300px; height: 380px; font-size: 1rem; }
+.fx-pirate span { position: absolute; }
+.fx-pirate svg { display: block; overflow: visible; }
+.cp-body { transform-origin: 50% 92%; }
+.cp-hat { transform-origin: 50% 90%; }
+.cp-face svg { filter: drop-shadow(0 5px 6px rgba(80, 40, 30, .28)); }
+.cp-arm { transform-origin: 48% 86%; }
+.cp-wink, .cp-laugh { opacity: 0; }
+.cp-mast { transform-origin: 50% 100%; border-radius: 3px; background: linear-gradient(90deg, #C98A4E, #7A4522); }
+.cp-mast::before { content: ''; position: absolute; left: -3px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFF1B8, #E0A534 60%, #A66A18); }
+.cp-flag { transform-origin: 100% 50%; }
+.cp-bird { transform-origin: 40% 80%; }
+.cp-wing { transform-origin: 18% 36%; }
+.cp-barrel { transform-origin: 24% 55%; }
+.cp-fuse, .cp-flash { background: radial-gradient(circle, #fff 0 18%, #FFE27A 30%, #FF9A2E 55%, rgba(255, 110, 40, 0) 72%); border-radius: 50%; }
+.cp-smoke { border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, #DAD6E6 60%, rgba(200, 194, 216, 0) 74%); }
+.cp-ball { border-radius: 50%; background: radial-gradient(circle at 35% 32%, #8F8BA3, #2A2636 60%, #15121D); }
+.cp-bit { border-radius: 2px; }
+.cp-bit.is-dot { border-radius: 50%; }
+.fx-pirate .cp-roll { left: 50%; top: 292px; font-size: 2rem; line-height: 1.1; }

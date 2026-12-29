@@ -26,6 +26,7 @@ import { loveConstellation } from './depth.js';
 import { bdayToday } from './theme.js';
 import { drawCard, isDraw } from './drawcard.js';
 import { roomy, afterFrame } from './roomy.js';
+import { AYE, pirateFace } from './pirate.js';
 import { snowCount, snowFace } from './snowball.js';
 import { voiceCard, isVoice, voiceSecs, mmss, holdToRecord, canRecord } from './voicemsg.js';
 import { MIC } from './voice.js';
@@ -1234,8 +1235,12 @@ function emojiOnly(t) {
   return g.length <= 3 && g.every((x) => PICTO.test(x)) ? g.length : 0;
 }
 const textClass = (t) => { const n = emojiOnly(t); return n ? `feed-text is-emoji is-emoji-${n}` : 'feed-text'; };
-// ❄️ у чаті — намальований сніжок
-const snowRow = (t) => { const n = snowCount(t); return n ? Array.from({ length: n }, snowFace) : null; };
+// ❄️ у чаті — намальований сніжок, 🫡 серед самих смайлів — пірат
+const faceRow = (t) => {
+  const n = snowCount(t);
+  if (n) return Array.from({ length: n }, snowFace);
+  return t?.includes(AYE) && emojiOnly(t) ? [...graphemes.segment(t.replace(/\s+/g, ''))].map(({ segment }) => (segment === AYE ? pirateFace() : segment)) : null;
+};
 // Лише смайли (чи наклейка) і нічого поруч — без пузиря, як є; з цитатою, вкладенням чи відповіддю — звичайний пузир
 const bareLetter = (l) => !!emojiOnly(l.text) && !l.quote && !l.media && !l.reply;
 
@@ -1263,7 +1268,7 @@ function linkChips(t) {
 
 function inBubble(l) {
   const it = { type: 'in', key: l.tpl ? welcomeKey(l) : `l:${l.id}`, l };
-  const text = h('p', { class: textClass(l.text) }, ...(snowRow(l.text) || rich(l.text, {
+  const text = h('p', { class: textClass(l.text) }, ...(faceRow(l.text) || rich(l.text, {
     id: l.tpl ? null : l.id, open: !!l.scratched, onScratch: scratchOf(liveLetter(l)), map: shortText,
   })));
   const full = unfolded.has(it.key);
@@ -1476,7 +1481,7 @@ function outBubble(l, later) {
   if (tube) bubble.classList.add('has-media');
   bubble.append(...[
     quoteLine(l.quote, l.created || l.at),
-    hasText(l.text) ? h('p', { class: textClass(l.text), onclick: () => { const live = liveGlyph(plain(l.text)); if (live) reactFx(bubble, live); else bubble.classList.toggle('is-open'); } }, ...(snowRow(l.text) || rich(l.text, { mine: true, map: shortText }))) : null,
+    hasText(l.text) ? h('p', { class: textClass(l.text), onclick: () => { const live = liveGlyph(plain(l.text)); if (live) reactFx(bubble, live); else bubble.classList.toggle('is-open'); } }, ...(faceRow(l.text) || rich(l.text, { mine: true, map: shortText }))) : null,
     tube,
     linkChips(plain(l.text)),
     l.media ? h('p', { class: 'sent-att' }, l.media.gone ? '📎 вложение удалено' : sentAtt(l.media)) : null,

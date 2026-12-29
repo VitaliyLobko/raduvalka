@@ -13,6 +13,7 @@ import { bdayNow } from './bday.js';
 import { CATS } from './plans.js';
 import { SAME_TOPICS } from './samefeed.js';
 import { LIVE, reactFx } from './fx.js';
+import { AYE, pirateFace } from './pirate.js';
 import { SNOW, snowFace } from './snowball.js';
 import { viewDrawing } from './drawcard.js';
 import { INSTRUMENTS, SOUND_NAMES, myInstrument, playAs, soundOn, soundParts } from './sound.js';
@@ -339,8 +340,8 @@ function openChatShow() {
       aboutRow('🖼', 'С фото', 'Выбери любое фото из галереи — оно никуда не уйдёт', () => photo.click())),
     h('h3', { class: 'about-group-title' }, 'Живые смайлы — тапни любой'),
     h('div', { class: 'emo-cells debug-live' }, ...[SNOW, ...LIVE.filter((e) => e !== SNOW)].map((e) => h('button', {
-      type: 'button', class: 'emo-cell', 'aria-label': e === SNOW ? 'Снежок' : e, onclick: later(() => close(), () => show(e)),
-    }, e === SNOW ? snowFace() : e))));
+      type: 'button', class: 'emo-cell', 'aria-label': e === SNOW ? 'Снежок' : e === AYE ? 'Да, капитан!' : e, onclick: later(() => close(), () => show(e)),
+    }, e === SNOW ? snowFace() : e === AYE ? pirateFace() : e))));
 }
 
 // «Печеньки»: пробні печеньки (справжню не тратять)

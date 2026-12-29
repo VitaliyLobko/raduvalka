@@ -4,6 +4,7 @@ import { h } from './ui.js';
 import { DATA } from './data.js';
 import { petName, petFiles, petFileSrc } from './icons.js';
 import { LIVE } from './fx.js';
+import { AYE, pirateFace } from './pirate.js';
 import { SNOW, snowFace, snowSeason } from './snowball.js';
 
 const SETS = [
@@ -56,7 +57,7 @@ export function emojiPanel({ onPick, onErase, onSticker = null, onClose = null }
   const grid = h('div', { class: 'emo-grid' },
     ...sections.map(([, title, list], i) => h('section', { class: 'emo-sec', 'data-i': String(i), 'aria-label': title },
       h('p', { class: 'emo-sec-title' }, title),
-      h('div', { class: 'emo-cells' }, ...list.map((e) => h('button', { type: 'button', class: 'emo-cell', 'aria-label': i === 1 && e === SNOW ? 'Снежок' : e, 'data-e': e }, i === 1 && e === SNOW ? snowFace() : e))))));
+      h('div', { class: 'emo-cells' }, ...list.map((e) => h('button', { type: 'button', class: 'emo-cell', 'aria-label': i === 1 && e === SNOW ? 'Снежок' : i < 2 && e === AYE ? 'Да, капитан!' : e, 'data-e': e }, i === 1 && e === SNOW ? snowFace() : i < 2 && e === AYE ? pirateFace() : e))))));
   // Один обробник на всю сітку, а не сотні — і палець, що гортав, не вставляє смайл
   grid.addEventListener('click', (ev) => {
     const b = ev.target.closest('.emo-cell');

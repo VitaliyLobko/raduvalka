@@ -7,6 +7,7 @@ import { GALAXY } from './galaxy.js';
 import { milkyLayers } from './sky.js';
 import { DUR } from './fx.js';
 import { throwSnow } from './snowfx.js';
+import { captain } from './captain.js';
 
 // «💞 Люблю тебя!» побачили вперше: рядок б'ється, як серце, і з нього злітають угору сердечка, погойдуючись
 const LOVE = ['💞', '❤️', '💗', '💖', '💕', '💘'];
@@ -39,14 +40,6 @@ export function loveRain(el) {
   }
 }
 
-// Піратська треуголка для 🫡
-const TRICORN = '<svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true">'
-  + '<ellipse cx="32" cy="13" rx="15" ry="10" fill="#1c1a22"/>'
-  + '<path d="M3 25 Q13 5 32 11 Q51 5 61 25 Q46 19 32 32 Q18 19 3 25 Z" fill="#24212b" stroke="#e8b84a" stroke-width="2.4" stroke-linejoin="round"/>'
-  + '<circle cx="32" cy="19" r="3.6" fill="#fff"/>'
-  + '<path d="M27.5 23.5l9-4M27.5 19.5l9 4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'
-  + '<circle cx="30.7" cy="18.6" r=".9" fill="#24212b"/><circle cx="33.3" cy="18.6" r=".9" fill="#24212b"/>'
-  + '</svg>';
 // Старі рядки «🫡 Да, капитан!» (до 0.2.58) — та сама анімація, що й у реакції 🫡
 export function captainSalute(el) {
   reactFx(el?.querySelector('.feed-captain-text') || el, '🫡');
@@ -206,13 +199,6 @@ function veil(cls, frames, dur, delay = 0, x = 0, y = 0, keep = null) {
   v.style.setProperty('--vy', `${y}px`);
   gone(v, keep)(v.animate(keep ? stay(frames) : frames, { duration: dur, delay, fill: 'both' }));
 }
-const CANNON = '<svg viewBox="0 -14 60 54" width="86" height="77" aria-hidden="true">'
-  + '<g transform="rotate(-50 22 26)" fill="#2b2a31" stroke="#e8b84a" stroke-width="1.6">'
-  + '<rect x="10" y="18" width="44" height="13" rx="5"/><rect x="50" y="16" width="6" height="17" rx="2"/>'
-  + '<circle cx="10" cy="24.5" r="6"/></g>'
-  + '<circle cx="24" cy="31" r="8" fill="#7a4b2a" stroke="#3b2414" stroke-width="2"/><circle cx="24" cy="31" r="2" fill="#3b2414"/>'
-  + '</svg>';
-
 // Темп реакцій: числа нижче — база, кожна анімація йде на 20 % повільніше (просили спокійніше)
 const SLOW = 1.2;
 
@@ -331,80 +317,8 @@ const REACT_FX = {
       jolt(el, [{ transform: 'none' }, { transform: `scale(.985) rotate(${rot > 0 ? 0.6 : -0.6}deg)` }, { transform: 'none' }], 220, d);
     });
   },
-  // Пушковий салют: треуголка сідає на голову, збоку викочується гармата, постріл, феєрверк, піратський прапор і сувій
-  '🫡': (el, x, y) => {
-    big('🫡', x, y, [
-      { transform: 'scale(.3) rotate(10deg)', opacity: 0 }, { transform: 'scale(1.15) rotate(-8deg)', opacity: 1, offset: 0.12 },
-      { transform: 'scale(1.1) rotate(-8deg)', offset: 0.29 }, { transform: 'scale(1.18) rotate(-14deg) translateX(-6px)', offset: 0.32 },
-      { transform: 'scale(1.1) rotate(-8deg)', offset: 0.4 }, { transform: 'scale(1.1) rotate(-8deg)', opacity: 1, offset: 0.9 },
-      { transform: 'scale(.8)', opacity: 0 },
-    ], 3400, '6.6rem');
-    const cap = shape('fx-cap fx-cap-big', x, y - 97, TRICORN);
-    gone(cap)(cap.animate([
-      { transform: `translate(-50%, ${-y - 40}px) rotate(-40deg)`, opacity: 1 },
-      { transform: 'translate(-50%, 0) rotate(-10deg)', offset: 0.16 },
-      { transform: 'translate(-50%, -10px) rotate(-6deg)', offset: 0.2 },
-      { transform: 'translate(-50%, 0) rotate(-10deg)', offset: 0.24 },
-      { transform: 'translate(-50%, 0) rotate(-10deg)', offset: 0.29 },
-      { transform: 'translate(-50%, -26px) rotate(-22deg)', offset: 0.33 },
-      { transform: 'translate(-50%, 0) rotate(-10deg)', offset: 0.42 },
-      { transform: 'translate(-50%, 0) rotate(-10deg)', opacity: 1, offset: 0.9 },
-      { transform: 'translate(-50%, -20px) rotate(-10deg)', opacity: 0 },
-    ], { duration: 3400, easing: 'ease-out', fill: 'forwards' }));
-    const cx = Math.max(6, x - 154);
-    const cy = y + 18;
-    const gun = shape('fx-cannon', cx, cy, CANNON);
-    gone(gun)(gun.animate([
-      { transform: `translateX(${-cx - 90}px)`, opacity: 1 },
-      { transform: 'translateX(0)', offset: 0.2 },
-      { transform: 'translateX(0)', offset: 0.29 },
-      { transform: 'translateX(-16px) rotate(-6deg)', offset: 0.31 },
-      { transform: 'translateX(0)', offset: 0.4 },
-      { transform: 'translateX(0)', opacity: 1, offset: 0.88 },
-      { transform: `translateX(${-cx - 90}px)`, opacity: 1 },
-    ], { duration: 3400, easing: 'ease-out', fill: 'forwards' }));
-    const mx = cx + 61;
-    const my = cy + 19;
-    const boom = glyphAt('💥', mx + 8, my - 8, '3.5rem');
-    gone(boom)(boom.animate([
-      { transform: `${C} scale(.2)`, opacity: 0 }, { transform: `${C} scale(1.3)`, opacity: 1, offset: 0.3 }, { transform: `${C} scale(1.6)`, opacity: 0 },
-    ], { duration: 500, delay: 1000, fill: 'backwards' }));
-    spray(mx, my, ['💨'], 6, { dist: 75, size: '2.1rem', delay: 1020, from: 190, to: 300, fall: -30, dur: 1100 });
-    jolt(el, [{ transform: 'none' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(2px)' }, { transform: 'none' }], 350, 1000);
-    const tx = x - 10;
-    const ty = Math.max(46, y - 178);
-    const ball = shape('fx-ball', mx, my);
-    gone(ball)(ball.animate([
-      { transform: `${C} scale(.6)`, opacity: 1 },
-      { transform: `translate(calc(-50% + ${(tx - mx) * 0.55}px), calc(-50% + ${(ty - my) * 0.75}px))`, offset: 0.5 },
-      { transform: `translate(calc(-50% + ${tx - mx}px), calc(-50% + ${ty - my}px)) scale(.7)`, opacity: 1, offset: 0.97 },
-      { transform: `translate(calc(-50% + ${tx - mx}px), calc(-50% + ${ty - my}px)) scale(.7)`, opacity: 0 },
-    ], { duration: 480, delay: 1000, easing: 'ease-out', fill: 'both' }));
-    ring(tx, ty, 1460, 'is-gold');
-    ring(tx, ty, 1620, 'is-gold');
-    twinkle('🌟', tx, ty, '3.4rem', 1440, 600);
-    spray(tx, ty, ['✨', '⭐', '🌟', '✨'], 12, { dist: 150, size: '1.8rem', delay: 1480, fall: 40, dur: 1200 });
-    const flag = glyphAt('🏴‍☠️', Math.min(innerWidth - 32, x + 98), y - 44, '3.2rem');
-    flag.style.transformOrigin = '15% 100%';
-    gone(flag)(flag.animate([
-      { transform: `translate(-50%, calc(-50% - ${y + 40}px))`, opacity: 1 },
-      { transform: `${C} rotate(0)`, offset: 0.12 },
-      { transform: `${C} rotate(-7deg) skewY(-4deg)`, offset: 0.3 },
-      { transform: `${C} rotate(4deg) skewY(3deg)`, offset: 0.5 },
-      { transform: `${C} rotate(-6deg) skewY(-3deg)`, offset: 0.7 },
-      { transform: `${C} rotate(0)`, opacity: 1, offset: 0.88 },
-      { transform: C, opacity: 0 },
-    ], { duration: 2100, delay: 1300, easing: 'ease-out', fill: 'backwards' }));
-    const sc = glyphAt('🫡 Да, капитан!', x, y + 94, '1.9rem', 'fx-scroll');
-    // Сувій розгортається від середини — текст не сплющується
-    gone(sc)(sc.animate([
-      { transform: C, clipPath: 'inset(-10px 46% -10px 46%)', opacity: 0 },
-      { transform: C, clipPath: 'inset(-10px 46% -10px 46%)', opacity: 1, offset: 0.06 },
-      { transform: C, clipPath: 'inset(-10px -10px -10px -10px)', opacity: 1, offset: 0.36 },
-      { transform: C, clipPath: 'inset(-10px -10px -10px -10px)', opacity: 1, offset: 0.88 },
-      { transform: `${C} translateY(10px)`, clipPath: 'inset(-10px -10px -10px -10px)', opacity: 0 },
-    ], { duration: 1900, delay: 1500, easing: 'ease-out', fill: 'backwards' }));
-  },
+  // Пірат: треуголка, честь, гармата із салютом, прапор, папуга, сувій (captain.js)
+  '🫡': (el, x, y) => captain({ shape, ring, spray, jolt }, el, x, y),
 };
 
 // «Да уж» 😎: на звичайне велике обличчя 🙂 повільно опускаються піксельні окуляри, клац — блік по скельцях і підпис
@@ -2085,7 +1999,7 @@ const BUZZ = {
   '🎉': [0, [20, 50, 20, 50, 20, 50, 30]], '😂': [0, [30, 70, 30, 70, 30]], '🤣': [0, [30, 70, 30, 70, 30, 70, 30]],
   '😱': [0, [220]], '🔥': [0, [40, 40, 40, 40, 90]], '😡': [250, [90, 60, 90, 60, 140]], '😈': [0, [30, 220, 110]],
   '☀️': [300, [30, 90, 50, 90, 80]], '🌙': [900, [40, 700, 40]],
-  '🤯': [0, [40, 300, 160]], '😘': [700, [30, 500, 50]], '👏': [0, [20, 90, 20, 90, 20, 90, 20]], '💪': [0, [120]], '🫡': [0, [70]],
+  '🤯': [0, [40, 300, 160]], '😘': [700, [30, 500, 50]], '👏': [0, [20, 90, 20, 90, 20, 90, 20]], '💪': [0, [120]], '🫡': [720, [25, 625, 90, 330, 30, 40, 30]],
 };
 function buzz(glyph) {
   if (!navigator.vibrate || !soundOn() || document.visibilityState !== 'visible') return;

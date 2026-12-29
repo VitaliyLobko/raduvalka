@@ -7,6 +7,7 @@ import { petName, petFor, petFiles, petFileSrc } from './icons.js';
 import { h, toast } from './ui.js';
 import { GALAXY } from './galaxy.js';
 import { SHIELD_ICON } from './shield.js';
+import { AYE, pirateFace } from './pirate.js';
 import { rememberGif } from './maker.js';
 
 const MAX_SIDE = 1280;
@@ -27,9 +28,9 @@ export const REACT_GROUPS = [
   ['Самочувствие', ['👌', '🥶', '🥵', '🤒', '💊', '🤮', '😢', '😴']],
 ];
 export const REACTIONS = REACT_GROUPS.flatMap(([, g]) => g);
-// Як показати реакцію: 🌌 і 🛡️ — свої намальовані значки, решта — сам смайлик
+// Як показати реакцію: 🌌, 🛡️ і 🫡 — свої намальовані, решта — сам смайлик
 const FACES = { '🌌': ['Вселенная нас любит', GALAXY], '🛡️': ['Щит', SHIELD_ICON] };
-export const reactFace = (e) => (FACES[e] ? h('span', { class: 'rx-face', role: 'img', 'aria-label': FACES[e][0], html: FACES[e][1] }) : e);
+export const reactFace = (e) => (FACES[e] ? h('span', { class: 'rx-face', role: 'img', 'aria-label': FACES[e][0], html: FACES[e][1] }) : e === AYE ? h('span', { class: 'rx-face' }, pirateFace()) : e);
 // Ряд частих, поки нічого не ставили; далі його підлаштовує лічильник
 export const REACT_TOP = ['❤️', '😘', '😂', '🔥', '😍', '🥺', '🙏', '👏'];
 
