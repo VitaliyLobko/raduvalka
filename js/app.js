@@ -1315,11 +1315,13 @@ async function start() {
 // тоді перезапуск на нову версію (не частіше разу на хвилину). Решта — коротко на екран (лише в нього), щоб було що переказати
 const STALE_MODULE = /does not provide an export named|dynamically imported module|Importing a module script failed/i;
 const STALE_AT = 'radovalka:stale-reload';
+// Не помилка: браузер переніс перерахунок розміру на наступний кадр
+const HARMLESS = /^ResizeObserver loop/;
 let shownError = 0;
 function uncaught(e) {
   const err = e.reason ?? e.error;
   const msg = String(err?.message || e.message || err || '').slice(0, 160);
-  if (!msg || err?.name === 'AbortError') return;
+  if (!msg || HARMLESS.test(msg) || err?.name === 'AbortError') return;
   let last = 0;
   try { last = Number(sessionStorage.getItem(STALE_AT)) || 0; } catch { /* приватне вікно */ }
   if (STALE_MODULE.test(msg) && Date.now() - last > 60_000) {
