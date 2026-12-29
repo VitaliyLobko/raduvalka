@@ -409,9 +409,9 @@ export function hintOnce(btn) {
   const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   if (top !== btn && !btn.contains(top)) return;
   try { localStorage.setItem(HINT, '1'); } catch { return; }
-  const tip = h('div', { class: 'voice-tip', role: 'note' }, 'Удерживай 🎤 — запишется голосовое. Тап — текст голосом');
+  const tip = h('div', { class: 'voice-tip', role: 'note' }, 'Удерживай 🎤 — голосовое, тап — текст');
   tip.style.right = `${Math.max(8, innerWidth - r.right)}px`;
-  tip.style.bottom = `${innerHeight - r.top + 12}px`;
+  tip.style.bottom = `${innerHeight - r.top + 8}px`;
   // Відкрилось вікно само (без дотику, напр. автовідкриття листа) — підказка не висить поверх нього
   const seen = new MutationObserver(() => { if (document.querySelector('[aria-modal="true"], .sheet')) off(); });
   const off = () => { tip.remove(); seen.disconnect(); document.removeEventListener('pointerdown', off, true); };

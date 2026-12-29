@@ -580,10 +580,11 @@ function emptyText() {
 }
 
 const sameDay = (a, b) => a.toDateString() === b.toDateString();
+const ON_WAY = 'Ещё в пути';
 function dayTitle(at) {
   const d = new Date(at);
   const now = new Date();
-  if (at > Date.now()) return 'Ещё в пути';
+  if (at > Date.now()) return ON_WAY;
   if (sameDay(d, now)) return 'Сегодня';
   if (sameDay(d, new Date(Date.now() - 86400000))) return 'Вчера';
   return d.getFullYear() !== now.getFullYear() ? dayMonthYear(d) : dayMonth(d);
@@ -613,12 +614,13 @@ function rowFor(it) {
 }
 // Тап по даті («Вчера», «12 ноября») — увесь цей день згортається в один рядок «Вчера · 5 ▸», ще тап — розгортається.
 // «Свернуть прошлые дни» у «⋯» — згорнуті всі дні до сьогодні (запамʼятовується в телефоні), окремий день — тапом по даті
+// «Ещё в пути» згорнуте завжди, поки не розгорнули: відкладений лист найнижчий і ховав би щойно прислане
 const foldedDays = new Set();
 const openedDays = new Set();
 const FOLD_PAST = 'radovalka:fold-past';
 const foldPast = () => { try { return localStorage.getItem(FOLD_PAST) === '1'; } catch { return false; } };
-const isPast = (d) => d !== 'Сегодня' && d !== 'Ещё в пути';
-const isFolded = (d) => foldedDays.has(d) || (foldPast() && isPast(d) && !openedDays.has(d));
+const isPast = (d) => d !== 'Сегодня' && d !== ON_WAY;
+const isFolded = (d) => foldedDays.has(d) || ((d === ON_WAY || (foldPast() && isPast(d))) && !openedDays.has(d));
 function openDay(d) { foldedDays.delete(d); openedDays.add(d); }
 function toggleDay(d) {
   if (isFolded(d)) openDay(d);

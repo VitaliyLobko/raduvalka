@@ -5751,7 +5751,7 @@ html.is-still :is(.wm-sakura, .wm-planet > g, .wm-planet .wm-star), html.is-cove
 .vr-lock svg { width: 20px; height: 20px; }
 .vr-lock i { font-style: normal; font-weight: 700; line-height: 1; animation: vr-up 1s ease-in-out infinite; }
 .voice-tip {
-  position: fixed; z-index: 72; max-width: 230px; padding: 10px 12px; border-radius: 14px 14px 4px 14px;
+  position: fixed; z-index: 72; max-width: calc(100vw - 16px); padding: 5px 12px; border-radius: 12px 12px 4px 12px; white-space: nowrap;
   background: var(--plum); color: #fff; font-size: .875rem; line-height: 1.35; box-shadow: 0 8px 20px -10px rgba(42, 23, 48, .6); animation: fade .2s;
 }
 [data-dark] .voice-tip { background: var(--star); color: var(--night); }
