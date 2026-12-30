@@ -9238,8 +9238,27 @@ button.tkt-l { cursor: pointer; border-radius: 20px 0 0 20px; }
 .ch-drop { border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%; background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .95) 0 10%, rgba(255, 255, 255, 0) 24%), radial-gradient(circle at 62% 74%, rgba(255, 246, 210, .75), rgba(255, 226, 140, .28) 55%, rgba(200, 150, 50, .4)); box-shadow: inset 0 0 2px rgba(255, 255, 255, .7), 0 1px 2px rgba(60, 40, 10, .35); }
 .fx-flood { inset: 0; width: 100%; height: 100%; z-index: 64; overflow: hidden; }
 .fx-flood.is-full { pointer-events: auto; }
-.ch-ridge canvas { display: block; }
-.ch-big { display: grid; place-items: center; text-align: center; font-family: var(--hand); font-weight: 700; font-size: min(3.4rem, 14vw); line-height: 1.05; color: #7A2048; text-shadow: 0 0 10px rgba(255, 255, 255, .7); }
+.fx-ridge canvas, .sw-beach canvas, .ic-rim canvas, .ic-pane canvas { display: block; }
+.fx-flood-say { display: grid; place-items: center; text-align: center; font-family: var(--hand); font-weight: 700; font-size: min(3.4rem, 14vw); line-height: 1.05; color: #7A2048; text-shadow: 0 0 10px rgba(255, 255, 255, .7); }
+/* Волна 🌊 (seawave.js) */
+.sw-beach { overflow: hidden; }
+.sw-word, .sw-shell { display: grid; place-items: center; }
+.sw-word { font-family: var(--hand); font-weight: 700; font-size: min(6.4rem, 26vw); line-height: 1; color: #A97B45; text-shadow: -1px -2px 1px rgba(92, 56, 20, .65), 1px 2px 1px rgba(255, 246, 220, .75); }
+[data-dark] .sw-word { color: #5B4A33; text-shadow: -1px -2px 1px rgba(20, 12, 4, .7), 1px 2px 1px rgba(214, 196, 160, .45); }
+.sw-line { stroke-dasharray: 1; }
+.sw-heart { stroke: #A97B45; }
+[data-dark] .sw-heart { stroke: #4B3C28; }
+.sw-shell { font-size: 2.3rem; filter: drop-shadow(0 3px 2px rgba(80, 48, 16, .45)); }
+.sw-shell.is-small { font-size: 1.6rem; rotate: 40deg; }
+/* Кофе ☕ (coffeeflood.js) */
+.fx-coffee .fx-flood-say { color: #FFF3DE; text-shadow: 0 2px 6px rgba(50, 24, 8, .75); }
+.cf-stream { transform-origin: 50% 0; border-radius: 8px; background: linear-gradient(90deg, #6E452A, #B98252 45%, #5A3420); }
+.cf-art { filter: drop-shadow(0 2px 3px rgba(60, 30, 10, .35)); }
+.cf-steam { border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0)); }
+/* Мороз 🥶 (icefx.js) */
+.ic-word { display: grid; place-items: center; font-family: var(--hand); font-weight: 700; font-size: min(5.4rem, 22vw); line-height: 1; color: #3C6C96; text-shadow: 0 0 5px #fff, 0 1px 0 #fff; }
+[data-dark] .ic-word { color: #12304E; text-shadow: 0 0 5px rgba(220, 238, 255, .8), 0 1px 0 rgba(220, 238, 255, .8); }
+.ic-drop { border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .95) 0 12%, rgba(255, 255, 255, 0) 28%), radial-gradient(circle at 60% 74%, rgba(235, 248, 255, .85), rgba(150, 200, 235, .35) 60%, rgba(90, 140, 190, .5)); box-shadow: 0 1px 2px rgba(20, 50, 90, .35); }
 .cp-body { transform-origin: 50% 92%; }
 .cp-hat { transform-origin: 50% 90%; }
 .cp-face svg { filter: drop-shadow(0 5px 6px rgba(80, 40, 30, .28)); }

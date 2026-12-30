@@ -8,6 +8,9 @@ import { milkyLayers } from './sky.js';
 import { DUR } from './fx.js';
 import { throwSnow } from './snowfx.js';
 import { captain } from './captain.js';
+import { seaWave } from './seawave.js';
+import { coffeeFlood } from './coffeeflood.js';
+import { iceOver } from './icefx.js';
 import { rareFx } from './rarefx.js';
 import { champagne, POP } from './champagne.js';
 
@@ -1121,28 +1124,10 @@ REACT_FX['🌹'] = (el, x, y) => {
   jolt(el, [{ transform: 'none' }, { transform: 'scale(1.04)' }, { transform: 'none' }], 320, bloom);
 };
 
-// «Кава» ☕: з чашки піднімаються три цівки пари й складаються в біле сердечко — «доброго ранку»
-REACT_FX['☕'] = (el, x, y) => {
-  big('☕', x, y + 40, [
-    { transform: 'translateY(20px) scale(.4)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.15 },
-    { transform: 'scale(1)', offset: 0.3 }, { transform: 'scale(1)', opacity: 1, offset: 0.88 }, { transform: 'scale(.7)', opacity: 0 },
-  ], 2800, '5.4rem');
-  [-16, 0, 16].forEach((dx, i) => {
-    const s = shape('fx-steam', x + dx, y - 6);
-    gone(s)(s.animate([
-      { transform: `${C} scaleY(.3)`, opacity: 0 },
-      { transform: `translate(calc(-50% + ${-dx * 0.2 + 6}px), calc(-50% - 30px)) scaleY(1)`, opacity: 0.9, offset: 0.35 },
-      { transform: `translate(calc(-50% + ${-dx * 0.6 - 6}px), calc(-50% - 62px)) scaleY(.8)`, opacity: 0.7, offset: 0.7 },
-      { transform: `translate(calc(-50% + ${-dx}px), calc(-50% - 86px)) scaleY(.5)`, opacity: 0 },
-    ], { duration: 1300, delay: 300 + i * 120, easing: 'ease-out', fill: 'backwards' }));
-  });
-  bigLater('🤍', x, y - 80, [
-    { transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1, offset: 0.25 },
-    { transform: 'scale(1)', opacity: 1, offset: 0.45 }, { transform: 'scale(1.1)', opacity: 1, offset: 0.75 },
-    { transform: 'translateY(-26px) scale(.8)', opacity: 0 },
-  ], 1400, 1250, '3rem');
-  [[-46, -96, 1500], [44, -70, 1650], [10, -124, 1800]].forEach(([dx, dy, d]) => twinkle('✨', x + dx, y + dy, '1.2rem', d));
-};
+// «Кава» ☕: чашка нахиляється, кава заливає екран, на пінці — молочне серце (coffeeflood.js)
+REACT_FX['☕'] = (el, x, y) => coffeeFlood({ shape, glyphAt, jolt, slow: SLOW }, el, x, y);
+// «Волна» 🌊: хвиля, пісок з написом, друга хвиля (seawave.js)
+REACT_FX['🌊'] = (el) => seaWave({ shape, jolt, slow: SLOW }, el);
 
 // «Лайк» 👍: палець вистрибує й двічі «тисне», над ним спливає «+1», а вгору, як у стрімі, пливуть лайки й сердечка
 REACT_FX['👍'] = (el, x, y) => {
@@ -1413,8 +1398,9 @@ REACT_FX['🍕'] = (el, x, y) => {
   ], { duration: 1200, delay: 1400, easing: 'ease-out', fill: 'backwards' }));
 };
 
-// «Холодно» 🥶: краї екрана береться інеєм, на весь екран падають сніжинки, смайлик і лист тремтять від холоду
+// «Холодно» 🥶: падають сніжинки, смайлик і лист тремтять від холоду, а далі іній затягує весь екран (icefx.js)
 REACT_FX['🥶'] = (el, x, y) => {
+  iceOver({ shape, slow: SLOW });
   veil('fx-frost', [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.78 }, { opacity: 0 }], 3000, 0, x, y);
   const frames = [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.14 }];
   for (let i = 0; i < 14; i += 1) frames.push({ transform: `translateX(${i % 2 ? 5 : -5}px) scale(1.05)`, offset: 0.2 + i * 0.045 });
@@ -2017,6 +2003,7 @@ const BUZZ = {
   '😱': [0, [220]], '🔥': [0, [40, 40, 40, 40, 90]], '😡': [250, [90, 60, 90, 60, 140]], '😈': [0, [30, 220, 110]],
   '☀️': [300, [30, 90, 50, 90, 80]], '🌙': [900, [40, 700, 40]],
   '🤯': [0, [40, 300, 160]], '😘': [700, [30, 500, 50]], '👏': [0, [20, 90, 20, 90, 20, 90, 20]], '💪': [0, [120]], '🫡': [720, [25, 625, 90, 330, 30, 40, 30]],
+  '🌊': [500, [40, 60, 90, 60, 40, 3300, 60, 60, 110]], '☕': [900, [20, 60, 20, 60, 20]], '🥶': [300, [15, 40, 15, 40, 15, 40, 15, 40, 15]],
   '🍾': [480, [20, 130, 20, 130, 25, 130, 30, 130, 30, 330, 140]],
 };
 function buzz(glyph) {
