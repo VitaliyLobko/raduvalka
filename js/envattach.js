@@ -50,7 +50,7 @@ export function attachLine(a) {
   if (a.k === 'gif') return '🎞 гифка';
   if (a.k === 'voice') return `🎤 голос · ${mmss(a.d || 0)}`;
   if (a.k === 'song') return `🎵 ${a.n || 'песня'}`; // лише плитка в «Написать» — у неї ім'я файла не видно
-  if (a.k === 'link') return `🔗 песня · ${service(a.url)}`;
+  if (a.k === 'link') return `🔗 ${service(a.url) === 'YouTube' ? 'видео' : 'песня'} · ${service(a.url)}`;
   return '📎 вложение';
 }
 
@@ -140,14 +140,14 @@ export function pickMusic(onAtt) {
     h('span', { class: 'ea-choice-text' }, h('b', {}, title), h('small', {}, sub)));
   const menu = () => sh.body.replaceChildren(
     row('🎤', 'Записать голос', 'До минуты: скажи или спой', { onclick: () => { stopMic = recorder(sh.body, done, menu); } }),
-    row('🔗', 'Ссылка на песню', 'YouTube, Spotify, Apple Music…', { onclick: () => linkForm(sh.body, done, menu) }),
+    row('🔗', 'Ссылка на песню или видео', 'YouTube, Spotify, Apple Music…', { onclick: () => linkForm(sh.body, done, menu) }),
     row('🎵', 'Файл с песней', 'MP3, M4A — до 25 МБ, сыграет прямо в письме', { tag: 'label' }, file));
   menu();
 }
 
 function linkForm(body, done, back) {
-  const input = h('input', { type: 'url', class: 'ea-link-input', inputmode: 'url', placeholder: 'https://…', 'aria-label': 'Ссылка на песню', autocomplete: 'off' });
-  const hint = h('p', { class: 'ea-hint' }, 'Скопируй ссылку в приложении с музыкой: «Поделиться» → «Копировать ссылку»');
+  const input = h('input', { type: 'url', class: 'ea-link-input', inputmode: 'url', placeholder: 'https://…', 'aria-label': 'Ссылка на песню или видео', autocomplete: 'off' });
+  const hint = h('p', { class: 'ea-hint' }, 'Скопируй ссылку в YouTube или приложении с музыкой: «Поделиться» → «Копировать ссылку»');
   const take = h('button', { type: 'button', class: 'btn btn-primary' }, LABEL);
   const go = () => {
     const url = songLink(input.value);
@@ -419,7 +419,7 @@ async function renderOne(id, a, opts) {
   }
   if (a.k === 'link') {
     const url = songLink(a.url);
-    if (!url) return { el: h('p', { class: 'ea-gone' }, '🔗 Ссылка на песню не открылась'), stop: () => {} };
+    if (!url) return { el: h('p', { class: 'ea-gone' }, '🔗 Ссылка не открылась'), stop: () => {} };
     // YouTube / YouTube Music — та сама картка, що в чаті: ▶ грає тут же, у листі; решта — відкриває застосунок
     if (ytOf(url)) return { el: h('div', { class: 'ea-yt' }, mediaCard(url)), stop: stopMedia };
     return {
