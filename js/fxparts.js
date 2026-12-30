@@ -8,11 +8,11 @@ export function parts(box) {
     to.append(s);
     return s;
   };
-  // from — мс від початку; кадри [мс, transform] чи [мс, transform, opacity]
+  // from — мс від початку; кадри [мс, transform, opacity?, easing?] — easing до наступного кадру
   const move = (s, frames, easing = 'ease-in-out') => {
     const a = frames[0][0];
     const len = frames.at(-1)[0] - a;
-    s.animate(frames.map(([t, transform, opacity]) => ({ offset: (t - a) / len, transform, easing, ...(opacity === undefined ? {} : { opacity }) })), { delay: a, duration: len, fill: 'both' });
+    s.animate(frames.map(([t, transform, opacity, ease = easing]) => ({ offset: (t - a) / len, transform, easing: ease, ...(opacity === undefined ? {} : { opacity }) })), { delay: a, duration: len, fill: 'both' });
   };
   return { part, move };
 }

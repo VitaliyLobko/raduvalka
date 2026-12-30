@@ -2,11 +2,13 @@
 // Малюється раз — два вузькі гребені й один великий шар, далі вони лише їдуть угору й униз
 import { parts } from './fxparts.js';
 
-export const RISE = 1900;
-export const FULL = 3300;
-export const FALL = 4700;
-export const GONE = 5800;
+export const RISE = 1750;
+export const FULL = 3400;
+export const FALL = 4600;
+export const GONE = 6000;
 const EDGE = 90;
+// Плавний старт і плавна зупинка, без ривка швидкості на краях
+const smooth = (v) => { const x = Math.max(0, Math.min(1, v)); return x * x * x * (x * (x * 6 - 15) + 10); };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // Шар піни: горбистий верхній край і бульбашки по всій висоті
@@ -63,8 +65,14 @@ export function flood(shape, text, slow, also) {
   const ride = (cls, canvas, up, late, sway) => {
     const s = part(cls, -20, H + 10, W + 40, canvas.height);
     s.append(canvas);
-    move(s, [[RISE + late, 'none'], [RISE + 400 + late, `translate(${sway}px, ${-up * 0.24}px)`], [RISE + 900 + late, `translate(${-sway}px, ${-up * 0.7}px)`], [FULL + late, `translateY(${-up}px)`],
-      [FALL - late, `translateY(${-up}px)`], [FALL + 450 - late, `translate(${sway}px, ${-up * 0.62}px)`], [GONE, 'none']]);
+    // Одна безперервна крива з 60 точок: кілька відрізків з easing гальмували б хвилю на кожному стику
+    const from = RISE + late;
+    const to = GONE - late;
+    move(s, Array.from({ length: 61 }, (_, i) => {
+      const t = from + ((to - from) * i) / 60;
+      const k = smooth((t - from) / (FULL - RISE)) * (1 - smooth((t - FALL + late) / (GONE - FALL)));
+      return [t, `translate(${(sway * Math.sin((t - from) / 330) * Math.sin(Math.PI * k)).toFixed(1)}px, ${(-up * k).toFixed(1)}px)`];
+    }), 'linear');
   };
   const up = H + EDGE + 60;
   ride('ch-ridge', foam(W + 40, 260, back, 34), up + 34, 0, 12);

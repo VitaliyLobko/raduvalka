@@ -59,7 +59,7 @@ export function champagne({ shape, ring, spray, jolt, slow }, el, x0, y) {
     const up = (110 + Math.random() * 70) * power;
     const size = 12 + Math.random() * 15;
     const s = part('ch-foam', MX - size / 2, MY - 8 - size / 2, size, size);
-    move(s, [[t, 'scale(.4)', 0], [t + 40, `translate(${dx * 0.1}px, ${-up * 0.4}px) scale(.8)`, 1], [t + 330, `translate(${dx * 0.55}px, ${-up}px) scale(1.15)`, 1], [t + 980, `translate(${dx}px, ${130 + Math.random() * 70}px) scale(.6)`, 0]], 'ease-out');
+    move(s, [[t, 'scale(.4)', 0, 'linear'], [t + 40, `translate(${dx * 0.06}px, ${-up * 0.22}px) scale(.7)`, 1], [t + 330, `translate(${dx * 0.42}px, ${-up}px) scale(1.15)`, 1, 'cubic-bezier(.45, 0, .85, .6)'], [t + 980, `translate(${dx}px, ${130 + Math.random() * 70}px) scale(.6)`, 0]], 'ease-out');
   }
   const cap = part('ch-cap', 17, -17, 50, 32, '', bottle);
   move(cap, [[POP, 'scale(.2)', 0], [POP + 120, 'scale(1.15)', 1], [1700, 'scale(1)'], [2400, 'scale(1.1, .95)'], [3000, 'scale(1)']], 'ease-out');
