@@ -1722,46 +1722,68 @@ html.is-covered :is(.sheet, .reader, .tour) :is(.sky i, .spin-e, .spin-c, .spin-
 .help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .help-title { margin: 0; font-weight: 700; color: var(--wax); }
 .help-close { min-height: 36px; padding: 0 4px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: .875rem; }
-.help-tabs { display: flex; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 999px; background: var(--field); }
-.help-tab { flex: 1; min-height: 36px; border: 0; border-radius: 999px; background: none; color: var(--ink-soft); font: inherit; font-size: .875rem; }
-.help-tab[aria-selected="true"] { background: var(--wax); color: #fff; font-weight: 600; }
-[data-dark] .help-tab[aria-selected="true"] { color: var(--night); }
-.help-words {
-  width: 100%;
-  margin-top: 8px;
-  padding: 10px 12px;
-  border: 1.5px solid var(--lavender);
-  border-radius: 12px;
-  background: var(--field);
-  color: var(--plum);
-  font: inherit;
-  resize: vertical;
-}
 
-/* Помічник — такий самий лист у кишені конверта: повод і настрій видно всі одразу, «Придумать» — на кишені */
+/* Помічник — такий самий лист у кишені конверта; «Написать» — на кишені */
 .help-panel > .help-paper { flex: 1 1 0; min-height: 0; padding-top: 6px; overflow-y: auto; font-family: var(--ui); }
 .sheet-write.is-helping > .sheet-inner { min-height: 0; }
 /* Усередині листа в помічника свій заголовок зі «Свернуть» — верхній ховається */
 .sheet-write.is-helping:not(.is-help-solo) .write-head { display: none; }
-.help-paper .help-tabs { background: var(--chip); }
-.help-paper .help-tab[aria-selected="true"] { color: #fff; }
-.help-paper .mk-label { margin: 8px 0 5px; }
-.help-paper .mk-chips { gap: 5px 6px; }
-.help-paper .mk-chip { min-height: 34px; padding: 0 11px; font-size: .875rem; white-space: nowrap; }
-.help-paper input[type="text"] { width: 100%; margin-top: 8px; }
-.help-tone-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
-.help-paper .help-words { min-height: 44px; margin-top: 0; border-width: 0 0 1.5px; border-radius: 0; padding: 8px 46px 8px 2px; background: none; font: 1.4rem/1.3 var(--hand); resize: none; }
-.help-form > .voice-wrap { margin-top: 6px; }
-.sheet-write.is-page .help-panel .help-paper .help-form > .voice-wrap[class] .voice-btn { top: 4px; right: 0; transform: none; }
 .help-paper .help-close { flex: none; white-space: nowrap; }
+.help-paper .mk-label { margin: 0; }
+.help-paper .mk-chips { gap: 6px; }
+.help-paper .mk-chip { min-height: 40px; padding: 0 12px; font-size: .875rem; white-space: nowrap; }
+:is(.hl-ask, .hl-letter-box) { display: flex; flex: 1 0 auto; flex-direction: column; gap: 8px; }
+:is(.hl-ask, .hl-letter-box)[hidden] { display: none; }
+.hl-q { margin: 4px 0 0; color: var(--wax); font: 700 1.45rem/1.15 var(--hand); }
+.hl-ask > .voice-wrap { flex: none; margin: 0; }
+.sheet-write .help-paper .hl-words, [data-dark] .sheet-write .help-paper .hl-words {
+  display: block; width: 100%; height: 148px; margin: 0; padding: 10px 50px 10px 14px; border: 1.5px solid var(--lavender); border-radius: 16px;
+  background: color-mix(in srgb, var(--lavender) 12%, transparent); color: var(--plum); font: 1.35rem/1.25 var(--hand); resize: none;
+}
+.sheet-write .help-paper .hl-words:focus { border-color: var(--wax); outline: 0; }
+.sheet-write.is-page .write-page.help-paper .hl-ask > .voice-wrap .voice-btn { top: auto; right: 8px; bottom: 8px; transform: none; }
+.hl-ask .mk-wait:empty { display: none; }
+.hl-ask .mk-wait { margin: 0; }
+.hl-ask.is-busy { opacity: .55; pointer-events: none; }
+.hl-under { display: grid; gap: 6px; }
+.hl-tip { margin: 0; color: var(--ink-soft); font-size: .8125rem; }
+.hl-cap, .hl-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hl-link { min-height: 36px; padding: 0 4px; border: 0; background: none; color: var(--wax); font: 600 .8125rem/1 var(--ui); white-space: nowrap; }
+.hl-link:disabled { opacity: .5; }
+.hl-row { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 4px 12px; border: 0; border-radius: 12px; background: var(--chip); color: var(--plum); font: 500 .9rem/1.2 var(--ui); text-align: left; }
+.hl-nav { flex: none; min-height: 36px; color: var(--ink-soft); font-size: .8125rem; }
+.hl-nav > :first-child, .hl-nav > :last-child { flex: 1; }
+.hl-right { text-align: right; }
+.hl-dots { display: flex; gap: 6px; }
+.hl-dots i { width: 8px; height: 8px; border-radius: 9px; background: var(--lavender); }
+.hl-dots i.is-on { width: 20px; background: var(--wax); }
+/* Лист гортається вбік, довгий — прокручується всередині: кнопки під ним завжди на екрані */
+.hl-letter-box { flex: 1 1 0; min-height: 0; }
+.hl-pager { display: flex; flex: 1 1 0; min-height: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; transition: opacity .2s; }
+.hl-pager::-webkit-scrollbar { display: none; }
+.hl-pager.is-busy { opacity: .45; }
+.hl-letter { flex: 0 0 100%; min-width: 0; padding: 2px 4px 8px; overflow-y: auto; scroll-snap-align: start; scroll-snap-stop: always; font: 1.5rem/1.3 var(--hand); white-space: pre-line; overflow-wrap: anywhere; }
+.hl-fixes { display: grid; flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.help-paper .hl-fixes .mk-chip { min-height: 42px; padding: 0 2px; font-size: .8rem; letter-spacing: -.01em; }
+/* Прозорий верх кишені лежить поверх аркуша — тап має діставатись кнопок під ним */
+.help-panel > .write-pocket { pointer-events: none; }
+.help-panel > .write-pocket .write-dock { pointer-events: auto; }
+.hl-fixes .mk-chip:disabled { opacity: .5; }
+@media (max-width: 345px) {
+  .sheet-write .help-paper .hl-words, [data-dark] .sheet-write .help-paper .hl-words { height: 112px; }
+  .help-paper .mk-chip { padding: 0 8px; font-size: .8rem; }
+  .help-paper .hl-fixes { gap: 4px; margin-inline: -8px; }
+  .help-paper .hl-fixes .mk-chip { font-size: .75rem; }
+  .hl-row { font-size: .84rem; }
+}
+/* Відкрита клавіатура: поле нижче, щоб «Написать» лишалась на екрані */
+@media (max-height: 460px) {
+  .sheet-write .help-paper .hl-words, [data-dark] .sheet-write .help-paper .hl-words { height: 92px; }
+  .hl-q { font-size: 1.25rem; }
+  .help-panel .mk-go { min-height: 44px; }
+}
 /* Поруч із 🎤, а не під ним */
 .write-page .help-undo { margin: 4px 42px 4px auto; }
-.has-drafts > .help-form { display: none; }
-.help-mine { display: -webkit-box; margin: 12px 0 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; font: 1.35rem/1.25 var(--hand); white-space: pre-line; }
-.help-drafts { display: grid; gap: 10px; margin-top: 4px; }
-.help-draft { display: grid; gap: 4px; padding: 10px 14px; border: 1.5px solid var(--lavender); border-radius: 12px; background: color-mix(in srgb, var(--lavender) 14%, var(--paper)); color: var(--plum); text-align: left; white-space: pre-line; font: 1.3rem/1.25 var(--hand); cursor: pointer; }
-.help-draft:active { border-color: var(--wax); }
-.help-draft-take { justify-self: end; font: 600 .8125rem/1 var(--ui); color: var(--wax); }
 .help-panel .mk-go { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 8px; width: auto; min-height: 50px; margin: 0; }
 .help-panel .mk-go[hidden] { display: none; }
 .help-panel .mk-go svg { width: 22px; height: 22px; }
@@ -5523,7 +5545,7 @@ input.is-picker::-webkit-calendar-picker-indicator { opacity: .55; cursor: point
 /* У лист: «📎 Прикрепить» словами — не стрілка відправки */
 .ph-send.is-attach { width: auto; padding: 0 16px; border-radius: 999px; font: 700 .9375rem/1 inherit; white-space: nowrap; }
 /* «Помочь написать»: поле в один рядок — мікрофон по центру, а не вгорі як у великому полі */
-.voice-wrap.is-area:has(> .help-words) .voice-btn { top: 50%; transform: translateY(-50%); }
+
 /* Кілька вкладень: у «Написать» — стовпчиком, у відкритому листі — одне під одним */
 .write-att { display: grid; gap: 6px; }
 .ea-multi { display: grid; gap: 12px; }

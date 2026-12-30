@@ -263,7 +263,7 @@ export function player(blob, title, d = 0, { onEnd, disc = false } = {}) {
       audio.play().then(() => {
         const t0 = performance.now();
         const step = (now) => {
-          audio.volume = Math.min(1, (now - t0) / 1500);
+          audio.volume = Math.max(0, Math.min(1, (now - t0) / 1500));
           if (audio.volume < 1 && !audio.paused) ramp = requestAnimationFrame(step);
         };
         ramp = requestAnimationFrame(step);
