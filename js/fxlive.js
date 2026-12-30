@@ -322,7 +322,7 @@ const REACT_FX = {
   // Пірат: треуголка, честь, гармата із салютом, прапор, папуга, сувій (captain.js)
   '🫡': (el, x, y) => captain({ shape, ring, spray, jolt }, el, x, y),
   // Шампанське: корок, піна, краплі на екрані (champagne.js)
-  '🍾': (el, x, y) => { setTimeout(() => sfx('pop'), POP * SLOW); champagne({ shape, ring, spray, jolt }, el, x, y); },
+  '🍾': (el, x, y) => { setTimeout(() => sfx('pop'), POP * SLOW); champagne({ shape, ring, spray, jolt, slow: SLOW }, el, x, y); },
 };
 
 // «Да уж» 😎: на звичайне велике обличчя 🙂 повільно опускаються піксельні окуляри, клац — блік по скельцях і підпис

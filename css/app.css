@@ -9236,7 +9236,10 @@ button.tkt-l { cursor: pointer; border-radius: 20px 0 0 20px; }
 .ch-cap { transform-origin: 50% 90%; border-radius: 26px 26px 14px 14px; background: radial-gradient(circle at 22% 60%, #fff 0 24%, transparent 26%), radial-gradient(circle at 78% 58%, #fff 0 25%, transparent 27%), radial-gradient(circle at 50% 34%, #fff 0 32%, transparent 34%), linear-gradient(#FFFDF6, #F3DDAE); }
 .ch-drip { transform-origin: 50% 0; background: linear-gradient(90deg, #F3DDAE, #fff 45%, #F0D9A6); clip-path: polygon(0 0, 100% 0, 78% 45%, 74% 78%, 96% 90%, 80% 100%, 20% 100%, 4% 90%, 26% 78%, 22% 45%); border-radius: 0 0 6px 6px; }
 .ch-drop { border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%; background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .95) 0 10%, rgba(255, 255, 255, 0) 24%), radial-gradient(circle at 62% 74%, rgba(255, 246, 210, .75), rgba(255, 226, 140, .28) 55%, rgba(200, 150, 50, .4)); box-shadow: inset 0 0 2px rgba(255, 255, 255, .7), 0 1px 2px rgba(60, 40, 10, .35); }
-.fx-champ .ch-say { left: 50%; top: 334px; font-size: 1.9rem; line-height: 1.1; }
+.fx-flood { inset: 0; width: 100%; height: 100%; z-index: 64; overflow: hidden; }
+.fx-flood.is-full { pointer-events: auto; }
+.ch-ridge canvas { display: block; }
+.ch-big { display: grid; place-items: center; text-align: center; font-family: var(--hand); font-weight: 700; font-size: min(3.4rem, 14vw); line-height: 1.05; color: #7A2048; text-shadow: 0 0 10px rgba(255, 255, 255, .7); }
 .cp-body { transform-origin: 50% 92%; }
 .cp-hat { transform-origin: 50% 90%; }
 .cp-face svg { filter: drop-shadow(0 5px 6px rgba(80, 40, 30, .28)); }
