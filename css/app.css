@@ -9223,9 +9223,20 @@ button.tkt-l { cursor: pointer; border-radius: 20px 0 0 20px; }
 .feed-text.is-emoji-2 .cap-face { width: 78px; height: 72px; }
 .feed-text.is-emoji-3 .cap-face { width: 63px; height: 58px; }
 .emo-cell .cap-face { display: block; margin: auto; }
-.fx-pirate { z-index: 62; width: 300px; height: 380px; font-size: 1rem; }
-.fx-pirate span { position: absolute; }
-.fx-pirate svg { display: block; overflow: visible; }
+.fx-parts { z-index: 62; width: 300px; height: 380px; font-size: 1rem; }
+.fx-parts span { position: absolute; }
+.fx-parts svg { display: block; overflow: visible; }
+/* Рідкісний фінал 🎁: улюбленець із коробки (rarefx.js) */
+.fx-rare-pet img { display: block; width: 88px; height: 88px; border-radius: 50%; border: 4px solid #fff; object-fit: cover; box-shadow: 0 8px 18px -6px rgba(74, 37, 69, .6); }
+/* Шампанське 🍾 (champagne.js) */
+.ch-bottle { transform-origin: 50% 100%; }
+.ch-glass svg { filter: drop-shadow(0 6px 7px rgba(20, 40, 40, .35)); }
+.ch-flash { border-radius: 50%; background: radial-gradient(circle, #fff 0 16%, #FFF1B8 32%, rgba(255, 214, 102, .6) 52%, rgba(255, 200, 80, 0) 72%); }
+.ch-foam { border-radius: 50%; background: radial-gradient(circle at 38% 32%, #fff 0 45%, #FFF3D2 72%, #EBCF92); }
+.ch-cap { transform-origin: 50% 90%; border-radius: 26px 26px 14px 14px; background: radial-gradient(circle at 22% 60%, #fff 0 24%, transparent 26%), radial-gradient(circle at 78% 58%, #fff 0 25%, transparent 27%), radial-gradient(circle at 50% 34%, #fff 0 32%, transparent 34%), linear-gradient(#FFFDF6, #F3DDAE); }
+.ch-drip { transform-origin: 50% 0; background: linear-gradient(90deg, #F3DDAE, #fff 45%, #F0D9A6); clip-path: polygon(0 0, 100% 0, 78% 45%, 74% 78%, 96% 90%, 80% 100%, 20% 100%, 4% 90%, 26% 78%, 22% 45%); border-radius: 0 0 6px 6px; }
+.ch-drop { border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%; background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .95) 0 10%, rgba(255, 255, 255, 0) 24%), radial-gradient(circle at 62% 74%, rgba(255, 246, 210, .75), rgba(255, 226, 140, .28) 55%, rgba(200, 150, 50, .4)); box-shadow: inset 0 0 2px rgba(255, 255, 255, .7), 0 1px 2px rgba(60, 40, 10, .35); }
+.fx-champ .ch-say { left: 50%; top: 334px; font-size: 1.9rem; line-height: 1.1; }
 .cp-body { transform-origin: 50% 92%; }
 .cp-hat { transform-origin: 50% 90%; }
 .cp-face svg { filter: drop-shadow(0 5px 6px rgba(80, 40, 30, .28)); }

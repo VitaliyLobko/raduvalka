@@ -1,6 +1,7 @@
 // «Да, капитан!» 🫡 — сценка: пірат вистрибує, на нього падає треуголка, рука злітає до крису; гармата стріляє салютом,
 // щоглою підіймається прапор, на верхівку сідає папуга, розгортається сувій. Викликає fxlive.js, числа — база (× SLOW там)
 import { ART } from './pirate.js';
+import { parts } from './fxparts.js';
 
 export const LAST = 5400;
 const W = 300;
@@ -8,22 +9,9 @@ const COLORS = ['#FF5C7A', '#FFC53D', '#5CC8FF', '#8BD450', '#B98CFF', '#FFFFFF'
 
 export function captain({ shape, ring, spray, jolt }, el, x0, y) {
   const x = Math.max(W / 2, Math.min(innerWidth - W / 2, x0));
-  const box = shape('fx-pirate', x - W / 2, y - 190);
-  // Частина сценки: коробка 300 × 380, координати — її
-  const part = (cls, l, t, w, hh, html = '', to = box) => {
-    const s = document.createElement('span');
-    s.className = cls;
-    Object.assign(s.style, { left: `${l}px`, top: `${t}px`, width: `${w}px`, height: `${hh}px` });
-    s.innerHTML = html;
-    to.append(s);
-    return s;
-  };
-  // from — мс від початку; кадри [мс, transform] чи [мс, transform, opacity]
-  const move = (s, frames, easing = 'ease-in-out') => {
-    const a = frames[0][0];
-    const len = frames.at(-1)[0] - a;
-    s.animate(frames.map(([t, transform, opacity]) => ({ offset: (t - a) / len, transform, easing, ...(opacity === undefined ? {} : { opacity }) })), { delay: a, duration: len, fill: 'both' });
-  };
+  const box = shape('fx-parts fx-pirate', x - W / 2, y - 190);
+  // Коробка 300 × 380, координати частин — її
+  const { part, move } = parts(box);
   const blink = (s, on, off = LAST) => s.animate([{ opacity: 1 }, { opacity: 1 }], { delay: on, duration: off - on });
 
   // Щогла, прапор, папуга

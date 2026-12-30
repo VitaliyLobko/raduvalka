@@ -8,6 +8,8 @@ import { milkyLayers } from './sky.js';
 import { DUR } from './fx.js';
 import { throwSnow } from './snowfx.js';
 import { captain } from './captain.js';
+import { rareFx } from './rarefx.js';
+import { champagne, POP } from './champagne.js';
 
 // «💞 Люблю тебя!» побачили вперше: рядок б'ється, як серце, і з нього злітають угору сердечка, погойдуючись
 const LOVE = ['💞', '❤️', '💗', '💖', '💕', '💘'];
@@ -319,6 +321,8 @@ const REACT_FX = {
   },
   // Пірат: треуголка, честь, гармата із салютом, прапор, папуга, сувій (captain.js)
   '🫡': (el, x, y) => captain({ shape, ring, spray, jolt }, el, x, y),
+  // Шампанське: корок, піна, краплі на екрані (champagne.js)
+  '🍾': (el, x, y) => { setTimeout(() => sfx('pop'), POP * SLOW); champagne({ shape, ring, spray, jolt }, el, x, y); },
 };
 
 // «Да уж» 😎: на звичайне велике обличчя 🙂 повільно опускаються піксельні окуляри, клац — блік по скельцях і підпис
@@ -401,7 +405,7 @@ REACT_FX['🤯'] = (el, x, y) => {
     { transform: 'translate(-3px, -2px)' }, { transform: 'none' }], 450, 1030);
 };
 
-// «Ну таке» 🤷: двічі знизує плечима, по боках спливають знаки питання, внизу ¯\_(ツ)_/¯
+// «Ну таке» 🤷: двічі знизує плечима, по боках спливають знаки питання, вгорі ¯\_(ツ)_/¯
 REACT_FX['🤷'] = (el, x, y) => {
   big('🤷', x, y, [
     { transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.1)', opacity: 1, offset: 0.14 },
@@ -409,9 +413,9 @@ REACT_FX['🤷'] = (el, x, y) => {
     { transform: 'translateY(-14px) scale(1.12, 1.04)', offset: 0.46 }, { transform: 'translateY(0) scale(1.1)', offset: 0.56 },
     { transform: 'rotate(-5deg) scale(1.1)', offset: 0.68 }, { transform: 'rotate(4deg) scale(1.1)', offset: 0.78 },
     { transform: 'rotate(0) scale(1.1)', opacity: 1, offset: 0.88 }, { transform: 'scale(.8)', opacity: 0 },
-  ], 2500);
+  ], 2500, '6.6rem');
   [[-1, 350], [1, 650], [-1, 950], [1, 1250]].forEach(([s, d], i) => {
-    const q = glyphAt('❔', x + s * (70 + i * 6), y - 20, `${1.8 + (i % 2) * 0.4}rem`);
+    const q = glyphAt('❔', x + s * (84 + i * 5), y - 10, `${1.8 + (i % 2) * 0.4}rem`);
     const rot = s * (10 + i * 5);
     gone(q)(q.animate([
       { transform: `${C} scale(.2) rotate(0)`, opacity: 0 }, { transform: `${C} scale(1.1) rotate(${rot}deg)`, opacity: 1, offset: 0.25 },
@@ -419,7 +423,7 @@ REACT_FX['🤷'] = (el, x, y) => {
       { transform: `translate(calc(-50% + ${s * 20}px), calc(-50% - 90px)) scale(.8)`, opacity: 0 },
     ], { duration: 1100, delay: d, easing: 'ease-out', fill: 'backwards' }));
   });
-  const say = glyphAt('¯\\_(ツ)_/¯', x, y + 76, '1.6rem', 'fx-say');
+  const say = glyphAt('¯\\_(ツ)_/¯', x, y - 96, '1.6rem', 'fx-say');
   gone(say)(say.animate([
     { transform: `${C} translateY(10px) scale(.6)`, opacity: 0 }, { transform: `${C} scale(1.08)`, opacity: 1, offset: 0.2 },
     { transform: `${C} scale(1)`, opacity: 1, offset: 0.85 }, { transform: C, opacity: 0 },
@@ -517,7 +521,7 @@ REACT_FX['🤗'] = (el, x, y, r) => {
   for (const side of [-1, 1]) {
     const flip = side > 0 ? ' scaleX(-1)' : '';
     const hx = clamp(cx + side * (half + 2), 22, innerWidth - 22);
-    const hnd = glyphAt('🫱', hx, hy, '3rem', 'fx-big');
+    const hnd = glyphAt('🫱', hx, hy, '4.4rem', 'fx-big');
     const at = (sx, rot) => {
       const rad = (rot * Math.PI) / 180;
       const dx = -side * half * (1 - sx) + side * half * (Math.cos(rad) - 1) - (hy - cy) * Math.sin(rad);
@@ -541,7 +545,8 @@ REACT_FX['🤗'] = (el, x, y, r) => {
     { transform: 'scale(1)', offset: 0.28 }, { transform: 'scale(1) rotate(-7deg)', offset: 0.46 },
     { transform: 'scale(1.05) rotate(6deg)', offset: 0.6 }, { transform: 'scale(1) rotate(-4deg)', offset: 0.72 },
     { transform: 'scale(1)', opacity: 1, offset: 0.86 }, { transform: 'scale(.7)', opacity: 0 },
-  ], 2600, '3.2rem');
+  ], 2600, '5.4rem');
+  ring(cx, hy, 100 + HUG_AT + HUG_MS * 0.4);
   rise(cx, vt, ['💕', '💗', '🧡', '💖'], 8, { delay: 1300, up: 200, spread: Math.min(220, r.width) });
 };
 
@@ -818,9 +823,10 @@ function albumWait(el, glyph) {
 let fxSeed = null;
 let fxQuiet = false;
 // quiet — лист «🤫 Тихо»: без вібрації
-export function reactFx(el, glyph, waited = false, seed = null, quiet = false) {
+// rare — чи грати рідкісний фінал
+export function reactFx(el, glyph, waited = false, seed = null, quiet = false, rare = Math.random() < 0.1) {
   const wait = !waited && albumWait(el, glyph);
-  if (wait) { wait.then(() => reactFx(el, glyph, true, seed, quiet)); return; }
+  if (wait) { wait.then(() => reactFx(el, glyph, true, seed, quiet, rare)); return; }
   if (glyph && el?.isConnected) {
     sfx(glyph === '❄️' ? 'snowfly' : 'react');
     if (!quiet && glyph !== '❄️') buzz(glyph);
@@ -846,8 +852,10 @@ export function reactFx(el, glyph, waited = false, seed = null, quiet = false) {
   fxQuiet = quiet;
   try {
     QUAKE[glyph]?.(el);
-    if (fx) fx(el, x, y, r);
-    else {
+    if (fx) {
+      fx(el, x, y, r);
+      if (rare) rareFx[glyph]?.({ shape, glyphAt, gone, ring, spray, jolt, shout }, el, x, y);
+    } else {
       big(glyph, x, y, [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.2)', opacity: 1, offset: 0.3 }, { transform: 'scale(1)', opacity: 1, offset: 0.8 }, { transform: 'scale(.6)', opacity: 0 }], 1300);
       spray(x, y, [glyph], 8, { delay: 300 });
     }
@@ -946,17 +954,27 @@ REACT_FX['🎉'] = (el, x, y) => {
   }
 };
 
-// «Пишаюсь» 💪: рука напружується двічі, біцепс «надувається» дедалі більше — хвиля й іскри
+// «Пишаюсь» 💪: двічі пробує штангу, на третій раз вичавлює вгору — спалах, хвиля й іскри
+const DISC = (x, h) => `<rect x="${x}" y="${32 - h / 2}" width="13" height="${h}" rx="5" fill="url(#bbp)"/>`;
+const BARBELL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 64" width="210" height="64"><defs><linearGradient id="bbp" x2="0" y2="1"><stop offset="0" stop-color="#FF8FA6"/><stop offset=".4" stop-color="#E0355B"/><stop offset="1" stop-color="#8E1739"/></linearGradient><linearGradient id="bbs" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#8E8AA3"/></linearGradient></defs><rect x="2" y="28" width="206" height="8" rx="4" fill="url(#bbs)"/>${DISC(12, 40)}${DISC(27, 62)}${DISC(170, 62)}${DISC(185, 40)}</svg>`;
 REACT_FX['💪'] = (el, x, y) => {
-  big('💪', x, y, [
-    { transform: 'translateX(-30px) scale(.3) rotate(-20deg)', opacity: 0 }, { transform: 'scale(1) rotate(0)', opacity: 1, offset: 0.15 },
-    { transform: 'scale(1.12) rotate(-6deg)', offset: 0.28 }, { transform: 'scale(1) rotate(0)', offset: 0.36 },
-    { transform: 'scale(1.28) rotate(-8deg)', offset: 0.5 }, { transform: 'scale(1.15) rotate(-4deg)', offset: 0.58 },
-    { transform: 'scale(1.38) rotate(-10deg)', offset: 0.68 }, { transform: 'scale(1.2)', opacity: 1, offset: 0.86 },
+  const D = 2600;
+  // [частка, підйом, нахил, масштаб руки]: дві спроби, ривок, тримає, опускає
+  const lift = [[0.15, 0, 0, 1], [0.26, -14, -3, 1.08], [0.34, 0, 2, 1], [0.45, -24, 3, 1.14], [0.53, 0, -2, 1], [0.66, -62, 0, 1.3], [0.86, -56, 0, 1.24]];
+  big('💪', x, y + 34, [
+    { transform: 'translateX(-30px) scale(.3) rotate(-20deg)', opacity: 0 },
+    ...lift.map(([offset, up, , k]) => ({ transform: `translateY(${up * 0.35}px) scale(${k})`, offset, opacity: 1 })),
     { transform: 'scale(.7)', opacity: 0 },
-  ], 2600, '5.8rem');
-  ring(x, y, 1700);
-  spray(x, y, ['⚡', '✨', '🌟'], 10, { dist: 140, size: '1.4rem', delay: 1720, dur: 900 });
+  ], D, '5.8rem');
+  const bar = shape('fx-big', x - 14, y - 5, BARBELL);
+  gone(bar)(bar.animate([
+    { transform: `${C} translateY(-120px)`, opacity: 0 },
+    ...lift.map(([offset, up, rot]) => ({ transform: `${C} translateY(${up * 0.6}px) rotate(${rot}deg)`, offset, opacity: 1 })),
+    { transform: `${C} translateY(-90px) scale(.7)`, opacity: 0 },
+  ], { duration: D, easing: 'ease-out', fill: 'forwards' }));
+  ring(x, y - 60, D * 0.64, 'is-gold');
+  spray(x, y - 60, ['⚡', '✨', '🌟'], 10, { dist: 140, size: '1.4rem', delay: D * 0.65, dur: 900 });
+  jolt(el, [{ transform: 'none' }, { transform: 'translateY(5px)' }, { transform: 'none' }], 260, D * 0.62);
 };
 
 // «Соромлюсь» 🙈: мавпочка ховає очі, на мить визирає 🐵 — і знову ховається, довкола рум'яні сердечка
@@ -1991,7 +2009,6 @@ REACT_FX['🫶'] = (el, x, y) => {
   ], { duration: 2000, delay: 500, easing: 'ease-out', fill: 'backwards' }));
   rise(x, y - 20, ['💕', '💗'], 8, { delay: 1100, up: 220, spread: 200, size: 1.1 });
 };
-Object.assign(DUR, { '😡': 2800, '😈': 2900, '🫶': 3000 });
 
 // Вібрація в такт анімації (Android): [з якої мс почати, візерунок]. Вимкнений звук у Радовалці — і без неї
 const BUZZ = {
@@ -2000,6 +2017,7 @@ const BUZZ = {
   '😱': [0, [220]], '🔥': [0, [40, 40, 40, 40, 90]], '😡': [250, [90, 60, 90, 60, 140]], '😈': [0, [30, 220, 110]],
   '☀️': [300, [30, 90, 50, 90, 80]], '🌙': [900, [40, 700, 40]],
   '🤯': [0, [40, 300, 160]], '😘': [700, [30, 500, 50]], '👏': [0, [20, 90, 20, 90, 20, 90, 20]], '💪': [0, [120]], '🫡': [720, [25, 625, 90, 330, 30, 40, 30]],
+  '🍾': [480, [20, 130, 20, 130, 25, 130, 30, 130, 30, 330, 140]],
 };
 function buzz(glyph) {
   if (!navigator.vibrate || !soundOn() || document.visibilityState !== 'visible') return;
@@ -2244,20 +2262,18 @@ REACT_FX['🥺'] = (el, x, y) => {
   jolt(el, [{ transform: 'none' }, { transform: 'scale(.97)', offset: 0.4 }, { transform: 'scale(1.01)', offset: 0.7 }, { transform: 'none' }], 1400, 600);
 };
 
-// «Ведмедик» 🧸: плюхається на лист, міцно обіймає (двічі стискає) і випускає з лапок сердечко, що пливе вгору
+// «Ведмедик» 🧸: дибає від краю до листа, міцно обіймає (двічі стискає) і випускає з лапок сердечко, що пливе вгору
 REACT_FX['🧸'] = (el, x, y) => {
   const D = 3000;
   big('🧸', x, y - 10, [
-    { transform: `translateY(${-y - 60}px) rotate(-20deg)`, opacity: 1, easing: 'ease-in' },
-    { transform: 'translateY(0) rotate(0)', offset: 0.18 },
-    { transform: 'translateY(10px) scale(1.25, .8)', offset: 0.23 },
-    { transform: 'translateY(-6px) scale(.95, 1.08)', offset: 0.3 }, { transform: 'scale(1)', offset: 0.36 },
-    { transform: 'scale(1.22, .9)', offset: 0.42 }, { transform: 'scale(1)', offset: 0.5 },
-    { transform: 'scale(1.22, .9)', offset: 0.56 }, { transform: 'scale(1.04)', offset: 0.64 },
+    ...[1, 0.8, 0.6, 0.4, 0.2].map((k, i) => ({ transform: `translate(${-(x + 70) * k}px, ${i % 2 ? -12 : 0}px) rotate(${i % 2 ? 9 : -9}deg)`, opacity: 1, offset: i * 0.062 })),
+    { transform: 'translate(0, 0) rotate(0)', offset: 0.31 }, { transform: 'scale(1.06, .95)', offset: 0.36 },
+    { transform: 'scale(1.3, .88)', offset: 0.42 }, { transform: 'scale(1)', offset: 0.5 },
+    { transform: 'scale(1.3, .88)', offset: 0.56 }, { transform: 'scale(1.04)', offset: 0.64 },
     { transform: 'scale(1) rotate(-5deg)', offset: 0.76 }, { transform: 'scale(1) rotate(4deg)', opacity: 1, offset: 0.88 },
     { transform: 'scale(.7)', opacity: 0 },
-  ], D, '6.4rem');
-  for (const o of [0.38, 0.52]) jolt(el, [{ transform: 'none' }, { transform: 'scale(.94, .97)', offset: 0.5 }, { transform: 'none' }], 320, D * o);
+  ], D, '7.4rem');
+  for (const o of [0.38, 0.52]) jolt(el, [{ transform: 'none' }, { transform: 'scale(.9, .96)', offset: 0.5 }, { transform: 'none' }], 320, D * o);
   const hrt = glyphAt('💗', x, y + 12, '3rem', 'fx-big');
   gone(hrt)(hrt.animate([
     { transform: `${C} scale(0)`, opacity: 0 }, { transform: `${C} scale(1.3)`, opacity: 1, offset: 0.2 },
@@ -2563,24 +2579,29 @@ REACT_FX['✅'] = (el, x, y) => {
   spray(x, y, ['✨', '💚', '✨'], 10, { dist: 130, size: '1.3rem', delay: 640 });
   shout('Принято!', x, y - 84, 760, 1500, '1.9rem');
 };
-// «Нет, отмена» ❌: хрестик перекреслює лист навскоси, лист хитається «ні-ні», «Отмена»
+// «Нет, отмена» ❌: хрестик бʼє по листу, як печатка, — лист здригається, пил урізнобіч, «Отмена»
 REACT_FX['❌'] = (el, x, y) => {
   big('❌', x, y, [
-    { transform: 'scale(2.4) rotate(90deg)', opacity: 0 }, { transform: 'scale(.95) rotate(0)', opacity: 1, offset: 0.18 },
-    { transform: 'translateX(-10px) rotate(-8deg)', offset: 0.3 }, { transform: 'translateX(10px) rotate(8deg)', offset: 0.4 },
-    { transform: 'translateX(-6px) rotate(-4deg)', offset: 0.5 }, { transform: 'translateX(0) rotate(0)', opacity: 1, offset: 0.86 }, { transform: 'scale(.6)', opacity: 0 },
-  ], 2500, '5rem');
-  jolt(el, [{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], 420, 700);
-  shout('Отмена', x, y - 80, 800, 1400, '1.8rem');
+    { transform: 'translateY(-40px) scale(3.2) rotate(24deg)', opacity: 0 }, { transform: 'translateY(-20px) scale(2.6) rotate(12deg)', opacity: 1, offset: 0.1, easing: 'ease-in' },
+    { transform: 'scale(.86) rotate(-12deg)', offset: 0.2 }, { transform: 'scale(1.1) rotate(-12deg)', offset: 0.26 },
+    { transform: 'scale(1) rotate(-12deg)', offset: 0.32 }, { transform: 'scale(1) rotate(-12deg)', opacity: 1, offset: 0.86 }, { transform: 'scale(1.15) rotate(-12deg)', opacity: 0 },
+  ], 2500, '6.4rem');
+  ring(x, y, 500);
+  spray(x, y + 20, ['💨'], 6, { dist: 110, size: '1.5rem', delay: 500, fall: 0, dur: 600 });
+  jolt(el, [{ transform: 'none' }, { transform: 'translateY(9px) scale(.95) rotate(-1.5deg)', offset: 0.2 }, { transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], 620, 490);
+  shout('Отмена', x, y - 84, 800, 1400, '1.8rem');
 };
-// «Не нравится» 👎: палець опускається згори і двічі тисне вниз, лист трохи осідає
+// «Не нравится» 👎: палець двічі тисне вниз, лист зривається й пружно вертається
 REACT_FX['👎'] = (el, x, y) => {
   big('👎', x, y - 10, [
     { transform: 'translateY(-90px) scale(.4) rotate(20deg)', opacity: 0 }, { transform: 'translateY(10px) scale(1.1) rotate(-4deg)', opacity: 1, offset: 0.16 },
     { transform: 'translateY(0) scale(1)', offset: 0.26 }, { transform: 'translateY(16px) scale(1.12, .9)', offset: 0.36 }, { transform: 'translateY(0) scale(1)', offset: 0.44 },
     { transform: 'translateY(16px) scale(1.12, .9)', offset: 0.54 }, { transform: 'translateY(4px) scale(1)', opacity: 1, offset: 0.86 }, { transform: 'translateY(40px) scale(.7)', opacity: 0 },
-  ], 2400, '5.4rem');
-  [0.36, 0.54].forEach((o) => jolt(el, [{ transform: 'none' }, { transform: 'translateY(4px)' }, { transform: 'none' }], 200, o * 2400));
+  ], 2400, '6.2rem');
+  jolt(el, [{ transform: 'none' }, { transform: 'translateY(5px)' }, { transform: 'none' }], 200, 0.34 * 2400);
+  // З другого натиску лист зривається вниз, висить косо й пружно вертається
+  jolt(el, [{ transform: 'none' }, { transform: 'translateY(46px) rotate(5deg)', offset: 0.22 }, { transform: 'translateY(38px) rotate(-3deg)', offset: 0.4 }, { transform: 'translateY(42px) rotate(2deg)', offset: 0.55 },
+    { transform: 'translateY(-7px)', offset: 0.8 }, { transform: 'translateY(3px)', offset: 0.9 }, { transform: 'none' }], 1000, 0.52 * 2400);
   shout('Не-а', x + 60, y - 60, 900, 1200, '1.6rem');
 };
 // «Договорились» 🤝: руки двічі тиснуться, іскри по боках, «Договорились!»

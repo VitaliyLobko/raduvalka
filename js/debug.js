@@ -12,7 +12,7 @@ import { skyNow } from './skylife.js';
 import { bdayNow } from './bday.js';
 import { CATS } from './plans.js';
 import { SAME_TOPICS } from './samefeed.js';
-import { LIVE, reactFx } from './fx.js';
+import { LIVE, RARE, reactFx } from './fx.js';
 import { AYE, pirateFace } from './pirate.js';
 import { SNOW, snowFace } from './snowball.js';
 import { viewDrawing } from './drawcard.js';
@@ -341,7 +341,11 @@ function openChatShow() {
     h('h3', { class: 'about-group-title' }, 'Живые смайлы — тапни любой'),
     h('div', { class: 'emo-cells debug-live' }, ...[SNOW, ...LIVE.filter((e) => e !== SNOW)].map((e) => h('button', {
       type: 'button', class: 'emo-cell', 'aria-label': e === SNOW ? 'Снежок' : e === AYE ? 'Да, капитан!' : e, onclick: later(() => close(), () => show(e)),
-    }, e === SNOW ? snowFace() : e === AYE ? pirateFace() : e))));
+    }, e === SNOW ? snowFace() : e === AYE ? pirateFace() : e))),
+    h('h3', { class: 'about-group-title' }, 'Редкие финалы — в чате примерно раз из десяти'),
+    h('div', { class: 'emo-cells debug-live' }, ...RARE.map((e) => h('button', {
+      type: 'button', class: 'emo-cell', 'aria-label': `Редкий финал: ${e}`, onclick: later(() => close(), () => reactFx(stage(), e, false, null, false, true)),
+    }, e === AYE ? pirateFace() : e))));
 }
 
 // «Печеньки»: пробні печеньки (справжню не тратять)
