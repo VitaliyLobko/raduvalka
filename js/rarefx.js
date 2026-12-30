@@ -4,7 +4,6 @@ import { DATA } from './data.js';
 import { petFiles, petFileSrc } from './icons.js';
 
 const C = 'translate(-50%, -50%)';
-const FEATHER = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 46" width="22" height="50"><path d="M10 1q10 12 7 26q-2 8 -7 11q-5 -3 -7 -11q-3 -14 7 -26z" fill="#EAF6FF" stroke="#8DB9D9" stroke-width="1"/><path d="M10 6v39M10 16l5 -4M10 23l6 -4M10 30l5 -4M10 19l-5 -4M10 26l-6 -4" stroke="#6FA3C8" stroke-width="1.200" stroke-linecap="round" fill="none"/></svg>';
 const petPhoto = () => {
   const keys = Object.keys(DATA.mascots || {});
   const key = keys[Math.floor(Math.random() * keys.length)];
@@ -48,16 +47,10 @@ export const rareFx = {
     ], { duration: 1100, delay: 1960, easing: 'ease-out', fill: 'backwards' }));
     shout('Это я!', Math.min(x + 78, innerWidth - 46), y - 136, 2150, 850, '1.7rem');
   },
-  // Папуга кричить «Пиастры!» і губить перо
-  '🫡': ({ shape, gone, shout }, el, x0, y) => {
+  // Папуга кричить «Пиастры!»
+  '🫡': ({ shout }, el, x0, y) => {
     // Коробка сценки 300 px, папуга — на 260-му (captain.js)
     const x = Math.max(150, Math.min(innerWidth - 150, x0)) + 110;
     shout('Пиастры!', x - 88, y - 172, 3500, 1500, '1.7rem');
-    const f = shape('fx-big', x, y - 150, FEATHER);
-    gone(f)(f.animate([
-      { transform: `${C} rotate(20deg) scale(.4)`, opacity: 0 }, { transform: `${C} rotate(60deg)`, opacity: 1, offset: 0.1 },
-      { transform: `${C} translate(-46px, 60px) rotate(-30deg)`, offset: 0.35 }, { transform: `${C} translate(8px, 125px) rotate(55deg)`, offset: 0.6 },
-      { transform: `${C} translate(-38px, 190px) rotate(-20deg)`, opacity: 1, offset: 0.85 }, { transform: `${C} translate(-18px, 225px) rotate(20deg)`, opacity: 0 },
-    ], { duration: 1800, delay: 3500, easing: 'ease-in-out', fill: 'backwards' }));
   },
 };
