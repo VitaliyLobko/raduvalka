@@ -2,7 +2,7 @@
 // щоглою підіймається прапор, на верхівку сідає папуга, розгортається сувій. Викликає fxlive.js, числа — база (× SLOW там)
 import { ART } from './pirate.js';
 
-export const LAST = 3900;
+export const LAST = 5400;
 const W = 300;
 const COLORS = ['#FF5C7A', '#FFC53D', '#5CC8FF', '#8BD450', '#B98CFF', '#FFFFFF'];
 
@@ -30,14 +30,14 @@ export function captain({ shape, ring, spray, jolt }, el, x0, y) {
   const mast = part('cp-mast', 258, 52, 6, 236);
   move(mast, [[250, 'scaleY(0)'], [650, 'scaleY(1.04)'], [760, 'scaleY(1)']], 'ease-out');
   const flag = part('cp-flag', 194, 60, 66, 50, ART.flag);
-  move(flag, [[650, 'translateY(150px) scaleX(.15)', 0], [720, 'translateY(135px) scaleX(.5)', 1], [1250, 'translateY(-5px) scaleX(1)'], [1380, 'none'], [1750, 'skewY(-6deg) scaleX(.95)'], [2150, 'skewY(4deg)'], [2550, 'skewY(-6deg) scaleX(.95)'], [2950, 'skewY(4deg)'], [3350, 'skewY(-5deg) scaleX(.96)'], [LAST, 'skewY(3deg)']]);
+  move(flag, [[650, 'translateY(150px) scaleX(.15)', 0], [720, 'translateY(135px) scaleX(.5)', 1], [1250, 'translateY(-5px) scaleX(1)'], [1380, 'none'], [1750, 'skewY(-6deg) scaleX(.95)'], [2150, 'skewY(4deg)'], [2550, 'skewY(-6deg) scaleX(.95)'], [2950, 'skewY(4deg)'], [3350, 'skewY(-5deg) scaleX(.96)'], [3750, 'skewY(4deg)'], [4150, 'skewY(-6deg) scaleX(.95)'], [4550, 'skewY(4deg)'], [4950, 'skewY(-5deg) scaleX(.96)'], [LAST, 'skewY(3deg)']]);
   const bird = part('cp-bird', 240, 0, 40, 55, ART.parrot);
-  move(bird, [[1950, 'translate(90px, -120px) rotate(-18deg)', 0], [2050, 'translate(66px, -90px) rotate(-18deg)', 1], [2450, 'translate(4px, -14px) rotate(-12deg)'], [2580, 'translate(0, 3px) scaleY(.93)'], [2680, 'none'], [2980, 'rotate(8deg)'], [3130, 'rotate(-6deg)'], [3280, 'none']], 'ease-out');
+  move(bird, [[1950, 'translate(90px, -120px) rotate(-18deg)', 0], [2050, 'translate(66px, -90px) rotate(-18deg)', 1], [2450, 'translate(4px, -14px) rotate(-12deg)'], [2580, 'translate(0, 3px) scaleY(.93)'], [2680, 'none'], [2980, 'rotate(8deg)'], [3130, 'rotate(-6deg)'], [3280, 'none'], [3900, 'none'], [4050, 'rotate(8deg)'], [4200, 'rotate(-6deg)'], [4350, 'none']], 'ease-out');
   move(part('cp-wing', 0, 0, 40, 55, ART.wing, bird), [[1950, 'rotate(0)'], [2030, 'rotate(-110deg)'], [2110, 'rotate(0)'], [2190, 'rotate(-110deg)'], [2270, 'rotate(0)'], [2350, 'rotate(-110deg)'], [2430, 'rotate(0)'], [2510, 'rotate(-70deg)'], [2620, 'rotate(0)']]);
 
   // Пірат: присів, стрибнув, від пострілу здригнувся
   const body = part('cp-body', 116, 144, 124, 124);
-  move(body, [[0, 'translateY(70px) scale(.2)', 0], [120, 'translateY(50px) scale(1.05, .7)', 1], [330, 'translateY(-26px) scale(.94, 1.08)'], [500, 'scale(1.06, .93)'], [600, 'none'], [700, 'none'], [760, 'translateY(5px) scale(1.09, .88)'], [900, 'none'], [1130, 'rotate(0)'], [1200, 'rotate(-7deg)'], [1330, 'rotate(-4deg)'], [1420, 'translate(7px, 2px) rotate(5deg)'], [1600, 'rotate(-4deg)'], [2650, 'rotate(-4deg)'], [2800, 'rotate(5deg)'], [3400, 'rotate(5deg)'], [3560, 'none']]);
+  move(body, [[0, 'translateY(70px) scale(.2)', 0], [120, 'translateY(50px) scale(1.05, .7)', 1], [330, 'translateY(-26px) scale(.94, 1.08)'], [500, 'scale(1.06, .93)'], [600, 'none'], [700, 'none'], [760, 'translateY(5px) scale(1.09, .88)'], [900, 'none'], [1130, 'rotate(0)'], [1200, 'rotate(-7deg)'], [1330, 'rotate(-4deg)'], [1420, 'translate(7px, 2px) rotate(5deg)'], [1600, 'rotate(-4deg)'], [2650, 'rotate(-4deg)'], [2800, 'rotate(5deg)'], [3400, 'rotate(5deg)'], [3560, 'none'], [3900, 'none'], [4300, 'rotate(-3deg)'], [4700, 'rotate(3deg)'], [5050, 'none']]);
   const layer = (name) => part(`cp-${name}`, 0, 0, 124, 124, ART[name], body);
   layer('face');
   layer('open').animate([{ opacity: 0 }, { opacity: 0 }], { delay: 2750, duration: 620 });
