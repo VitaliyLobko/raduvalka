@@ -934,7 +934,11 @@ REACT_FX['😘'] = (el, x, y) => {
 };
 
 // «Снежок» ❄️: своє полотно, без спільних смайликів (snowfx.js)
-REACT_FX['❄️'] = (el) => { throwSnow(el, { mine: !!el.closest('.is-mine'), count: el.querySelectorAll('.snow-ball').length || 1, quiet: fxQuiet }); };
+// Листом кидає автор, реакцією (є fxSeed) — той, хто реагує на чужий лист, тож сторона навпаки
+REACT_FX['❄️'] = (el) => {
+  const own = !!el.closest('.is-mine');
+  throwSnow(el, { mine: fxSeed ? !own : own, count: fxSeed ? 1 : el.querySelectorAll('.snow-ball').length || 1, quiet: fxQuiet });
+};
 
 // «Хлопавка» 🎉: хлопавка бахкає, з неї віялом летить конфеті, а згори на весь екран сиплеться кольорове
 REACT_FX['🎉'] = (el, x, y) => {

@@ -9,6 +9,7 @@ import { GALAXY } from './galaxy.js';
 import { SHIELD_ICON } from './shield.js';
 import { AYE, pirateFace } from './pirate.js';
 import { rememberGif } from './maker.js';
+import { SNOW, snowFace, snowSeason } from './snowball.js';
 
 const MAX_SIDE = 1280;
 // Рядок D1 до 2 МБ, base64 у worker до 1,9 млн символів (MAX_B64) — гифка до 1,4 МБ; більшу пропонуємо зменшити
@@ -24,13 +25,13 @@ export const REACT_GROUPS = [
   // Наші: Юпітер із листівки, стріла Стрільця, полуниця, її сакура й його зірка, медаль, щит, всесвіт, каска (🐾 прибрано — сервер його ще приймає)
   ['Про нас', ['🪐', '🏹', '🍓', '🌸', '⭐', '🎖️', '🛡️', '🌌', '🪖']],
   ['Поддержка', ['🥺', '🙏', '🍀', '💪', '👏', '🎁', '☀️', '🫶', '🫡']],
-  ['Будни', ['🥂', '🍾', '☕', '🍷', '🍕', '🌙', '🍿', '🌊']],
+  ['Будни', ['🥂', '🍾', '☕', '🍷', '🍕', '🌙', '🍿', '🌊', ...(snowSeason() ? ['❄️'] : [])]],
   ['Самочувствие', ['👌', '🥶', '🥵', '🤒', '💊', '🤮', '😢', '😴']],
 ];
 export const REACTIONS = REACT_GROUPS.flatMap(([, g]) => g);
-// Як показати реакцію: 🌌, 🛡️ і 🫡 — свої намальовані, решта — сам смайлик
+// Як показати реакцію: 🌌, 🛡️, 🫡 і ❄️ — свої намальовані, решта — сам смайлик
 const FACES = { '🌌': ['Вселенная нас любит', GALAXY], '🛡️': ['Щит', SHIELD_ICON] };
-export const reactFace = (e) => (FACES[e] ? h('span', { class: 'rx-face', role: 'img', 'aria-label': FACES[e][0], html: FACES[e][1] }) : e === AYE ? h('span', { class: 'rx-face' }, pirateFace()) : e);
+export const reactFace = (e) => (FACES[e] ? h('span', { class: 'rx-face', role: 'img', 'aria-label': FACES[e][0], html: FACES[e][1] }) : e === AYE ? h('span', { class: 'rx-face' }, pirateFace()) : e === SNOW ? h('span', { class: 'rx-face' }, snowFace()) : e);
 // Ряд частих, поки нічого не ставили; далі його підлаштовує лічильник
 export const REACT_TOP = ['❤️', '😘', '😂', '🔥', '😍', '🥺', '🙏', '👏'];
 

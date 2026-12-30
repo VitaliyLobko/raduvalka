@@ -9218,6 +9218,7 @@ button.tkt-l { cursor: pointer; border-radius: 20px 0 0 20px; }
 
 /* «Да, капитан!» 🫡: смайл-пірат і сценка (pirate.js, captain.js) */
 .cap-face { display: inline-block; width: 1.3em; height: 1.2em; vertical-align: -.22em; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.rx-face .snow-ball { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1.5px rgba(40, 52, 110, .55)); }
 .rx-face .cap-face { display: block; width: 116%; height: 108%; margin: -4% -8%; max-width: none; }
 .feed-text.is-emoji .cap-face { width: 97px; height: 90px; margin: 2px; vertical-align: middle; filter: drop-shadow(0 4px 5px rgba(60, 30, 70, .3)); }
 .feed-text.is-emoji-2 .cap-face { width: 78px; height: 72px; }
